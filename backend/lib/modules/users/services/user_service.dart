@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:bcrypt/bcrypt.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:postgres/postgres.dart';
@@ -298,18 +300,24 @@ class UserService {
         isArchived: updated.archivedAt != null,
       );
 
-      await _auditService.record(
-        session: session,
-        tableName: 'users',
-        rowPk: id,
-        action: action,
-        context: audit,
-        oldValues: old.toJson(),
-        newValues: updated.toJson(),
-        reason: action == 'ARCHIVE' ? input.archivedReason : null,
-      );
+      if (_hasAuditChanges(old.toJson(), updated.toJson())) {
+        await _auditService.record(
+          session: session,
+          tableName: 'users',
+          rowPk: id,
+          action: action,
+          context: audit,
+          oldValues: old.toJson(),
+          newValues: updated.toJson(),
+          reason: action == 'ARCHIVE' ? input.archivedReason : null,
+        );
+      }
 
-      if (input.updateSettings) {
+      if (input.updateSettings &&
+          _hasAuditChanges(
+            _settingsSnapshot(old),
+            _settingsSnapshot(updated),
+          )) {
         await _auditService.record(
           session: session,
           tableName: 'user_settings',
@@ -657,16 +665,20 @@ class UserService {
       );
 
       final updated = await _repository.getUserById(userId, session: session);
+      final oldProfile = old.clientProfile?.toJson();
+      final newProfile = updated?.clientProfile?.toJson();
 
-      await _auditService.record(
-        session: session,
-        tableName: 'client_profiles',
-        rowPk: userId,
-        action: 'UPDATE',
-        context: audit,
-        oldValues: old.clientProfile?.toJson(),
-        newValues: updated?.clientProfile?.toJson(),
-      );
+      if (_hasAuditChanges(oldProfile, newProfile)) {
+        await _auditService.record(
+          session: session,
+          tableName: 'client_profiles',
+          rowPk: userId,
+          action: 'UPDATE',
+          context: audit,
+          oldValues: oldProfile,
+          newValues: newProfile,
+        );
+      }
     });
 
     appLog.info(
@@ -759,15 +771,19 @@ class UserService {
       );
 
       final updated = await _repository.getUserById(userId, session: session);
-      await _auditService.record(
-        session: session,
-        tableName: 'client_profiles',
-        rowPk: userId,
-        action: isCreate ? 'INSERT' : 'UPDATE',
-        context: audit,
-        oldValues: oldUser?.clientProfile?.toJson(),
-        newValues: updated?.clientProfile?.toJson(),
-      );
+      final oldProfile = oldUser?.clientProfile?.toJson();
+      final newProfile = updated?.clientProfile?.toJson();
+      if (_hasAuditChanges(oldProfile, newProfile)) {
+        await _auditService.record(
+          session: session,
+          tableName: 'client_profiles',
+          rowPk: userId,
+          action: isCreate ? 'INSERT' : 'UPDATE',
+          context: audit,
+          oldValues: oldProfile,
+          newValues: newProfile,
+        );
+      }
     }
 
     if (employeeProfile != null) {
@@ -782,16 +798,42 @@ class UserService {
       );
 
       final updated = await _repository.getUserById(userId, session: session);
-      await _auditService.record(
-        session: session,
-        tableName: 'employee_profiles',
-        rowPk: userId,
-        action: isCreate ? 'INSERT' : 'UPDATE',
-        context: audit,
-        oldValues: oldUser?.employeeProfile?.toJson(),
-        newValues: updated?.employeeProfile?.toJson(),
-      );
+      final oldProfile = oldUser?.employeeProfile?.toJson();
+      final newProfile = updated?.employeeProfile?.toJson();
+      if (_hasAuditChanges(oldProfile, newProfile)) {
+        await _auditService.record(
+          session: session,
+          tableName: 'employee_profiles',
+          rowPk: userId,
+          action: isCreate ? 'INSERT' : 'UPDATE',
+          context: audit,
+          oldValues: oldProfile,
+          newValues: newProfile,
+        );
+      }
     }
+  }
+
+  /// Сравнивает снимки без служебных полей, чтобы не писать пустой аудит.
+  bool _hasAuditChanges(
+    Map<String, dynamic>? oldValues,
+    Map<String, dynamic>? newValues,
+  ) {
+    if (oldValues == null && newValues == null) {
+      return false;
+    }
+    if (oldValues == null || newValues == null) {
+      return true;
+    }
+    return jsonEncode(_auditComparable(oldValues)) !=
+        jsonEncode(_auditComparable(newValues));
+  }
+
+  Map<String, dynamic> _auditComparable(Map<String, dynamic> values) {
+    final copy = Map<String, dynamic>.from(values);
+    copy.remove('updated_at');
+    copy.remove('updated_by');
+    return copy;
   }
 
   Future<void> _ensureUniqueContact({

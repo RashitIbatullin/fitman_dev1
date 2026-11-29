@@ -24,6 +24,7 @@ mixin _$AuditRecord {
   String get id => throw _privateConstructorUsedError;
   String get tableName => throw _privateConstructorUsedError;
   String get rowPk => throw _privateConstructorUsedError;
+  String? get rowLabel => throw _privateConstructorUsedError;
   String get action => throw _privateConstructorUsedError;
   DateTime get changedAt => throw _privateConstructorUsedError;
   String? get changedBy => throw _privateConstructorUsedError;
@@ -56,6 +57,7 @@ abstract class $AuditRecordCopyWith<$Res> {
     String id,
     String tableName,
     String rowPk,
+    String? rowLabel,
     String action,
     DateTime changedAt,
     String? changedBy,
@@ -87,6 +89,7 @@ class _$AuditRecordCopyWithImpl<$Res, $Val extends AuditRecord>
     Object? id = null,
     Object? tableName = null,
     Object? rowPk = null,
+    Object? rowLabel = freezed,
     Object? action = null,
     Object? changedAt = null,
     Object? changedBy = freezed,
@@ -112,6 +115,10 @@ class _$AuditRecordCopyWithImpl<$Res, $Val extends AuditRecord>
                 ? _value.rowPk
                 : rowPk // ignore: cast_nullable_to_non_nullable
                       as String,
+            rowLabel: freezed == rowLabel
+                ? _value.rowLabel
+                : rowLabel // ignore: cast_nullable_to_non_nullable
+                      as String?,
             action: null == action
                 ? _value.action
                 : action // ignore: cast_nullable_to_non_nullable
@@ -171,6 +178,7 @@ abstract class _$$AuditRecordImplCopyWith<$Res>
     String id,
     String tableName,
     String rowPk,
+    String? rowLabel,
     String action,
     DateTime changedAt,
     String? changedBy,
@@ -201,6 +209,7 @@ class __$$AuditRecordImplCopyWithImpl<$Res>
     Object? id = null,
     Object? tableName = null,
     Object? rowPk = null,
+    Object? rowLabel = freezed,
     Object? action = null,
     Object? changedAt = null,
     Object? changedBy = freezed,
@@ -226,6 +235,10 @@ class __$$AuditRecordImplCopyWithImpl<$Res>
             ? _value.rowPk
             : rowPk // ignore: cast_nullable_to_non_nullable
                   as String,
+        rowLabel: freezed == rowLabel
+            ? _value.rowLabel
+            : rowLabel // ignore: cast_nullable_to_non_nullable
+                  as String?,
         action: null == action
             ? _value.action
             : action // ignore: cast_nullable_to_non_nullable
@@ -278,6 +291,7 @@ class _$AuditRecordImpl implements _AuditRecord {
     required this.id,
     required this.tableName,
     required this.rowPk,
+    this.rowLabel,
     required this.action,
     required this.changedAt,
     this.changedBy,
@@ -300,6 +314,8 @@ class _$AuditRecordImpl implements _AuditRecord {
   final String tableName;
   @override
   final String rowPk;
+  @override
+  final String? rowLabel;
   @override
   final String action;
   @override
@@ -338,7 +354,7 @@ class _$AuditRecordImpl implements _AuditRecord {
 
   @override
   String toString() {
-    return 'AuditRecord(id: $id, tableName: $tableName, rowPk: $rowPk, action: $action, changedAt: $changedAt, changedBy: $changedBy, changedByName: $changedByName, actorRole: $actorRole, requestId: $requestId, source: $source, reason: $reason, oldValues: $oldValues, newValues: $newValues)';
+    return 'AuditRecord(id: $id, tableName: $tableName, rowPk: $rowPk, rowLabel: $rowLabel, action: $action, changedAt: $changedAt, changedBy: $changedBy, changedByName: $changedByName, actorRole: $actorRole, requestId: $requestId, source: $source, reason: $reason, oldValues: $oldValues, newValues: $newValues)';
   }
 
   @override
@@ -350,6 +366,8 @@ class _$AuditRecordImpl implements _AuditRecord {
             (identical(other.tableName, tableName) ||
                 other.tableName == tableName) &&
             (identical(other.rowPk, rowPk) || other.rowPk == rowPk) &&
+            (identical(other.rowLabel, rowLabel) ||
+                other.rowLabel == rowLabel) &&
             (identical(other.action, action) || other.action == action) &&
             (identical(other.changedAt, changedAt) ||
                 other.changedAt == changedAt) &&
@@ -380,6 +398,7 @@ class _$AuditRecordImpl implements _AuditRecord {
     id,
     tableName,
     rowPk,
+    rowLabel,
     action,
     changedAt,
     changedBy,
@@ -411,6 +430,7 @@ abstract class _AuditRecord implements AuditRecord {
     required final String id,
     required final String tableName,
     required final String rowPk,
+    final String? rowLabel,
     required final String action,
     required final DateTime changedAt,
     final String? changedBy,
@@ -432,6 +452,8 @@ abstract class _AuditRecord implements AuditRecord {
   String get tableName;
   @override
   String get rowPk;
+  @override
+  String? get rowLabel;
   @override
   String get action;
   @override
