@@ -347,7 +347,7 @@ class UserRepositoryImpl implements UserRepository {
 
       final user = User.fromMap(results.first.toColumnMap());
       final roles = await getRolesForUser(user.id, session: conn);
-      return _fetchAndAttachProfiles(user.copyWith(roles: roles), conn);
+      return await _fetchAndAttachProfiles(user.copyWith(roles: roles), conn);
     } catch (e) {
       appLog.error('❌ $logLabel error: $e');
       rethrow;
