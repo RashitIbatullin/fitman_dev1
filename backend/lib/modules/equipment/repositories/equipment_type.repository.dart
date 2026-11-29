@@ -4,13 +4,28 @@ import 'package:postgres/postgres.dart';
 import 'package:fitman_backend/logging/app_logger.dart';
 
 abstract class EquipmentTypeRepository {
-  Future<EquipmentType> getById(String id);
+  Future<EquipmentType> getById(String id, {Session? session});
+  Future<EquipmentType?> findById(String id, {Session? session});
   Future<List<EquipmentType>> getAll({bool? includeArchived});
-  Future<EquipmentType> create(EquipmentType equipmentType, String userId);
-  Future<EquipmentType> update(String id, EquipmentType equipmentType, String userId);
+  Future<EquipmentType> create(
+    EquipmentType equipmentType,
+    String userId, {
+    Session? session,
+  });
+  Future<EquipmentType> update(
+    String id,
+    EquipmentType equipmentType,
+    String userId, {
+    Session? session,
+  });
   Future<void> delete(String id);
-  Future<void> archive(String id, String reason, String userId);
-  Future<void> unarchive(String id);
+  Future<void> archive(
+    String id,
+    String reason,
+    String userId, {
+    Session? session,
+  });
+  Future<void> unarchive(String id, {Session? session});
 }
 
 class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
@@ -19,8 +34,13 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
   final Database _db;
 
   @override
-  Future<void> archive(String id, String reason, String userId) async {
-    final conn = await _db.connection;
+  Future<void> archive(
+    String id,
+    String reason,
+    String userId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named(
           'UPDATE equipment_types SET archived_at = NOW(), archived_by = @userId, archived_reason = @reason WHERE id = @id'),
@@ -33,8 +53,8 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
   }
 
   @override
-  Future<void> unarchive(String id) async {
-    final conn = await _db.connection;
+  Future<void> unarchive(String id, {Session? session}) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named(
           'UPDATE equipment_types SET archived_at = NULL, archived_by = NULL, archived_reason = NULL WHERE id = @id'),
@@ -45,8 +65,12 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
   }
 
   @override
-  Future<EquipmentType> create(EquipmentType equipmentType, String userId) async {
-    final conn = await _db.connection;
+  Future<EquipmentType> create(
+    EquipmentType equipmentType,
+    String userId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
         INSERT INTO equipment_types (
@@ -71,7 +95,7 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
     );
 
     final newId = result.first.first as String;
-    return await getById(newId);
+    return await getById(newId, session: session);
   }
 
   @override
@@ -118,15 +142,24 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
   }
 
   @override
-  Future<EquipmentType> getById(String id) async {
-    final conn = await _db.connection;
+  Future<EquipmentType> getById(String id, {Session? session}) async {
+    final type = await findById(id, session: session);
+    if (type == null) {
+      throw Exception('EquipmentType with id $id not found');
+    }
+    return type;
+  }
+
+  @override
+  Future<EquipmentType?> findById(String id, {Session? session}) async {
+    final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('SELECT * FROM equipment_types WHERE id = @id'),
       parameters: {'id': id},
     );
 
     if (result.isEmpty) {
-      throw Exception('EquipmentType with id $id not found');
+      return null;
     }
 
     final map = result.first.toColumnMap();
@@ -137,8 +170,13 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
   }
 
   @override
-  Future<EquipmentType> update(String id, EquipmentType equipmentType, String userId) async {
-    final conn = await _db.connection;
+  Future<EquipmentType> update(
+    String id,
+    EquipmentType equipmentType,
+    String userId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named('''
         UPDATE equipment_types SET
@@ -171,6 +209,6 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
         'archivedReason': equipmentType.archivedReason,
       },
     );
-    return await getById(id);
+    return await getById(id, session: session);
   }
 }

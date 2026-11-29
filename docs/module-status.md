@@ -66,3 +66,45 @@
 
 Сессия 3 — справочники: цели, уровни, виды активности, типы тела,
 типы упражнений, BMR-формулы; API справочников и экраны-заглушки.
+
+## Итерация: аудит оставшихся write-path MVP
+
+**Дата:** 29.11.2026  
+**Ветка:** `feature/audit-mvp-write-paths`  
+**Связанные документы:** [план логирования и аудита](logging-audit-plan.md),
+[шаблон модуля](module-template.md)
+
+### Что сделано
+
+- `equipment_items`: аудит `INSERT`/`UPDATE` при создании, изменении и
+  изменении фото (`POST/DELETE .../photos`); `ARCHIVE`/`RESTORE` переведены
+  с контроллера на сервис и пишут снимки до/после;
+- `equipment_types`: аудит `INSERT`/`UPDATE`/`ARCHIVE`/`RESTORE`;
+- `training_groups`: аудит `INSERT`/`UPDATE`/`ARCHIVE`, добавления и удаления
+  участника (`training_group_members`), перемещения клиента
+  (`training_group_member_movements` / `training_group_users_remove`),
+  замены и удаления сотрудника группы (снимок `training_groups` + причина);
+- `support_staff`: аудит `INSERT`/`UPDATE`/`ARCHIVE`/`RESTORE`;
+- транзакция принадлежит сервису: `EquipmentServiceImpl`, `GroupService`,
+  `SupportStaffService`; репозитории принимают `Session?` и не открывают
+  вложенных `runTx`;
+- контроллеры передают `AuditContext.fromRequest(...)`, внутренние ошибки
+  уходят через `AppException`, без `e.toString()` клиенту;
+- `ServiceCatalogService` принимает `AuditService` для тестов подмены сбоя
+  записи аудита.
+
+### Тесты
+
+- `backend/test/services/service_audit_integration_test.dart` — реальная
+  PostgreSQL: commit создания и изменения услуги → запись `audit_log`;
+  сбой записи аудита → откат услуги; изменение несуществующей услуги →
+  `NOT_FOUND` и без записи аудита.
+- запуск: `RUN_DB_TESTS=true dart test test/services/service_audit_integration_test.dart`;
+- тестовая БД: `.\utils\init_db_test.ps1 -DbName fitman_audit_test`, затем
+  `TEST_DB_NAME=fitman_audit_test`.
+
+### Следующий шаг
+
+Матрица прав в БД: `role_permissions`, `user_permission_overrides`,
+экраны управления правами; `AccessPolicy` остаётся fallback до миграции.
+

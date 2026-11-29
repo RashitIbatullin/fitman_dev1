@@ -18,6 +18,7 @@ import '../controllers/recommendations_controller.dart';
 import '../modules/chat/controllers/chat_http_controller.dart';
 import '../modules/chat/controllers/chat_ws_controller.dart';
 import '../modules/groups/controllers/training_group_controller.dart';
+import '../modules/groups/services/group_service.dart';
 import '../modules/groups/controllers/analytic_group_controller.dart';
 import '../modules/groups/controllers/group_schedule_controller.dart';
 import '../modules/groups/controllers/training_group_types_controller.dart';
@@ -102,6 +103,7 @@ final _supportStaffRepository = SupportStaffRepositoryImpl(
 final _equipmentService = EquipmentServiceImpl(
   _equipmentTypeRepository,
   _equipmentItemRepository,
+  _db,
 );
 final _maintenanceService = MaintenanceService(_maintenanceRepository);
 final _repairTimeStandardService = RepairTimeStandardService(
@@ -110,6 +112,7 @@ final _repairTimeStandardService = RepairTimeStandardService(
 final _supportStaffService = SupportStaffService(
   _supportStaffRepository,
   _competencyRepository,
+  _db,
 );
 final _employeeCompetencyService = EmployeeCompetencyService(
   _competencyRepository,
@@ -120,13 +123,20 @@ final _supportStaffController = SupportStaffController(_supportStaffService);
 final _employeeCompetencyController = EmployeeCompetencyController(
   _employeeCompetencyService,
 );
-final _trainingGroupsController = TrainingGroupsController(_db);
+final _groupService = GroupService(_db.groups, _db);
+final _trainingGroupsController = TrainingGroupsController(
+  _db,
+  _groupService,
+);
 final _analyticGroupsController = AnalyticGroupsController(_db);
 final _groupScheduleController = GroupScheduleController(_db);
 final _trainingGroupTypesController = TrainingGroupTypesController(_db);
 final _roomController = RoomController();
 final _usersController = UsersController();
-final _equipmentItemController = EquipmentItemController(_db);
+final _equipmentItemController = EquipmentItemController(
+  _db,
+  _equipmentService,
+);
 final _equipmentTypeController = EquipmentTypeController(
   _db,
   _equipmentService,

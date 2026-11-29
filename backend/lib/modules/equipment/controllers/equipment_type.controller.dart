@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:fitman_backend/audit/audit_context.dart';
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_common/modules/users/user.dart';
 import 'package:shelf/shelf.dart';
@@ -55,19 +56,18 @@ class EquipmentTypeController {
     try {
       final body = await request.readAsString();
       final Map<String, dynamic> jsonBody = jsonDecode(body) as Map<String, dynamic>;
-      
-      // Get userId from request context
-      final user = request.context['user'] as User?;
-      if (user == null) {
-        return Response.unauthorized('{"error": "Authentication required"}');
-      }
-      final userId = user.id;
 
+      final user = _requireUser(request);
 
       final equipmentType = EquipmentType.fromJson(jsonBody);
-      final createdEquipmentType = await _equipmentService.createType(equipmentType, userId);
+      final createdEquipmentType = await _equipmentService.createType(
+        equipmentType,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
 
       return Response.ok(jsonEncode(createdEquipmentType.toJson()), headers: {'Content-Type': 'application/json'});
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -78,18 +78,18 @@ class EquipmentTypeController {
       final body = await request.readAsString();
       final Map<String, dynamic> jsonBody = jsonDecode(body) as Map<String, dynamic>;
 
-      // Get userId from request context
-      final user = request.context['user'] as User?;
-      if (user == null) {
-        return Response.unauthorized('{"error": "Authentication required"}');
-      }
-      final userId = user.id;
+      final user = _requireUser(request);
 
-      
       final equipmentType = EquipmentType.fromJson(jsonBody);
-      final updatedEquipmentType = await _equipmentService.updateType(id, equipmentType, userId);
+      final updatedEquipmentType = await _equipmentService.updateType(
+        id,
+        equipmentType,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
 
       return Response.ok(jsonEncode(updatedEquipmentType.toJson()), headers: {'Content-Type': 'application/json'});
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -100,22 +100,23 @@ class EquipmentTypeController {
       final body = await request.readAsString();
       final params = jsonDecode(body) as Map<String, dynamic>;
       final reason = params['reason'] as String?;
-      final user = request.context['user'] as User?;
-      if (user == null) {
-        return Response.unauthorized('{"error": "Authentication required"}');
-      }
-      final userId = user.id;
+      final user = _requireUser(request);
 
-
-      if (reason == null || reason.length < 5) {
-        return Response.badRequest(
-          body: '{"error": "Archival reason must be at least 5 characters long."}',
+      if (reason == null) {
+        throw const ValidationException(
+          'Причина архивации — не менее 5 символов',
         );
       }
 
-      await _db.equipmentTypes.archive(id, reason, userId);
+      final archived = await _equipmentService.archiveType(
+        id,
+        reason,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
 
-      return Response.ok('{"status": "success"}');
+      return Response.ok(jsonEncode(archived.toJson()));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -123,10 +124,25 @@ class EquipmentTypeController {
 
   Future<Response> _unarchive(Request request, String id) async {
     try {
-      await _db.equipmentTypes.unarchive(id);
-      return Response.ok('{"status": "success"}');
+      final user = _requireUser(request);
+      final restored = await _equipmentService.unarchiveType(
+        id,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+
+      return Response.ok(jsonEncode(restored.toJson()));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
+  }
+
+  User _requireUser(Request request) {
+    final user = request.context['user'] as User?;
+    if (user == null) {
+      throw const UnauthorizedException('Требуется авторизация');
+    }
+    return user;
   }
 }

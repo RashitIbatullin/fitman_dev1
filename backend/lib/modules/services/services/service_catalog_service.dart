@@ -10,11 +10,15 @@ import 'package:uuid/uuid.dart';
 
 /// Каталог услуг: чтение и управление позициями.
 class ServiceCatalogService {
-  ServiceCatalogService(this._repository, this._database);
+  ServiceCatalogService(
+    this._repository,
+    this._database, [
+    this._auditService = const AuditService(),
+  ]);
 
   final ServiceRepository _repository;
   final Database _database;
-  final AuditService _auditService = const AuditService();
+  final AuditService _auditService;
 
   Future<List<Service>> getAll({
     String? type,

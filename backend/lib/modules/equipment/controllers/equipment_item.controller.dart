@@ -1,16 +1,19 @@
 import 'dart:convert';
 import 'package:fitman_backend/audit/audit_context.dart';
-import 'package:fitman_backend/audit/audit_service.dart';
 import 'package:fitman_backend/config/database.dart';
+import 'package:fitman_backend/modules/equipment/services/equipment.service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 import 'package:shelf_multipart/shelf_multipart.dart';
-import '../../../services/photo_service.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
 
+/// HTTP-слой оборудования: разбор запроса и вызов сервиса.
+///
+/// Транзакция и аудит живут в сервисе, контроллер только передаёт
+/// [AuditContext] из запроса.
 class EquipmentItemController {
-  EquipmentItemController(this._db) {
+  EquipmentItemController(this._db, this._equipmentService) {
     _router
       ..get('/', _getAllEquipmentItems)
       ..post('/', _createEquipmentItem)
@@ -23,9 +26,8 @@ class EquipmentItemController {
   }
 
   final Database _db;
+  final EquipmentService _equipmentService;
   final _router = Router();
-  final _photoService = PhotoService();
-
 
   Handler get handler => _router.call;
 
@@ -33,6 +35,8 @@ class EquipmentItemController {
     try {
       final equipmentItem = await _db.equipmentItems.getById(id);
       return Response.ok(jsonEncode(equipmentItem.toJson()));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -60,6 +64,8 @@ class EquipmentItemController {
       final equipmentItemsJson =
           equipmentItems.map((item) => item.toJson()).toList();
       return Response.ok(jsonEncode(equipmentItemsJson));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -67,20 +73,22 @@ class EquipmentItemController {
 
   Future<Response> _createEquipmentItem(Request request) async {
     try {
+      final user = _requireUser(request);
       final body = await request.readAsString();
-      final Map<String, dynamic> jsonBody = jsonDecode(body) as Map<String, dynamic>;
-
-      final user = request.context['user'] as User?;
-      if (user == null) {
-        return Response.unauthorized('{"error": "Authentication required"}');
-      }
+      final jsonBody = jsonDecode(body) as Map<String, dynamic>;
 
       final equipmentItem = EquipmentItem.fromJson(jsonBody);
-      final createdEquipmentItem =
-          await _db.equipmentItems.create(equipmentItem, user.id);
+      final createdEquipmentItem = await _equipmentService.createItem(
+        equipmentItem,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
 
-      return Response.ok(jsonEncode(createdEquipmentItem.toJson()),
-          headers: {'Content-Type': 'application/json'});
+      return Response.ok(
+        jsonEncode(createdEquipmentItem.toJson()),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -88,20 +96,23 @@ class EquipmentItemController {
 
   Future<Response> _updateEquipmentItem(Request request, String id) async {
     try {
+      final user = _requireUser(request);
       final body = await request.readAsString();
-      final Map<String, dynamic> jsonBody = jsonDecode(body) as Map<String, dynamic>;
-
-      final user = request.context['user'] as User?;
-      if (user == null) {
-        return Response.unauthorized('{"error": "Authentication required"}');
-      }
+      final jsonBody = jsonDecode(body) as Map<String, dynamic>;
 
       final equipmentItem = EquipmentItem.fromJson(jsonBody);
-      final updatedEquipmentItem =
-          await _db.equipmentItems.update(id, equipmentItem, user.id);
+      final updatedEquipmentItem = await _equipmentService.updateItem(
+        id,
+        equipmentItem,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
 
-      return Response.ok(jsonEncode(updatedEquipmentItem.toJson()),
-          headers: {'Content-Type': 'application/json'});
+      return Response.ok(
+        jsonEncode(updatedEquipmentItem.toJson()),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -109,45 +120,24 @@ class EquipmentItemController {
 
   Future<Response> _archive(Request request, String id) async {
     try {
+      final user = _requireUser(request);
       final body = await request.readAsString();
       final params = jsonDecode(body) as Map<String, dynamic>;
       final reason = params['reason'] as String?;
-      final user = request.context['user'] as User?;
-      if (user == null) {
-        return Response.unauthorized('{"error": "Authentication required"}');
-      }
-
-      if (reason == null || reason.length < 5) {
-        return Response.badRequest(
-          body:
-              '{"error": "Archival reason must be at least 5 characters long."}',
+      if (reason == null) {
+        throw const ValidationException(
+          'Причина архивации — не менее 5 символов',
         );
       }
 
-      await _db.runTx((session) async {
-        final old = await _db.equipmentItems.getById(id, session: session);
+      final archived = await _equipmentService.archiveItem(
+        id,
+        reason,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
 
-        await _db.equipmentItems.archive(
-          id,
-          reason,
-          user.id,
-          session: session,
-        );
-        final updated = await _db.equipmentItems.getById(id, session: session);
-
-        await const AuditService().record(
-          session: session,
-          tableName: 'equipment_items',
-          rowPk: id,
-          action: 'ARCHIVE',
-          context: AuditContext.fromRequest(request, user: user),
-          oldValues: old.toJson(),
-          newValues: updated.toJson(),
-          reason: reason,
-        );
-      });
-
-      return Response.ok('{"status": "success"}');
+      return Response.ok(jsonEncode(archived.toJson()));    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -155,29 +145,15 @@ class EquipmentItemController {
 
   Future<Response> _unarchive(Request request, String id) async {
     try {
-      final user = request.context['user'] as User?;
-      if (user == null) {
-        return Response.unauthorized('{"error": "Authentication required"}');
-      }
+      final user = _requireUser(request);
+      final restored = await _equipmentService.unarchiveItem(
+        id,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
 
-      await _db.runTx((session) async {
-        final old = await _db.equipmentItems.getById(id, session: session);
-
-        await _db.equipmentItems.unarchive(id, session: session);
-        final updated = await _db.equipmentItems.getById(id, session: session);
-
-        await const AuditService().record(
-          session: session,
-          tableName: 'equipment_items',
-          rowPk: id,
-          action: 'RESTORE',
-          context: AuditContext.fromRequest(request, user: user),
-          oldValues: old.toJson(),
-          newValues: updated.toJson(),
-        );
-      });
-
-      return Response.ok('{"status": "success"}');
+      return Response.ok(jsonEncode(restored.toJson()));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -185,6 +161,7 @@ class EquipmentItemController {
 
   Future<Response> _uploadPhoto(Request request, String id) async {
     try {
+      final user = _requireUser(request);
       String? fileName;
       List<int>? fileBytes;
 
@@ -196,24 +173,25 @@ class EquipmentItemController {
           }
         }
       } else {
-        return Response(400,
-            body: jsonEncode({'error': 'Not a multipart/form-data request'}));
+        throw const ValidationException(
+          'Ожидается multipart/form-data с частью "photo"',
+        );
       }
 
       if (fileName == null || fileBytes == null) {
-        return Response(400,
-            body: jsonEncode(const <String, String>{'error': 'Missing "photo" part in multipart request.'}));
+        throw const ValidationException('Не передана часть "photo"');
       }
-      
-      final publicUrl = await _photoService.savePhoto(
-        subDirectory: 'equipment_photos',
+
+      final publicUrl = await _equipmentService.uploadPhoto(
+        itemId: id,
         fileName: fileName,
         fileBytes: fileBytes,
+        audit: AuditContext.fromRequest(request, user: user),
       );
 
-      await _db.equipmentItems.addPhotoUrl(id, publicUrl);
-
       return Response.ok(jsonEncode({'url': publicUrl}));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -221,20 +199,34 @@ class EquipmentItemController {
 
   Future<Response> _deletePhoto(Request request, String id) async {
     try {
+      final user = _requireUser(request);
       final body = await request.readAsString();
       final jsonBody = jsonDecode(body);
       final photoUrl = jsonBody['photoUrl'] as String?;
 
       if (photoUrl == null) {
-        return Response.badRequest(body: '{"error": "photoUrl is required."}');
+        throw const ValidationException('Не передан photoUrl');
       }
 
-      await _db.equipmentItems.removePhotoUrl(id, photoUrl);
-      await _photoService.deletePhotoFile(photoUrl);
+      await _equipmentService.removePhoto(
+        id,
+        photoUrl,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
 
       return Response.ok('{"status": "success"}');
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
+  }
+
+  User _requireUser(Request request) {
+    final user = request.context['user'] as User?;
+    if (user == null) {
+      throw const UnauthorizedException('Требуется авторизация');
+    }
+    return user;
   }
 }

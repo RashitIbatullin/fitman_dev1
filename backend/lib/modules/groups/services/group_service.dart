@@ -1,32 +1,325 @@
+import 'package:fitman_backend/audit/audit_context.dart';
+import 'package:fitman_backend/audit/audit_service.dart';
+import 'package:fitman_backend/config/database.dart';
+import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_backend/logging/app_logger.dart';
+import 'package:fitman_backend/modules/groups/repositories/group_repository.dart';
 import 'package:fitman_common/fitman_common.dart';
+import 'package:fitman_common/modules/groups/training_group.model.dart';
+import 'package:postgres/postgres.dart';
 
-import '../repositories/group_repository.dart';
-
+/// Сервис групп тренинга: жизненный цикл, состав и персонал.
+///
+/// Владеет транзакцией write-path: изменение группы и запись аудита
+/// коммитятся или откатываются вместе.
 class GroupService {
-  GroupService(this._groupRepository);
-  
-  final GroupRepository _groupRepository;
+  GroupService(
+    this._groupRepository,
+    this._database, [
+    this._auditService = const AuditService(),
+  ]);
 
+  final GroupRepository _groupRepository;
+  final Database _database;
+  final AuditService _auditService;
+
+  /// Создаёт группу и пишет аудит в той же транзакции.
+  Future<TrainingGroup> createGroup(
+    TrainingGroup group, {
+    required AuditContext audit,
+  }) {
+    return _database.runTx((session) async {
+      final created = await _groupRepository.createTrainingGroup(
+        group,
+        audit.actorId ?? '',
+        session: session,
+      );
+
+      await _auditService.record(
+        session: session,
+        tableName: 'training_groups',
+        rowPk: created.id!,
+        action: 'INSERT',
+        context: audit,
+        newValues: created.toJson(),
+      );
+
+      _logChange('Группа создана', created.id!, audit);
+      return created;
+    });
+  }
+
+  /// Изменяет группу, замены/удаления персонала фиксируются в истории.
+  Future<TrainingGroup> updateGroup(
+    String id,
+    TrainingGroup group, {
+    required AuditContext audit,
+  }) {
+    return _database.runTx((session) async {
+      final old = await _groupRepository.getTrainingGroupById(
+        id,
+        session: session,
+      );
+      if (old == null) {
+        throw const NotFoundException('Группа не найдена');
+      }
+
+      final target = group.copyWith(id: id);
+      final updated = await _groupRepository.updateTrainingGroup(
+        target,
+        audit.actorId ?? '',
+        session: session,
+      );
+
+      await _auditService.record(
+        session: session,
+        tableName: 'training_groups',
+        rowPk: id,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: old.toJson(),
+        newValues: updated.toJson(),
+      );
+
+      _logChange('Группа изменена', id, audit);
+      return updated;
+    });
+  }
+
+  /// Архивная запись остаётся в истории; аудит — с причиной, если передана.
+  Future<TrainingGroup> archiveGroup(
+    String id, {
+    required AuditContext audit,
+  }) {
+    return _database.runTx((session) async {
+      final old = await _groupRepository.getTrainingGroupById(
+        id,
+        session: session,
+        includeArchived: true,
+      );
+      if (old == null) {
+        throw const NotFoundException('Группа не найдена');
+      }
+      if (old.archivedAt != null) {
+        throw const ConflictException('Группа уже в архиве');
+      }
+
+      await _groupRepository.deleteTrainingGroup(
+        id,
+        audit.actorId ?? '',
+        session: session,
+      );
+      final updated = await _groupRepository.getTrainingGroupById(
+        id,
+        session: session,
+        includeArchived: true,
+      );
+
+      await _auditService.record(
+        session: session,
+        tableName: 'training_groups',
+        rowPk: id,
+        action: 'ARCHIVE',
+        context: audit,
+        oldValues: old.toJson(),
+        newValues: updated?.toJson(),
+      );
+
+      _logChange('Группа архивирована', id, audit);
+      return updated!;
+    });
+  }
+
+  /// Добавляет клиента в состав; повторный добавление не пишет аудит.
+  Future<bool> addMember(
+    String groupId,
+    String userId, {
+    required AuditContext audit,
+  }) {
+    return _database.runTx((session) async {
+      await _requireGroup(groupId, session);
+      final membershipId = await _groupRepository.addTrainingGroupMember(
+        groupId,
+        userId,
+        audit.actorId ?? '',
+        session: session,
+      );
+      if (membershipId == null) {
+        return false;
+      }
+
+      await _auditService.record(
+        session: session,
+        tableName: 'training_group_members',
+        rowPk: membershipId,
+        action: 'INSERT',
+        context: audit,
+        newValues: {
+          'training_group_id': groupId,
+          'user_id': userId,
+          'added_by': audit.actorId,
+        },
+      );
+
+      _logChange('Участник добавлен в группу', groupId, audit);
+      return true;
+    });
+  }
+
+  /// Удаляет клиента из состава; если его не было — аудит не пишется.
+  Future<bool> removeMember(
+    String groupId,
+    String userId, {
+    required AuditContext audit,
+  }) {
+    return _database.runTx((session) async {
+      await _requireGroup(groupId, session);
+      final membershipId = await _groupRepository.removeTrainingGroupMember(
+        groupId,
+        userId,
+        session: session,
+      );
+      if (membershipId == null) {
+        return false;
+      }
+
+      await _auditService.record(
+        session: session,
+        tableName: 'training_group_members',
+        rowPk: membershipId,
+        action: 'DELETE',
+        context: audit,
+        oldValues: {
+          'training_group_id': groupId,
+          'user_id': userId,
+        },
+      );
+
+      _logChange('Участник удалён из группы', groupId, audit);
+      return true;
+    });
+  }
+
+  /// Перемещает клиента и пишет аудит по записи доменной истории.
   Future<void> moveClient({
     required String clientId,
     String? fromGroupId,
     String? toGroupId,
     required String reason,
-    required String movedByUserId,
-  }) async {
-    // Ensure a reason is provided and is sufficient
-    if (reason.length < 5) {
-      throw ArgumentError('A reason of at least 5 characters is required for the movement.');
+    required AuditContext audit,
+  }) {
+    if (reason.trim().length < 5) {
+      throw const ValidationException(
+        'Причина перемещения — не менее 5 символов',
+      );
     }
-    
-    // Delegate the entire transactional operation to the repository
-    await _groupRepository.moveClient(
-      clientId: clientId,
-      fromGroupId: fromGroupId,
-      toGroupId: toGroupId,
-      reason: reason,
-      movedByUserId: movedByUserId,
-    );
+
+    return _database.runTx((session) async {
+      final entry = await _groupRepository.moveClient(
+        clientId: clientId,
+        fromGroupId: fromGroupId,
+        toGroupId: toGroupId,
+        reason: reason.trim(),
+        movedByUserId: audit.actorId ?? '',
+        session: session,
+      );
+
+      await _auditService.record(
+        session: session,
+        tableName: entry.tableName,
+        rowPk: entry.id,
+        action: 'INSERT',
+        context: audit,
+        newValues: entry.values,
+        reason: reason.trim(),
+      );
+
+      _logChange('Клиент перемещён между группами', clientId, audit);
+    });
+  }
+
+  /// Заменяет сотрудника группы и пишет аудит изменения группы.
+  Future<void> replaceStaff({
+    required String groupId,
+    required String oldStaffId,
+    required String newStaffId,
+    required String role,
+    required String reason,
+    required AuditContext audit,
+  }) {
+    _validateStaffRole(role);
+    if (reason.trim().length < 5) {
+      throw const ValidationException('Причина замены — не менее 5 символов');
+    }
+
+    return _database.runTx((session) async {
+      final old = await _requireGroup(groupId, session);
+
+      await _groupRepository.replaceStaff(
+        groupId: groupId,
+        oldStaffId: oldStaffId,
+        newStaffId: newStaffId,
+        role: role,
+        reason: reason.trim(),
+        initiatorId: audit.actorId ?? '',
+        session: session,
+      );
+      final updated = await _requireGroup(groupId, session);
+
+      await _auditService.record(
+        session: session,
+        tableName: 'training_groups',
+        rowPk: groupId,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: old.toJson(),
+        newValues: updated.toJson(),
+        reason: reason.trim(),
+      );
+
+      _logChange('Сотрудник группы заменён', groupId, audit);
+    });
+  }
+
+  /// Снимает сотрудника с роли в группе и пишет аудит изменения группы.
+  Future<void> removeStaff({
+    required String groupId,
+    required String staffId,
+    required String role,
+    required String reason,
+    required AuditContext audit,
+  }) {
+    _validateStaffRole(role);
+    if (reason.trim().length < 5) {
+      throw const ValidationException('Причина удаления — не менее 5 символов');
+    }
+
+    return _database.runTx((session) async {
+      final old = await _requireGroup(groupId, session);
+
+      await _groupRepository.removeStaff(
+        groupId: groupId,
+        staffId: staffId,
+        role: role,
+        reason: reason.trim(),
+        initiatorId: audit.actorId ?? '',
+        session: session,
+      );
+      final updated = await _requireGroup(groupId, session);
+
+      await _auditService.record(
+        session: session,
+        tableName: 'training_groups',
+        rowPk: groupId,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: old.toJson(),
+        newValues: updated.toJson(),
+        reason: reason.trim(),
+      );
+
+      _logChange('Сотрудник удалён из группы', groupId, audit);
+    });
   }
 
   Future<List<GroupMovement>> getMovementsForUser(String userId) async {
@@ -35,5 +328,34 @@ class GroupService {
 
   Future<List<GroupMovement>> getMovementsForGroup(String groupId) async {
     return _groupRepository.getMovementsForGroup(groupId);
+  }
+
+  Future<TrainingGroup> _requireGroup(String id, Session session) async {
+    final group = await _groupRepository.getTrainingGroupById(
+      id,
+      session: session,
+    );
+    if (group == null) {
+      throw const NotFoundException('Группа не найдена');
+    }
+    return group;
+  }
+
+  void _validateStaffRole(String role) {
+    if (!const {'trainer', 'instructor', 'manager'}.contains(role)) {
+      throw const ValidationException('Неизвестная роль сотрудника группы');
+    }
+  }
+
+  void _logChange(String message, String entityId, AuditContext audit) {
+    appLog.info(
+      message,
+      fields: {
+        'entity': 'training_groups',
+        'entity_id': entityId,
+        'actor_id': audit.actorId,
+        'request_id': audit.requestId,
+      },
+    );
   }
 }
