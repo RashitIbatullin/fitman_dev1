@@ -40,6 +40,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   bool _loading = true;
   bool _loadingMore = false;
   String? _error;
+  int _requestToken = 0;
 
   @override
   void initState() {
@@ -73,8 +74,10 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   }
 
   Future<void> _reload() async {
+    final token = ++_requestToken;
     setState(() {
       _loading = true;
+      _loadingMore = false;
       _error = null;
     });
     try {
@@ -85,7 +88,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         to: _to,
         limit: _pageSize,
       );
-      if (!mounted) return;
+      if (!mounted || token != _requestToken) return;
       setState(() {
         _items = page.items;
         _userLabels = page.userLabels;
@@ -93,7 +96,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || token != _requestToken) return;
       setState(() {
         _loading = false;
         _error = '$error';
@@ -105,6 +108,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     if (_loadingMore || _items.length >= _total) {
       return;
     }
+    final token = _requestToken;
     setState(() => _loadingMore = true);
     try {
       final page = await _api.getRecords(
@@ -115,7 +119,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         limit: _pageSize,
         offset: _items.length,
       );
-      if (!mounted) return;
+      if (!mounted || token != _requestToken) return;
       setState(() {
         _items = [..._items, ...page.items];
         _userLabels = {..._userLabels, ...page.userLabels};
@@ -123,7 +127,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         _loadingMore = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || token != _requestToken) return;
       setState(() => _loadingMore = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Не удалось загрузить ещё: $error')),
@@ -151,6 +155,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         _to = picked.add(const Duration(days: 1));
       }
     });
+    _reload();
   }
 
   void _resetFilters() {
@@ -215,7 +220,10 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                   ),
                 ),
               ],
-              onChanged: (value) => setState(() => _tableName = value),
+              onChanged: (value) {
+                setState(() => _tableName = value);
+                _reload();
+              },
             ),
             const SizedBox(height: 8),
             Row(
@@ -241,7 +249,10 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                         ),
                       ),
                     ],
-                    onChanged: (value) => setState(() => _action = value),
+                    onChanged: (value) {
+                      setState(() => _action = value);
+                      _reload();
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -277,12 +288,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
             const SizedBox(height: 8),
             Row(
               children: [
-                FilledButton.icon(
-                  onPressed: _loading ? null : _reload,
-                  icon: const Icon(Icons.search),
-                  label: const Text('Применить'),
-                ),
-                const SizedBox(width: 8),
                 TextButton(
                   onPressed: _loading ? null : _resetFilters,
                   child: const Text('Сбросить'),
