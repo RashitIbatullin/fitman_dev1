@@ -590,7 +590,7 @@ class _JsonBlock extends StatelessWidget {
       final label = EntityLabels.field(tableName, entry.key);
       final key = label == entry.key
           ? jsonEncode(entry.key)
-          : '$label (${entry.key})';
+          : '${entry.key} ($label)';
       return '$key: ${jsonEncode(entry.value)}';
     }).join('\n');
   }
