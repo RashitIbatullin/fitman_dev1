@@ -1,16 +1,20 @@
 import 'dart:convert';
 
-import 'package:fitman_backend/security/access_policy.dart';
+import 'package:fitman_backend/modules/permissions/services/permission_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:shelf/shelf.dart';
 
 /// Пропускает запрос только при наличии права у текущего пользователя.
 ///
 /// Используется после `requireAuth()`: пользователь уже лежит в
-/// `request.context['user']`.
-Middleware requirePermission(String permission) {
+/// `request.context['user']`. Право берётся из БД-матрицы; при её
+/// недоступности [PermissionService] откатывается на `AccessPolicy`.
+Middleware requirePermission(
+  String permission,
+  PermissionService permissionService,
+) {
   return (Handler innerHandler) {
-    return (Request request) {
+    return (Request request) async {
       final user = request.context['user'] as User?;
       if (user == null) {
         return Response(
@@ -19,7 +23,7 @@ Middleware requirePermission(String permission) {
           headers: {'Content-Type': 'application/json'},
         );
       }
-      if (!AccessPolicy.allows(user, permission)) {
+      if (!await permissionService.allows(user, permission)) {
         return Response.forbidden(
           jsonEncode({'error': 'Недостаточно прав'}),
           headers: {'Content-Type': 'application/json'},
