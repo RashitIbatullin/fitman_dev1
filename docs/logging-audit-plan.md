@@ -145,7 +145,7 @@ CREATE TABLE audit_log (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   table_name   text NOT NULL,
   row_pk       uuid NOT NULL,
-  action       text NOT NULL,          -- INSERT/UPDATE/DELETE/ARCHIVE/RESTORE
+  action       text NOT NULL,          -- INSERT/UPDATE/DELETE/ARCHIVE/RESTORE/RESET
   changed_at   timestamptz NOT NULL DEFAULT now(),
   changed_by   uuid REFERENCES users(id),
   actor_role   text,
