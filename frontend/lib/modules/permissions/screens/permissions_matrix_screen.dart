@@ -4,8 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../services/api/permissions_api.dart';
 import '../providers/permissions_provider.dart';
+import '../widgets/permissions_common.dart';
+import 'permission_resource_screen.dart';
 
-/// Экран администратора: матрица прав ролей и персональные исключения.
+/// Экран администратора: права ролей и персональные исключения.
+///
+/// Сначала показывается список сущностей и каталогов; права на действия
+/// открываются в карточке сущности.
 class PermissionsMatrixScreen extends ConsumerStatefulWidget {
   const PermissionsMatrixScreen({super.key});
 
@@ -57,123 +62,196 @@ class _RolesTab extends ConsumerWidget {
 
     return matrixAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stackTrace) => _ErrorView(
+      error: (error, stackTrace) => PermissionsErrorView(
         message: 'Не удалось загрузить матрицу прав',
         details: error.toString(),
         onRetry: () => ref.invalidate(permissionMatrixProvider),
       ),
       data: (matrix) {
-        final groups = matrix.groups;
         return ListView(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
           children: [
-            const _Hint(
-              'Отметьте право для каждой роли. Изменения сохраняются сразу; '
-              'администратор всегда имеет полный доступ.',
+            const PermissionsHint(
+              'Разверните раздел и выберите сущность, чтобы настроить права '
+              'на действия. Изменения сохраняются сразу; администратор '
+              'всегда имеет полный доступ.',
             ),
-            for (var index = 0; index < groups.length; index++)
-              _RoleGroupCard(
-                matrix: matrix,
-                group: groups[index],
-                initiallyExpanded: index == 0,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _resetMatrix(context, ref),
+                icon: const Icon(Icons.restart_alt),
+                label: const Text('Сбросить к исходным'),
               ),
+            ),
+            for (final group in matrix.groups)
+              _ResourceGroupCard(matrix: matrix, group: group),
+            const SizedBox(height: 8),
+            _FixedRightsCard(matrix: matrix),
           ],
         );
       },
     );
   }
+
+  /// Возвращает права ролей и личные исключения к стартовым.
+  Future<void> _resetMatrix(BuildContext context, WidgetRef ref) async {
+    final confirmed = await confirmPermissionReset(
+      context,
+      title: 'Сбросить права к исходным?',
+      message: 'Права всех ролей вернутся к исходным значениям, личные '
+          'права всех сотрудников будут удалены. Отменить это действие '
+          'нельзя.',
+    );
+    if (!confirmed || !context.mounted) return;
+
+    try {
+      await ref.read(permissionsApiProvider).resetMatrix();
+      ref.invalidate(permissionMatrixProvider);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Матрица прав сброшена к исходным')),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось сбросить права: $error')),
+      );
+    }
+  }
 }
 
-class _RoleGroupCard extends ConsumerWidget {
-  const _RoleGroupCard({
-    required this.matrix,
-    required this.group,
-    required this.initiallyExpanded,
-  });
+/// Справочная карточка: права исполнителя и клиента заданы кодом.
+class _FixedRightsCard extends StatelessWidget {
+  const _FixedRightsCard({required this.matrix});
+
+  final PermissionMatrix matrix;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = matrix.fixed.entries
+        .where((entry) => entry.value.isNotEmpty)
+        .toList();
+    if (entries.isEmpty) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ExpansionTile(
+        leading: const Icon(Icons.lock_outline),
+        title: const Text('Фиксированные права'),
+        subtitle: const Text('Исполнитель и клиент — не настраиваются'),
+        children: [
+          for (final entry in entries)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _roleTitle(entry.key),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final code in entry.value)
+                        Chip(
+                          label: Text(
+                            _permissionTitle(code),
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _roleTitle(String role) {
+    const titles = {
+      'executor': 'Исполнитель услуг',
+      'client': 'Клиент',
+    };
+    return titles[role] ?? role;
+  }
+
+  String _permissionTitle(String code) {
+    for (final permission in matrix.permissions) {
+      if (permission.code == code) return permission.title;
+    }
+    return code;
+  }
+}
+
+/// Раздел («Система», «Упражнения» и т. д.) со списком сущностей.
+///
+/// Все разделы изначально свёрнуты: экран открывается обзором.
+class _ResourceGroupCard extends StatelessWidget {
+  const _ResourceGroupCard({required this.matrix, required this.group});
 
   final PermissionMatrix matrix;
   final String group;
-  final bool initiallyExpanded;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final permissions = matrix.permissionsOf(group);
+  Widget build(BuildContext context) {
+    final resources = matrix.resourcesOf(group);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ExpansionTile(
-        initiallyExpanded: initiallyExpanded,
         title: Text(group),
-        subtitle: Text('${permissions.length} прав'),
+        subtitle: Text(entitiesCountLabel(resources.length)),
         children: [
-          for (final permission in permissions)
-            _PermissionRow(matrix: matrix, permission: permission),
+          for (final resource in resources)
+            _ResourceTile(matrix: matrix, resource: resource),
+          const SizedBox(height: 4),
         ],
       ),
     );
   }
 }
 
-class _PermissionRow extends ConsumerWidget {
-  const _PermissionRow({required this.matrix, required this.permission});
+class _ResourceTile extends StatelessWidget {
+  const _ResourceTile({required this.matrix, required this.resource});
 
   final PermissionMatrix matrix;
-  final PermissionInfo permission;
+  final PermissionResource resource;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(permission.title, style: theme.textTheme.bodyLarge),
-          if (permission.description != null)
-            Text(
-              permission.description!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+      title: Text(resource.title),
+      subtitle: Text(_subtitle()),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (context) => PermissionResourceRolesScreen(
+              resourceCode: resource.code,
             ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final role in matrix.roles)
-                FilterChip(
-                  label: Text(
-                    role.title,
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  selected: matrix.allowed(role.name, permission.code),
-                  visualDensity: VisualDensity.compact,
-                  onSelected: (allowed) async {
-                    try {
-                      await ref
-                          .read(permissionMatrixProvider.notifier)
-                          .toggle(
-                            role: role.name,
-                            permission: permission.code,
-                            allowed: allowed,
-                          );
-                    } catch (error) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Не удалось сохранить право: $error'),
-                        ),
-                      );
-                    }
-                  },
-                ),
-            ],
           ),
-        ],
-      ),
+        );
+      },
     );
+  }
+
+  String _subtitle() {
+    var enabled = 0;
+    final total = resource.permissions.length * matrix.roles.length;
+    for (final permission in resource.permissions) {
+      for (final role in matrix.roles) {
+        if (matrix.allowed(role.name, permission.code)) enabled++;
+      }
+    }
+    return '${catalogPrefix(resource.isCatalog)}$enabled из $total включено';
   }
 }
 
@@ -192,25 +270,29 @@ class _PersonalTab extends ConsumerWidget {
 
     return usersAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stackTrace) => _ErrorView(
+      error: (error, stackTrace) => PermissionsErrorView(
         message: 'Не удалось загрузить пользователей',
         details: error.toString(),
         onRetry: () => ref.invalidate(permissionUsersProvider),
       ),
       data: (users) {
+        // В матрице только сотрудники: клиенты и исполнители работают
+        // по фиксированным правилам и сюда не попадают.
+        final staffUsers = users.where(_hasStaffRole).toList();
+        final selected = _findUser(staffUsers, selectedUserId);
         return Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
               child: DropdownButtonFormField<String>(
-                initialValue: selectedUserId,
+                initialValue: selected?.id,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Пользователь',
                   border: OutlineInputBorder(),
                 ),
                 items: [
-                  for (final user in users)
+                  for (final user in staffUsers)
                     DropdownMenuItem(
                       value: user.id,
                       child: Text(
@@ -222,31 +304,74 @@ class _PersonalTab extends ConsumerWidget {
                 onChanged: onUserSelected,
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: _Hint(
-                'Личное право перекрывает роль: можно выдать недостающее '
-                'или отозвать лишнее. Сброс возвращает права роли.',
+            if (selected != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: TextButton.icon(
+                    onPressed: () => _resetUser(context, ref, selected),
+                    icon: const Icon(Icons.person_off_outlined),
+                    label: const Text('Сбросить все личные права'),
+                  ),
+                ),
               ),
-            ),
             Expanded(
-              child: selectedUserId == null
-                  ? const Center(
-                      child: Text('Выберите пользователя'),
+              child: selected == null
+                  ? Center(
+                      child: Text(
+                        staffUsers.isEmpty
+                            ? 'Нет сотрудников с настраиваемыми правами'
+                            : 'Выберите пользователя',
+                        textAlign: TextAlign.center,
+                      ),
                     )
-                  : _UserPermissionsBody(userId: selectedUserId!),
+                  : _UserResourcesList(
+                      userId: selected.id,
+                      userLabel: _userLabel(selected),
+                    ),
             ),
           ],
         );
       },
     );
   }
+
+  /// Снимает все личные права выбранного сотрудника.
+  Future<void> _resetUser(
+    BuildContext context,
+    WidgetRef ref,
+    User user,
+  ) async {
+    final confirmed = await confirmPermissionReset(
+      context,
+      title: 'Снять все личные права?',
+      message: 'Пользователь ${user.fullName} останется с правами ролей. '
+          'Личные разрешения и запреты будут удалены.',
+    );
+    if (!confirmed || !context.mounted) return;
+
+    try {
+      await ref.read(permissionsApiProvider).resetUserOverrides(user.id);
+      ref.invalidate(userPermissionsProvider(user.id));
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Личные права сняты')),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось снять личные права: $error')),
+      );
+    }
+  }
 }
 
-class _UserPermissionsBody extends ConsumerWidget {
-  const _UserPermissionsBody({required this.userId});
+class _UserResourcesList extends ConsumerWidget {
+  const _UserResourcesList({required this.userId, this.userLabel});
 
   final String userId;
+  final String? userLabel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -255,21 +380,18 @@ class _UserPermissionsBody extends ConsumerWidget {
 
     return viewAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stackTrace) => _ErrorView(
+      error: (error, stackTrace) => PermissionsErrorView(
         message: 'Не удалось загрузить права пользователя',
         details: error.toString(),
         onRetry: () => ref.invalidate(userPermissionsProvider(userId)),
       ),
       data: (view) {
-        final groups = matrix?.groups ?? const ['Права'];
-        final permissions = matrix?.permissions ??
-            [
-              for (final code in view.effective)
-                PermissionInfo(code: code, title: code, group: 'Права'),
-            ];
+        if (matrix == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
         return ListView(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
           children: [
             Wrap(
               spacing: 6,
@@ -284,22 +406,17 @@ class _UserPermissionsBody extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 8),
-            for (final group in groups)
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ExpansionTile(
-                  initiallyExpanded: group == groups.first,
-                  title: Text(group),
-                  children: [
-                    for (final permission in permissions)
-                      if (permission.group == group)
-                        _UserPermissionRow(
-                          userId: userId,
-                          permission: permission,
-                          view: view,
-                        ),
-                  ],
-                ),
+            const PermissionsHint(
+              'Личное право перекрывает роль: можно выдать недостающее '
+              'или отозвать лишнее.',
+            ),
+            for (final group in matrix.groups)
+              _UserGroupCard(
+                matrix: matrix,
+                group: group,
+                userId: userId,
+                userLabel: userLabel,
+                view: view,
               ),
           ],
         );
@@ -307,204 +424,119 @@ class _UserPermissionsBody extends ConsumerWidget {
     );
   }
 
-  String _roleTitle(PermissionMatrix? matrix, String roleName) {
-    if (matrix != null) {
-      for (final role in matrix.roles) {
-        if (role.name == roleName) return role.title;
-      }
+  String _roleTitle(PermissionMatrix matrix, String roleName) {
+    for (final role in matrix.roles) {
+      if (role.name == roleName) return role.title;
     }
     return roleName;
   }
 }
 
-class _UserPermissionRow extends ConsumerWidget {
-  const _UserPermissionRow({
+/// Раздел с личными правами по сущностям. Все разделы свёрнуты.
+class _UserGroupCard extends StatelessWidget {
+  const _UserGroupCard({
+    required this.matrix,
+    required this.group,
     required this.userId,
-    required this.permission,
+    required this.userLabel,
     required this.view,
   });
 
+  final PermissionMatrix matrix;
+  final String group;
   final String userId;
-  final PermissionInfo permission;
+  final String? userLabel;
   final UserPermissionView view;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final override = view.overrideFor(permission.code);
-    final effective = view.effective.contains(permission.code);
-    final theme = Theme.of(context);
+  Widget build(BuildContext context) {
+    final resources = matrix.resourcesOf(group);
 
-    return ListTile(
-      dense: true,
-      title: Text(permission.title),
-      subtitle: override == null
-          ? const Text('Право роли')
-          : Text(
-              override.allowed ? 'Личное разрешение' : 'Личный запрет',
-              style: TextStyle(
-                color: override.allowed
-                    ? Colors.green.shade700
-                    : theme.colorScheme.error,
-              ),
-            ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ExpansionTile(
+        title: Text(group),
+        subtitle: Text(entitiesCountLabel(resources.length)),
         children: [
-          if (override != null)
-            IconButton(
-              tooltip: 'Сбросить личное право',
-              icon: const Icon(Icons.restart_alt),
-              onPressed: () async {
-                try {
-                  await ref
-                      .read(permissionsApiProvider)
-                      .removeUserOverride(
-                        userId: userId,
-                        permission: permission.code,
-                      );
-                  ref.invalidate(userPermissionsProvider(userId));
-                } catch (error) {
-                  if (!context.mounted) return;
-                  _showError(context, error);
-                }
-              },
+          for (final resource in resources)
+            _UserResourceTile(
+              userId: userId,
+              userLabel: userLabel,
+              resource: resource,
+              view: view,
             ),
-          Switch(
-            value: effective,
-            onChanged: (allowed) async {
-              final reason = await _askReason(
-                context,
-                allowed ? 'Выдать право' : 'Отозвать право',
-                permission.title,
-              );
-              if (reason == null) return;
-
-              try {
-                await ref.read(permissionsApiProvider).setUserOverride(
-                      userId: userId,
-                      permission: permission.code,
-                      allowed: allowed,
-                      reason: reason,
-                    );
-                ref.invalidate(userPermissionsProvider(userId));
-              } catch (error) {
-                if (!context.mounted) return;
-                _showError(context, error);
-              }
-            },
-          ),
+          const SizedBox(height: 4),
         ],
       ),
     );
   }
+}
 
-  void _showError(BuildContext context, Object error) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Не удалось сохранить право: $error')),
+class _UserResourceTile extends StatelessWidget {
+  const _UserResourceTile({
+    required this.userId,
+    required this.userLabel,
+    required this.resource,
+    required this.view,
+  });
+
+  final String userId;
+  final String? userLabel;
+  final PermissionResource resource;
+  final UserPermissionView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final granted = resource.permissions
+        .where((permission) => view.effective.contains(permission.code))
+        .length;
+    final overrides = resource.permissions
+        .where((permission) => view.overrideFor(permission.code) != null)
+        .length;
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+      title: Text(resource.title),
+      subtitle: Text(
+        '${catalogPrefix(resource.isCatalog)}$granted из '
+        '${resource.permissions.length} выдано'
+        '${overrides == 0 ? '' : ', личных: $overrides'}',
+      ),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (context) => PermissionResourceUserScreen(
+              userId: userId,
+              resourceCode: resource.code,
+              userLabel: userLabel,
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-Future<String?> _askReason(
-  BuildContext context,
-  String title,
-  String permissionTitle,
-) async {
-  final controller = TextEditingController();
-  final result = await showDialog<String>(
-    context: context,
-    builder: (dialogContext) {
-      return AlertDialog(
-        title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(permissionTitle),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Причина (необязательно)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(null),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Сохранить'),
-          ),
-        ],
-      );
-    },
-  );
-  controller.dispose();
-  return result;
+/// Роли, которые настраиваются в матрице прав.
+const Set<String> _staffRoleNames = {
+  'admin',
+  'manager',
+  'trainer',
+  'instructor',
+};
+
+bool _hasStaffRole(User user) =>
+    user.roles.any((role) => _staffRoleNames.contains(role.name));
+
+User? _findUser(List<User> users, String? id) {
+  if (id == null) return null;
+  for (final user in users) {
+    if (user.id == id) return user;
+  }
+  return null;
 }
 
 String _userLabel(User user) {
   final roles = user.roles.map((role) => role.name).join(', ');
   return roles.isEmpty ? user.fullName : '${user.fullName} ($roles)';
-}
-
-class _Hint extends StatelessWidget {
-  const _Hint(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Text(
-      text,
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
-    );
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({
-    required this.message,
-    required this.details,
-    required this.onRetry,
-  });
-
-  final String message;
-  final String details;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 48),
-            const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: 4),
-            Text(
-              details,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: onRetry, child: const Text('Повторить')),
-          ],
-        ),
-      ),
-    );
-  }
 }

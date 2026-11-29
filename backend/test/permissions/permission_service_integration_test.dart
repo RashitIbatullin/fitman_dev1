@@ -19,7 +19,7 @@ import 'package:uuid/uuid.dart';
 /// Запуск:
 ///   RUN_DB_TESTS=true dart test test/permissions/permission_service_integration_test.dart
 ///
-/// Нужна тестовая БД со схемой FitMan и миграциями (0008_permissions.sql).
+/// Нужна тестовая БД со схемой FitMan и миграциями (0008_permissions.sql: таблицы матрицы).
 void main() {
   final enabled = Platform.environment['RUN_DB_TESTS'] == 'true';
   final skipReason = enabled
@@ -32,6 +32,7 @@ void main() {
   late String suffix;
   late String adminId;
   late String trainerId;
+  late String clientId;
   late User trainerUser;
   late User adminUser;
 
@@ -53,10 +54,12 @@ void main() {
     suffix = DateTime.now().microsecondsSinceEpoch.toString();
     adminId = const Uuid().v4();
     trainerId = const Uuid().v4();
+    clientId = const Uuid().v4();
 
     for (final role in const [
       ('admin', 'Администратор'),
       ('trainer', 'Тренер'),
+      ('client', 'Клиент'),
     ]) {
       await connection.execute(
         Sql.named('''
@@ -70,8 +73,10 @@ void main() {
 
     await _insertUser(connection, adminId, '+7999000$suffix');
     await _insertUser(connection, trainerId, '+7999001$suffix');
+    await _insertUser(connection, clientId, '+7999002$suffix');
     await _assignRole(connection, adminId, 'admin');
     await _assignRole(connection, trainerId, 'trainer');
+    await _assignRole(connection, clientId, 'client');
 
     final now = DateTime.now();
     adminUser = User(
@@ -116,9 +121,9 @@ void main() {
     test('роль тренера получает права из БД, а не из кода', () async {
       final permissions = await service.effectivePermissions(trainerUser);
 
-      expect(permissions, contains('schedule.manage'));
-      expect(permissions, contains('groups.view'));
-      expect(permissions, isNot(contains('users.manage')));
+      expect(permissions, contains('schedule.edit'));
+      expect(permissions, contains('training_groups.view'));
+      expect(permissions, isNot(contains('users.create')));
       expect(permissions, isNot(contains('audit.view')));
     });
 
@@ -141,7 +146,7 @@ void main() {
 
       await service.setUserOverride(
         userId: trainerId,
-        permission: 'schedule.manage',
+        permission: 'schedule.edit',
         allowed: false,
         reason: 'Временное ограничение',
         audit: AuditContext(
@@ -152,12 +157,12 @@ void main() {
       );
 
       permissions = await service.effectivePermissions(trainerUser);
-      expect(permissions, isNot(contains('schedule.manage')));
+      expect(permissions, isNot(contains('schedule.edit')));
 
       final view = await service.getUserPermissions(trainerId);
       expect(
         view.overrides.map((row) => row.permission),
-        containsAll(['audit.view', 'schedule.manage']),
+        containsAll(['audit.view', 'schedule.edit']),
       );
     });
 
@@ -165,7 +170,7 @@ void main() {
       final requestId = const Uuid().v4();
       await service.setRolePermission(
         roleName: 'trainer',
-        permission: 'analytics.manage',
+        permission: 'audit.archive',
         allowed: true,
         audit: AuditContext(
           actorId: adminId,
@@ -180,7 +185,7 @@ void main() {
       expect(rows.first['action'], isIn(['INSERT', 'UPDATE']));
 
       final permissions = await service.effectivePermissions(trainerUser);
-      expect(permissions, contains('analytics.manage'));
+      expect(permissions, contains('audit.archive'));
     });
 
     test('неизвестное право отклоняется без записи аудита', () async {
@@ -238,7 +243,95 @@ void main() {
     test('администратор проходит проверку прав всегда', () async {
       expect(await service.allows(adminUser, 'unknown.but.admin'), isTrue);
     });
+
+    test('личные права настраиваются только сотрудникам', () async {
+      await expectLater(
+        service.setUserOverride(
+          userId: clientId,
+          permission: 'services.view',
+          allowed: false,
+          audit: _auditContext(adminId),
+        ),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+
+    test('общий сброс возвращает права ролей и снимает все исключения',
+        () async {
+      await service.setRolePermission(
+        roleName: 'trainer',
+        permission: 'audit.view',
+        allowed: true,
+        audit: _auditContext(adminId),
+      );
+      await service.setUserOverride(
+        userId: trainerId,
+        permission: 'schedule.archive',
+        allowed: false,
+        reason: 'Проверка сброса',
+        audit: _auditContext(adminId),
+      );
+
+      final resetRequestId = const Uuid().v4();
+      final result = await service.resetToDefaults(
+        audit: AuditContext(
+          actorId: adminId,
+          actorRole: 'admin',
+          requestId: resetRequestId,
+        ),
+      );
+      expect(result.roleChanges, greaterThan(0));
+      expect(result.overridesRemoved, greaterThan(0));
+
+      // Весь сброс — одна запись в аудите.
+      final auditRows = await _auditRows(connection, resetRequestId);
+      expect(auditRows, hasLength(1));
+      expect(auditRows.first['action'], 'RESET');
+      expect(auditRows.first['table_name'], 'permission_matrix');
+
+      final permissions = await service.effectivePermissions(trainerUser);
+      expect(permissions, contains('schedule.edit'));
+      expect(permissions, isNot(contains('audit.view')));
+
+      final overrides = await connection.execute(
+        Sql.named(
+          'SELECT count(*) FROM user_permission_overrides '
+          'WHERE user_id = CAST(@userId AS uuid)',
+        ),
+        parameters: {'userId': trainerId},
+      );
+      expect(overrides.first[0], 0);
+    });
+
+    test('сброс персональных прав снимает только исключения пользователя',
+        () async {
+      await service.setUserOverride(
+        userId: trainerId,
+        permission: 'audit.view',
+        allowed: true,
+        reason: 'Проверка точечного сброса',
+        audit: _auditContext(adminId),
+      );
+
+      final removed = await service.resetUserOverrides(
+        userId: trainerId,
+        audit: _auditContext(adminId),
+      );
+      expect(removed, 1);
+
+      final permissions = await service.effectivePermissions(trainerUser);
+      expect(permissions, isNot(contains('audit.view')));
+      expect(permissions, contains('schedule.edit'));
+    });
   });
+}
+
+AuditContext _auditContext(String actorId) {
+  return AuditContext(
+    actorId: actorId,
+    actorRole: 'admin',
+    requestId: const Uuid().v4(),
+  );
 }
 
 Future<void> _insertUser(

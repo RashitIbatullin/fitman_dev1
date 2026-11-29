@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:fitman_backend/modules/permissions/services/permission_service.dart';
+import 'package:fitman_backend/security/access_policy.dart';
+import 'package:fitman_backend/security/resource_route_policy.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:shelf/shelf.dart';
 
@@ -17,19 +19,51 @@ Middleware requirePermission(
     return (Request request) async {
       final user = request.context['user'] as User?;
       if (user == null) {
-        return Response(
-          401,
-          body: jsonEncode({'error': 'Требуется авторизация'}),
-          headers: {'Content-Type': 'application/json'},
-        );
+        return _unauthorized();
       }
       if (!await permissionService.allows(user, permission)) {
-        return Response.forbidden(
-          jsonEncode({'error': 'Недостаточно прав'}),
-          headers: {'Content-Type': 'application/json'},
-        );
+        return _forbidden();
       }
       return innerHandler(request);
     };
   };
 }
+
+/// Проверяет право по маршруту: сущность определяется путём, действие —
+/// методом ([resolveRequest]). Неизвестный маршрут доступен только
+/// администратору.
+Middleware requireResourcePath(PermissionService permissionService) {
+  return (Handler innerHandler) {
+    return (Request request) async {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        return _unauthorized();
+      }
+
+      final resolved = resolveRequest(request);
+      if (resolved == null) {
+        if (!AccessPolicy.isAdmin(user)) {
+          return _forbidden();
+        }
+        return innerHandler(request);
+      }
+
+      final permission = '${resolved.resource}.${resolved.action.name}';
+      if (!await permissionService.allows(user, permission)) {
+        return _forbidden();
+      }
+      return innerHandler(request);
+    };
+  };
+}
+
+Response _unauthorized() => Response(
+      401,
+      body: jsonEncode({'error': 'Требуется авторизация'}),
+      headers: {'Content-Type': 'application/json'},
+    );
+
+Response _forbidden() => Response.forbidden(
+      jsonEncode({'error': 'Недостаточно прав'}),
+      headers: {'Content-Type': 'application/json'},
+    );

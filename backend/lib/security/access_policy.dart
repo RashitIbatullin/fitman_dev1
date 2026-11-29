@@ -1,42 +1,11 @@
+import 'package:fitman_backend/security/permission_catalog.dart';
+import 'package:fitman_backend/security/resource_catalog.dart';
 import 'package:fitman_common/fitman_common.dart';
 
-/// Стабильные коды прав. Пока права вычисляются в коде, позже
-/// эти же коды лягут в матрицу ролей и персональных исключений.
+/// Глобальные права, не привязанные к сущности.
 abstract final class Permissions {
+  /// Полный доступ администратора: обходит матрицу.
   static const String systemAdmin = 'system.admin';
-  static const String systemManage = 'system.manage';
-
-  static const String usersView = 'users.view';
-  static const String usersManage = 'users.manage';
-  static const String rolesManage = 'roles.manage';
-
-  static const String clientsView = 'clients.view';
-  static const String clientsManage = 'clients.manage';
-  static const String instructorView = 'instructor.view';
-
-  static const String staffView = 'staff.view';
-  static const String groupsView = 'groups.view';
-  static const String groupsManage = 'groups.manage';
-
-  static const String scheduleManage = 'schedule.manage';
-  static const String catalogsManage = 'catalogs.manage';
-
-  static const String equipmentManage = 'equipment.manage';
-  static const String roomsManage = 'rooms.manage';
-  static const String supportStaffManage = 'support_staff.manage';
-
-  static const String servicesCatalogView = 'services.catalog.view';
-  static const String servicesCatalogManage = 'services.catalog.manage';
-  static const String servicesPurchasesView = 'services.purchases.view';
-  static const String servicesPurchasesCreate = 'services.purchases.create';
-  static const String servicesPurchasesManage = 'services.purchases.manage';
-
-  static const String appointmentsView = 'appointments.view';
-  static const String appointmentsAct = 'appointments.act';
-  static const String servicesStaff = 'services.staff';
-
-  static const String auditView = 'audit.view';
-  static const String analyticsManage = 'analytics.manage';
 }
 
 /// Именованные наборы ролей: одно место вместо литералов по модулям.
@@ -56,46 +25,170 @@ abstract final class RoleGroups {
   static const Set<String> clientsView = {'admin', 'manager', 'instructor'};
 }
 
-/// Политика доступа: роль → права и быстрые проверки групп ролей.
+/// Политика доступа: стартовые права ролей и фиксированные права
+/// исполнителя и клиента.
 ///
-/// Это промежуточный шаг перед БД-матрицей. Поведение совпадает
-/// с прежними хардкод-проверками ролей.
+/// Это два разных механизма:
+/// - сотрудники (админ, менеджер, тренер, инструктор) настраиваются
+///   в матрице прав; значения ниже — стартовое заполнение и fallback,
+///   пока матрица пуста или БД недоступна;
+/// - исполнитель и клиент в матрицу не входят: их набор зашит здесь
+///   и не редактируется администратором.
 abstract final class AccessPolicy {
-  static const Map<String, Set<String>> _rolePermissions = {
-    Permissions.systemAdmin: RoleGroups.admin,
-    Permissions.systemManage: RoleGroups.manager,
+  static const Set<ResourceAction> _v = {ResourceAction.view};
+  static const Set<ResourceAction> _vce = {
+    ResourceAction.view,
+    ResourceAction.create,
+    ResourceAction.edit,
+  };
+  static const Set<ResourceAction> _all = {
+    ResourceAction.view,
+    ResourceAction.create,
+    ResourceAction.edit,
+    ResourceAction.archive,
+  };
 
-    Permissions.usersView: RoleGroups.staff,
-    Permissions.usersManage: RoleGroups.admin,
-    Permissions.rolesManage: RoleGroups.admin,
+  /// Стартовые права сотрудников: сущность → роль → действия.
+  static const Map<String, Map<String, Set<ResourceAction>>> _staffDefaults = {
+    'permissions': {'admin': _all},
+    'audit': {'admin': _all},
+    'users': {'admin': _all, 'manager': _v, 'trainer': _v, 'instructor': _v},
+    'roles': {'admin': _all},
+    'clients': {
+      'admin': _all,
+      'manager': _vce,
+      'trainer': _v,
+      'instructor': _v,
+    },
+    'anthropometry': {
+      'admin': _all,
+      'manager': _v,
+      'instructor': _vce,
+    },
+    'staff': {'admin': _all, 'manager': _v, 'trainer': _v, 'instructor': _v},
+    'competencies': {'admin': _all},
+    'training_groups': {
+      'admin': _all,
+      'manager': _vce,
+      'trainer': _vce,
+      'instructor': _v,
+    },
+    'analytic_groups': {'admin': _all, 'manager': _vce},
+    'group_schedules': {
+      'admin': _all,
+      'manager': _vce,
+      'trainer': _vce,
+      'instructor': _v,
+    },
+    'schedule': {
+      'admin': _all,
+      'manager': _v,
+      'trainer': _all,
+      'instructor': _v,
+    },
+    'appointments': {
+      'admin': _all,
+      'manager': _vce,
+      'trainer': _vce,
+      'instructor': _vce,
+    },
+    'rooms': {'admin': _all, 'manager': _v, 'trainer': _v, 'instructor': _v},
+    'buildings': {'admin': _all, 'manager': _v},
+    'equipment': {'admin': _all, 'manager': _v, 'trainer': _v},
+    'maintenance': {'admin': _all, 'manager': _v},
+    'support_staff': {'admin': _all, 'manager': _v},
+    'services': {
+      'admin': _all,
+      'manager': _all,
+      'trainer': _v,
+      'instructor': _v,
+    },
+    'service_purchases': {
+      'admin': _all,
+      'manager': _all,
+      'trainer': _v,
+      'instructor': _v,
+    },
+    'chats': {
+      'admin': _all,
+      'manager': _vce,
+      'trainer': _vce,
+      'instructor': _vce,
+    },
 
-    Permissions.clientsView: RoleGroups.clientsView,
-    Permissions.clientsManage: RoleGroups.admin,
-    Permissions.instructorView: RoleGroups.instructor,
+    // Каталоги. Менеджер ведёт справочники, кроме дежурств: там только
+    // просмотр по ТЗ. Расписание работы центра менеджеру разрешено
+    // редактировать — это отдельное право, остальные каталоги не задеты.
+    'catalog.goals_training': _catalogManagerEditable,
+    'catalog.levels_training': _catalogManagerEditable,
+    'catalog.activity_types': _catalogManagerEditable,
+    'catalog.exercise_kinds': _catalogManagerEditable,
+    'catalog.exercise_types': _catalogManagerEditable,
+    'catalog.exercises': _catalogTrainerEditable,
+    'catalog.exercise_sets': _catalogTrainerEditable,
+    'catalog.training_plans': _catalogTrainerEditable,
+    'catalog.leads': _catalogManagerEditable,
+    'catalog.work_schedule': _catalogManagerEditable,
+    'catalog.duty_schedule': {'admin': _all, 'manager': _v},
+    'catalog.qualifications': _catalogManagerEditable,
+  };
 
-    Permissions.staffView: RoleGroups.staff,
-    Permissions.groupsView: RoleGroups.staff,
-    Permissions.groupsManage: RoleGroups.manager,
+  /// Каталоги, которые ведёт менеджер; тренер и инструктор — просмотр.
+  static const Map<String, Set<ResourceAction>> _catalogManagerEditable = {
+    'admin': _all,
+    'manager': _vce,
+    'trainer': _v,
+    'instructor': _v,
+  };
 
-    Permissions.scheduleManage: RoleGroups.trainer,
-    Permissions.catalogsManage: RoleGroups.admin,
+  /// Каталоги упражнений и планов: тренер создаёт и правит свои шаблоны.
+  static const Map<String, Set<ResourceAction>> _catalogTrainerEditable = {
+    'admin': _all,
+    'manager': _vce,
+    'trainer': _vce,
+    'instructor': _v,
+  };
 
-    Permissions.equipmentManage: RoleGroups.admin,
-    Permissions.roomsManage: RoleGroups.admin,
-    Permissions.supportStaffManage: RoleGroups.admin,
-
-    Permissions.servicesCatalogView: RoleGroups.servicesStaff,
-    Permissions.servicesCatalogManage: RoleGroups.manager,
-    Permissions.servicesPurchasesView: RoleGroups.servicesStaff,
-    Permissions.servicesPurchasesCreate: RoleGroups.manager,
-    Permissions.servicesPurchasesManage: RoleGroups.manager,
-
-    Permissions.appointmentsView: RoleGroups.servicesStaff,
-    Permissions.appointmentsAct: RoleGroups.servicesStaff,
-    Permissions.servicesStaff: RoleGroups.servicesStaff,
-
-    Permissions.auditView: RoleGroups.admin,
-    Permissions.analyticsManage: RoleGroups.admin,
+  /// Фиксированные права не-сотрудников. В матрице их нет.
+  static const Map<String, Set<String>> _fixedRolePermissions = {
+    // Исполнитель: своя карточка (профиль), карточка клиента и полный
+    // цикл по оформленным услугам.
+    'executor': {
+      'clients.view',
+      'services.view',
+      'service_purchases.view',
+      'service_purchases.create',
+      'service_purchases.edit',
+      'service_purchases.archive',
+      'appointments.view',
+      'appointments.edit',
+      'schedule.view',
+      'chats.view',
+      'chats.create',
+      // Справочники, нужные в карточке услуги и записи.
+      'catalog.work_schedule.view',
+      'catalog.goals_training.view',
+      'catalog.levels_training.view',
+      'catalog.activity_types.view',
+      'catalog.training_plans.view',
+      'catalog.exercises.view',
+    },
+    // Клиент: своя карточка и дневник калорий (self-service, без прав),
+    // плюс чтение справочников и каталогов, без которых не работают
+    // его экраны.
+    'client': {
+      'catalog.goals_training.view',
+      'catalog.levels_training.view',
+      'catalog.activity_types.view',
+      'catalog.work_schedule.view',
+      'catalog.training_plans.view',
+      'catalog.exercises.view',
+      'services.view',
+      'service_purchases.view',
+      'schedule.view',
+      'chats.view',
+      'chats.create',
+    },
   };
 
   static Set<String> rolesOf(User user) {
@@ -104,13 +197,48 @@ abstract final class AccessPolicy {
 
   /// Полный набор прав ролей по коду политики.
   ///
-  /// Нужен как fallback, пока БД-матрица недоступна или ещё не заполнена.
+  /// Нужен как fallback, пока БД-матрица недоступна или ещё не заполнена,
+  /// и как источник стартового заполнения миграции.
   static Set<String> permissionsForRoles(Iterable<String> roles) {
-    final roleSet = roles.toSet();
-    return {
-      for (final entry in _rolePermissions.entries)
-        if (roleSet.any(entry.value.contains)) entry.key,
-    };
+    final result = <String>{};
+    for (final role in roles.toSet()) {
+      if (RoleCatalog.isStaff(role)) {
+        for (final entry in _staffDefaults.entries) {
+          final actions = entry.value[role];
+          if (actions == null) continue;
+          result.addAll(
+            actions.map((action) => '${entry.key}.${action.name}'),
+          );
+        }
+      } else {
+        result.addAll(_fixedRolePermissions[role] ?? const <String>{});
+      }
+    }
+    return result;
+  }
+
+  /// Фиксированные права не-сотрудников (исполнитель, клиент).
+  ///
+  /// В матрицу эти роли не входят и администратором не редактируются.
+  static Set<String> fixedPermissionsForRoles(Iterable<String> roles) {
+    final result = <String>{};
+    for (final role in roles) {
+      if (RoleCatalog.isStaff(role)) continue;
+      result.addAll(_fixedRolePermissions[role] ?? const <String>{});
+    }
+    return result;
+  }
+
+  /// Стартовые права конкретной роли сотрудника: `catalog.x.view` и т. п.
+  static Map<String, Set<ResourceAction>> defaultsForRole(String role) {
+    final result = <String, Set<ResourceAction>>{};
+    for (final entry in _staffDefaults.entries) {
+      final actions = entry.value[role];
+      if (actions != null && actions.isNotEmpty) {
+        result[entry.key] = actions;
+      }
+    }
+    return result;
   }
 
   static bool allows(User user, String permission) {
@@ -118,11 +246,28 @@ abstract final class AccessPolicy {
   }
 
   static bool allowsRoles(Iterable<String> roles, String permission) {
-    final allowed = _rolePermissions[permission];
-    if (allowed == null) {
+    final roleSet = roles.toSet();
+    if (roleSet.any(RoleGroups.admin.contains)) {
+      return true;
+    }
+    final parsed = ResourceCatalog.parse(permission);
+    if (parsed == null) {
       return false;
     }
-    return roles.any(allowed.contains);
+    for (final role in roleSet) {
+      if (!RoleCatalog.isStaff(role)) {
+        final fixed = _fixedRolePermissions[role];
+        if (fixed != null && fixed.contains(permission)) {
+          return true;
+        }
+        continue;
+      }
+      final actions = _staffDefaults[parsed.resource.code]?[role];
+      if (actions != null && actions.contains(parsed.action)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Проверка по строке ролей из `AuditContext.actorRole`.

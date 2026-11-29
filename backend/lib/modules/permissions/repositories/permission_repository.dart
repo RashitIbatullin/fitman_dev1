@@ -59,7 +59,12 @@ abstract class PermissionRepository {
     required String roleName,
     required String permission,
     required bool allowed,
-    required String updatedBy,
+    required String? updatedBy,
+    Session? session,
+  });
+  Future<RolePermissionRow?> deleteRolePermission(
+    String roleName,
+    String permission, {
     Session? session,
   });
   Future<List<UserPermissionOverrideRow>> getOverridesForUser(
@@ -71,7 +76,7 @@ abstract class PermissionRepository {
     required String userId,
     required String permission,
     required bool allowed,
-    required String updatedBy,
+    required String? updatedBy,
     String? reason,
     Session? session,
   });
@@ -108,7 +113,7 @@ class PermissionRepositoryImpl implements PermissionRepository {
     required String roleName,
     required String permission,
     required bool allowed,
-    required String updatedBy,
+    required String? updatedBy,
     Session? session,
   }) async {
     final conn = session ?? await _db.connection;
@@ -129,6 +134,27 @@ class PermissionRepositoryImpl implements PermissionRepository {
         'updatedBy': updatedBy,
       },
     );
+    return RolePermissionRow.fromRow(result.first.toColumnMap());
+  }
+
+  @override
+  Future<RolePermissionRow?> deleteRolePermission(
+    String roleName,
+    String permission, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        DELETE FROM role_permissions
+        WHERE role_name = @roleName AND permission = @permission
+        RETURNING id, role_name, permission, allowed
+      '''),
+      parameters: {'roleName': roleName, 'permission': permission},
+    );
+    if (result.isEmpty) {
+      return null;
+    }
     return RolePermissionRow.fromRow(result.first.toColumnMap());
   }
 
@@ -172,7 +198,7 @@ class PermissionRepositoryImpl implements PermissionRepository {
     required String userId,
     required String permission,
     required bool allowed,
-    required String updatedBy,
+    required String? updatedBy,
     String? reason,
     Session? session,
   }) async {

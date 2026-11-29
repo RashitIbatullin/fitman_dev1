@@ -4,10 +4,12 @@ import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/logging/app_logger.dart';
 import 'package:fitman_backend/modules/permissions/repositories/permission_repository.dart';
+import 'package:fitman_backend/modules/permissions/services/permission_seeder.dart';
 import 'package:fitman_backend/security/access_policy.dart';
 import 'package:fitman_backend/security/permission_catalog.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:postgres/postgres.dart';
+import 'package:uuid/uuid.dart';
 
 /// Матрица прав для экрана администратора.
 class PermissionMatrix {
@@ -15,6 +17,7 @@ class PermissionMatrix {
     required this.roles,
     required this.permissions,
     required this.grants,
+    this.fixed = const {},
   });
 
   final List<RoleInfo> roles;
@@ -22,6 +25,9 @@ class PermissionMatrix {
 
   /// Разрешённые права по роли; отсутствующее право считается запрещённым.
   final Map<String, Set<String>> grants;
+
+  /// Фиксированные права ролей вне матрицы (исполнитель, клиент).
+  final Map<String, Set<String>> fixed;
 
   Map<String, Object?> toJson() => {
         'roles': roles.map((role) => role.toJson()).toList(),
@@ -34,6 +40,10 @@ class PermissionMatrix {
                 permission.code: grants[role.name]?.contains(permission.code) ??
                     false,
             },
+        },
+        'fixed': {
+          for (final entry in fixed.entries)
+            entry.key: (entry.value.toList()..sort()),
         },
       };
 }
@@ -66,6 +76,22 @@ class UserPermissionView {
                   'reason': row.reason,
                 })
             .toList(),
+      };
+}
+
+/// Результат общего сброса матрицы к стартовым правам.
+class PermissionResetResult {
+  const PermissionResetResult({
+    required this.roleChanges,
+    required this.overridesRemoved,
+  });
+
+  final int roleChanges;
+  final int overridesRemoved;
+
+  Map<String, Object?> toJson() => {
+        'roleChanges': roleChanges,
+        'overridesRemoved': overridesRemoved,
       };
 }
 
@@ -102,8 +128,12 @@ class PermissionService {
 
     final result = <String>{};
     for (final role in roles) {
-      result.addAll(matrix[role] ?? const <String>{});
+      if (RoleCatalog.isStaff(role)) {
+        result.addAll(matrix[role] ?? const <String>{});
+      }
     }
+    // Исполнитель и клиент в матрицу не входят: их права фиксированы.
+    result.addAll(AccessPolicy.fixedPermissionsForRoles(roles));
     _applyOverrides(result, overrides);
     return result;
   }
@@ -117,13 +147,24 @@ class PermissionService {
     return permissions.contains(permission);
   }
 
-  /// Матрица «роль × право» для экрана.
+  /// Матрица «роль × право» для экрана. В матрице только сотрудники.
   Future<PermissionMatrix> getMatrix() async {
     final matrix = await _roleMatrix();
+    final grants = <String, Set<String>>{};
+    for (final role in RoleCatalog.staff) {
+      final fromDb = matrix[role.name] ?? const <String>{};
+      grants[role.name] = _fallback
+          ? AccessPolicy.permissionsForRoles({role.name})
+          : fromDb;
+    }
     return PermissionMatrix(
-      roles: RoleCatalog.all,
+      roles: RoleCatalog.staff,
       permissions: PermissionCatalog.all,
-      grants: matrix,
+      grants: grants,
+      fixed: {
+        'executor': AccessPolicy.fixedPermissionsForRoles({'executor'}),
+        'client': AccessPolicy.fixedPermissionsForRoles({'client'}),
+      },
     );
   }
 
@@ -139,12 +180,17 @@ class PermissionService {
 
     final rolePermissions = <String>{};
     for (final role in roles) {
-      rolePermissions.addAll(matrix[role] ?? const <String>{});
+      if (RoleCatalog.isStaff(role)) {
+        rolePermissions.addAll(matrix[role] ?? const <String>{});
+      }
     }
+    rolePermissions.addAll(AccessPolicy.fixedPermissionsForRoles(roles));
     if (_fallback) {
-      rolePermissions
-        ..clear()
-        ..addAll(AccessPolicy.permissionsForRoles(roles));
+      for (final role in roles) {
+        if (RoleCatalog.isStaff(role)) {
+          rolePermissions.addAll(AccessPolicy.permissionsForRoles({role}));
+        }
+      }
     }
 
     final effective = <String>{...rolePermissions};
@@ -191,7 +237,7 @@ class PermissionService {
         roleName: roleName,
         permission: permission,
         allowed: allowed,
-        updatedBy: audit.actorId ?? '',
+        updatedBy: audit.actorId,
         session: session,
       );
 
@@ -237,7 +283,9 @@ class PermissionService {
     _validatePermission(permission);
 
     return _database.runTx((session) async {
-      await _ensureUser(userId, session);
+      // Матрица настраивает только сотрудников: у клиента и исполнителя
+      // права фиксированы кодом и личными исключениями не меняются.
+      await _ensureStaffUser(userId, session);
 
       final before = await _repository.getOverridesForUser(
         userId,
@@ -255,7 +303,7 @@ class PermissionService {
         userId: userId,
         permission: permission,
         allowed: allowed,
-        updatedBy: audit.actorId ?? '',
+        updatedBy: audit.actorId,
         reason: reason,
         session: session,
       );
@@ -336,6 +384,155 @@ class PermissionService {
     });
   }
 
+  /// Сбрасывает матрицу к исходным правам из `AccessPolicy`.
+  ///
+  /// Возвращает всё к первоначальному состоянию: права всех ролей
+  /// приводятся к значениям из кода, строки ролей вне матрицы удаляются,
+  /// личные права всех сотрудников стираются. Меняется вся матрица сразу,
+  /// поэтому в аудит пишется одна запись `RESET` со сводкой изменений.
+  Future<PermissionResetResult> resetToDefaults({
+    required AuditContext audit,
+  }) async {
+    return _database.runTx((session) async {
+      final rows = await _repository.getAllRolePermissions(session: session);
+      final byRole = <String, List<RolePermissionRow>>{};
+      for (final row in rows) {
+        byRole.putIfAbsent(row.roleName, () => <RolePermissionRow>[]).add(row);
+      }
+
+      var roleChanges = 0;
+      var removedOverrides = 0;
+
+      for (final role in RoleCatalog.staff) {
+        final desired = <String>{
+          for (final entry in AccessPolicy.defaultsForRole(role.name).entries)
+            for (final action in entry.value) '${entry.key}.${action.name}',
+        };
+        final current = {
+          for (final row in byRole[role.name] ?? const <RolePermissionRow>[])
+            row.permission: row,
+        };
+
+        for (final permission in desired) {
+          final existing = current[permission];
+          if (existing != null && existing.allowed) continue;
+
+          await _repository.upsertRolePermission(
+            roleName: role.name,
+            permission: permission,
+            allowed: true,
+            updatedBy: audit.actorId,
+            session: session,
+          );
+          roleChanges++;
+        }
+
+        for (final row in current.values) {
+          if (desired.contains(row.permission)) continue;
+          final removed = await _repository.deleteRolePermission(
+            row.roleName,
+            row.permission,
+            session: session,
+          );
+          if (removed != null) roleChanges++;
+        }
+      }
+
+      // Роли вне матрицы (исполнитель, клиент) не должны иметь строк.
+      for (final entry in byRole.entries) {
+        if (RoleCatalog.isStaff(entry.key)) continue;
+        for (final row in entry.value) {
+          final removed = await _repository.deleteRolePermission(
+            row.roleName,
+            row.permission,
+            session: session,
+          );
+          if (removed != null) roleChanges++;
+        }
+      }
+
+      final overrides = await _repository.getAllOverrides(session: session);
+      for (final row in overrides) {
+        final removed = await _repository.deleteOverride(
+          row.userId,
+          row.permission,
+          session: session,
+        );
+        if (removed != null) removedOverrides++;
+      }
+
+      _roleAllowed = null;
+      _overrideCache.clear();
+      _fallback = false;
+
+      await _auditService.record(
+        session: session,
+        tableName: 'permission_matrix',
+        rowPk: const Uuid().v4(),
+        action: 'RESET',
+        context: audit,
+        reason: 'Общий сброс к исходным правам',
+        newValues: {
+          'role_changes': roleChanges,
+          'overrides_removed': removedOverrides,
+        },
+      );
+
+      _logChange(
+        'Матрица прав сброшена к исходным',
+        'permission_matrix',
+        'reset',
+        audit,
+      );
+
+      return PermissionResetResult(
+        roleChanges: roleChanges,
+        overridesRemoved: removedOverrides,
+      );
+    });
+  }
+
+  /// Снимает все личные исключения пользователя — остаются права ролей.
+  Future<int> resetUserOverrides({
+    required String userId,
+    required AuditContext audit,
+  }) async {
+    return _database.runTx((session) async {
+      await _ensureUser(userId, session);
+      final rows = await _repository.getOverridesForUser(
+        userId,
+        session: session,
+      );
+
+      var removed = 0;
+      for (final row in rows) {
+        final deleted = await _repository.deleteOverride(
+          userId,
+          row.permission,
+          session: session,
+        );
+        if (deleted == null) continue;
+        await _auditService.record(
+          session: session,
+          tableName: 'user_permission_overrides',
+          rowPk: deleted.id,
+          action: 'DELETE',
+          context: audit,
+          oldValues: {
+            'user_id': deleted.userId,
+            'permission': deleted.permission,
+            'allowed': deleted.allowed,
+            'reason': deleted.reason,
+          },
+        );
+        removed++;
+      }
+
+      _overrideCache.remove(userId);
+      return removed;
+    });
+  }
+
   /// Сбрасывает кэш после изменения матрицы.
   void invalidate() {
     _roleAllowed = null;
@@ -400,19 +597,15 @@ class PermissionService {
   }
 
   /// Первый запуск на пустой таблице: переносим политику из кода в БД.
+  ///
+  /// Заполняются только роли сотрудников: исполнитель и клиент в матрицу
+  /// не входят, их права заданы кодом. Тот же сидер использует
+  /// `bin/migrate.dart` после создания таблиц.
   Future<void> _seedDefaults(Session session, AuditContext audit) async {
-    for (final role in RoleCatalog.names) {
-      final permissions = AccessPolicy.permissionsForRoles({role});
-      for (final permission in permissions) {
-        await _repository.upsertRolePermission(
-          roleName: role,
-          permission: permission,
-          allowed: true,
-          updatedBy: audit.actorId ?? '',
-          session: session,
-        );
-      }
-    }
+    await PermissionSeeder(_repository).seed(
+      session,
+      updatedBy: audit.actorId,
+    );
     _fallback = false;
   }
 
@@ -451,6 +644,26 @@ class PermissionService {
     }
   }
 
+  /// Проверяет, что у пользователя есть роль сотрудника.
+  Future<void> _ensureStaffUser(String userId, Session session) async {
+    await _ensureUser(userId, session);
+    final result = await session.execute(
+      Sql.named('''
+        SELECT r.name
+        FROM user_roles ur
+        JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = CAST(@userId AS uuid)
+      '''),
+      parameters: {'userId': userId},
+    );
+    final roles = result.map((row) => row[0] as String).toSet();
+    if (!roles.any(RoleCatalog.isStaff)) {
+      throw const ValidationException(
+        'Личные права настраиваются только для сотрудников',
+      );
+    }
+  }
+
   void _applyOverrides(Set<String> target, Map<String, bool> overrides) {
     for (final entry in overrides.entries) {
       if (entry.value) {
@@ -462,8 +675,10 @@ class PermissionService {
   }
 
   void _validateRole(String roleName) {
-    if (!RoleCatalog.names.contains(roleName)) {
-      throw const ValidationException('Неизвестная роль');
+    // Матрица настраивает только сотрудников: исполнитель и клиент
+    // работают по фиксированным правам.
+    if (!RoleCatalog.staffNames.contains(roleName)) {
+      throw const ValidationException('Роль не участвует в матрице прав');
     }
   }
 

@@ -332,8 +332,9 @@ CREATE TABLE client_schedule_preferences (
     UNIQUE (client_id, day_of_week)
 );
 
--- Матрица прав: права ролей и персональные исключения.
--- Стартовое заполнение выполняется миграцией 0008_permissions.sql.
+-- Матрица прав: права ролей (сущность × действие) и персональные исключения.
+-- Стартовые права в SQL не дублируются: пока таблица пуста, применяется
+-- AccessPolicy из кода; первое изменение матрицы переносит их в БД.
 CREATE TABLE IF NOT EXISTS role_permissions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   role_name TEXT NOT NULL,
