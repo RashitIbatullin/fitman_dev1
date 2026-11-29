@@ -208,6 +208,34 @@ abstract final class EntityLabels {
     },
   };
 
+  /// Поля-ссылки на пользователя: их UUID можно заменить на ФИО.
+  static const Set<String> userReferenceFields = {
+    'user_id',
+    'employee_id',
+    'client_id',
+    'executor_id',
+    'trainer_id',
+    'instructor_id',
+    'manager_id',
+    'primary_trainer_id',
+    'primary_instructor_id',
+    'responsible_manager_id',
+    'created_by',
+    'updated_by',
+    'archived_by',
+    'changed_by',
+    'sold_by',
+    'consumed_by',
+    'approved_by',
+    'issued_by',
+    'revoked_by',
+    'registered_by',
+  };
+
+  static bool isUserReferenceField(String fieldName) {
+    return userReferenceFields.contains(fieldName);
+  }
+
   /// Подпись таблицы: `users (пользователи)`.
   static String table(String tableName) {
     final russian = tableLabels[tableName];

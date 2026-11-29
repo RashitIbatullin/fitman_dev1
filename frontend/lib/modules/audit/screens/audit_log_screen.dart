@@ -35,6 +35,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   late DateTime? _to;
 
   List<AuditRecord> _items = const [];
+  Map<String, String> _userLabels = const {};
   int _total = 0;
   bool _loading = true;
   bool _loadingMore = false;
@@ -87,6 +88,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       if (!mounted) return;
       setState(() {
         _items = page.items;
+        _userLabels = page.userLabels;
         _total = page.total;
         _loading = false;
       });
@@ -116,6 +118,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       if (!mounted) return;
       setState(() {
         _items = [..._items, ...page.items];
+        _userLabels = {..._userLabels, ...page.userLabels};
         _total = page.total;
         _loadingMore = false;
       });
@@ -353,6 +356,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
           return _AuditCard(
             record: _items[index],
             dateFormat: _dateFormat,
+            userLabels: _userLabels,
           );
         },
       ),
@@ -378,10 +382,15 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
 }
 
 class _AuditCard extends StatelessWidget {
-  const _AuditCard({required this.record, required this.dateFormat});
+  const _AuditCard({
+    required this.record,
+    required this.dateFormat,
+    required this.userLabels,
+  });
 
   final AuditRecord record;
   final DateFormat dateFormat;
+  final Map<String, String> userLabels;
 
   @override
   Widget build(BuildContext context) {
@@ -448,6 +457,7 @@ class _AuditCard extends StatelessWidget {
             _JsonBlock(
               title: 'Было',
               tableName: record.tableName,
+              userLabels: userLabels,
               values: showOnlyChanged
                   ? _onlyChanged(oldValues, changedKeys)
                   : oldValues,
@@ -459,6 +469,7 @@ class _AuditCard extends StatelessWidget {
             _JsonBlock(
               title: 'Стало',
               tableName: record.tableName,
+              userLabels: userLabels,
               values: showOnlyChanged
                   ? _onlyChanged(newValues, changedKeys)
                   : newValues,
@@ -547,11 +558,13 @@ class _JsonBlock extends StatelessWidget {
   const _JsonBlock({
     required this.title,
     required this.tableName,
+    required this.userLabels,
     required this.values,
   });
 
   final String title;
   final String tableName;
+  final Map<String, String> userLabels;
   final Map<String, dynamic> values;
 
   @override
@@ -591,7 +604,16 @@ class _JsonBlock extends StatelessWidget {
       final key = label == entry.key
           ? jsonEncode(entry.key)
           : '${entry.key} ($label)';
-      return '$key: ${jsonEncode(entry.value)}';
+      final value = _displayValue(entry.key, entry.value);
+      return '$key: ${jsonEncode(value)}';
     }).join('\n');
+  }
+
+  Object? _displayValue(String fieldName, Object? value) {
+    if (value is! String || !EntityLabels.isUserReferenceField(fieldName)) {
+      return value;
+    }
+    final label = userLabels[value];
+    return label == null || label.isEmpty ? value : label;
   }
 }
