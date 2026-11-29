@@ -579,7 +579,7 @@ class _JsonBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = const JsonEncoder.withIndent('  ').convert(values);
+    final text = _formatCompact(values);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -602,5 +602,15 @@ class _JsonBlock extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// Поля построчно без внешних фигурных скобок — для компактности.
+  String _formatCompact(Map<String, dynamic> values) {
+    if (values.isEmpty) {
+      return '—';
+    }
+    return values.entries
+        .map((entry) => '${jsonEncode(entry.key)}: ${jsonEncode(entry.value)}')
+        .join('\n');
   }
 }
