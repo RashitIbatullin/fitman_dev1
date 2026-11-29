@@ -10,6 +10,7 @@ class AuditRecord with _$AuditRecord {
     required String id,
     required String tableName,
     required String rowPk,
+    String? rowLabel,
     required String action,
     required DateTime changedAt,
     String? changedBy,

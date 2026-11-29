@@ -79,6 +79,21 @@ class AuditRepositoryImpl implements AuditRepository {
           a.id,
           a.table_name,
           a.row_pk,
+          CASE
+            WHEN a.table_name IN (
+              'users', 'client_profiles', 'employee_profiles',
+              'user_roles', 'user_settings'
+            ) THEN NULLIF(concat_ws(' ', tu.last_name, tu.first_name), '')
+            WHEN a.table_name = 'services' THEN ts.name
+            WHEN a.table_name = 'service_purchases' THEN NULLIF(
+              concat_ws(' · ',
+                NULLIF(concat_ws(' ', tpu.last_name, tpu.first_name), ''),
+                tps.name
+              ), ''
+            )
+            WHEN a.table_name = 'rooms' THEN tr.name
+            ELSE NULL
+          END AS row_label,
           a.action,
           a.changed_at,
           a.changed_by,
@@ -91,6 +106,12 @@ class AuditRepositoryImpl implements AuditRepository {
           a.new_values
         FROM audit_log a
         LEFT JOIN users u ON u.id = a.changed_by
+        LEFT JOIN users tu ON tu.id = a.row_pk
+        LEFT JOIN services ts ON ts.id = a.row_pk
+        LEFT JOIN service_purchases tp ON tp.id = a.row_pk
+        LEFT JOIN users tpu ON tpu.id = tp.client_id
+        LEFT JOIN services tps ON tps.id = tp.service_id
+        LEFT JOIN rooms tr ON tr.id = a.row_pk
         $whereClause
         ORDER BY a.changed_at DESC, a.id DESC
         LIMIT @limit OFFSET @offset
@@ -116,6 +137,7 @@ class AuditRepositoryImpl implements AuditRepository {
       id: map['id'].toString(),
       tableName: map['table_name'].toString(),
       rowPk: map['row_pk'].toString(),
+      rowLabel: map['row_label'] as String?,
       action: map['action'].toString(),
       changedAt: map['changed_at'] as DateTime,
       changedBy: map['changed_by']?.toString(),
