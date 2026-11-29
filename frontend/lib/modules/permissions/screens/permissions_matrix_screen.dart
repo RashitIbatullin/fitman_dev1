@@ -86,6 +86,8 @@ class _RolesTab extends ConsumerWidget {
             ),
             for (final group in matrix.groups)
               _ResourceGroupCard(matrix: matrix, group: group),
+            const SizedBox(height: 8),
+            _FixedRightsCard(matrix: matrix),
           ],
         );
       },
@@ -116,6 +118,76 @@ class _RolesTab extends ConsumerWidget {
         SnackBar(content: Text('Не удалось сбросить права: $error')),
       );
     }
+  }
+}
+
+/// Справочная карточка: права исполнителя и клиента заданы кодом.
+class _FixedRightsCard extends StatelessWidget {
+  const _FixedRightsCard({required this.matrix});
+
+  final PermissionMatrix matrix;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = matrix.fixed.entries
+        .where((entry) => entry.value.isNotEmpty)
+        .toList();
+    if (entries.isEmpty) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ExpansionTile(
+        leading: const Icon(Icons.lock_outline),
+        title: const Text('Фиксированные права'),
+        subtitle: const Text('Исполнитель и клиент — не настраиваются'),
+        children: [
+          for (final entry in entries)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _roleTitle(entry.key),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final code in entry.value)
+                        Chip(
+                          label: Text(
+                            _permissionTitle(code),
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _roleTitle(String role) {
+    const titles = {
+      'executor': 'Исполнитель услуг',
+      'client': 'Клиент',
+    };
+    return titles[role] ?? role;
+  }
+
+  String _permissionTitle(String code) {
+    for (final permission in matrix.permissions) {
+      if (permission.code == code) return permission.title;
+    }
+    return code;
   }
 }
 

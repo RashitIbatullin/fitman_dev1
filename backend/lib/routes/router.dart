@@ -226,12 +226,12 @@ final Router router = Router()
   ..get(
     '/api/catalogs/goals-training',
     (Request request) =>
-        _protectedHandler(CatalogsController.getGoalsTraining)(request),
+        _guardByPath(CatalogsController.getGoalsTraining)(request),
   )
   ..get(
     '/api/catalogs/levels-training',
     (Request request) =>
-        _protectedHandler(CatalogsController.getLevelsTraining)(request),
+        _guardByPath(CatalogsController.getLevelsTraining)(request),
   )
   ..mount(
     '/api/training_group_types',
@@ -402,18 +402,18 @@ final Router router = Router()
   ..get(
     '/api/training/plans',
     (Request request) =>
-        _protectedHandler(TrainingController.getTrainingPlans)(request),
+        _guardByPath(TrainingController.getTrainingPlans)(request),
   )
   ..get(
     '/api/training/exercises',
     (Request request) =>
-        _protectedHandler(TrainingController.getExercises)(request),
+        _guardByPath(TrainingController.getExercises)(request),
   )
   // Schedule routes
   ..get(
     '/api/schedule',
     (Request request) =>
-        _protectedHandler(ScheduleController.getSchedule)(request),
+        _guardByPath(ScheduleController.getSchedule)(request),
   )
   ..post(
     '/api/schedule',
@@ -709,7 +709,7 @@ final Router router = Router()
   ..get(
     '/api/work-schedules',
     (Request request) =>
-        _protectedHandler(WorkScheduleController.getWorkSchedules)(request),
+        _guardByPath(WorkScheduleController.getWorkSchedules)(request),
   )
   ..post(
     '/api/work-schedules',
@@ -730,7 +730,7 @@ final Router router = Router()
   ..get(
     '/api/chats',
     (Request request) =>
-        _protectedHandler(ChatHttpController.getChats)(request),
+        _guardByPath(ChatHttpController.getChats)(request),
   )
   ..get(
     '/api/chats/<id>/messages',
@@ -741,17 +741,17 @@ final Router router = Router()
   ..post(
     '/api/chats/private',
     (Request request) =>
-        _protectedHandler(ChatHttpController.createOrGetPrivateChat)(request),
+        _guardByPath(ChatHttpController.createOrGetPrivateChat)(request),
   )
   ..post(
     '/api/chat',
-    (Request request) => _protectedHandler(
+    (Request request) => _guardByPath(
       (Request req) => ChatHttpController.createGroupChat(req),
     )(request),
   ) // New route for group chat
   ..get(
     '/api/chat/ws',
-    (Request request) => _protectedHandler(ChatWsController.handler)(request),
+    (Request request) => _guardByPath(ChatWsController.handler)(request),
   )
   // Training Groups routes (Admin access)
   ..mount(
@@ -860,21 +860,21 @@ final Router router = Router()
   ..get(
     '/api/services',
     (Request request) =>
-        _protectedHandler(_serviceCatalogController.getAll)(request),
+        _guardByPath(_serviceCatalogController.getAll)(request),
   )
   ..get(
     '/api/services/types',
     (Request request) =>
-        _protectedHandler(_serviceCatalogController.getTypes)(request),
+        _guardByPath(_serviceCatalogController.getTypes)(request),
   )
   ..get(
     '/api/services/specializations',
-    (Request request) => _protectedHandler(
+    (Request request) => _guardByPath(
       _serviceCatalogController.getSpecializations,
     )(request),
   )
   ..get('/api/services/<id>', (Request request, String id) {
-    return _protectedHandler(
+    return _guardByPath(
       (Request req) => _serviceCatalogController.getById(req, id),
     )(request);
   })
@@ -907,11 +907,11 @@ final Router router = Router()
   ..get(
     '/api/service-purchases',
     (Request request) =>
-        _protectedHandler(_servicePurchaseController.getHistory)(request),
+        _guardByPath(_servicePurchaseController.getHistory)(request),
   )
   ..post(
     '/api/service-purchases/<id>/activate',
-    (Request request, String id) => _protectedHandler(
+    (Request request, String id) => _guardByPath(
       (Request req) => _servicePurchaseController.activate(req, id),
     )(request),
   )
@@ -932,7 +932,7 @@ final Router router = Router()
     )(request),
   )
   ..get('/api/clients/<id>/services', (Request request, String id) {
-    return _protectedHandler(
+    return _guardByPath(
       (Request req) => _servicePurchaseController.getClientServices(req, id),
     )(request);
   })
@@ -940,4 +940,3 @@ final Router router = Router()
     '/api/measurements/visualize',
     _protectedHandler(MeasurementsController.getVisualizationData),
   );
-

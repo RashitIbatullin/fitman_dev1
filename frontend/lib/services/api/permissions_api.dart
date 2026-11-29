@@ -111,6 +111,7 @@ class PermissionMatrix {
     required this.roles,
     required this.permissions,
     required this.grants,
+    this.fixed = const {},
   });
 
   final List<RoleInfo> roles;
@@ -118,6 +119,9 @@ class PermissionMatrix {
 
   /// Разрешённые права по роли; отсутствующее право считается запрещённым.
   final Map<String, Map<String, bool>> grants;
+
+  /// Фиксированные права ролей вне матрицы (исполнитель, клиент).
+  final Map<String, Set<String>> fixed;
 
   bool allowed(String role, String permission) {
     return grants[role]?[permission] ?? false;
@@ -182,10 +186,19 @@ class PermissionMatrix {
       };
     }
 
+    final rawFixed = json['fixed'] as Map<String, dynamic>? ?? const {};
+    final fixed = <String, Set<String>>{
+      for (final entry in rawFixed.entries)
+        entry.key: (entry.value as List<dynamic>)
+            .map((item) => item.toString())
+            .toSet(),
+    };
+
     return PermissionMatrix(
       roles: roles,
       permissions: permissions,
       grants: grants,
+      fixed: fixed,
     );
   }
 }

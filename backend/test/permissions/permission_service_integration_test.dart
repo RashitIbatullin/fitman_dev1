@@ -32,6 +32,7 @@ void main() {
   late String suffix;
   late String adminId;
   late String trainerId;
+  late String clientId;
   late User trainerUser;
   late User adminUser;
 
@@ -53,10 +54,12 @@ void main() {
     suffix = DateTime.now().microsecondsSinceEpoch.toString();
     adminId = const Uuid().v4();
     trainerId = const Uuid().v4();
+    clientId = const Uuid().v4();
 
     for (final role in const [
       ('admin', 'Администратор'),
       ('trainer', 'Тренер'),
+      ('client', 'Клиент'),
     ]) {
       await connection.execute(
         Sql.named('''
@@ -70,8 +73,10 @@ void main() {
 
     await _insertUser(connection, adminId, '+7999000$suffix');
     await _insertUser(connection, trainerId, '+7999001$suffix');
+    await _insertUser(connection, clientId, '+7999002$suffix');
     await _assignRole(connection, adminId, 'admin');
     await _assignRole(connection, trainerId, 'trainer');
+    await _assignRole(connection, clientId, 'client');
 
     final now = DateTime.now();
     adminUser = User(
@@ -237,6 +242,18 @@ void main() {
 
     test('администратор проходит проверку прав всегда', () async {
       expect(await service.allows(adminUser, 'unknown.but.admin'), isTrue);
+    });
+
+    test('личные права настраиваются только сотрудникам', () async {
+      await expectLater(
+        service.setUserOverride(
+          userId: clientId,
+          permission: 'services.view',
+          allowed: false,
+          audit: _auditContext(adminId),
+        ),
+        throwsA(isA<ValidationException>()),
+      );
     });
 
     test('общий сброс возвращает права ролей и снимает все исключения',

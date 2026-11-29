@@ -91,13 +91,18 @@ void main() {
       expect(AccessPolicy.isExecutorOnly(executor), isTrue);
     });
 
-    test('клиент не получает прав сущностей', () {
+    test('клиент получает только чтение справочников', () {
       final client = _user(['client']);
 
       expect(AccessPolicy.allows(client, 'clients.view'), isFalse);
+      expect(AccessPolicy.allows(client, 'clients.edit'), isFalse);
       expect(AccessPolicy.allows(client, 'appointments.view'), isFalse);
+      expect(AccessPolicy.allows(client, 'catalog.work_schedule.view'), isTrue);
+      expect(AccessPolicy.allows(client, 'catalog.goals_training.view'), isTrue);
+      expect(AccessPolicy.allows(client, 'services.view'), isTrue);
+      expect(AccessPolicy.allows(client, 'services.create'), isFalse);
       expect(AccessPolicy.isClient(client), isTrue);
-      expect(AccessPolicy.fixedPermissionsForRoles(['client']), isEmpty);
+      expect(AccessPolicy.fixedPermissionsForRoles(['client']), isNotEmpty);
     });
 
     test('фиксированные права не попадают в матрицу', () {

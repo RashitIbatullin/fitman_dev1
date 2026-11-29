@@ -162,12 +162,33 @@ abstract final class AccessPolicy {
       'service_purchases.archive',
       'appointments.view',
       'appointments.edit',
+      'schedule.view',
+      'chats.view',
+      'chats.create',
+      // Справочники, нужные в карточке услуги и записи.
+      'catalog.work_schedule.view',
+      'catalog.goals_training.view',
+      'catalog.levels_training.view',
+      'catalog.activity_types.view',
+      'catalog.training_plans.view',
+      'catalog.exercises.view',
+    },
+    // Клиент: своя карточка и дневник калорий (self-service, без прав),
+    // плюс чтение справочников и каталогов, без которых не работают
+    // его экраны.
+    'client': {
+      'catalog.goals_training.view',
+      'catalog.levels_training.view',
+      'catalog.activity_types.view',
+      'catalog.work_schedule.view',
+      'catalog.training_plans.view',
+      'catalog.exercises.view',
+      'services.view',
+      'service_purchases.view',
+      'schedule.view',
       'chats.view',
       'chats.create',
     },
-    // Клиент: только своя карточка и дневник калорий. Оба маршрута —
-    // self-service, права сущностей ему не выдаются.
-    'client': {},
   };
 
   static Set<String> rolesOf(User user) {

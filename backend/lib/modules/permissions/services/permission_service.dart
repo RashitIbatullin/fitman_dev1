@@ -17,6 +17,7 @@ class PermissionMatrix {
     required this.roles,
     required this.permissions,
     required this.grants,
+    this.fixed = const {},
   });
 
   final List<RoleInfo> roles;
@@ -24,6 +25,9 @@ class PermissionMatrix {
 
   /// Разрешённые права по роли; отсутствующее право считается запрещённым.
   final Map<String, Set<String>> grants;
+
+  /// Фиксированные права ролей вне матрицы (исполнитель, клиент).
+  final Map<String, Set<String>> fixed;
 
   Map<String, Object?> toJson() => {
         'roles': roles.map((role) => role.toJson()).toList(),
@@ -36,6 +40,10 @@ class PermissionMatrix {
                 permission.code: grants[role.name]?.contains(permission.code) ??
                     false,
             },
+        },
+        'fixed': {
+          for (final entry in fixed.entries)
+            entry.key: (entry.value.toList()..sort()),
         },
       };
 }
@@ -153,6 +161,10 @@ class PermissionService {
       roles: RoleCatalog.staff,
       permissions: PermissionCatalog.all,
       grants: grants,
+      fixed: {
+        'executor': AccessPolicy.fixedPermissionsForRoles({'executor'}),
+        'client': AccessPolicy.fixedPermissionsForRoles({'client'}),
+      },
     );
   }
 
@@ -271,7 +283,9 @@ class PermissionService {
     _validatePermission(permission);
 
     return _database.runTx((session) async {
-      await _ensureUser(userId, session);
+      // Матрица настраивает только сотрудников: у клиента и исполнителя
+      // права фиксированы кодом и личными исключениями не меняются.
+      await _ensureStaffUser(userId, session);
 
       final before = await _repository.getOverridesForUser(
         userId,
@@ -627,6 +641,26 @@ class PermissionService {
     );
     if (result.isEmpty) {
       throw const NotFoundException('Пользователь не найден');
+    }
+  }
+
+  /// Проверяет, что у пользователя есть роль сотрудника.
+  Future<void> _ensureStaffUser(String userId, Session session) async {
+    await _ensureUser(userId, session);
+    final result = await session.execute(
+      Sql.named('''
+        SELECT r.name
+        FROM user_roles ur
+        JOIN roles r ON r.id = ur.role_id
+        WHERE ur.user_id = CAST(@userId AS uuid)
+      '''),
+      parameters: {'userId': userId},
+    );
+    final roles = result.map((row) => row[0] as String).toSet();
+    if (!roles.any(RoleCatalog.isStaff)) {
+      throw const ValidationException(
+        'Личные права настраиваются только для сотрудников',
+      );
     }
   }
 
