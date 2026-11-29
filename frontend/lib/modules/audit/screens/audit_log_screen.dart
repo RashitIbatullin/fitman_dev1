@@ -6,6 +6,33 @@ import 'package:intl/intl.dart';
 
 import '../../../services/api/audit_api.dart';
 
+/// Таблицы журнала и их русские подписи.
+const Map<String, String> _auditTables = {
+  'users': 'пользователи',
+  'user_roles': 'роли пользователей',
+  'user_settings': 'настройки пользователей',
+  'client_profiles': 'профили клиентов',
+  'employee_profiles': 'профили сотрудников',
+  'roles': 'роли',
+  'rooms': 'помещения',
+  'equipment_items': 'оборудование',
+  'equipment_types': 'типы оборудования',
+  'training_groups': 'группы тренировок',
+  'support_staff': 'вспомогательный персонал',
+  'services': 'услуги',
+  'service_purchases': 'оформленные услуги',
+  'service_usages': 'списания услуг',
+  'purchase_participants': 'участники покупок',
+  'purchase_quota_periods': 'периоды квот',
+  'appointments': 'записи на услуги',
+  'visits': 'посещения',
+};
+
+String _auditTableLabel(String tableName) {
+  final russian = _auditTables[tableName];
+  return russian == null ? tableName : '$tableName ($russian)';
+}
+
 /// Журнал аудита для администратора.
 class AuditLogScreen extends StatefulWidget {
   const AuditLogScreen({super.key});
@@ -23,28 +50,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     'ARCHIVE',
     'RESTORE',
   ];
-
-  /// Таблицы журнала и их русские подписи.
-  static const Map<String, String> _tables = {
-    'users': 'пользователи',
-    'user_roles': 'роли пользователей',
-    'user_settings': 'настройки пользователей',
-    'client_profiles': 'профили клиентов',
-    'employee_profiles': 'профили сотрудников',
-    'roles': 'роли',
-    'rooms': 'помещения',
-    'equipment_items': 'оборудование',
-    'equipment_types': 'типы оборудования',
-    'training_groups': 'группы тренировок',
-    'support_staff': 'вспомогательный персонал',
-    'services': 'услуги',
-    'service_purchases': 'оформленные услуги',
-    'service_usages': 'списания услуг',
-    'purchase_participants': 'участники покупок',
-    'purchase_quota_periods': 'периоды квот',
-    'appointments': 'записи на услуги',
-    'visits': 'посещения',
-  };
 
   final AuditApiService _api = AuditApiService();
   final DateFormat _dateFormat = DateFormat('dd.MM.yyyy HH:mm');
@@ -223,11 +228,11 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                   value: null,
                   child: Text('Все таблицы'),
                 ),
-                ..._tables.entries.map(
+                ..._auditTables.entries.map(
                   (entry) => DropdownMenuItem<String>(
                     value: entry.key,
                     child: Text(
-                      '${entry.key} (${entry.value})',
+                      _auditTableLabel(entry.key),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -420,7 +425,7 @@ class _AuditCard extends StatelessWidget {
           child: Icon(_actionIcon(record.action), color: Colors.white, size: 20),
         ),
         title: Text(
-          '${_actionLabel(record.action)} · ${record.tableName}',
+          '${_actionLabel(record.action)} · ${_auditTableLabel(record.tableName)}',
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Column(
@@ -479,7 +484,7 @@ class _AuditCard extends StatelessWidget {
       case 'INSERT':
         return Icons.add;
       case 'UPDATE':
-        return Icons.edit_outlined;
+        return Icons.sync_alt;
       case 'DELETE':
         return Icons.delete_outline;
       case 'ARCHIVE':
