@@ -24,14 +24,36 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     'RESTORE',
   ];
 
+  /// Таблицы журнала и их русские подписи.
+  static const Map<String, String> _tables = {
+    'users': 'пользователи',
+    'user_roles': 'роли пользователей',
+    'user_settings': 'настройки пользователей',
+    'client_profiles': 'профили клиентов',
+    'employee_profiles': 'профили сотрудников',
+    'roles': 'роли',
+    'rooms': 'помещения',
+    'equipment_items': 'оборудование',
+    'equipment_types': 'типы оборудования',
+    'training_groups': 'группы тренировок',
+    'support_staff': 'вспомогательный персонал',
+    'services': 'услуги',
+    'service_purchases': 'оформленные услуги',
+    'service_usages': 'списания услуг',
+    'purchase_participants': 'участники покупок',
+    'purchase_quota_periods': 'периоды квот',
+    'appointments': 'записи на услуги',
+    'visits': 'посещения',
+  };
+
   final AuditApiService _api = AuditApiService();
-  final TextEditingController _tableController = TextEditingController();
   final DateFormat _dateFormat = DateFormat('dd.MM.yyyy HH:mm');
   final DateFormat _filterDateFormat = DateFormat('dd.MM.yyyy');
 
+  String? _tableName;
   String? _action;
-  DateTime? _from;
-  DateTime? _to;
+  late DateTime? _from;
+  late DateTime? _to;
 
   List<AuditRecord> _items = const [];
   int _total = 0;
@@ -42,12 +64,31 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   @override
   void initState() {
     super.initState();
+    _resetDateRange();
     _reload();
+  }
+
+  void _resetDateRange() {
+    final now = DateTime.now();
+    _from = _monthAgo(now);
+    _to = DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
+  }
+
+  DateTime _monthAgo(DateTime value) {
+    final firstPreviousMonth = DateTime(value.year, value.month - 1, 1);
+    final lastDayOfPreviousMonth =
+        DateTime(value.year, value.month, 0).day;
+    final day =
+        value.day > lastDayOfPreviousMonth ? lastDayOfPreviousMonth : value.day;
+    return DateTime(
+      firstPreviousMonth.year,
+      firstPreviousMonth.month,
+      day,
+    );
   }
 
   @override
   void dispose() {
-    _tableController.dispose();
     super.dispose();
   }
 
@@ -58,7 +99,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     });
     try {
       final page = await _api.getRecords(
-        tableName: _tableController.text.trim(),
+        tableName: _tableName,
         action: _action,
         from: _from,
         to: _to,
@@ -86,7 +127,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     setState(() => _loadingMore = true);
     try {
       final page = await _api.getRecords(
-        tableName: _tableController.text.trim(),
+        tableName: _tableName,
         action: _action,
         from: _from,
         to: _to,
@@ -109,7 +150,9 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   }
 
   Future<void> _pickDate({required bool isFrom}) async {
-    final initial = (isFrom ? _from : _to) ?? DateTime.now();
+    final initial = isFrom
+        ? (_from ?? DateTime.now())
+        : (_to?.subtract(const Duration(days: 1)) ?? DateTime.now());
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
@@ -129,11 +172,10 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   }
 
   void _resetFilters() {
-    _tableController.clear();
     setState(() {
+      _tableName = null;
       _action = null;
-      _from = null;
-      _to = null;
+      _resetDateRange();
     });
     _reload();
   }
@@ -167,16 +209,31 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         padding: const EdgeInsets.all(8),
         child: Column(
           children: [
-            TextField(
-              controller: _tableController,
+            DropdownButtonFormField<String>(
+              initialValue: _tableName,
+              isExpanded: true,
               decoration: const InputDecoration(
                 isDense: true,
                 labelText: 'Таблица',
-                hintText: 'users, service_purchases…',
                 prefixIcon: Icon(Icons.table_chart_outlined),
                 border: OutlineInputBorder(),
               ),
-              onSubmitted: (_) => _reload(),
+              items: [
+                const DropdownMenuItem<String>(
+                  value: null,
+                  child: Text('Все таблицы'),
+                ),
+                ..._tables.entries.map(
+                  (entry) => DropdownMenuItem<String>(
+                    value: entry.key,
+                    child: Text(
+                      '${entry.key} (${entry.value})',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+              onChanged: (value) => setState(() => _tableName = value),
             ),
             const SizedBox(height: 8),
             Row(
