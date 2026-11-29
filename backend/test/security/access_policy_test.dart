@@ -166,6 +166,31 @@ void main() {
       expect(ResourceCatalog.groups, isNot(contains('Каталоги')));
     });
 
+    test('все двенадцать каталогов разложены по разделам', () {
+      const expected = {
+        'catalog.work_schedule': 'Система',
+        'catalog.duty_schedule': 'Система',
+        'catalog.goals_training': 'Клиенты',
+        'catalog.levels_training': 'Клиенты',
+        'catalog.activity_types': 'Клиенты',
+        'catalog.leads': 'Клиенты',
+        'catalog.qualifications': 'Сотрудники',
+        'catalog.exercise_kinds': 'Расписание',
+        'catalog.exercise_types': 'Расписание',
+        'catalog.exercises': 'Расписание',
+        'catalog.exercise_sets': 'Расписание',
+        'catalog.training_plans': 'Расписание',
+      };
+
+      final catalogs = {
+        for (final resource in ResourceCatalog.all)
+          if (resource.isCatalog) resource.code: resource.group,
+      };
+
+      expect(catalogs, expected);
+      expect(catalogs.length, 12);
+    });
+
     test('JSON права содержит сущность и действие', () {
       final permission = PermissionCatalog.byCode['catalog.work_schedule.edit']!;
       final json = permission.toJson();
