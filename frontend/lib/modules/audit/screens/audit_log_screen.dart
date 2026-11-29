@@ -5,33 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../services/api/audit_api.dart';
-
-/// Таблицы журнала и их русские подписи.
-const Map<String, String> _auditTables = {
-  'users': 'пользователи',
-  'user_roles': 'роли пользователей',
-  'user_settings': 'настройки пользователей',
-  'client_profiles': 'профили клиентов',
-  'employee_profiles': 'профили сотрудников',
-  'roles': 'роли',
-  'rooms': 'помещения',
-  'equipment_items': 'оборудование',
-  'equipment_types': 'типы оборудования',
-  'training_groups': 'группы тренировок',
-  'support_staff': 'вспомогательный персонал',
-  'services': 'услуги',
-  'service_purchases': 'оформленные услуги',
-  'service_usages': 'списания услуг',
-  'purchase_participants': 'участники покупок',
-  'purchase_quota_periods': 'периоды квот',
-  'appointments': 'записи на услуги',
-  'visits': 'посещения',
-};
-
-String _auditTableLabel(String tableName) {
-  final russian = _auditTables[tableName];
-  return russian == null ? tableName : '$tableName ($russian)';
-}
+import '../../../utils/entity_labels.dart';
 
 /// Журнал аудита для администратора.
 class AuditLogScreen extends StatefulWidget {
@@ -228,11 +202,11 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                   value: null,
                   child: Text('Все таблицы'),
                 ),
-                ..._auditTables.entries.map(
+                ...EntityLabels.tableLabels.entries.map(
                   (entry) => DropdownMenuItem<String>(
                     value: entry.key,
                     child: Text(
-                      _auditTableLabel(entry.key),
+                      EntityLabels.table(entry.key),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -432,7 +406,7 @@ class _AuditCard extends StatelessWidget {
           child: Icon(_actionIcon(record.action), color: Colors.white, size: 20),
         ),
         title: Text(
-          '${_actionLabel(record.action)} · ${_auditTableLabel(record.tableName)}',
+          '${_actionLabel(record.action)} · ${EntityLabels.table(record.tableName)}',
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Column(
@@ -473,6 +447,7 @@ class _AuditCard extends StatelessWidget {
             const SizedBox(height: 8),
             _JsonBlock(
               title: 'Было',
+              tableName: record.tableName,
               values: showOnlyChanged
                   ? _onlyChanged(oldValues, changedKeys)
                   : oldValues,
@@ -483,6 +458,7 @@ class _AuditCard extends StatelessWidget {
             const SizedBox(height: 8),
             _JsonBlock(
               title: 'Стало',
+              tableName: record.tableName,
               values: showOnlyChanged
                   ? _onlyChanged(newValues, changedKeys)
                   : newValues,
@@ -568,9 +544,14 @@ class _AuditCard extends StatelessWidget {
 }
 
 class _JsonBlock extends StatelessWidget {
-  const _JsonBlock({required this.title, required this.values});
+  const _JsonBlock({
+    required this.title,
+    required this.tableName,
+    required this.values,
+  });
 
   final String title;
+  final String tableName;
   final Map<String, dynamic> values;
 
   @override
@@ -605,8 +586,12 @@ class _JsonBlock extends StatelessWidget {
     if (values.isEmpty) {
       return '—';
     }
-    return values.entries
-        .map((entry) => '${jsonEncode(entry.key)}: ${jsonEncode(entry.value)}')
-        .join('\n');
+    return values.entries.map((entry) {
+      final label = EntityLabels.field(tableName, entry.key);
+      final key = label == entry.key
+          ? jsonEncode(entry.key)
+          : '$label (${entry.key})';
+      return '$key: ${jsonEncode(entry.value)}';
+    }).join('\n');
   }
 }
