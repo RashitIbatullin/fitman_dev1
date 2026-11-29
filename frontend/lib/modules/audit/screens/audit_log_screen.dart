@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../services/api/audit_api.dart';
@@ -480,9 +481,92 @@ class _AuditCard extends StatelessWidget {
                   : newValues,
             ),
           ],
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => _copy(context),
+              icon: const Icon(Icons.copy, size: 18),
+              label: const Text('Копировать'),
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _copy(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: _copyText()));
+    if (!context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Запись аудита скопирована')),
+    );
+  }
+
+  String _copyText() {
+    final buffer = StringBuffer()
+      ..writeln(
+        '${_actionLabel(record.action)} · ${EntityLabels.table(record.tableName)}',
+      )
+      ..writeln('Объект: ${record.rowLabel ?? record.rowPk}')
+      ..writeln('Запись: ${record.rowPk}')
+      ..writeln('Дата: ${dateFormat.format(record.changedAt.toLocal())}')
+      ..writeln(
+        'Актор: ${record.changedByName ?? record.changedBy ?? 'система'}'
+        '${record.actorRole == null ? '' : ' (${record.actorRole})'}',
+      )
+      ..writeln('Источник: ${record.source}');
+    if (record.reason != null && record.reason!.isNotEmpty) {
+      buffer.writeln('Причина: ${record.reason}');
+    }
+    if (record.requestId != null) {
+      buffer.writeln('Request ID: ${record.requestId}');
+    }
+
+    final oldValues = record.oldValues;
+    final newValues = record.newValues;
+    if (oldValues != null && newValues != null) {
+      final changedKeys = _changedKeys(oldValues, newValues);
+      if (changedKeys.isEmpty) {
+        buffer.writeln('Значимых изменений нет');
+      } else {
+        buffer
+          ..writeln()
+          ..writeln('Было:')
+          ..writeln(
+            _formatSnapshot(
+              record.tableName,
+              _onlyChanged(oldValues, changedKeys),
+              userLabels,
+            ),
+          )
+          ..writeln()
+          ..writeln('Стало:')
+          ..writeln(
+            _formatSnapshot(
+              record.tableName,
+              _onlyChanged(newValues, changedKeys),
+              userLabels,
+            ),
+          );
+      }
+    } else {
+      if (oldValues != null) {
+        buffer
+          ..writeln()
+          ..writeln('Было:')
+          ..writeln(_formatSnapshot(record.tableName, oldValues, userLabels));
+      }
+      if (newValues != null) {
+        buffer
+          ..writeln()
+          ..writeln('Стало:')
+          ..writeln(_formatSnapshot(record.tableName, newValues, userLabels));
+      }
+    }
+    return buffer.toString().trimRight();
   }
 
   Set<String> _changedKeys(
@@ -574,7 +658,7 @@ class _JsonBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = _formatCompact(values);
+    final text = _formatSnapshot(tableName, values, userLabels);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -598,27 +682,39 @@ class _JsonBlock extends StatelessWidget {
       ],
     );
   }
+}
 
-  /// Поля построчно без внешних фигурных скобок — для компактности.
-  String _formatCompact(Map<String, dynamic> values) {
-    if (values.isEmpty) {
-      return '—';
-    }
-    return values.entries.map((entry) {
-      final label = EntityLabels.field(tableName, entry.key);
-      final key = label == entry.key
-          ? jsonEncode(entry.key)
-          : '${entry.key} ($label)';
-      final value = _displayValue(entry.key, entry.value);
-      return '$key: ${jsonEncode(value)}';
-    }).join('\n');
+/// Поля построчно без внешних фигурных скобок — для компактности.
+String _formatSnapshot(
+  String tableName,
+  Map<String, dynamic> values,
+  Map<String, String> userLabels,
+) {
+  if (values.isEmpty) {
+    return '—';
   }
+  return values.entries.map((entry) {
+    final label = EntityLabels.field(tableName, entry.key);
+    final key = label == entry.key
+        ? jsonEncode(entry.key)
+        : '${entry.key} ($label)';
+    final value = _displaySnapshotValue(
+      entry.key,
+      entry.value,
+      userLabels,
+    );
+    return '$key: ${jsonEncode(value)}';
+  }).join('\n');
+}
 
-  Object? _displayValue(String fieldName, Object? value) {
-    if (value is! String || !EntityLabels.isUserReferenceField(fieldName)) {
-      return value;
-    }
-    final label = userLabels[value];
-    return label == null || label.isEmpty ? value : label;
+Object? _displaySnapshotValue(
+  String fieldName,
+  Object? value,
+  Map<String, String> userLabels,
+) {
+  if (value is! String || !EntityLabels.isUserReferenceField(fieldName)) {
+    return value;
   }
+  final label = userLabels[value];
+  return label == null || label.isEmpty ? value : label;
 }
