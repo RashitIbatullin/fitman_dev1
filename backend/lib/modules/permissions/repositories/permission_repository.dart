@@ -59,7 +59,7 @@ abstract class PermissionRepository {
     required String roleName,
     required String permission,
     required bool allowed,
-    required String updatedBy,
+    required String? updatedBy,
     Session? session,
   });
   Future<List<UserPermissionOverrideRow>> getOverridesForUser(
@@ -71,7 +71,7 @@ abstract class PermissionRepository {
     required String userId,
     required String permission,
     required bool allowed,
-    required String updatedBy,
+    required String? updatedBy,
     String? reason,
     Session? session,
   });
@@ -108,7 +108,7 @@ class PermissionRepositoryImpl implements PermissionRepository {
     required String roleName,
     required String permission,
     required bool allowed,
-    required String updatedBy,
+    required String? updatedBy,
     Session? session,
   }) async {
     final conn = session ?? await _db.connection;
@@ -172,7 +172,7 @@ class PermissionRepositoryImpl implements PermissionRepository {
     required String userId,
     required String permission,
     required bool allowed,
-    required String updatedBy,
+    required String? updatedBy,
     String? reason,
     Session? session,
   }) async {

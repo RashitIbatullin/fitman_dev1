@@ -4,6 +4,7 @@ import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/logging/app_logger.dart';
 import 'package:fitman_backend/modules/permissions/repositories/permission_repository.dart';
+import 'package:fitman_backend/modules/permissions/services/permission_seeder.dart';
 import 'package:fitman_backend/security/access_policy.dart';
 import 'package:fitman_backend/security/permission_catalog.dart';
 import 'package:fitman_common/fitman_common.dart';
@@ -207,7 +208,7 @@ class PermissionService {
         roleName: roleName,
         permission: permission,
         allowed: allowed,
-        updatedBy: audit.actorId ?? '',
+        updatedBy: audit.actorId,
         session: session,
       );
 
@@ -271,7 +272,7 @@ class PermissionService {
         userId: userId,
         permission: permission,
         allowed: allowed,
-        updatedBy: audit.actorId ?? '',
+        updatedBy: audit.actorId,
         reason: reason,
         session: session,
       );
@@ -418,22 +419,13 @@ class PermissionService {
   /// Первый запуск на пустой таблице: переносим политику из кода в БД.
   ///
   /// Заполняются только роли сотрудников: исполнитель и клиент в матрицу
-  /// не входят, их права заданы кодом.
+  /// не входят, их права заданы кодом. Тот же сидер использует
+  /// `bin/migrate.dart` после создания таблиц.
   Future<void> _seedDefaults(Session session, AuditContext audit) async {
-    for (final role in RoleCatalog.staff) {
-      final defaults = AccessPolicy.defaultsForRole(role.name);
-      for (final entry in defaults.entries) {
-        for (final action in entry.value) {
-          await _repository.upsertRolePermission(
-            roleName: role.name,
-            permission: '${entry.key}.${action.name}',
-            allowed: true,
-            updatedBy: audit.actorId ?? '',
-            session: session,
-          );
-        }
-      }
-    }
+    await PermissionSeeder(_repository).seed(
+      session,
+      updatedBy: audit.actorId,
+    );
     _fallback = false;
   }
 
