@@ -11,12 +11,14 @@ class AuditPage {
     required this.total,
     required this.limit,
     required this.offset,
+    this.userLabels = const {},
   });
 
   final List<AuditRecord> items;
   final int total;
   final int limit;
   final int offset;
+  final Map<String, String> userLabels;
 }
 
 /// Чтение append-only журнала аудита.
@@ -125,12 +127,98 @@ class AuditRepositoryImpl implements AuditRepository {
       },
     );
 
+    final items = rows.map(_toRecord).toList();
+    final userLabels = await _loadUserLabels(items);
+
     return AuditPage(
-      items: rows.map(_toRecord).toList(),
+      items: items,
       total: total,
       limit: limit,
       offset: offset,
+      userLabels: userLabels,
     );
+  }
+
+  /// Поля снимков, значения которых — id пользователя.
+  static const Set<String> _userReferenceFields = {
+    'user_id',
+    'employee_id',
+    'client_id',
+    'executor_id',
+    'trainer_id',
+    'instructor_id',
+    'manager_id',
+    'primary_trainer_id',
+    'primary_instructor_id',
+    'responsible_manager_id',
+    'created_by',
+    'updated_by',
+    'archived_by',
+    'changed_by',
+    'sold_by',
+    'consumed_by',
+    'approved_by',
+    'issued_by',
+    'revoked_by',
+    'registered_by',
+  };
+
+  Future<Map<String, String>> _loadUserLabels(List<AuditRecord> items) async {
+    final ids = <String>{};
+    for (final item in items) {
+      _collectUserIds(item.oldValues, ids);
+      _collectUserIds(item.newValues, ids);
+    }
+    if (ids.isEmpty) {
+      return const {};
+    }
+
+    final connection = await _db.connection;
+    final parameters = <String, dynamic>{};
+    final placeholders = <String>[];
+    var index = 0;
+    for (final id in ids) {
+      final key = 'id$index';
+      placeholders.add('@$key');
+      parameters[key] = id;
+      index++;
+    }
+
+    final rows = await connection.execute(
+      Sql.named('''
+        SELECT id, concat_ws(' ', last_name, first_name) AS name
+          FROM users
+         WHERE id IN (${placeholders.join(', ')})
+      '''),
+      parameters: parameters,
+    );
+
+    return {
+      for (final row in rows)
+        row[0].toString(): (row[1] as String?) ?? '',
+    };
+  }
+
+  void _collectUserIds(Map<String, dynamic>? values, Set<String> ids) {
+    if (values == null) {
+      return;
+    }
+    for (final entry in values.entries) {
+      if (!_userReferenceFields.contains(entry.key)) {
+        continue;
+      }
+      final value = entry.value;
+      if (value is String && _isUuid(value)) {
+        ids.add(value);
+      }
+    }
+  }
+
+  bool _isUuid(String value) {
+    return RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
+      r'[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(value);
   }
 
   AuditRecord _toRecord(ResultRow row) {
