@@ -431,6 +431,12 @@ class _AuditCard extends StatelessWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (record.rowLabel != null && record.rowLabel!.isNotEmpty)
+              Text(
+                'Объект: ${record.rowLabel}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w500),
+              ),
             Text(dateFormat.format(record.changedAt.toLocal())),
             Text(
               '$actor${record.actorRole == null ? '' : ' (${record.actorRole})'} · ${record.source}',
