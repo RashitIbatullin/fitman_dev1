@@ -92,6 +92,7 @@ class AuditRepositoryImpl implements AuditRepository {
               ), ''
             )
             WHEN a.table_name = 'rooms' THEN tr.name
+            WHEN a.table_name = 'equipment_items' THEN tei.inventory_number
             ELSE NULL
           END AS row_label,
           a.action,
@@ -112,6 +113,7 @@ class AuditRepositoryImpl implements AuditRepository {
         LEFT JOIN users tpu ON tpu.id = tp.client_id
         LEFT JOIN services tps ON tps.id = tp.service_id
         LEFT JOIN rooms tr ON tr.id = a.row_pk
+        LEFT JOIN equipment_items tei ON tei.id = a.row_pk
         $whereClause
         ORDER BY a.changed_at DESC, a.id DESC
         LIMIT @limit OFFSET @offset

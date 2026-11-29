@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:fitman_backend/audit/audit_context.dart';
+import 'package:fitman_backend/audit/audit_service.dart';
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:shelf/shelf.dart';
@@ -122,7 +124,28 @@ class EquipmentItemController {
         );
       }
 
-      await _db.equipmentItems.archive(id, reason, user.id);
+      await _db.runTx((session) async {
+        final old = await _db.equipmentItems.getById(id, session: session);
+
+        await _db.equipmentItems.archive(
+          id,
+          reason,
+          user.id,
+          session: session,
+        );
+        final updated = await _db.equipmentItems.getById(id, session: session);
+
+        await const AuditService().record(
+          session: session,
+          tableName: 'equipment_items',
+          rowPk: id,
+          action: 'ARCHIVE',
+          context: AuditContext.fromRequest(request, user: user),
+          oldValues: old.toJson(),
+          newValues: updated.toJson(),
+          reason: reason,
+        );
+      });
 
       return Response.ok('{"status": "success"}');
     } catch (error, stackTrace) {
@@ -132,7 +155,28 @@ class EquipmentItemController {
 
   Future<Response> _unarchive(Request request, String id) async {
     try {
-      await _db.equipmentItems.unarchive(id);
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        return Response.unauthorized('{"error": "Authentication required"}');
+      }
+
+      await _db.runTx((session) async {
+        final old = await _db.equipmentItems.getById(id, session: session);
+
+        await _db.equipmentItems.unarchive(id, session: session);
+        final updated = await _db.equipmentItems.getById(id, session: session);
+
+        await const AuditService().record(
+          session: session,
+          tableName: 'equipment_items',
+          rowPk: id,
+          action: 'RESTORE',
+          context: AuditContext.fromRequest(request, user: user),
+          oldValues: old.toJson(),
+          newValues: updated.toJson(),
+        );
+      });
+
       return Response.ok('{"status": "success"}');
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
