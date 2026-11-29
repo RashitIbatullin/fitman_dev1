@@ -136,27 +136,27 @@ abstract final class ResourceCatalog {
     ResourceInfo(
       code: 'catalog.exercise_kinds',
       title: 'Виды упражнений',
-      group: 'Расписание',
+      group: 'Упражнения',
     ),
     ResourceInfo(
       code: 'catalog.exercise_types',
       title: 'Типы упражнений',
-      group: 'Расписание',
+      group: 'Упражнения',
     ),
     ResourceInfo(
       code: 'catalog.exercises',
       title: 'Упражнения',
-      group: 'Расписание',
+      group: 'Упражнения',
     ),
     ResourceInfo(
       code: 'catalog.exercise_sets',
       title: 'Наборы упражнений',
-      group: 'Расписание',
+      group: 'Упражнения',
     ),
     ResourceInfo(
       code: 'catalog.training_plans',
       title: 'Планы тренировок',
-      group: 'Расписание',
+      group: 'Упражнения',
     ),
 
     // Инфраструктура.

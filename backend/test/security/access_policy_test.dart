@@ -175,11 +175,11 @@ void main() {
         'catalog.activity_types': 'Клиенты',
         'catalog.leads': 'Клиенты',
         'catalog.qualifications': 'Сотрудники',
-        'catalog.exercise_kinds': 'Расписание',
-        'catalog.exercise_types': 'Расписание',
-        'catalog.exercises': 'Расписание',
-        'catalog.exercise_sets': 'Расписание',
-        'catalog.training_plans': 'Расписание',
+        'catalog.exercise_kinds': 'Упражнения',
+        'catalog.exercise_types': 'Упражнения',
+        'catalog.exercises': 'Упражнения',
+        'catalog.exercise_sets': 'Упражнения',
+        'catalog.training_plans': 'Упражнения',
       };
 
       final catalogs = {
