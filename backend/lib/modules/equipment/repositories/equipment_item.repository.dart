@@ -5,7 +5,7 @@ import 'package:postgres/postgres.dart';
 import 'package:fitman_backend/logging/app_logger.dart';
 
 abstract class EquipmentItemRepository {
-  Future<EquipmentItem> getById(String id);
+  Future<EquipmentItem> getById(String id, {Session? session});
   Future<List<EquipmentItem>> getAll({bool? includeArchived});
   Future<List<EquipmentItem>> getByRoomId(
     String roomId, {
@@ -15,8 +15,13 @@ abstract class EquipmentItemRepository {
   Future<EquipmentItem> create(EquipmentItem equipmentItem, String userId);
   Future<EquipmentItem> update(String id, EquipmentItem equipmentItem, String userId);
   Future<void> delete(String id);
-  Future<void> archive(String id, String reason, String userId);
-  Future<void> unarchive(String id);
+  Future<void> archive(
+    String id,
+    String reason,
+    String userId, {
+    Session? session,
+  });
+  Future<void> unarchive(String id, {Session? session});
   Future<String> addPhotoUrl(String id, String photoUrl);
   Future<void> removePhotoUrl(String id, String photoUrl);
 }
@@ -27,8 +32,13 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
   final Database _db;
 
   @override
-  Future<void> archive(String id, String reason, String userId) async {
-    final conn = await _db.connection;
+  Future<void> archive(
+    String id,
+    String reason,
+    String userId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named(
           'UPDATE equipment_items SET archived_at = NOW(), archived_by = @userId, archived_reason = @reason WHERE id = @id'),
@@ -41,8 +51,8 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
   }
 
   @override
-  Future<void> unarchive(String id) async {
-    final conn = await _db.connection;
+  Future<void> unarchive(String id, {Session? session}) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named(
           'UPDATE equipment_items SET archived_at = NULL, archived_by = NULL, archived_reason = NULL WHERE id = @id'),
@@ -236,8 +246,8 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
   }
 
   @override
-  Future<EquipmentItem> getById(String id) async {
-    final conn = await _db.connection;
+  Future<EquipmentItem> getById(String id, {Session? session}) async {
+    final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
         SELECT 
