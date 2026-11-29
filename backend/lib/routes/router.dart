@@ -161,59 +161,39 @@ Handler _protectedHandler(Handler handler) {
   return requireAuth()(handler);
 }
 
-Handler _permissionHandler(String permission, Handler handler) {
-  return requireAuth()(
-    requirePermission(permission, _permissionService)(handler),
+/// Проверяет право по маршруту: сущность берётся из `ResourceRoutePolicy`,
+/// действие — из HTTP-метода (GET — просмотр, POST — создание, PUT —
+/// изменение, DELETE и `/archive` — архивирование).
+Handler _guardByPath(Handler handler) {
+  return _protectedHandler(
+    requireResourcePath(_permissionService)(handler),
   );
 }
 
-Handler _adminHandler(Handler handler) {
-  return _permissionHandler(Permissions.systemAdmin, handler);
+// Прежние имена обёрток сохранены, чтобы маршруты читались как раньше.
+// Право теперь вычисляется по пути, а не задаётся литералом.
+Handler _adminHandler(Handler handler) => _guardByPath(handler);
+Handler _managerHandler(Handler handler) => _guardByPath(handler);
+Handler _trainerHandler(Handler handler) => _guardByPath(handler);
+Handler _instructorHandler(Handler handler) => _guardByPath(handler);
+Handler _employeeRolesOrAdminHandler(Handler handler) => _guardByPath(handler);
+Handler _servicesStaffHandler(Handler handler) => _guardByPath(handler);
+Handler _appointmentsActHandler(Handler handler) => _guardByPath(handler);
+Handler _catalogManageHandler(Handler handler) => _guardByPath(handler);
+Handler _purchaseCreateHandler(Handler handler) => _guardByPath(handler);
+Handler _purchaseManageHandler(Handler handler) => _guardByPath(handler);
+Handler _rolesManageHandler(Handler handler) => _guardByPath(handler);
+Handler _auditHandler(Handler handler) => _guardByPath(handler);
+
+/// Только администратор: операции, которых нет в матрице (назначение
+/// клиентов и тренеров менеджеру, привязки инструктора).
+Handler _adminOnlyHandler(Handler handler) {
+  return _protectedHandler(
+    requirePermission(Permissions.systemAdmin, _permissionService)(handler),
+  );
 }
 
-Handler _managerHandler(Handler handler) {
-  return _permissionHandler(Permissions.systemManage, handler);
-}
 
-Handler _trainerHandler(Handler handler) {
-  return _permissionHandler(Permissions.scheduleManage, handler);
-}
-
-Handler _instructorHandler(Handler handler) {
-  return _permissionHandler(Permissions.instructorView, handler);
-}
-
-Handler _employeeRolesOrAdminHandler(Handler handler) {
-  return _permissionHandler(Permissions.staffView, handler);
-}
-
-Handler _servicesStaffHandler(Handler handler) {
-  return _permissionHandler(Permissions.appointmentsView, handler);
-}
-
-Handler _appointmentsActHandler(Handler handler) {
-  return _permissionHandler(Permissions.appointmentsAct, handler);
-}
-
-Handler _catalogManageHandler(Handler handler) {
-  return _permissionHandler(Permissions.servicesCatalogManage, handler);
-}
-
-Handler _purchaseCreateHandler(Handler handler) {
-  return _permissionHandler(Permissions.servicesPurchasesCreate, handler);
-}
-
-Handler _purchaseManageHandler(Handler handler) {
-  return _permissionHandler(Permissions.servicesPurchasesManage, handler);
-}
-
-Handler _rolesManageHandler(Handler handler) {
-  return _permissionHandler(Permissions.rolesManage, handler);
-}
-
-Handler _auditHandler(Handler handler) {
-  return _permissionHandler(Permissions.auditView, handler);
-}
 
 final Router router = Router()
   // Public routes
@@ -448,57 +428,57 @@ final Router router = Router()
   )
   ..post(
     '/api/managers/<id>/clients',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) => ManagerController.assignClients(req, id),
     )(request),
   )
   ..get(
     '/api/managers/<id>/clients/ids',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) => ManagerController.getAssignedClientIds(req, id),
     )(request),
   )
   ..post(
     '/api/managers/<id>/instructors',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) => ManagerController.assignInstructors(req, id),
     )(request),
   )
   ..get(
     '/api/managers/<id>/instructors/ids',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) => ManagerController.getAssignedInstructorIds(req, id),
     )(request),
   )
   ..post(
     '/api/managers/<id>/trainers',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) => ManagerController.assignTrainers(req, id),
     )(request),
   )
   ..get(
     '/api/managers/<id>/trainers/ids',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) => ManagerController.getAssignedTrainerIds(req, id),
     )(request),
   )
   // Routes for admins to get data for a specific manager
   ..get(
     '/api/managers/<id>/clients',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) => ManagerController.getAssignedClientsForManager(req, id),
     )(request),
   )
   ..get(
     '/api/managers/<id>/instructors',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) =>
           ManagerController.getAssignedInstructorsForManager(req, id),
     )(request),
   )
   ..get(
     '/api/managers/<id>/trainers',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) => ManagerController.getAssignedTrainersForManager(req, id),
     )(request),
   )
@@ -521,21 +501,21 @@ final Router router = Router()
   // Routes for admins to get data for a specific instructor
   ..get(
     '/api/instructors/<id>/clients',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) =>
           InstructorController.getAssignedClientsForInstructor(req, id),
     )(request),
   )
   ..get(
     '/api/instructors/<id>/trainers',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) =>
           InstructorController.getAssignedTrainersForInstructor(req, id),
     )(request),
   )
   ..get(
     '/api/instructors/<id>/manager',
-    (Request request, String id) => _adminHandler(
+    (Request request, String id) => _adminOnlyHandler(
       (Request req) =>
           InstructorController.getAssignedManagerForInstructor(req, id),
     )(request),

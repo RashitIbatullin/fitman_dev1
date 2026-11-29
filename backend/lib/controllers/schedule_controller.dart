@@ -41,7 +41,7 @@ class ScheduleController {
       }
 
       // Проверяем права (только тренер и админ могут создавать расписание)
-      if (!AccessPolicy.allows(user, Permissions.scheduleManage)) {
+      if (!AccessPolicy.allows(user, 'schedule.create')) {
         return Response(403, body: jsonEncode({'error': 'Insufficient permissions'}));
       }
 

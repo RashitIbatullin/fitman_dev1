@@ -1,4 +1,6 @@
 import 'package:fitman_backend/security/access_policy.dart';
+import 'package:fitman_backend/security/permission_catalog.dart';
+import 'package:fitman_backend/security/resource_catalog.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:test/test.dart';
 
@@ -17,95 +19,143 @@ User _user(List<String> roles) {
 }
 
 void main() {
-  group('AccessPolicy', () {
-    test('админ имеет доступ к управлению', () {
+  group('AccessPolicy: сотрудники', () {
+    test('админ проходит любую проверку', () {
       final admin = _user(['admin']);
 
       expect(AccessPolicy.isAdmin(admin), isTrue);
-      expect(AccessPolicy.allows(admin, Permissions.usersManage), isTrue);
-      expect(AccessPolicy.allows(admin, Permissions.servicesCatalogManage), isTrue);
+      expect(AccessPolicy.allows(admin, 'users.archive'), isTrue);
+      expect(AccessPolicy.allows(admin, 'catalog.duty_schedule.archive'), isTrue);
+      expect(AccessPolicy.allows(admin, 'unknown.permission'), isTrue);
     });
 
-    test('менеджер управляет услугами, но не пользователями', () {
+    test('менеджер ведёт клиентов и каталоги, но не пользователей', () {
       final manager = _user(['manager']);
 
-      expect(
-        AccessPolicy.allows(manager, Permissions.servicesCatalogManage),
-        isTrue,
-      );
-      expect(
-        AccessPolicy.allows(manager, Permissions.servicesPurchasesCreate),
-        isTrue,
-      );
-      expect(AccessPolicy.allows(manager, Permissions.usersManage), isFalse);
+      expect(AccessPolicy.allows(manager, 'clients.create'), isTrue);
+      expect(AccessPolicy.allows(manager, 'clients.edit'), isTrue);
+      expect(AccessPolicy.allows(manager, 'clients.archive'), isFalse);
+      expect(AccessPolicy.allows(manager, 'users.create'), isFalse);
+      expect(AccessPolicy.allows(manager, 'audit.view'), isFalse);
       expect(AccessPolicy.isManagerOrAdmin(manager), isTrue);
     });
 
-    test('исполнитель видит записи, но не каталог', () {
-      final executor = _user(['executor']);
+    test('расписание работы центра выдаётся отдельно от других каталогов', () {
+      final manager = _user(['manager']);
 
+      // Менеджеру разрешено править расписание центра.
       expect(
-        AccessPolicy.allows(executor, Permissions.appointmentsView),
+        AccessPolicy.allows(manager, 'catalog.work_schedule.edit'),
         isTrue,
       );
+      // И это не открывает остальные системные справочники.
       expect(
-        AccessPolicy.allows(executor, Permissions.servicesCatalogManage),
+        AccessPolicy.allows(manager, 'catalog.duty_schedule.edit'),
         isFalse,
       );
+      expect(AccessPolicy.allows(manager, 'catalog.qualifications.edit'), isTrue);
+    });
+
+    test('тренер управляет занятиями и не трогает справочники', () {
+      final trainer = _user(['trainer']);
+
+      expect(AccessPolicy.allows(trainer, 'schedule.create'), isTrue);
+      expect(AccessPolicy.allows(trainer, 'schedule.edit'), isTrue);
+      expect(AccessPolicy.allows(trainer, 'schedule.archive'), isTrue);
+      expect(AccessPolicy.allows(trainer, 'catalog.goals_training.edit'), isFalse);
+      expect(AccessPolicy.allows(trainer, 'catalog.training_plans.edit'), isTrue);
+      expect(AccessPolicy.allows(trainer, 'users.create'), isFalse);
+    });
+
+    test('инструктор смотрит клиентов и ведёт антропометрию', () {
+      final instructor = _user(['instructor']);
+
+      expect(AccessPolicy.allows(instructor, 'clients.view'), isTrue);
+      expect(AccessPolicy.allows(instructor, 'clients.create'), isFalse);
+      expect(AccessPolicy.allows(instructor, 'anthropometry.edit'), isTrue);
+      expect(AccessPolicy.allows(instructor, 'schedule.edit'), isFalse);
+    });
+  });
+
+  group('AccessPolicy: исполнитель и клиент вне матрицы', () {
+    test('исполнитель ведёт оформленные услуги и видит карточку клиента', () {
+      final executor = _user(['executor']);
+
+      expect(AccessPolicy.allows(executor, 'service_purchases.view'), isTrue);
+      expect(AccessPolicy.allows(executor, 'service_purchases.create'), isTrue);
+      expect(AccessPolicy.allows(executor, 'service_purchases.edit'), isTrue);
+      expect(AccessPolicy.allows(executor, 'service_purchases.archive'), isTrue);
+      expect(AccessPolicy.allows(executor, 'clients.view'), isTrue);
+      expect(AccessPolicy.allows(executor, 'clients.edit'), isFalse);
+      expect(AccessPolicy.allows(executor, 'users.view'), isFalse);
       expect(AccessPolicy.isExecutorOnly(executor), isTrue);
     });
 
-    test('клиент не получает сотруднических прав', () {
+    test('клиент не получает прав сущностей', () {
       final client = _user(['client']);
 
-      expect(
-        AccessPolicy.allows(client, Permissions.servicesCatalogManage),
-        isFalse,
-      );
-      expect(AccessPolicy.allows(client, Permissions.appointmentsView), isFalse);
+      expect(AccessPolicy.allows(client, 'clients.view'), isFalse);
+      expect(AccessPolicy.allows(client, 'appointments.view'), isFalse);
       expect(AccessPolicy.isClient(client), isTrue);
+      expect(AccessPolicy.fixedPermissionsForRoles(['client']), isEmpty);
     });
 
-    test('тренер управляет расписанием, инструктор смотрит клиентов', () {
-      final trainer = _user(['trainer']);
-      final instructor = _user(['instructor']);
-
-      expect(
-        AccessPolicy.allows(trainer, Permissions.scheduleManage),
-        isTrue,
-      );
-      expect(
-        AccessPolicy.allows(instructor, Permissions.scheduleManage),
-        isFalse,
-      );
-      expect(
-        AccessPolicy.allows(instructor, Permissions.clientsView),
-        isTrue,
-      );
-      expect(
-        AccessPolicy.allows(instructor, Permissions.instructorView),
-        isTrue,
-      );
-      expect(
-        AccessPolicy.allows(trainer, Permissions.instructorView),
-        isFalse,
-      );
+    test('фиксированные права не попадают в матрицу', () {
+      for (final role in RoleCatalog.staff) {
+        final permissions = AccessPolicy.permissionsForRoles({role.name});
+        expect(
+          permissions.difference(PermissionCatalog.codes),
+          isEmpty,
+          reason: 'роль ${role.name} получила право вне каталога',
+        );
+      }
     });
+  });
 
+  group('AccessPolicy: прочее', () {
     test('неизвестное право запрещено', () {
-      expect(AccessPolicy.allows(_user(['admin']), 'unknown.permission'), isFalse);
+      expect(
+        AccessPolicy.allows(_user(['manager']), 'unknown.permission'),
+        isFalse,
+      );
+      expect(
+        AccessPolicy.allows(_user(['executor']), 'unknown.permission'),
+        isFalse,
+      );
     });
 
     test('проверка по строке ролей из AuditContext', () {
       expect(
-        AccessPolicy.allowsRoleCsv('manager,executor', Permissions.appointmentsAct),
+        AccessPolicy.allowsRoleCsv('manager,executor', 'appointments.edit'),
         isTrue,
       );
       expect(
-        AccessPolicy.allowsRoleCsv('executor', Permissions.servicesCatalogManage),
+        AccessPolicy.allowsRoleCsv('executor', 'services.create'),
         isFalse,
       );
-      expect(AccessPolicy.allowsRoleCsv(null, Permissions.appointmentsView), isFalse);
+      expect(AccessPolicy.allowsRoleCsv(null, 'appointments.view'), isFalse);
+    });
+
+    test('матрица содержит только сотрудников', () {
+      expect(
+        RoleCatalog.staffNames,
+        {'admin', 'manager', 'trainer', 'instructor'},
+      );
+      expect(RoleCatalog.names, contains('executor'));
+      expect(RoleCatalog.names, contains('client'));
+    });
+
+    test('у каждой сущности четыре права, у админа — все', () {
+      for (final resource in ResourceCatalog.all) {
+        for (final action in ResourceAction.values) {
+          final permission = resource.permission(action);
+          expect(
+            AccessPolicy.allows(_user(['admin']), permission),
+            isTrue,
+            reason: permission,
+          );
+        }
+      }
     });
   });
 }

@@ -102,8 +102,12 @@ class PermissionService {
 
     final result = <String>{};
     for (final role in roles) {
-      result.addAll(matrix[role] ?? const <String>{});
+      if (RoleCatalog.isStaff(role)) {
+        result.addAll(matrix[role] ?? const <String>{});
+      }
     }
+    // Исполнитель и клиент в матрицу не входят: их права фиксированы.
+    result.addAll(AccessPolicy.fixedPermissionsForRoles(roles));
     _applyOverrides(result, overrides);
     return result;
   }
@@ -117,13 +121,20 @@ class PermissionService {
     return permissions.contains(permission);
   }
 
-  /// Матрица «роль × право» для экрана.
+  /// Матрица «роль × право» для экрана. В матрице только сотрудники.
   Future<PermissionMatrix> getMatrix() async {
     final matrix = await _roleMatrix();
+    final grants = <String, Set<String>>{};
+    for (final role in RoleCatalog.staff) {
+      final fromDb = matrix[role.name] ?? const <String>{};
+      grants[role.name] = _fallback
+          ? AccessPolicy.permissionsForRoles({role.name})
+          : fromDb;
+    }
     return PermissionMatrix(
-      roles: RoleCatalog.all,
+      roles: RoleCatalog.staff,
       permissions: PermissionCatalog.all,
-      grants: matrix,
+      grants: grants,
     );
   }
 
@@ -139,12 +150,17 @@ class PermissionService {
 
     final rolePermissions = <String>{};
     for (final role in roles) {
-      rolePermissions.addAll(matrix[role] ?? const <String>{});
+      if (RoleCatalog.isStaff(role)) {
+        rolePermissions.addAll(matrix[role] ?? const <String>{});
+      }
     }
+    rolePermissions.addAll(AccessPolicy.fixedPermissionsForRoles(roles));
     if (_fallback) {
-      rolePermissions
-        ..clear()
-        ..addAll(AccessPolicy.permissionsForRoles(roles));
+      for (final role in roles) {
+        if (RoleCatalog.isStaff(role)) {
+          rolePermissions.addAll(AccessPolicy.permissionsForRoles({role}));
+        }
+      }
     }
 
     final effective = <String>{...rolePermissions};
@@ -400,17 +416,22 @@ class PermissionService {
   }
 
   /// Первый запуск на пустой таблице: переносим политику из кода в БД.
+  ///
+  /// Заполняются только роли сотрудников: исполнитель и клиент в матрицу
+  /// не входят, их права заданы кодом.
   Future<void> _seedDefaults(Session session, AuditContext audit) async {
-    for (final role in RoleCatalog.names) {
-      final permissions = AccessPolicy.permissionsForRoles({role});
-      for (final permission in permissions) {
-        await _repository.upsertRolePermission(
-          roleName: role,
-          permission: permission,
-          allowed: true,
-          updatedBy: audit.actorId ?? '',
-          session: session,
-        );
+    for (final role in RoleCatalog.staff) {
+      final defaults = AccessPolicy.defaultsForRole(role.name);
+      for (final entry in defaults.entries) {
+        for (final action in entry.value) {
+          await _repository.upsertRolePermission(
+            roleName: role.name,
+            permission: '${entry.key}.${action.name}',
+            allowed: true,
+            updatedBy: audit.actorId ?? '',
+            session: session,
+          );
+        }
       }
     }
     _fallback = false;
@@ -462,8 +483,10 @@ class PermissionService {
   }
 
   void _validateRole(String roleName) {
-    if (!RoleCatalog.names.contains(roleName)) {
-      throw const ValidationException('Неизвестная роль');
+    // Матрица настраивает только сотрудников: исполнитель и клиент
+    // работают по фиксированным правам.
+    if (!RoleCatalog.staffNames.contains(roleName)) {
+      throw const ValidationException('Роль не участвует в матрице прав');
     }
   }
 
