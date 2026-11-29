@@ -9,12 +9,14 @@ class AuditPage {
     required this.total,
     required this.limit,
     required this.offset,
+    this.userLabels = const {},
   });
 
   final List<AuditRecord> items;
   final int total;
   final int limit;
   final int offset;
+  final Map<String, String> userLabels;
 }
 
 /// Чтение журнала аудита (только администратор).
@@ -51,12 +53,19 @@ class AuditApiService extends BaseApiService {
     final items = (map['items'] as List<dynamic>)
         .map((item) => AuditRecord.fromJson(item as Map<String, dynamic>))
         .toList();
+    final rawLabels = map['userLabels'];
+    final userLabels = rawLabels is Map
+        ? rawLabels.map(
+            (key, value) => MapEntry(key.toString(), value.toString()),
+          )
+        : const <String, String>{};
 
     return AuditPage(
       items: items,
       total: (map['total'] as num).toInt(),
       limit: (map['limit'] as num).toInt(),
       offset: (map['offset'] as num).toInt(),
+      userLabels: userLabels,
     );
   }
 }

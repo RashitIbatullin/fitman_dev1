@@ -32,6 +32,7 @@ class AuditController {
       'total': page.total,
       'limit': page.limit,
       'offset': page.offset,
+      'userLabels': page.userLabels,
     });
   }
 
