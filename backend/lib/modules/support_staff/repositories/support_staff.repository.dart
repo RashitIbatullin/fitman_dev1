@@ -7,12 +7,27 @@ import 'package:fitman_common/modules/support_staff/support_staff.model.dart';
 import 'package:postgres/postgres.dart';
 
 abstract class SupportStaffRepository {
-  Future<SupportStaff> getById(String id);
+  Future<SupportStaff> getById(String id, {Session? session});
+  Future<SupportStaff?> findById(String id, {Session? session});
   Future<List<SupportStaff>> getAll({bool includeArchived = false});
-  Future<SupportStaff> create(SupportStaff supportStaff, String userId);
-  Future<SupportStaff> update(String id, SupportStaff supportStaff, String userId);
-  Future<void> archive(String id, String userId, String? archivedReason);
-  Future<void> unarchive(String id);
+  Future<SupportStaff> create(
+    SupportStaff supportStaff,
+    String userId, {
+    Session? session,
+  });
+  Future<SupportStaff> update(
+    String id,
+    SupportStaff supportStaff,
+    String userId, {
+    Session? session,
+  });
+  Future<void> archive(
+    String id,
+    String userId,
+    String? archivedReason, {
+    Session? session,
+  });
+  Future<void> unarchive(String id, {Session? session});
 }
 
 class SupportStaffRepositoryImpl implements SupportStaffRepository {
@@ -50,8 +65,13 @@ class SupportStaffRepositoryImpl implements SupportStaffRepository {
   }
 
   @override
-  Future<void> archive(String id, String userId, String? archivedReason) async {
-    final conn = await _db.connection;
+  Future<void> archive(
+    String id,
+    String userId,
+    String? archivedReason, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named(
           'UPDATE support_staff SET archived_at = NOW(), archived_by = @userId, archived_reason = @archivedReason WHERE id = @id'),
@@ -64,8 +84,12 @@ class SupportStaffRepositoryImpl implements SupportStaffRepository {
   }
 
   @override
-  Future<SupportStaff> create(SupportStaff supportStaff, String userId) async {
-    final conn = await _db.connection;
+  Future<SupportStaff> create(
+    SupportStaff supportStaff,
+    String userId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
         INSERT INTO support_staff (
@@ -98,7 +122,7 @@ class SupportStaffRepositoryImpl implements SupportStaffRepository {
     );
 
     final newId = result.first.first as String;
-    return await getById(newId);
+    return await getById(newId, session: session);
   }
 
   @override
@@ -129,19 +153,32 @@ class SupportStaffRepositoryImpl implements SupportStaffRepository {
   }
 
   @override
-  Future<SupportStaff> getById(String id) async {
-    final conn = await _db.connection;
+  Future<SupportStaff> getById(String id, {Session? session}) async {
+    final staff = await findById(id, session: session);
+    if (staff == null) {
+      throw Exception('SupportStaff with id $id not found');
+    }
+    return staff;
+  }
+
+  @override
+  Future<SupportStaff?> findById(String id, {Session? session}) async {
+    final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('SELECT * FROM support_staff WHERE id = @id'),
       parameters: {'id': id},
     );
 
     if (result.isEmpty) {
-      throw Exception('SupportStaff with id $id not found');
+      return null;
     }
 
     final staff = SupportStaff.fromJson(_fixRowMap(result.first.toColumnMap()));
-    final competencies = await _competencyRepository.getCompetencies(staff.id, ExecutorType.staff);
+    final competencies = await _competencyRepository.getCompetencies(
+      staff.id,
+      ExecutorType.staff,
+      session: session,
+    );
 
     return staff.copyWith(
       competencies: competencies,
@@ -149,8 +186,8 @@ class SupportStaffRepositoryImpl implements SupportStaffRepository {
   }
 
   @override
-  Future<void> unarchive(String id) async {
-    final conn = await _db.connection;
+  Future<void> unarchive(String id, {Session? session}) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named(
           'UPDATE support_staff SET archived_at = NULL, archived_by = NULL, archived_reason = NULL WHERE id = @id'),
@@ -159,8 +196,13 @@ class SupportStaffRepositoryImpl implements SupportStaffRepository {
   }
 
   @override
-  Future<SupportStaff> update(String id, SupportStaff supportStaff, String userId) async {
-    final conn = await _db.connection;
+  Future<SupportStaff> update(
+    String id,
+    SupportStaff supportStaff,
+    String userId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named('''
         UPDATE support_staff SET
@@ -199,6 +241,6 @@ class SupportStaffRepositoryImpl implements SupportStaffRepository {
         'updatedBy': userId,
       },
     );
-    return await getById(id);
+    return await getById(id, session: session);
   }
 }

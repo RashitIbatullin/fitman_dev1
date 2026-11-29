@@ -5,7 +5,11 @@ import 'package:fitman_common/modules/support_staff/competency_level.enum.dart';
 import 'package:postgres/postgres.dart';
 
 abstract class CompetencyRepository {
-  Future<List<Competency>> getCompetencies(String competentId, ExecutorType executorType);
+  Future<List<Competency>> getCompetencies(
+    String competentId,
+    ExecutorType executorType, {
+    Session? session,
+  });
   Future<Competency> addCompetency(Competency competency);
   Future<void> deleteCompetency(String competencyId);
 }
@@ -46,8 +50,9 @@ class CompetencyRepositoryImpl implements CompetencyRepository {
 
   @override
   Future<List<Competency>> getCompetencies(
-      String competentId, ExecutorType executorType) async {
-    final conn = await _db.connection;
+      String competentId, ExecutorType executorType,
+      {Session? session}) async {
+    final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named(
           'SELECT * FROM competencies WHERE competent_id = @competentId AND executor_type = @executorType'),

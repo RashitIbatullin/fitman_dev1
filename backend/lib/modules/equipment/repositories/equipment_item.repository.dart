@@ -6,14 +6,24 @@ import 'package:fitman_backend/logging/app_logger.dart';
 
 abstract class EquipmentItemRepository {
   Future<EquipmentItem> getById(String id, {Session? session});
+  Future<EquipmentItem?> findById(String id, {Session? session});
   Future<List<EquipmentItem>> getAll({bool? includeArchived});
   Future<List<EquipmentItem>> getByRoomId(
     String roomId, {
     bool? includeArchived,
     Session? session,
   });
-  Future<EquipmentItem> create(EquipmentItem equipmentItem, String userId);
-  Future<EquipmentItem> update(String id, EquipmentItem equipmentItem, String userId);
+  Future<EquipmentItem> create(
+    EquipmentItem equipmentItem,
+    String userId, {
+    Session? session,
+  });
+  Future<EquipmentItem> update(
+    String id,
+    EquipmentItem equipmentItem,
+    String userId, {
+    Session? session,
+  });
   Future<void> delete(String id);
   Future<void> archive(
     String id,
@@ -22,8 +32,16 @@ abstract class EquipmentItemRepository {
     Session? session,
   });
   Future<void> unarchive(String id, {Session? session});
-  Future<String> addPhotoUrl(String id, String photoUrl);
-  Future<void> removePhotoUrl(String id, String photoUrl);
+  Future<String> addPhotoUrl(
+    String id,
+    String photoUrl, {
+    Session? session,
+  });
+  Future<void> removePhotoUrl(
+    String id,
+    String photoUrl, {
+    Session? session,
+  });
 }
 
 class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
@@ -63,8 +81,12 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
   }
 
   @override
-  Future<EquipmentItem> create(EquipmentItem equipmentItem, String userId) async {
-    final conn = await _db.connection;
+  Future<EquipmentItem> create(
+    EquipmentItem equipmentItem,
+    String userId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
         INSERT INTO equipment_items (
@@ -108,7 +130,7 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
     );
 
     final newId = result.first.first as String;
-    return await getById(newId);
+    return await getById(newId, session: session);
   }
 
   @override
@@ -247,6 +269,15 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
 
   @override
   Future<EquipmentItem> getById(String id, {Session? session}) async {
+    final item = await findById(id, session: session);
+    if (item == null) {
+      throw Exception('EquipmentItem with id $id not found');
+    }
+    return item;
+  }
+
+  @override
+  Future<EquipmentItem?> findById(String id, {Session? session}) async {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
@@ -263,7 +294,7 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
     );
 
     if (result.isEmpty) {
-      throw Exception('EquipmentItem with id $id not found');
+      return null;
     }
 
     final itemMap = result.first.toColumnMap();
@@ -281,14 +312,18 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
       appLog.error('Ошибка', error: e);
       appLog.debug('Стек ошибки', stackTrace: s);
       // Тела записей, SQL и ПДн в лог не пишем.
-      // Тела записей, SQL и ПДн в лог не пишем.
       rethrow;
     }
   }
 
   @override
-  Future<EquipmentItem> update(String id, EquipmentItem equipmentItem, String userId) async {
-    final conn = await _db.connection;
+  Future<EquipmentItem> update(
+    String id,
+    EquipmentItem equipmentItem,
+    String userId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named('''
         UPDATE equipment_items SET
@@ -347,12 +382,16 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
         'archivedReason': equipmentItem.archivedReason,
       },
     );
-    return await getById(id);
+    return await getById(id, session: session);
   }
 
   @override
-  Future<String> addPhotoUrl(String id, String photoUrl) async {
-    final conn = await _db.connection;
+  Future<String> addPhotoUrl(
+    String id,
+    String photoUrl, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
     // Ensure the photo_urls is not null
     await conn.execute(
       Sql.named(
@@ -372,8 +411,12 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
   }
 
   @override
-  Future<void> removePhotoUrl(String id, String photoUrl) async {
-    final conn = await _db.connection;
+  Future<void> removePhotoUrl(
+    String id,
+    String photoUrl, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named(
         'UPDATE equipment_items SET photo_urls = photo_urls - @photoUrl WHERE id = @id',

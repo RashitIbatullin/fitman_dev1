@@ -1,16 +1,19 @@
 import 'dart:convert';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
+import '../../../audit/audit_context.dart';
 import '../../../config/database.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_backend/modules/groups/services/group_service.dart';
 import 'package:fitman_backend/security/access_policy.dart';
 
 class TrainingGroupsController {
   final Database _db;
+  final GroupService _groupService;
 
-  TrainingGroupsController(this._db);
+  TrainingGroupsController(this._db, this._groupService);
 
   Router get router {
     final router = Router();
@@ -52,19 +55,17 @@ class TrainingGroupsController {
       final String role = payload['role'] as String;
       final String reason = payload['reason'] as String;
       
-      if (reason.length < 5) {
-        return Response.badRequest(body: jsonEncode({'error': 'A reason of at least 5 characters is required.'}));
-      }
-      
-      await _db.groups.removeStaff(
+      await _groupService.removeStaff(
         groupId: groupId,
         staffId: staffId,
         role: role,
         reason: reason,
-        initiatorId: user.id,
+        audit: AuditContext.fromRequest(request, user: user),
       );
 
       return Response.ok(jsonEncode({'message': 'Staff removed successfully.'}));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -148,12 +149,16 @@ class TrainingGroupsController {
 
   Future<Response> _createTrainingGroup(Request request) async {
     try {
-      final payload = jsonDecode(await request.readAsString());
       final user = request.context['user'] as User;
-      final creatorId = user.id;
+      final payload = jsonDecode(await request.readAsString());
       final newGroup = TrainingGroup.fromJson(payload);
-      final createdGroup = await _db.groups.createTrainingGroup(newGroup, creatorId);
+      final createdGroup = await _groupService.createGroup(
+        newGroup,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
       return Response(201, headers: {'Content-Type': 'application/json', 'Location': '/training_groups/${createdGroup.id}'}, body: jsonEncode(createdGroup.toJson()));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -161,13 +166,17 @@ class TrainingGroupsController {
 
   Future<Response> _updateTrainingGroup(Request request, String id) async {
     try {
-      final groupId = id;
       final payload = jsonDecode(await request.readAsString());
       final user = request.context['user'] as User;
-      final updaterId = user.id;
-      final updatedGroup = TrainingGroup.fromJson({...payload, 'id': groupId});
-      final resultGroup = await _db.groups.updateTrainingGroup(updatedGroup, updaterId);
+      final updatedGroup = TrainingGroup.fromJson({...payload, 'id': id});
+      final resultGroup = await _groupService.updateGroup(
+        id,
+        updatedGroup,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
       return Response.ok(jsonEncode(resultGroup.toJson()));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -175,11 +184,14 @@ class TrainingGroupsController {
 
   Future<Response> _deleteTrainingGroup(Request request, String id) async {
     try {
-      final groupId = id;
       final user = request.context['user'] as User;
-      final archiverId = user.id;
-      await _db.groups.deleteTrainingGroup(groupId, archiverId);
+      await _groupService.archiveGroup(
+        id,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
       return Response(204);
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -203,10 +215,18 @@ class TrainingGroupsController {
       final payload = jsonDecode(await request.readAsString());
       final String userId = payload['userId'] as String;
       final user = request.context['user'] as User;
-      final addedById = user.id;
 
-      await _db.groups.addTrainingGroupMember(groupId, userId, addedById);
-      return Response.ok(jsonEncode({'message': 'Member added successfully'}));
+      final added = await _groupService.addMember(
+        groupId,
+        userId,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return Response.ok(jsonEncode({
+        'message': added ? 'Участник добавлен' : 'Участник уже состоит в группе',
+        'added': added,
+      }));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -214,10 +234,15 @@ class TrainingGroupsController {
 
   Future<Response> _removeTrainingGroupMember(Request request, String id, String userId) async {
     try {
-      final gId = id;
-      final uId = userId;
-      await _db.groups.removeTrainingGroupMember(gId, uId);
+      final user = request.context['user'] as User;
+      await _groupService.removeMember(
+        id,
+        userId,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
       return Response(204);
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -238,20 +263,18 @@ class TrainingGroupsController {
       final String role = payload['role'] as String;
       final String reason = payload['reason'] as String;
       
-      if (reason.length < 5) {
-        return Response.badRequest(body: jsonEncode({'error': 'A reason of at least 5 characters is required.'}));
-      }
-      
-      await _db.groups.replaceStaff(
+      await _groupService.replaceStaff(
         groupId: groupId,
         oldStaffId: oldStaffId,
         newStaffId: newStaffId,
         role: role,
         reason: reason,
-        initiatorId: user.id,
+        audit: AuditContext.fromRequest(request, user: user),
       );
 
       return Response.ok(jsonEncode({'message': 'Staff replaced successfully.'}));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -275,19 +298,18 @@ class TrainingGroupsController {
       if (fromGroupId == null && toGroupId == null) {
         return Response.badRequest(body: jsonEncode({'error': 'Either fromGroupId or toGroupId must be provided.'}));
       }
-      if (reason.length < 5) {
-        return Response.badRequest(body: jsonEncode({'error': 'A reason of at least 5 characters is required.'}));
-      }
       
-      await _db.groups.moveClient(
+      await _groupService.moveClient(
         clientId: clientId,
         fromGroupId: fromGroupId,
         toGroupId: toGroupId,
         reason: reason,
-        movedByUserId: user.id,
+        audit: AuditContext.fromRequest(request, user: user),
       );
 
       return Response.ok(jsonEncode({'message': 'Client moved successfully.'}));
+    } on AppException {
+      rethrow;
     } on ArgumentError catch (e) {
       return Response.notFound(jsonEncode({'error': e.message}));
     } on StateError catch(e) {
