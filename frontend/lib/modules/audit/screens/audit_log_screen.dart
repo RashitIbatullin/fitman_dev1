@@ -418,12 +418,11 @@ class _AuditCard extends StatelessWidget {
             : record.changedBy!.substring(0, 8));
     final oldValues = record.oldValues;
     final newValues = record.newValues;
-    final isUpdate = record.action == 'UPDATE';
     final hasBothSnapshots = oldValues != null && newValues != null;
-    final changedKeys = isUpdate && hasBothSnapshots
+    final changedKeys = hasBothSnapshots
         ? _changedKeys(oldValues, newValues)
         : const <String>{};
-    final showOnlyChanged = isUpdate && hasBothSnapshots;
+    final showOnlyChanged = hasBothSnapshots;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
