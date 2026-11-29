@@ -102,6 +102,17 @@ abstract final class AccessPolicy {
     return user.roles.map((role) => role.name).toSet();
   }
 
+  /// Полный набор прав ролей по коду политики.
+  ///
+  /// Нужен как fallback, пока БД-матрица недоступна или ещё не заполнена.
+  static Set<String> permissionsForRoles(Iterable<String> roles) {
+    final roleSet = roles.toSet();
+    return {
+      for (final entry in _rolePermissions.entries)
+        if (roleSet.any(entry.value.contains)) entry.key,
+    };
+  }
+
   static bool allows(User user, String permission) {
     return allowsRoles(rolesOf(user), permission);
   }

@@ -50,6 +50,9 @@ import '../modules/services/controllers/service_purchase_controller.dart';
 import '../modules/audit/repositories/audit_repository.dart';
 import '../modules/audit/services/audit_query_service.dart';
 import '../modules/audit/controllers/audit_controller.dart';
+import '../modules/permissions/repositories/permission_repository.dart';
+import '../modules/permissions/services/permission_service.dart';
+import '../modules/permissions/controllers/permission_controller.dart';
 import '../modules/support_staff/services/support_staff.service.dart';
 import '../modules/support_staff/repositories/support_staff.repository.dart';
 import '../modules/competencies/repositories/competency_repository.dart';
@@ -93,6 +96,10 @@ final _servicePurchaseController = ServicePurchaseController(
 final _auditRepository = AuditRepositoryImpl(_db);
 final _auditQueryService = AuditQueryService(_auditRepository);
 final _auditController = AuditController(_auditQueryService);
+
+final _permissionRepository = PermissionRepositoryImpl(_db);
+final _permissionService = PermissionService(_permissionRepository, _db);
+final _permissionController = PermissionController(_permissionService);
 
 final _supportStaffRepository = SupportStaffRepositoryImpl(
   _db,
@@ -155,7 +162,9 @@ Handler _protectedHandler(Handler handler) {
 }
 
 Handler _permissionHandler(String permission, Handler handler) {
-  return requireAuth()(requirePermission(permission)(handler));
+  return requireAuth()(
+    requirePermission(permission, _permissionService)(handler),
+  );
 }
 
 Handler _adminHandler(Handler handler) {
@@ -331,6 +340,46 @@ final Router router = Router()
     '/api/audit',
     (Request request) => _auditHandler(_auditController.getAll)(request),
   )
+  // Матрица прав: просмотр и изменение — только администратор.
+  ..get(
+    '/api/permissions/matrix',
+    (Request request) => _adminHandler(_permissionController.getMatrix)(request),
+  )
+  ..put(
+    '/api/permissions/matrix',
+    (Request request) =>
+        _adminHandler(_permissionController.updateMatrix)(request),
+  )
+  ..get(
+    '/api/permissions/me',
+    (Request request) =>
+        _protectedHandler(_permissionController.getMyPermissions)(request),
+  )
+  ..get('/api/users/<id>/permissions', (Request request, String id) {
+    return _adminHandler(
+      (Request req) => _permissionController.getUserPermissions(req, id),
+    )(request);
+  })
+  ..put('/api/users/<id>/permissions/<permission>', (
+    Request request,
+    String id,
+    String permission,
+  ) {
+    return _adminHandler(
+      (Request req) =>
+          _permissionController.setUserOverride(req, id, permission),
+    )(request);
+  })
+  ..delete('/api/users/<id>/permissions/<permission>', (
+    Request request,
+    String id,
+    String permission,
+  ) {
+    return _adminHandler(
+      (Request req) =>
+          _permissionController.removeUserOverride(req, id, permission),
+    )(request);
+  })
   // Employee Competency routes (только для админа)
   ..get('/api/employees/<userId>/competencies', (
     Request request,

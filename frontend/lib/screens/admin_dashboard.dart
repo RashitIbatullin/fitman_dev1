@@ -9,6 +9,7 @@ import '../modules/users/screens/user_list_screen.dart';
 import 'admin/catalogs_screen.dart';
 import '../modules/services/screens/services_dashboard_screen.dart';
 import '../modules/audit/screens/audit_log_screen.dart';
+import '../modules/permissions/screens/permissions_matrix_screen.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
   final bool showBackButton;
@@ -135,6 +136,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const AuditLogScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.admin_panel_settings_outlined),
+            title: const Text('Права доступа'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const PermissionsMatrixScreen(),
                 ),
               );
             },
