@@ -275,6 +275,16 @@ class PermissionApiService extends BaseApiService {
     );
   }
 
+  /// Полный сброс матрицы к стартовым правам из кода.
+  Future<void> resetMatrix() async {
+    await delete('/api/permissions/matrix');
+  }
+
+  /// Снимает все личные права пользователя — остаются права ролей.
+  Future<void> resetUserOverrides(String userId) async {
+    await delete('/api/users/$userId/permissions');
+  }
+
   Future<UserPermissionView> getUserPermissions(String userId) async {
     final data = await get('/api/users/$userId/permissions');
     return UserPermissionView.fromJson(data as Map<String, dynamic>);

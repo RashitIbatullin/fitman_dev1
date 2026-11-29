@@ -62,6 +62,11 @@ abstract class PermissionRepository {
     required String? updatedBy,
     Session? session,
   });
+  Future<RolePermissionRow?> deleteRolePermission(
+    String roleName,
+    String permission, {
+    Session? session,
+  });
   Future<List<UserPermissionOverrideRow>> getOverridesForUser(
     String userId, {
     Session? session,
@@ -129,6 +134,27 @@ class PermissionRepositoryImpl implements PermissionRepository {
         'updatedBy': updatedBy,
       },
     );
+    return RolePermissionRow.fromRow(result.first.toColumnMap());
+  }
+
+  @override
+  Future<RolePermissionRow?> deleteRolePermission(
+    String roleName,
+    String permission, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        DELETE FROM role_permissions
+        WHERE role_name = @roleName AND permission = @permission
+        RETURNING id, role_name, permission, allowed
+      '''),
+      parameters: {'roleName': roleName, 'permission': permission},
+    );
+    if (result.isEmpty) {
+      return null;
+    }
     return RolePermissionRow.fromRow(result.first.toColumnMap());
   }
 

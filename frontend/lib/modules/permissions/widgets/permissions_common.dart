@@ -100,6 +100,34 @@ String entitiesCountLabel(int count) {
   return '$count $word';
 }
 
+/// Подтверждение необратимого сброса прав.
+Future<bool> confirmPermissionReset(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Сбросить'),
+          ),
+        ],
+      );
+    },
+  );
+  return result ?? false;
+}
+
 /// Спрашивает причину личного права. `null` — отмена.
 Future<String?> askPermissionReason(
   BuildContext context, {

@@ -143,6 +143,40 @@ class PermissionController {
     }
   }
 
+  /// Полный сброс матрицы к стартовым правам из кода.
+  Future<Response> resetMatrix(Request request) async {
+    try {
+      final user = _requireUser(request);
+      final result = await _service.resetToDefaults(
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return _json(result.toJson());
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  /// Снимает все личные права пользователя — остаются права ролей.
+  Future<Response> resetUserPermissions(
+    Request request,
+    String userId,
+  ) async {
+    try {
+      final user = _requireUser(request);
+      final removed = await _service.resetUserOverrides(
+        userId: userId,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return _json({'removed': removed});
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   /// Права текущего пользователя — для скрытия недоступных действий в UI.
   Future<Response> getMyPermissions(Request request) async {
     try {

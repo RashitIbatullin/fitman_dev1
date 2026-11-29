@@ -70,6 +70,22 @@ class UserPermissionView {
       };
 }
 
+/// Результат общего сброса матрицы к стартовым правам.
+class PermissionResetResult {
+  const PermissionResetResult({
+    required this.roleChanges,
+    required this.overridesRemoved,
+  });
+
+  final int roleChanges;
+  final int overridesRemoved;
+
+  Map<String, Object?> toJson() => {
+        'roleChanges': roleChanges,
+        'overridesRemoved': overridesRemoved,
+      };
+}
+
 /// Разрешение прав из БД-матрицы с кэшем и откатом на AccessPolicy.
 ///
 /// Fallback нужен на время перехода и при недоступности БД: поведение
@@ -348,6 +364,201 @@ class PermissionService {
         removed.id,
         audit,
       );
+      _overrideCache.remove(userId);
+      return removed;
+    });
+  }
+
+  /// Сбрасывает матрицу к стартовым правам из `AccessPolicy`.
+  ///
+  /// Возвращает всё к первоначальному состоянию: права ролей сотрудников
+  /// приводятся к значениям из кода, лишние строки (включая роли вне
+  /// матрицы) удаляются, личные исключения всех пользователей стираются.
+  /// Каждое изменение пишется в аудит в той же транзакции.
+  Future<PermissionResetResult> resetToDefaults({
+    required AuditContext audit,
+  }) async {
+    return _database.runTx((session) async {
+      final rows = await _repository.getAllRolePermissions(session: session);
+      final byRole = <String, List<RolePermissionRow>>{};
+      for (final row in rows) {
+        byRole.putIfAbsent(row.roleName, () => <RolePermissionRow>[]).add(row);
+      }
+
+      var roleChanges = 0;
+      var removedOverrides = 0;
+
+      for (final role in RoleCatalog.staff) {
+        final desired = <String>{
+          for (final entry in AccessPolicy.defaultsForRole(role.name).entries)
+            for (final action in entry.value) '${entry.key}.${action.name}',
+        };
+        final current = {
+          for (final row in byRole[role.name] ?? const <RolePermissionRow>[])
+            row.permission: row,
+        };
+
+        for (final permission in desired) {
+          final existing = current[permission];
+          if (existing != null && existing.allowed) continue;
+
+          final saved = await _repository.upsertRolePermission(
+            roleName: role.name,
+            permission: permission,
+            allowed: true,
+            updatedBy: audit.actorId,
+            session: session,
+          );
+          await _auditService.record(
+            session: session,
+            tableName: 'role_permissions',
+            rowPk: saved.id,
+            action: existing == null ? 'INSERT' : 'UPDATE',
+            context: audit,
+            oldValues: existing == null
+                ? null
+                : {
+                    'role_name': existing.roleName,
+                    'permission': existing.permission,
+                    'allowed': existing.allowed,
+                  },
+            newValues: {
+              'role_name': saved.roleName,
+              'permission': saved.permission,
+              'allowed': saved.allowed,
+            },
+          );
+          roleChanges++;
+        }
+
+        for (final row in current.values) {
+          if (desired.contains(row.permission)) continue;
+          final removed = await _repository.deleteRolePermission(
+            row.roleName,
+            row.permission,
+            session: session,
+          );
+          if (removed == null) continue;
+          await _auditService.record(
+            session: session,
+            tableName: 'role_permissions',
+            rowPk: removed.id,
+            action: 'DELETE',
+            context: audit,
+            oldValues: {
+              'role_name': removed.roleName,
+              'permission': removed.permission,
+              'allowed': removed.allowed,
+            },
+          );
+          roleChanges++;
+        }
+      }
+
+      // Роли вне матрицы (исполнитель, клиент) не должны иметь строк.
+      for (final entry in byRole.entries) {
+        if (RoleCatalog.isStaff(entry.key)) continue;
+        for (final row in entry.value) {
+          final removed = await _repository.deleteRolePermission(
+            row.roleName,
+            row.permission,
+            session: session,
+          );
+          if (removed == null) continue;
+          await _auditService.record(
+            session: session,
+            tableName: 'role_permissions',
+            rowPk: removed.id,
+            action: 'DELETE',
+            context: audit,
+            oldValues: {
+              'role_name': removed.roleName,
+              'permission': removed.permission,
+              'allowed': removed.allowed,
+            },
+          );
+          roleChanges++;
+        }
+      }
+
+      final overrides = await _repository.getAllOverrides(session: session);
+      for (final row in overrides) {
+        final removed = await _repository.deleteOverride(
+          row.userId,
+          row.permission,
+          session: session,
+        );
+        if (removed == null) continue;
+        await _auditService.record(
+          session: session,
+          tableName: 'user_permission_overrides',
+          rowPk: removed.id,
+          action: 'DELETE',
+          context: audit,
+          oldValues: {
+            'user_id': removed.userId,
+            'permission': removed.permission,
+            'allowed': removed.allowed,
+            'reason': removed.reason,
+          },
+        );
+        removedOverrides++;
+      }
+
+      _roleAllowed = null;
+      _overrideCache.clear();
+      _fallback = false;
+
+      _logChange(
+        'Матрица прав сброшена к стартовым',
+        'role_permissions',
+        'reset',
+        audit,
+      );
+
+      return PermissionResetResult(
+        roleChanges: roleChanges,
+        overridesRemoved: removedOverrides,
+      );
+    });
+  }
+
+  /// Снимает все личные исключения пользователя — остаются права ролей.
+  Future<int> resetUserOverrides({
+    required String userId,
+    required AuditContext audit,
+  }) async {
+    return _database.runTx((session) async {
+      await _ensureUser(userId, session);
+      final rows = await _repository.getOverridesForUser(
+        userId,
+        session: session,
+      );
+
+      var removed = 0;
+      for (final row in rows) {
+        final deleted = await _repository.deleteOverride(
+          userId,
+          row.permission,
+          session: session,
+        );
+        if (deleted == null) continue;
+        await _auditService.record(
+          session: session,
+          tableName: 'user_permission_overrides',
+          rowPk: deleted.id,
+          action: 'DELETE',
+          context: audit,
+          oldValues: {
+            'user_id': deleted.userId,
+            'permission': deleted.permission,
+            'allowed': deleted.allowed,
+            'reason': deleted.reason,
+          },
+        );
+        removed++;
+      }
+
       _overrideCache.remove(userId);
       return removed;
     });

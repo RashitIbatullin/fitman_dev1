@@ -76,12 +76,46 @@ class _RolesTab extends ConsumerWidget {
               'на действия. Изменения сохраняются сразу; администратор '
               'всегда имеет полный доступ.',
             ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _resetMatrix(context, ref),
+                icon: const Icon(Icons.restart_alt),
+                label: const Text('Сбросить к исходным'),
+              ),
+            ),
             for (final group in matrix.groups)
               _ResourceGroupCard(matrix: matrix, group: group),
           ],
         );
       },
     );
+  }
+
+  /// Возвращает права ролей и личные исключения к стартовым.
+  Future<void> _resetMatrix(BuildContext context, WidgetRef ref) async {
+    final confirmed = await confirmPermissionReset(
+      context,
+      title: 'Сбросить права к исходным?',
+      message: 'Права ролей вернутся к значениям из кода. Личные '
+          'исключения всех сотрудников будут удалены. Отменить это '
+          'действие нельзя.',
+    );
+    if (!confirmed || !context.mounted) return;
+
+    try {
+      await ref.read(permissionsApiProvider).resetMatrix();
+      ref.invalidate(permissionMatrixProvider);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Матрица прав сброшена к исходным')),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось сбросить права: $error')),
+      );
+    }
   }
 }
 
@@ -198,6 +232,18 @@ class _PersonalTab extends ConsumerWidget {
                 onChanged: onUserSelected,
               ),
             ),
+            if (selected != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: TextButton.icon(
+                    onPressed: () => _resetUser(context, ref, selected),
+                    icon: const Icon(Icons.person_off_outlined),
+                    label: const Text('Сбросить все личные права'),
+                  ),
+                ),
+              ),
             Expanded(
               child: selected == null
                   ? Center(
@@ -217,6 +263,35 @@ class _PersonalTab extends ConsumerWidget {
         );
       },
     );
+  }
+
+  /// Снимает все личные права выбранного сотрудника.
+  Future<void> _resetUser(
+    BuildContext context,
+    WidgetRef ref,
+    User user,
+  ) async {
+    final confirmed = await confirmPermissionReset(
+      context,
+      title: 'Снять все личные права?',
+      message: 'Пользователь ${user.fullName} останется с правами ролей. '
+          'Личные разрешения и запреты будут удалены.',
+    );
+    if (!confirmed || !context.mounted) return;
+
+    try {
+      await ref.read(permissionsApiProvider).resetUserOverrides(user.id);
+      ref.invalidate(userPermissionsProvider(user.id));
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Личные права сняты')),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось снять личные права: $error')),
+      );
+    }
   }
 }
 

@@ -330,6 +330,11 @@ final Router router = Router()
     (Request request) =>
         _adminHandler(_permissionController.updateMatrix)(request),
   )
+  ..delete(
+    '/api/permissions/matrix',
+    (Request request) =>
+        _adminHandler(_permissionController.resetMatrix)(request),
+  )
   ..get(
     '/api/permissions/me',
     (Request request) =>
@@ -338,6 +343,11 @@ final Router router = Router()
   ..get('/api/users/<id>/permissions', (Request request, String id) {
     return _adminHandler(
       (Request req) => _permissionController.getUserPermissions(req, id),
+    )(request);
+  })
+  ..delete('/api/users/<id>/permissions', (Request request, String id) {
+    return _adminHandler(
+      (Request req) => _permissionController.resetUserPermissions(req, id),
     )(request);
   })
   ..put('/api/users/<id>/permissions/<permission>', (

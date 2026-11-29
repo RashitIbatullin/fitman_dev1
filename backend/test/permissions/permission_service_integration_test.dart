@@ -238,7 +238,72 @@ void main() {
     test('администратор проходит проверку прав всегда', () async {
       expect(await service.allows(adminUser, 'unknown.but.admin'), isTrue);
     });
+
+    test('общий сброс возвращает права ролей и снимает все исключения',
+        () async {
+      await service.setRolePermission(
+        roleName: 'trainer',
+        permission: 'audit.view',
+        allowed: true,
+        audit: _auditContext(adminId),
+      );
+      await service.setUserOverride(
+        userId: trainerId,
+        permission: 'schedule.archive',
+        allowed: false,
+        reason: 'Проверка сброса',
+        audit: _auditContext(adminId),
+      );
+
+      final result = await service.resetToDefaults(
+        audit: _auditContext(adminId),
+      );
+      expect(result.roleChanges, greaterThan(0));
+      expect(result.overridesRemoved, greaterThan(0));
+
+      final permissions = await service.effectivePermissions(trainerUser);
+      expect(permissions, contains('schedule.edit'));
+      expect(permissions, isNot(contains('audit.view')));
+
+      final overrides = await connection.execute(
+        Sql.named(
+          'SELECT count(*) FROM user_permission_overrides '
+          'WHERE user_id = CAST(@userId AS uuid)',
+        ),
+        parameters: {'userId': trainerId},
+      );
+      expect(overrides.first[0], 0);
+    });
+
+    test('сброс персональных прав снимает только исключения пользователя',
+        () async {
+      await service.setUserOverride(
+        userId: trainerId,
+        permission: 'audit.view',
+        allowed: true,
+        reason: 'Проверка точечного сброса',
+        audit: _auditContext(adminId),
+      );
+
+      final removed = await service.resetUserOverrides(
+        userId: trainerId,
+        audit: _auditContext(adminId),
+      );
+      expect(removed, 1);
+
+      final permissions = await service.effectivePermissions(trainerUser);
+      expect(permissions, isNot(contains('audit.view')));
+      expect(permissions, contains('schedule.edit'));
+    });
   });
+}
+
+AuditContext _auditContext(String actorId) {
+  return AuditContext(
+    actorId: actorId,
+    actorRole: 'admin',
+    requestId: const Uuid().v4(),
+  );
 }
 
 Future<void> _insertUser(
