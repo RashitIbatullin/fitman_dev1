@@ -416,6 +416,14 @@ class _AuditCard extends StatelessWidget {
         (record.changedBy == null
             ? 'система'
             : record.changedBy!.substring(0, 8));
+    final oldValues = record.oldValues;
+    final newValues = record.newValues;
+    final isUpdate = record.action == 'UPDATE';
+    final hasBothSnapshots = oldValues != null && newValues != null;
+    final changedKeys = isUpdate && hasBothSnapshots
+        ? _changedKeys(oldValues, newValues)
+        : const <String>{};
+    final showOnlyChanged = isUpdate && hasBothSnapshots;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
@@ -455,17 +463,61 @@ class _AuditCard extends StatelessWidget {
           Text('Запись: ${record.rowPk}'),
           if (record.requestId != null)
             Text('Request ID: ${record.requestId}'),
-          if (record.oldValues != null) ...[
+          if (showOnlyChanged)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                changedKeys.isEmpty
+                    ? 'Значимых изменений нет'
+                    : 'Показаны только изменённые поля',
+                style: const TextStyle(fontStyle: FontStyle.italic),
+              ),
+            ),
+          if (oldValues != null &&
+              (!showOnlyChanged || changedKeys.isNotEmpty)) ...[
             const SizedBox(height: 8),
-            _JsonBlock(title: 'Было', values: record.oldValues!),
+            _JsonBlock(
+              title: 'Было',
+              values: showOnlyChanged
+                  ? _onlyChanged(oldValues, changedKeys)
+                  : oldValues,
+            ),
           ],
-          if (record.newValues != null) ...[
+          if (newValues != null &&
+              (!showOnlyChanged || changedKeys.isNotEmpty)) ...[
             const SizedBox(height: 8),
-            _JsonBlock(title: 'Стало', values: record.newValues!),
+            _JsonBlock(
+              title: 'Стало',
+              values: showOnlyChanged
+                  ? _onlyChanged(newValues, changedKeys)
+                  : newValues,
+            ),
           ],
         ],
       ),
     );
+  }
+
+  Set<String> _changedKeys(
+    Map<String, dynamic> oldValues,
+    Map<String, dynamic> newValues,
+  ) {
+    final keys = <String>{...oldValues.keys, ...newValues.keys};
+    return keys
+        .where(
+          (key) => jsonEncode(oldValues[key]) != jsonEncode(newValues[key]),
+        )
+        .toSet();
+  }
+
+  Map<String, dynamic> _onlyChanged(
+    Map<String, dynamic> values,
+    Set<String> keys,
+  ) {
+    return {
+      for (final key in keys)
+        if (values.containsKey(key)) key: values[key],
+    };
   }
 
   String _actionLabel(String action) {
