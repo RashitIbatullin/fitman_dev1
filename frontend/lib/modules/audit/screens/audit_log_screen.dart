@@ -508,7 +508,7 @@ class _AuditCard extends StatelessWidget {
   String _copyText() {
     final buffer = StringBuffer()
       ..writeln(
-        '${_actionLabel(record.action)} · ${EntityLabels.table(record.tableName)}',
+        'Аудит: ${_actionLabel(record.action)} · ${EntityLabels.table(record.tableName)}',
       )
       ..writeln('Объект: ${record.rowLabel ?? record.rowPk}')
       ..writeln('Запись: ${record.rowPk}')
