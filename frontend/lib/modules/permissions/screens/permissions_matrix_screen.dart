@@ -133,7 +133,6 @@ class _ResourceTile extends StatelessWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 24),
       title: Text(resource.title),
       subtitle: Text(_subtitle()),
-      trailing: const Icon(Icons.chevron_right),
       onTap: () {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -358,7 +357,6 @@ class _UserResourceTile extends StatelessWidget {
         '${resource.permissions.length} выдано'
         '${overrides == 0 ? '' : ', личных: $overrides'}',
       ),
-      trailing: const Icon(Icons.chevron_right),
       onTap: () {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
