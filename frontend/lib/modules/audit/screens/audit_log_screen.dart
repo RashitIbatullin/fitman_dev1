@@ -460,15 +460,11 @@ class _AuditCard extends StatelessWidget {
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Запись: ${record.rowPk}'),
-          if (record.requestId != null)
-            Text('Request ID: ${record.requestId}'),
-          if (showOnlyChanged)
+          if (showOnlyChanged && changedKeys.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                changedKeys.isEmpty
-                    ? 'Значимых изменений нет'
-                    : 'Показаны только изменённые поля',
+                'Значимых изменений нет',
                 style: const TextStyle(fontStyle: FontStyle.italic),
               ),
             ),
