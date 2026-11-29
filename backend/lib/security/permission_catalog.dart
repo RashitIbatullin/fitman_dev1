@@ -15,18 +15,44 @@ class PermissionInfo {
     required this.code,
     required this.title,
     required this.group,
+    required this.resource,
+    required this.resourceTitle,
+    required this.action,
+    required this.actionTitle,
+    this.isCatalog = false,
     this.description,
   });
 
   final String code;
   final String title;
   final String group;
+
+  /// Код сущности, например `clients` или `catalog.work_schedule`.
+  final String resource;
+
+  /// Русское название сущности — заголовок строки списка.
+  final String resourceTitle;
+
+  /// Код действия: `view`, `create`, `edit`, `archive`.
+  final String action;
+
+  /// Подпись действия: «просмотр», «создание» и т. д.
+  final String actionTitle;
+
+  /// Сущность — справочник; на экране помечается.
+  final bool isCatalog;
+
   final String? description;
 
   Map<String, Object?> toJson() => {
         'code': code,
         'title': title,
         'group': group,
+        'resource': resource,
+        'resourceTitle': resourceTitle,
+        'action': action,
+        'actionTitle': actionTitle,
+        'isCatalog': isCatalog,
         if (description != null) 'description': description,
       };
 }
@@ -50,6 +76,11 @@ abstract final class PermissionCatalog {
           code: resource.permission(action),
           title: '${resource.title} — ${action.title}',
           group: resource.group,
+          resource: resource.code,
+          resourceTitle: resource.title,
+          action: action.name,
+          actionTitle: action.title,
+          isCatalog: resource.isCatalog,
         ),
   ];
 

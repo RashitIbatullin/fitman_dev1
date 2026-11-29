@@ -33,8 +33,14 @@ class ResourceInfo {
   /// Русское название сущности для экрана.
   final String title;
 
-  /// Группа матрицы: «Система», «Клиенты», «Каталоги» и т. д.
+  /// Группа матрицы: «Система», «Клиенты», «Расписание» и т. д.
   final String group;
+
+  /// Каталог — справочник, а не операционная сущность.
+  ///
+  /// На экране такие строки помечаются, но живут в своём разделе:
+  /// «Расписание работы центра» — в «Системе», упражнения — в «Расписании».
+  bool get isCatalog => code.startsWith('catalog.');
 
   String permission(ResourceAction action) => '$code.${action.name}';
 
@@ -51,6 +57,16 @@ abstract final class ResourceCatalog {
     ResourceInfo(code: 'audit', title: 'Аудит', group: 'Система'),
     ResourceInfo(code: 'users', title: 'Пользователи', group: 'Система'),
     ResourceInfo(code: 'roles', title: 'Роли', group: 'Система'),
+    ResourceInfo(
+      code: 'catalog.work_schedule',
+      title: 'Расписание работы центра',
+      group: 'Система',
+    ),
+    ResourceInfo(
+      code: 'catalog.duty_schedule',
+      title: 'Дежурства сотрудников',
+      group: 'Система',
+    ),
 
     // Клиенты.
     ResourceInfo(code: 'clients', title: 'Клиенты', group: 'Клиенты'),
@@ -59,12 +75,37 @@ abstract final class ResourceCatalog {
       title: 'Антропометрия клиентов',
       group: 'Клиенты',
     ),
+    ResourceInfo(
+      code: 'catalog.goals_training',
+      title: 'Цели тренировок',
+      group: 'Клиенты',
+    ),
+    ResourceInfo(
+      code: 'catalog.levels_training',
+      title: 'Уровни фитнес-подготовки',
+      group: 'Клиенты',
+    ),
+    ResourceInfo(
+      code: 'catalog.activity_types',
+      title: 'Виды активности клиента',
+      group: 'Клиенты',
+    ),
+    ResourceInfo(
+      code: 'catalog.leads',
+      title: 'Заявки (лид-менеджмент)',
+      group: 'Клиенты',
+    ),
 
     // Сотрудники.
     ResourceInfo(code: 'staff', title: 'Сотрудники', group: 'Сотрудники'),
     ResourceInfo(
       code: 'competencies',
       title: 'Компетенции сотрудников',
+      group: 'Сотрудники',
+    ),
+    ResourceInfo(
+      code: 'catalog.qualifications',
+      title: 'Квалификации',
       group: 'Сотрудники',
     ),
 
@@ -90,6 +131,31 @@ abstract final class ResourceCatalog {
     ResourceInfo(
       code: 'appointments',
       title: 'Записи на занятия',
+      group: 'Расписание',
+    ),
+    ResourceInfo(
+      code: 'catalog.exercise_kinds',
+      title: 'Виды упражнений',
+      group: 'Расписание',
+    ),
+    ResourceInfo(
+      code: 'catalog.exercise_types',
+      title: 'Типы упражнений',
+      group: 'Расписание',
+    ),
+    ResourceInfo(
+      code: 'catalog.exercises',
+      title: 'Упражнения',
+      group: 'Расписание',
+    ),
+    ResourceInfo(
+      code: 'catalog.exercise_sets',
+      title: 'Наборы упражнений',
+      group: 'Расписание',
+    ),
+    ResourceInfo(
+      code: 'catalog.training_plans',
+      title: 'Планы тренировок',
       group: 'Расписание',
     ),
 
@@ -122,69 +188,6 @@ abstract final class ResourceCatalog {
 
     // Коммуникации.
     ResourceInfo(code: 'chats', title: 'Чаты', group: 'Коммуникации'),
-
-    // Каталоги. Отдельная группа, чтобы выдача одного справочника
-    // не открывала остальные.
-    ResourceInfo(
-      code: 'catalog.goals_training',
-      title: 'Цели тренировок',
-      group: 'Каталоги',
-    ),
-    ResourceInfo(
-      code: 'catalog.levels_training',
-      title: 'Уровни фитнес-подготовки',
-      group: 'Каталоги',
-    ),
-    ResourceInfo(
-      code: 'catalog.activity_types',
-      title: 'Виды активности клиента',
-      group: 'Каталоги',
-    ),
-    ResourceInfo(
-      code: 'catalog.exercise_kinds',
-      title: 'Виды упражнений',
-      group: 'Каталоги',
-    ),
-    ResourceInfo(
-      code: 'catalog.exercise_types',
-      title: 'Типы упражнений',
-      group: 'Каталоги',
-    ),
-    ResourceInfo(
-      code: 'catalog.exercises',
-      title: 'Упражнения',
-      group: 'Каталоги',
-    ),
-    ResourceInfo(
-      code: 'catalog.exercise_sets',
-      title: 'Наборы упражнений',
-      group: 'Каталоги',
-    ),
-    ResourceInfo(
-      code: 'catalog.training_plans',
-      title: 'Планы тренировок',
-      group: 'Каталоги',
-    ),
-    ResourceInfo(
-      code: 'catalog.leads',
-      title: 'Заявки (лид-менеджмент)',
-      group: 'Каталоги',
-    ),
-    ResourceInfo(
-      code: 'catalog.work_schedule',
-      title: 'Расписание работы центра',
-      group: 'Каталоги',
-    ),
-    ResourceInfo(
-      code: 'catalog.duty_schedule',
-      title: 'Дежурства сотрудников',
-      group: 'Каталоги',
-    ),
-    ResourceInfo(
-      code: 'catalog.qualifications',
-      title: 'Квалификации',
-      group: 'Каталоги',
-    ),
   ];
 
   static final Map<String, ResourceInfo> byCode = {

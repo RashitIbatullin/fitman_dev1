@@ -157,5 +157,25 @@ void main() {
         }
       }
     });
+
+    test('каталоги живут в разделах и помечены', () {
+      final workSchedule = ResourceCatalog.byCode['catalog.work_schedule']!;
+      expect(workSchedule.group, 'Система');
+      expect(workSchedule.isCatalog, isTrue);
+      expect(ResourceCatalog.byCode['clients']!.isCatalog, isFalse);
+      expect(ResourceCatalog.groups, isNot(contains('Каталоги')));
+    });
+
+    test('JSON права содержит сущность и действие', () {
+      final permission = PermissionCatalog.byCode['catalog.work_schedule.edit']!;
+      final json = permission.toJson();
+
+      expect(json['resource'], 'catalog.work_schedule');
+      expect(json['resourceTitle'], 'Расписание работы центра');
+      expect(json['action'], 'edit');
+      expect(json['actionTitle'], 'изменение');
+      expect(json['isCatalog'], isTrue);
+      expect(json['group'], 'Система');
+    });
   });
 }
