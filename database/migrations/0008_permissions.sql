@@ -1,8 +1,15 @@
 -- Матрица прав: права ролей и персональные исключения пользователей.
 --
--- Коды прав совпадают с Permissions в коде; русские подписи — в
--- backend/lib/security/permission_catalog.dart. Явная запись allowed = false
--- запрещает право, отсутствие строки наследует поведение роли.
+-- Коды прав собираются как `<сущность>.<действие>` (view/create/archive/edit);
+-- справочник сущностей — backend/lib/security/resource_catalog.dart.
+--
+-- Стартовое заполнение в SQL не дублируется: пока таблица пуста,
+-- PermissionService применяет AccessPolicy из кода и показывает те же
+-- права на экране. Первое изменение матрицы переносит стартовые права
+-- в role_permissions, после чего источником истины становится БД.
+--
+-- В матрице участвуют только сотрудники: администратор, менеджер, тренер,
+-- инструктор. Исполнитель и клиент работают по фиксированным правилам.
 
 CREATE TABLE IF NOT EXISTS role_permissions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -15,7 +22,7 @@ CREATE TABLE IF NOT EXISTS role_permissions (
 );
 
 COMMENT ON TABLE role_permissions IS
-  'Права ролей: разрешение или явный запрет конкретного права.';
+  'Права ролей сотрудников: <сущность>.<действие> (view/create/edit/archive).';
 
 CREATE INDEX IF NOT EXISTS idx_role_permissions_role
   ON role_permissions(role_name);
@@ -37,38 +44,3 @@ COMMENT ON TABLE user_permission_overrides IS
 
 CREATE INDEX IF NOT EXISTS idx_user_permission_overrides_user
   ON user_permission_overrides(user_id);
-
--- Стартовое заполнение повторяет AccessPolicy на момент перехода,
--- чтобы включение матрицы не изменило доступ сотрудников.
-INSERT INTO role_permissions (role_name, permission)
-SELECT role_name, permission
-FROM (VALUES
-  ('system.admin', ARRAY['admin']),
-  ('system.manage', ARRAY['admin', 'manager']),
-  ('users.view', ARRAY['admin', 'manager', 'trainer', 'instructor']),
-  ('users.manage', ARRAY['admin']),
-  ('roles.manage', ARRAY['admin']),
-  ('staff.view', ARRAY['admin', 'manager', 'trainer', 'instructor']),
-  ('clients.view', ARRAY['admin', 'manager', 'instructor']),
-  ('clients.manage', ARRAY['admin']),
-  ('instructor.view', ARRAY['admin', 'instructor']),
-  ('groups.view', ARRAY['admin', 'manager', 'trainer', 'instructor']),
-  ('groups.manage', ARRAY['admin', 'manager']),
-  ('schedule.manage', ARRAY['admin', 'trainer']),
-  ('appointments.view', ARRAY['admin', 'manager', 'trainer', 'instructor', 'executor']),
-  ('appointments.act', ARRAY['admin', 'manager', 'trainer', 'instructor', 'executor']),
-  ('rooms.manage', ARRAY['admin']),
-  ('equipment.manage', ARRAY['admin']),
-  ('support_staff.manage', ARRAY['admin']),
-  ('catalogs.manage', ARRAY['admin']),
-  ('services.catalog.view', ARRAY['admin', 'manager', 'trainer', 'instructor', 'executor']),
-  ('services.catalog.manage', ARRAY['admin', 'manager']),
-  ('services.purchases.view', ARRAY['admin', 'manager', 'trainer', 'instructor', 'executor']),
-  ('services.purchases.create', ARRAY['admin', 'manager']),
-  ('services.purchases.manage', ARRAY['admin', 'manager']),
-  ('services.staff', ARRAY['admin', 'manager', 'trainer', 'instructor', 'executor']),
-  ('audit.view', ARRAY['admin']),
-  ('analytics.manage', ARRAY['admin'])
-) AS grants(permission, roles)
-CROSS JOIN LATERAL unnest(grants.roles) AS role_name
-ON CONFLICT (role_name, permission) DO NOTHING;
