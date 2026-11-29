@@ -24,6 +24,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     'DELETE',
     'ARCHIVE',
     'RESTORE',
+    'RESET',
   ];
 
   final AuditApiService _api = AuditApiService();
@@ -381,6 +382,8 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         return 'Архивация';
       case 'RESTORE':
         return 'Восстановление';
+      case 'RESET':
+        return 'Сброс';
       default:
         return action;
     }
@@ -603,6 +606,8 @@ class _AuditCard extends StatelessWidget {
         return 'Архивация';
       case 'RESTORE':
         return 'Восстановление';
+      case 'RESET':
+        return 'Сброс';
       default:
         return action;
     }
@@ -620,6 +625,8 @@ class _AuditCard extends StatelessWidget {
         return Icons.archive_outlined;
       case 'RESTORE':
         return Icons.unarchive_outlined;
+      case 'RESET':
+        return Icons.restart_alt;
       default:
         return Icons.history;
     }

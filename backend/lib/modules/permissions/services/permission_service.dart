@@ -9,6 +9,7 @@ import 'package:fitman_backend/security/access_policy.dart';
 import 'package:fitman_backend/security/permission_catalog.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:postgres/postgres.dart';
+import 'package:uuid/uuid.dart';
 
 /// Матрица прав для экрана администратора.
 class PermissionMatrix {
@@ -369,12 +370,12 @@ class PermissionService {
     });
   }
 
-  /// Сбрасывает матрицу к стартовым правам из `AccessPolicy`.
+  /// Сбрасывает матрицу к исходным правам из `AccessPolicy`.
   ///
-  /// Возвращает всё к первоначальному состоянию: права ролей сотрудников
-  /// приводятся к значениям из кода, лишние строки (включая роли вне
-  /// матрицы) удаляются, личные исключения всех пользователей стираются.
-  /// Каждое изменение пишется в аудит в той же транзакции.
+  /// Возвращает всё к первоначальному состоянию: права всех ролей
+  /// приводятся к значениям из кода, строки ролей вне матрицы удаляются,
+  /// личные права всех сотрудников стираются. Меняется вся матрица сразу,
+  /// поэтому в аудит пишется одна запись `RESET` со сводкой изменений.
   Future<PermissionResetResult> resetToDefaults({
     required AuditContext audit,
   }) async {
@@ -402,31 +403,12 @@ class PermissionService {
           final existing = current[permission];
           if (existing != null && existing.allowed) continue;
 
-          final saved = await _repository.upsertRolePermission(
+          await _repository.upsertRolePermission(
             roleName: role.name,
             permission: permission,
             allowed: true,
             updatedBy: audit.actorId,
             session: session,
-          );
-          await _auditService.record(
-            session: session,
-            tableName: 'role_permissions',
-            rowPk: saved.id,
-            action: existing == null ? 'INSERT' : 'UPDATE',
-            context: audit,
-            oldValues: existing == null
-                ? null
-                : {
-                    'role_name': existing.roleName,
-                    'permission': existing.permission,
-                    'allowed': existing.allowed,
-                  },
-            newValues: {
-              'role_name': saved.roleName,
-              'permission': saved.permission,
-              'allowed': saved.allowed,
-            },
           );
           roleChanges++;
         }
@@ -438,20 +420,7 @@ class PermissionService {
             row.permission,
             session: session,
           );
-          if (removed == null) continue;
-          await _auditService.record(
-            session: session,
-            tableName: 'role_permissions',
-            rowPk: removed.id,
-            action: 'DELETE',
-            context: audit,
-            oldValues: {
-              'role_name': removed.roleName,
-              'permission': removed.permission,
-              'allowed': removed.allowed,
-            },
-          );
-          roleChanges++;
+          if (removed != null) roleChanges++;
         }
       }
 
@@ -464,20 +433,7 @@ class PermissionService {
             row.permission,
             session: session,
           );
-          if (removed == null) continue;
-          await _auditService.record(
-            session: session,
-            tableName: 'role_permissions',
-            rowPk: removed.id,
-            action: 'DELETE',
-            context: audit,
-            oldValues: {
-              'role_name': removed.roleName,
-              'permission': removed.permission,
-              'allowed': removed.allowed,
-            },
-          );
-          roleChanges++;
+          if (removed != null) roleChanges++;
         }
       }
 
@@ -488,30 +444,29 @@ class PermissionService {
           row.permission,
           session: session,
         );
-        if (removed == null) continue;
-        await _auditService.record(
-          session: session,
-          tableName: 'user_permission_overrides',
-          rowPk: removed.id,
-          action: 'DELETE',
-          context: audit,
-          oldValues: {
-            'user_id': removed.userId,
-            'permission': removed.permission,
-            'allowed': removed.allowed,
-            'reason': removed.reason,
-          },
-        );
-        removedOverrides++;
+        if (removed != null) removedOverrides++;
       }
 
       _roleAllowed = null;
       _overrideCache.clear();
       _fallback = false;
 
+      await _auditService.record(
+        session: session,
+        tableName: 'permission_matrix',
+        rowPk: const Uuid().v4(),
+        action: 'RESET',
+        context: audit,
+        reason: 'Общий сброс к исходным правам',
+        newValues: {
+          'role_changes': roleChanges,
+          'overrides_removed': removedOverrides,
+        },
+      );
+
       _logChange(
-        'Матрица прав сброшена к стартовым',
-        'role_permissions',
+        'Матрица прав сброшена к исходным',
+        'permission_matrix',
         'reset',
         audit,
       );

@@ -149,9 +149,10 @@
   «Сбросить все личные права» с подтверждением снимает все исключения
   пользователя — остаются права его ролей.
 
-Сбросы пишутся в аудит: каждое изменённое право роли — отдельная
-запись `role_permissions`, каждое снятое исключение —
-`user_permission_overrides`.
+Общий сброс пишется в аудит **одной** записью: `table_name =
+permission_matrix`, `action = RESET`, в `new_values` — сводка
+(`role_changes`, `overrides_removed`). Точечное снятие личного права
+пишется отдельной записью `user_permission_overrides` (`DELETE`).
 
 Файлы: `permissions_matrix_screen.dart` (разделы и списки),
 `permission_resource_screen.dart` (карточки сущности),

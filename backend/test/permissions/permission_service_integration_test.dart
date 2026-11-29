@@ -255,11 +255,22 @@ void main() {
         audit: _auditContext(adminId),
       );
 
+      final resetRequestId = const Uuid().v4();
       final result = await service.resetToDefaults(
-        audit: _auditContext(adminId),
+        audit: AuditContext(
+          actorId: adminId,
+          actorRole: 'admin',
+          requestId: resetRequestId,
+        ),
       );
       expect(result.roleChanges, greaterThan(0));
       expect(result.overridesRemoved, greaterThan(0));
+
+      // Весь сброс — одна запись в аудите.
+      final auditRows = await _auditRows(connection, resetRequestId);
+      expect(auditRows, hasLength(1));
+      expect(auditRows.first['action'], 'RESET');
+      expect(auditRows.first['table_name'], 'permission_matrix');
 
       final permissions = await service.effectivePermissions(trainerUser);
       expect(permissions, contains('schedule.edit'));

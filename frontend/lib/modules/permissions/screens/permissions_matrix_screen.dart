@@ -97,9 +97,9 @@ class _RolesTab extends ConsumerWidget {
     final confirmed = await confirmPermissionReset(
       context,
       title: 'Сбросить права к исходным?',
-      message: 'Права ролей вернутся к значениям из кода. Личные '
-          'исключения всех сотрудников будут удалены. Отменить это '
-          'действие нельзя.',
+      message: 'Права всех ролей вернутся к исходным значениям, личные '
+          'права всех сотрудников будут удалены. Отменить это действие '
+          'нельзя.',
     );
     if (!confirmed || !context.mounted) return;
 
