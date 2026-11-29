@@ -10,8 +10,13 @@
 analyzer:
   exclude:
     - frontend/lib/modules/rooms/old/**
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
   errors:
     avoid_print: ignore
+    deprecated_member_use: ignore
 include: package:flutter_lints/flutter.yaml
 
 linter:
