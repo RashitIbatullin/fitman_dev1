@@ -76,12 +76,8 @@ class _RolesTab extends ConsumerWidget {
               'на действия. Изменения сохраняются сразу; администратор '
               'всегда имеет полный доступ.',
             ),
-            for (var index = 0; index < matrix.groups.length; index++)
-              _ResourceGroupCard(
-                matrix: matrix,
-                group: matrix.groups[index],
-                initiallyExpanded: index == 0,
-              ),
+            for (final group in matrix.groups)
+              _ResourceGroupCard(matrix: matrix, group: group),
           ],
         );
       },
@@ -89,17 +85,14 @@ class _RolesTab extends ConsumerWidget {
   }
 }
 
-/// Раздел («Система», «Каталоги» и т. д.) со списком сущностей.
+/// Раздел («Система», «Упражнения» и т. д.) со списком сущностей.
+///
+/// Все разделы изначально свёрнуты: экран открывается обзором.
 class _ResourceGroupCard extends StatelessWidget {
-  const _ResourceGroupCard({
-    required this.matrix,
-    required this.group,
-    required this.initiallyExpanded,
-  });
+  const _ResourceGroupCard({required this.matrix, required this.group});
 
   final PermissionMatrix matrix;
   final String group;
-  final bool initiallyExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +101,6 @@ class _ResourceGroupCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ExpansionTile(
-        initiallyExpanded: initiallyExpanded,
         title: Text(group),
         subtitle: Text(entitiesCountLabel(resources.length)),
         children: [
@@ -178,20 +170,23 @@ class _PersonalTab extends ConsumerWidget {
         onRetry: () => ref.invalidate(permissionUsersProvider),
       ),
       data: (users) {
-        final selected = _findUser(users, selectedUserId);
+        // В матрице только сотрудники: клиенты и исполнители работают
+        // по фиксированным правилам и сюда не попадают.
+        final staffUsers = users.where(_hasStaffRole).toList();
+        final selected = _findUser(staffUsers, selectedUserId);
         return Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
               child: DropdownButtonFormField<String>(
-                initialValue: selectedUserId,
+                initialValue: selected?.id,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Пользователь',
                   border: OutlineInputBorder(),
                 ),
                 items: [
-                  for (final user in users)
+                  for (final user in staffUsers)
                     DropdownMenuItem(
                       value: user.id,
                       child: Text(
@@ -204,11 +199,18 @@ class _PersonalTab extends ConsumerWidget {
               ),
             ),
             Expanded(
-              child: selectedUserId == null
-                  ? const Center(child: Text('Выберите пользователя'))
+              child: selected == null
+                  ? Center(
+                      child: Text(
+                        staffUsers.isEmpty
+                            ? 'Нет сотрудников с настраиваемыми правами'
+                            : 'Выберите пользователя',
+                        textAlign: TextAlign.center,
+                      ),
+                    )
                   : _UserResourcesList(
-                      userId: selectedUserId!,
-                      userLabel: selected == null ? null : _userLabel(selected),
+                      userId: selected.id,
+                      userLabel: _userLabel(selected),
                     ),
             ),
           ],
@@ -261,14 +263,13 @@ class _UserResourcesList extends ConsumerWidget {
               'Личное право перекрывает роль: можно выдать недостающее '
               'или отозвать лишнее.',
             ),
-            for (var index = 0; index < matrix.groups.length; index++)
+            for (final group in matrix.groups)
               _UserGroupCard(
                 matrix: matrix,
-                group: matrix.groups[index],
+                group: group,
                 userId: userId,
                 userLabel: userLabel,
                 view: view,
-                initiallyExpanded: index == 0,
               ),
           ],
         );
@@ -284,7 +285,7 @@ class _UserResourcesList extends ConsumerWidget {
   }
 }
 
-/// Раздел с личными правами по сущностям.
+/// Раздел с личными правами по сущностям. Все разделы свёрнуты.
 class _UserGroupCard extends StatelessWidget {
   const _UserGroupCard({
     required this.matrix,
@@ -292,7 +293,6 @@ class _UserGroupCard extends StatelessWidget {
     required this.userId,
     required this.userLabel,
     required this.view,
-    required this.initiallyExpanded,
   });
 
   final PermissionMatrix matrix;
@@ -300,7 +300,6 @@ class _UserGroupCard extends StatelessWidget {
   final String userId;
   final String? userLabel;
   final UserPermissionView view;
-  final bool initiallyExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -309,7 +308,6 @@ class _UserGroupCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ExpansionTile(
-        initiallyExpanded: initiallyExpanded,
         title: Text(group),
         subtitle: Text(entitiesCountLabel(resources.length)),
         children: [
@@ -371,6 +369,17 @@ class _UserResourceTile extends StatelessWidget {
     );
   }
 }
+
+/// Роли, которые настраиваются в матрице прав.
+const Set<String> _staffRoleNames = {
+  'admin',
+  'manager',
+  'trainer',
+  'instructor',
+};
+
+bool _hasStaffRole(User user) =>
+    user.roles.any((role) => _staffRoleNames.contains(role.name));
 
 User? _findUser(List<User> users, String? id) {
   if (id == null) return null;
