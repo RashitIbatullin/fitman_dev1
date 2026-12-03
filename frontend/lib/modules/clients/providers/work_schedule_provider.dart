@@ -53,11 +53,7 @@ class WorkScheduleNotifier
   }
 
   Future<void> updateWorkSchedule(WorkSchedule schedule) async {
-    try {
-      await ApiService.updateWorkSchedule(schedule.toJson());
-      _fetchWorkSchedules();
-    } catch (e) {
-      // Handle error
-    }
+    await ApiService.updateWorkSchedule(schedule.toJson());
+    await _fetchWorkSchedules();
   }
 }

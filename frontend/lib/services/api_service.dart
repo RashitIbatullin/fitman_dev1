@@ -451,6 +451,17 @@ class ApiService {
   static Future<List<dynamic>> getWorkSchedules() => _scheduleApi.getWorkSchedules();
   static Future<void> updateWorkSchedule(Map<String, dynamic> schedule) =>
       _scheduleApi.updateWorkSchedule(schedule);
+  static Future<Map<String, dynamic>> getWorkScheduleConflicts(
+    String id, {
+    required String startTime,
+    required String endTime,
+    required bool isDayOff,
+  }) => _scheduleApi.getWorkScheduleConflicts(
+    id,
+    startTime: startTime,
+    endTime: endTime,
+    isDayOff: isDayOff,
+  );
 
   static Future<Map<String, dynamic>> getRecommendation(String clientId, {String? measurementId}) =>
       _recommendationApi.getRecommendation(clientId, measurementId: measurementId);
