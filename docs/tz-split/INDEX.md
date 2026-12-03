@@ -1,6 +1,6 @@
 # Индекс ТЗ (разбивка по разделам)
 
-Всего файлов: **43** | суммарно **~83813** токенов (оценка).
+Всего файлов: **43** | суммарно **~84089** токенов (оценка).
 
 Читать целиком не нужно: открой индекс, найди раздел, открой только его файл.
 Исходные .docx остались в родительской папке.
@@ -44,9 +44,9 @@
 | 35 | [part-2/15-nefunktsionalnye-trebovaniya.md](part-2/15-nefunktsionalnye-trebovaniya.md) | Нефункциональные требования | 420 | ~5146 |
 | 36 | [part-2/16-arkhitekturnye-trebovaniya.md](part-2/16-arkhitekturnye-trebovaniya.md) | Архитектурные требования | 67 | ~523 |
 | 37 | [part-2/17-glossariy.md](part-2/17-glossariy.md) | Глоссарий | 12 | ~255 |
-| 38 | [part-3/01-funktsionalnyy-modul-administrator.md](part-3/01-funktsionalnyy-modul-administrator.md) | Функциональные требования / Функциональный модуль "Администратор" | 120 | ~2144 |
+| 38 | [part-3/01-funktsionalnyy-modul-administrator.md](part-3/01-funktsionalnyy-modul-administrator.md) | Функциональные требования / Функциональный модуль "Администратор" | 120 | ~2357 |
 | 39 | [part-3/02-funktsionalnyy-modul-klient.md](part-3/02-funktsionalnyy-modul-klient.md) | Функциональные требования / Функциональный модуль "Клиент" | 415 | ~5591 |
 | 40 | [part-3/03-funktsionalnyy-modul-instruktor.md](part-3/03-funktsionalnyy-modul-instruktor.md) | Функциональные требования / Функциональный модуль "Инструктор" | 44 | ~420 |
 | 41 | [part-3/04-funktsionalnyy-modul-trener.md](part-3/04-funktsionalnyy-modul-trener.md) | Функциональные требования / Функциональный модуль "Тренер" | 43 | ~466 |
 | 42 | [part-3/05-funktsionalnyy-modul-menedzher.md](part-3/05-funktsionalnyy-modul-menedzher.md) | Функциональные требования / Функциональный модуль "Менеджер" | 39 | ~480 |
-| 43 | [part-3/06-katalogi-catalogs.md](part-3/06-katalogi-catalogs.md) | Функциональные требования / Каталоги (Catalogs) | 460 | ~5127 |
+| 43 | [part-3/06-katalogi-catalogs.md](part-3/06-katalogi-catalogs.md) | Функциональные требования / Каталоги (Catalogs) | 460 | ~5190 |
