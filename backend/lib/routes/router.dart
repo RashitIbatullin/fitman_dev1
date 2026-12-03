@@ -707,6 +707,12 @@ final Router router = Router()
     (Request request) =>
         _guardByPath(WorkScheduleController.getWorkSchedules)(request),
   )
+  ..get(
+    '/api/work-schedules/<id>/conflicts',
+    (Request request, String id) => _guardByPath(
+      (Request req) => WorkScheduleController.getConflicts(req, id),
+    )(request),
+  )
   ..post(
     '/api/work-schedules',
     (Request request) =>
