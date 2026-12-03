@@ -272,7 +272,6 @@ class _PreferenceFormState extends State<_PreferenceForm> {
       key: _formKey,
       child: Column(
         children: [
-          if (!widget.canEdit) const _ReadOnlyBanner(),
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.all(8),
@@ -317,31 +316,6 @@ class _PreferenceFormState extends State<_PreferenceForm> {
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReadOnlyBanner extends StatelessWidget {
-  const _ReadOnlyBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: const Row(
-        children: [
-          Icon(Icons.lock_outline, size: 20),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Только просмотр. Изменять предпочтения могут '
-              'администратор и менеджер.',
-            ),
-          ),
         ],
       ),
     );
