@@ -107,7 +107,8 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Text(
-              'Вам еще не назначены занятия. Заполните, пожалуйста, предпочтения по времени.',
+              'Вам еще не назначены занятия. Посмотрите предпочтения по времени: '
+              'их можно указать в карточке клиента у администратора или менеджера.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -120,7 +121,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                   ),
                 );
               },
-              child: const Text('Заполнить предпочтения'),
+              child: const Text('Открыть предпочтения'),
             ),
           ],
         ),
