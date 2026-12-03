@@ -20,6 +20,9 @@ class _WorkScheduleScreenState extends ConsumerState<WorkScheduleScreen> {
   bool _saving = false;
   int? _selectedDayOff;
 
+  /// Состояние переключателя «Без выходных»; `null` — выводится из данных.
+  bool? _noDaysOff;
+
   String _dayOfWeekToString(int day) {
     switch (day) {
       case 1:
@@ -70,11 +73,13 @@ class _WorkScheduleScreenState extends ConsumerState<WorkScheduleScreen> {
       (schedule) => schedule.dayOfWeek == selectedDay,
       orElse: () => schedules.first,
     );
+    final noDaysOff =
+        _noDaysOff ?? schedules.every((schedule) => !schedule.isDayOff);
 
     return ListView(
       padding: const EdgeInsets.all(8),
       children: [
-        _buildDayOffCard(schedules, selectedDay, selected),
+        _buildDayOffCard(schedules, selectedDay, selected, noDaysOff),
         ...schedules.map(_buildDayTile),
       ],
     );
@@ -91,6 +96,7 @@ class _WorkScheduleScreenState extends ConsumerState<WorkScheduleScreen> {
     List<WorkSchedule> schedules,
     int selectedDay,
     WorkSchedule selected,
+    bool noDaysOff,
   ) {
     return Card(
       margin: const EdgeInsets.all(8),
@@ -103,45 +109,60 @@ class _WorkScheduleScreenState extends ConsumerState<WorkScheduleScreen> {
               'Выходной по умолчанию',
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 4),
-            const Text('Выберите день недели и отметьте его выходным.'),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              value: selectedDay,
-              decoration: const InputDecoration(
-                labelText: 'День недели',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (final schedule in schedules)
-                  DropdownMenuItem<int>(
-                    value: schedule.dayOfWeek,
-                    child: Text(_dayOfWeekToString(schedule.dayOfWeek)),
-                  ),
-              ],
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Без выходных'),
+              subtitle: const Text('Центр работает каждый день'),
+              value: noDaysOff,
               onChanged: _saving
                   ? null
-                  : (value) {
-                      if (value != null) {
-                        setState(() => _selectedDayOff = value);
-                      }
-                    },
+                  : (value) => _setNoDaysOff(value, schedules),
             ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _saving || selected.isDayOff
+            if (noDaysOff)
+              const Text(
+                'Выбор выходного недоступен, пока включён режим '
+                '«Без выходных».',
+              )
+            else ...[
+              const Text('Выберите день недели и отметьте его выходным.'),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                value: selectedDay,
+                decoration: const InputDecoration(
+                  labelText: 'День недели',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final schedule in schedules)
+                    DropdownMenuItem<int>(
+                      value: schedule.dayOfWeek,
+                      child: Text(_dayOfWeekToString(schedule.dayOfWeek)),
+                    ),
+                ],
+                onChanged: _saving
                     ? null
-                    : () => _apply(selected.copyWith(isDayOff: true)),
-                icon: const Icon(Icons.event_busy),
-                label: Text(
-                  selected.isDayOff
-                      ? 'Этот день уже выходной'
-                      : 'Сделать выходным',
+                    : (value) {
+                        if (value != null) {
+                          setState(() => _selectedDayOff = value);
+                        }
+                      },
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _saving || selected.isDayOff
+                      ? null
+                      : () => _apply(selected.copyWith(isDayOff: true)),
+                  icon: const Icon(Icons.event_busy),
+                  label: Text(
+                    selected.isDayOff
+                        ? 'Этот день уже выходной'
+                        : 'Сделать выходным',
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -184,7 +205,65 @@ class _WorkScheduleScreenState extends ConsumerState<WorkScheduleScreen> {
 
       await ref.read(workScheduleProvider.notifier).updateWorkSchedule(updated);
       if (mounted) {
+        setState(() => _noDaysOff = updated.isDayOff ? false : null);
         _showMessage('Расписание сохранено');
+      }
+      return true;
+    } catch (error) {
+      if (mounted) {
+        _showMessage('Ошибка сохранения: $error', isError: true);
+      }
+      return false;
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  Future<void> _setNoDaysOff(bool value, List<WorkSchedule> schedules) async {
+    if (!value) {
+      setState(() => _noDaysOff = false);
+      return;
+    }
+
+    final saved = await _clearDaysOff(schedules);
+    if (saved && mounted) {
+      setState(() => _noDaysOff = true);
+    }
+  }
+
+  /// Снимает выходные со всех дней, предварительно проверив коллизии.
+  Future<bool> _clearDaysOff(List<WorkSchedule> schedules) async {
+    if (_saving) return false;
+    final daysOff = schedules.where((schedule) => schedule.isDayOff).toList();
+    setState(() => _saving = true);
+
+    try {
+      final conflictsByDay = <int, _Conflicts>{};
+      for (final schedule in daysOff) {
+        final conflicts = await _loadConflicts(
+          schedule.copyWith(isDayOff: false),
+        );
+        if (conflicts.hasAny) {
+          conflictsByDay[schedule.dayOfWeek] = conflicts;
+        }
+      }
+
+      if (conflictsByDay.isNotEmpty) {
+        if (mounted) {
+          await _showDaysConflictsDialog(conflictsByDay);
+        }
+        return false;
+      }
+
+      if (daysOff.isNotEmpty) {
+        await ref.read(workScheduleProvider.notifier).updateWorkSchedules([
+          for (final schedule in daysOff) schedule.copyWith(isDayOff: false),
+        ]);
+      }
+      if (mounted) {
+        _showMessage('Выходные сняты: центр работает каждый день');
       }
       return true;
     } catch (error) {
@@ -337,6 +416,46 @@ class _WorkScheduleScreenState extends ConsumerState<WorkScheduleScreen> {
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 ...conflicts.groups.map(_buildConflictRow),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Понятно'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showDaysConflictsDialog(Map<int, _Conflicts> conflictsByDay) {
+    final days = conflictsByDay.keys.toList()..sort();
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Невозможно снять все выходные'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('В эти дни уже запланированы помещения или группы:'),
+              for (final day in days) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _dayOfWeekToString(day),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                if (conflictsByDay[day]!.rooms.isNotEmpty) ...[
+                  const Text('Помещения:'),
+                  ...conflictsByDay[day]!.rooms.map(_buildConflictRow),
+                ],
+                if (conflictsByDay[day]!.groups.isNotEmpty) ...[
+                  const Text('Группы:'),
+                  ...conflictsByDay[day]!.groups.map(_buildConflictRow),
+                ],
               ],
             ],
           ),
