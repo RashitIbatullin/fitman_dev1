@@ -628,16 +628,12 @@ final Router router = Router()
       ),
     )(request),
   )
+  // Свои предпочтения — только просмотр; изменение доступно лишь
+  // администратору и менеджеру через `/api/clients/<id>/preferences`.
   ..get(
     '/api/client/preferences',
     (Request request) => _protectedHandler(
-      ClientPreferenceController.getClientPreferences,
-    )(request),
-  )
-  ..post(
-    '/api/client/preferences',
-    (Request request) => _protectedHandler(
-      ClientPreferenceController.saveClientPreferences,
+      ClientPreferenceController.getMyPreferences,
     )(request),
   )
   // Admin routes for client anthropometry
@@ -934,6 +930,20 @@ final Router router = Router()
   ..get('/api/clients/<id>/services', (Request request, String id) {
     return _guardByPath(
       (Request req) => _servicePurchaseController.getClientServices(req, id),
+    )(request);
+  })
+  // Предпочтения клиента: просмотр — по праву `clients.view`,
+  // изменение — по `clients.edit` (администратор и менеджер).
+  ..get('/api/clients/<id>/preferences', (Request request, String id) {
+    return _guardByPath(
+      (Request req) =>
+          ClientPreferenceController.getClientPreferences(req, id),
+    )(request);
+  })
+  ..put('/api/clients/<id>/preferences', (Request request, String id) {
+    return _guardByPath(
+      (Request req) =>
+          ClientPreferenceController.updateClientPreferences(req, id),
     )(request);
   })
   ..post(

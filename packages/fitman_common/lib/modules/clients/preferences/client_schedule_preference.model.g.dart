@@ -9,8 +9,8 @@ part of 'client_schedule_preference.model.dart';
 _$ClientSchedulePreferenceImpl _$$ClientSchedulePreferenceImplFromJson(
   Map<String, dynamic> json,
 ) => _$ClientSchedulePreferenceImpl(
-  id: (json['id'] as num?)?.toInt(),
-  clientId: (json['client_id'] as num).toInt(),
+  id: json['id'] as String?,
+  clientId: json['client_id'] as String,
   dayOfWeek: (json['day_of_week'] as num).toInt(),
   preferredStartTime: json['preferred_start_time'] as String,
   preferredEndTime: json['preferred_end_time'] as String,
