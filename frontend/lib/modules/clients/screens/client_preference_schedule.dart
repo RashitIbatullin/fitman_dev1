@@ -62,8 +62,14 @@ class ClientPreferenceSchedule extends ConsumerWidget {
                       '${p.dayOfWeek}:${p.preferredStartTime}-${p.preferredEndTime}',
                 )
                 .join('|');
+            final scheduleSignature = schedules
+                .map(
+                  (s) =>
+                      '${s.dayOfWeek}:${s.startTime}-${s.endTime}:${s.isDayOff}',
+                )
+                .join(',');
             return _PreferenceForm(
-              key: ValueKey('$targetId:$signature'),
+              key: ValueKey('$targetId:$scheduleSignature:$signature'),
               clientId: targetId,
               schedules: schedules,
               preferences: sorted,
