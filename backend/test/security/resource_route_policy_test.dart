@@ -15,6 +15,14 @@ void main() {
       expect(_resolve('PUT', '/api/work-schedules')?.action, ResourceAction.edit);
       expect(_resolve('DELETE', '/api/work-schedules')?.action,
           ResourceAction.archive);
+      expect(
+        _resolve('GET', '/api/work-schedules/42/conflicts')?.resource,
+        'catalog.work_schedule',
+      );
+      expect(
+        _resolve('GET', '/api/work-schedules/42/conflicts')?.action,
+        ResourceAction.view,
+      );
     });
 
     test('архивация распознаётся по пути и методу', () {

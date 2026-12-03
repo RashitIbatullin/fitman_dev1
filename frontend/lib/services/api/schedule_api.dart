@@ -19,6 +19,23 @@ class ScheduleApiService extends BaseApiService {
 
   /// Updates a work schedule.
   Future<void> updateWorkSchedule(Map<String, dynamic> schedule) async {
-    await post('/api/work-schedules', body: schedule);
+    await put('/api/work-schedules', body: schedule);
+  }
+
+  /// Коллизии предлагаемого расписания с помещениями и группами.
+  Future<Map<String, dynamic>> getWorkScheduleConflicts(
+    String id, {
+    required String startTime,
+    required String endTime,
+    required bool isDayOff,
+  }) async {
+    return await get(
+      '/api/work-schedules/$id/conflicts',
+      queryParams: {
+        'start_time': startTime,
+        'end_time': endTime,
+        'is_day_off': isDayOff.toString(),
+      },
+    );
   }
 }

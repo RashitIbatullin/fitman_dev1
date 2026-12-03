@@ -53,11 +53,15 @@ class WorkScheduleNotifier
   }
 
   Future<void> updateWorkSchedule(WorkSchedule schedule) async {
-    try {
+    await ApiService.updateWorkSchedule(schedule.toJson());
+    await _fetchWorkSchedules();
+  }
+
+  /// Сохраняет несколько дней подряд и обновляет список один раз.
+  Future<void> updateWorkSchedules(List<WorkSchedule> schedules) async {
+    for (final schedule in schedules) {
       await ApiService.updateWorkSchedule(schedule.toJson());
-      _fetchWorkSchedules();
-    } catch (e) {
-      // Handle error
     }
+    await _fetchWorkSchedules();
   }
 }
