@@ -1,6 +1,7 @@
 import 'package:shelf_router/shelf_router.dart';
 import 'package:shelf/shelf.dart';
 import '../controllers/auth_controller.dart';
+import '../controllers/center_settings_controller.dart';
 import '../modules/users/controllers/users_controller.dart';
 import '../controllers/training_controller.dart';
 import '../controllers/schedule_controller.dart';
@@ -201,6 +202,7 @@ final Router router = Router()
     '/api/health',
     (_) => Response.ok('{"status": "OK", "message": "FitMan Dart API MVP1"}'),
   )
+  ..get('/api/config', CenterSettingsController.getPublicConfig)
   ..post('/api/auth/login', AuthController.login)
   ..post('/api/auth/register', AuthController.register)
   // Protected routes - общие
@@ -222,6 +224,16 @@ final Router router = Router()
     '/api/profile/settings',
     (Request request) =>
         _protectedHandler(_usersController.updateMySettings)(request),
+  )
+  ..get(
+    '/api/settings/center',
+    (Request request) =>
+        _adminHandler(CenterSettingsController.getSettings)(request),
+  )
+  ..put(
+    '/api/settings/center',
+    (Request request) =>
+        _adminHandler(CenterSettingsController.updateSettings)(request),
   )
   ..get(
     '/api/catalogs/goals-training',

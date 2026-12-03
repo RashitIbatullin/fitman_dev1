@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import '../../../utils/center_time.dart';
 
 // 1. Modern Notifier for managing schedule state
 class ScheduleNotifier extends Notifier<AsyncValue<List<ScheduleItem>>> {
@@ -86,7 +86,8 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
           return ListTile(
             title: Text(item.trainingPlanName),
             subtitle: Text(
-              DateFormat('d MMM y, HH:mm', 'ru').format(item.startTime),
+              CenterTime.format(item.startTime, 'd MMM y, HH:mm',
+                  locale: 'ru'),
             ),
             trailing: Chip(
               label: Text(item.status),

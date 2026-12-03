@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/widgets/logout_button.dart';
 
 import '../../../services/api/appointments_api.dart';
+import '../../../utils/center_time.dart';
 import '../widgets/skip_appointment_dialog.dart';
 
 /// Кабинет исполнителя услуг: свои записи и отметки о выполнении.
@@ -162,7 +163,7 @@ class _AppointmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final start = appointment.startAt.toLocal();
+    final start = CenterTime.from(appointment.startAt);
 
     final end = appointment.durationMinutes == null
         ? null

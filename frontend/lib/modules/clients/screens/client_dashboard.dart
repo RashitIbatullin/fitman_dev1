@@ -7,13 +7,13 @@ import 'package:fitman_app/modules/clients/screens/sessions_page.dart';
 import 'package:fl_chart/fl_chart.dart';
 
 import '../../../screens/shared/profile_screen.dart';
+import '../../../utils/center_time.dart';
 import '../../../widgets/logout_button.dart';
 import '../../users/access_policy.dart';
 import '../../users/providers/auth_provider.dart';
 import '../providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'anthropometry_screen.dart';
 import 'client_preference_schedule.dart';
@@ -247,7 +247,8 @@ class ClientDashboard extends ConsumerWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(DateFormat('d MMM y, HH:mm', 'ru').format(data.time)),
+            Text(CenterTime.format(data.time, 'd MMM y, HH:mm',
+                locale: 'ru')),
             Text('До начала: $formattedDuration'),
           ],
         ),

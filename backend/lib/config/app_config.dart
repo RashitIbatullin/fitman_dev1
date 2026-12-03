@@ -45,6 +45,9 @@ class AppConfig {
   late final int serverPort;
   late final String serverHost;
 
+  /// Часовой пояс центра по умолчанию (IANA, например `Asia/Yekaterinburg`).
+  late final String centerTimezone;
+
   // Настройки логирования
   late final String logLevel;
   late final String logDir;
@@ -85,6 +88,7 @@ class AppConfig {
     // Server
     serverHost = dotEnv['SERVER_HOST'] ?? '0.0.0.0';
     serverPort = int.tryParse(dotEnv['SERVER_PORT'] ?? '8080') ?? 8080;
+    centerTimezone = dotEnv['CENTER_TIMEZONE'] ?? 'Asia/Yekaterinburg';
 
     // Logging
     logLevel = dotEnv['LOG_LEVEL'] ?? 'info';
@@ -113,6 +117,7 @@ class AppConfig {
         'log_format': logFormat,
         'log_dir': logDir,
         'log_max_file_mb': logMaxFileMb,
+        'center_timezone': centerTimezone,
       },
     );
 

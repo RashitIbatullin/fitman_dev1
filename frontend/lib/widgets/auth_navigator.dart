@@ -11,12 +11,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_common/fitman_common.dart';
 import '../modules/users/providers/auth_provider.dart';
+import '../providers/center_config_provider.dart';
 
 class AuthNavigator extends ConsumerWidget {
   const AuthNavigator({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Публичный конфиг загружает часовой пояс центра; экраны форматируют
+    // время через CenterTime.
+    ref.watch(centerConfigProvider);
     final auth = ref.watch(authProvider);
 
     return auth.when(

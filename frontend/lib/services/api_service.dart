@@ -5,6 +5,7 @@ import 'api/admin_api.dart';
 import 'api/auth_api.dart';
 import 'api/base_api.dart';
 import 'api/catalogs_api.dart';
+import 'api/center_api.dart';
 import 'api/chat_api.dart';
 import 'api/client_api.dart';
 import 'api/groups_api.dart';
@@ -44,6 +45,7 @@ class ApiService {
   static final SupportStaffApi _supportStaffApi = SupportStaffApi();
   static final RoomScheduleApiService _roomScheduleApi = RoomScheduleApiService();
   static final EmployeeApiService _employeeApi = EmployeeApiService();
+  static final CenterApiService _centerApi = CenterApiService();
 
 
   // --- Token and Session Management ---
@@ -52,6 +54,14 @@ class ApiService {
   static Future<void> clearToken() => BaseApiService.clearToken();
   static String? get currentToken => BaseApiService.currentToken;
   static String get baseUrl => BaseApiService.baseUrl;
+
+  // --- Center settings ---
+  static Future<Map<String, dynamic>> getPublicConfig() =>
+      _centerApi.getPublicConfig();
+  static Future<Map<String, dynamic>> getCenterSettings() =>
+      _centerApi.getCenterSettings();
+  static Future<Map<String, dynamic>> updateCenterSettings(String timezone) =>
+      _centerApi.updateCenterSettings(timezone);
 
   // --- Auth & User Methods ---
   static Future<AuthResponse> login(String phone, String password) =>
