@@ -12,6 +12,7 @@ import 'russian_names_provider.dart';
 import 'service_seeder.dart';
 import 'static_data_seeder.dart';
 import 'user_seeder.dart';
+import 'client_preference_seeder.dart';
 import 'package:fitman_backend/logging/app_logger.dart';
 
 class DatabaseSeeder {
@@ -27,6 +28,7 @@ class DatabaseSeeder {
   late final RecommendationSeeder _recommendationSeeder;
   late final GroupSeeder _groupSeeder;
   late final ServiceSeeder _serviceSeeder;
+  late final ClientPreferenceSeeder _clientPreferenceSeeder;
 
   Future<void> connect() async {
     final dbConfig = AppConfig.instance;
@@ -46,6 +48,7 @@ class DatabaseSeeder {
     _recommendationSeeder = RecommendationSeeder(_connection);
     _groupSeeder = GroupSeeder(_connection);
     _serviceSeeder = ServiceSeeder(_connection, _userSeeder);
+    _clientPreferenceSeeder = ClientPreferenceSeeder(_connection);
 
     appLog.info('📦 Connected to database: ${dbConfig.dbName}');
   }
@@ -108,6 +111,8 @@ class DatabaseSeeder {
       VALUES (@user_id, @goal, @level, @created_by)
       '''), parameters: {'user_id': clientId, 'goal': goals['Набор мышечной массы и силы'], 'level': levels['Новичок'], 'created_by': adminId});
     appLog.info('   👤 Created Client');
+
+    await _clientPreferenceSeeder.seed([clientId], createdBy: adminId);
 
     await _userSeeder.assign(managerId, 'manager_trainers', 'trainer_id', trainerId);
     await _userSeeder.assign(managerId, 'manager_instructors', 'instructor_id', instructorId);
@@ -273,6 +278,11 @@ class DatabaseSeeder {
     }
     appLog.info('');
     appLog.info('   Created 100 clients.');
+
+    await _clientPreferenceSeeder.seed(
+      [...clientIds, clientIdStatic],
+      createdBy: adminId,
+    );
 
     appLog.info('💆 Seeding studio services and executors...');
     await _serviceSeeder.seedStudioDirection(buildingId: building1Id, createdBy: adminId);
