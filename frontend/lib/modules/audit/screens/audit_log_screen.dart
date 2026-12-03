@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 import '../../../services/api/audit_api.dart';
 import '../../../utils/entity_labels.dart';
 
+import '../../../utils/center_time.dart';
+
 /// Журнал аудита для администратора.
 class AuditLogScreen extends StatefulWidget {
   const AuditLogScreen({super.key});
@@ -436,7 +438,7 @@ class _AuditCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w500),
               ),
-            Text(dateFormat.format(record.changedAt.toLocal())),
+            Text(dateFormat.format(record.changedAt.toCenter())),
             Text(
               '$actor${record.actorRole == null ? '' : ' (${record.actorRole})'} · ${record.source}',
               overflow: TextOverflow.ellipsis,
@@ -515,7 +517,7 @@ class _AuditCard extends StatelessWidget {
       )
       ..writeln('Объект: ${record.rowLabel ?? record.rowPk}')
       ..writeln('Запись: ${record.rowPk}')
-      ..writeln('Дата: ${dateFormat.format(record.changedAt.toLocal())}')
+      ..writeln('Дата: ${dateFormat.format(record.changedAt.toCenter())}')
       ..writeln(
         'Актор: ${record.changedByName ?? record.changedBy ?? 'система'}'
         '${record.actorRole == null ? '' : ' (${record.actorRole})'}',

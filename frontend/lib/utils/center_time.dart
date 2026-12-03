@@ -66,3 +66,11 @@ abstract final class CenterTime {
     return format(instant, 'dd.MM.yyyy');
   }
 }
+
+/// Замена `DateTime.toLocal()`: переводит момент в пояс центра.
+///
+/// Нужна, чтобы существующие `DateFormat.format(date.toLocal())`
+/// отображали время зала, а не устройства.
+extension CenterDateTimeExtension on DateTime {
+  DateTime toCenter() => CenterTime.from(this);
+}

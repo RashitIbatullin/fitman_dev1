@@ -10,6 +10,8 @@ import 'package:intl/intl.dart';
 import '../../users/providers/auth_provider.dart';
 import '../providers/analysis_provider.dart';
 
+import '../../../utils/center_time.dart';
+
 // Provider for the initial system recommendation
 class RecommendationParams extends Equatable {
   final String clientId;
@@ -240,7 +242,7 @@ class _RecommendationViewState extends ConsumerState<_RecommendationView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                        'Замер от ${DateFormat('dd.MM.yyyy HH:mm', 'ru').format(widget.measurement.dateTime.toLocal())}',
+                        'Замер от ${DateFormat('dd.MM.yyyy HH:mm', 'ru').format(widget.measurement.dateTime.toCenter())}',
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                     const Divider(height: 20),
                     Text(displayText),

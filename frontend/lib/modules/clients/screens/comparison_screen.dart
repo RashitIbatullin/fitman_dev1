@@ -2,6 +2,8 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../utils/center_time.dart';
+
 class ComparisonScreen extends StatelessWidget {
   final AnthropometryMeasurement first;
   final AnthropometryMeasurement second;
@@ -23,9 +25,9 @@ class ComparisonScreen extends StatelessWidget {
               runSpacing: 8.0, // Vertical space between lines
               children: [
                 _buildLegendItem(context, Colors.blue.shade300,
-                    'Замер 1: ${DateFormat.yMMMd('ru').add_jm().format(first.dateTime.toLocal())}'),
+                    'Замер 1: ${DateFormat.yMMMd('ru').add_jm().format(first.dateTime.toCenter())}'),
                 _buildLegendItem(context, Colors.red.shade300,
-                    'Замер 2: ${DateFormat.yMMMd('ru').add_jm().format(second.dateTime.toLocal())}'),
+                    'Замер 2: ${DateFormat.yMMMd('ru').add_jm().format(second.dateTime.toCenter())}'),
               ],
             ),
           ),

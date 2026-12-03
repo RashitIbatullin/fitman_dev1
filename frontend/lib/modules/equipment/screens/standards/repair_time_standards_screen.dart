@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
 
+import '../../../../utils/center_time.dart';
+
 class RepairTimeStandardsScreen extends ConsumerWidget {
   const RepairTimeStandardsScreen({super.key});
 
@@ -139,7 +141,7 @@ class RepairTimeStandardsScreen extends ConsumerWidget {
                                   context,
                                   'Когда:',
                                   standard.archivedAt
-                                          ?.toLocal()
+                                          ?.toCenter()
                                           .toString()
                                           .substring(0, 10) ??
                                       'N/A'),

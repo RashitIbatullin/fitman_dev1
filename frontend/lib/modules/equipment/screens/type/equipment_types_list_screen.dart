@@ -7,6 +7,8 @@ import 'package:fitman_app/modules/equipment/utils/schematic_icons.dart'; // New
 import 'equipment_type_detail_screen.dart';
 import 'equipment_type_edit_screen.dart';
 
+import '../../../../utils/center_time.dart';
+
 class EquipmentTypesListScreen extends ConsumerWidget {
   const EquipmentTypesListScreen({super.key});
 
@@ -168,7 +170,7 @@ class EquipmentTypesListScreen extends ConsumerWidget {
                                   context,
                                   'Когда:',
                                   equipmentType.archivedAt
-                                          ?.toLocal()
+                                          ?.toCenter()
                                           .toString()
                                           .substring(0, 10) ??
                                       'N/A'),

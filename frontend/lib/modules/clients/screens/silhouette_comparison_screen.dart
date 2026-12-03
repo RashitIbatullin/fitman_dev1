@@ -2,6 +2,8 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:fitman_app/widgets/image_comparison_slider.dart';
 import '../widgets/body_silhouette_painter.dart';
+import '../../../utils/center_time.dart';
+
 import 'package:intl/intl.dart'; // Import for DateFormat
 
 class SilhouetteComparisonScreen extends StatelessWidget {
@@ -58,9 +60,9 @@ class SilhouetteComparisonScreen extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _buildLegendItem(context, Colors.blue.shade300, 'Замер 1: ${DateFormat.yMMMd('ru').add_jm().format(measurement1.dateTime.toLocal())}'),
+                _buildLegendItem(context, Colors.blue.shade300, 'Замер 1: ${DateFormat.yMMMd('ru').add_jm().format(measurement1.dateTime.toCenter())}'),
                 const SizedBox(width: 20),
-                _buildLegendItem(context, Colors.red.shade300, 'Замер 2: ${DateFormat.yMMMd('ru').add_jm().format(measurement2.dateTime.toLocal())}'),
+                _buildLegendItem(context, Colors.red.shade300, 'Замер 2: ${DateFormat.yMMMd('ru').add_jm().format(measurement2.dateTime.toCenter())}'),
               ],
             ),
           ),

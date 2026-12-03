@@ -13,6 +13,8 @@ import 'package:collection/collection.dart';
 import 'package:fitman_app/modules/equipment/utils/schematic_icons.dart';
 
 
+import '../../../../utils/center_time.dart';
+
 class EquipmentDashboardScreen extends ConsumerStatefulWidget {
   const EquipmentDashboardScreen({super.key});
 
@@ -432,7 +434,7 @@ class EquipmentItemCard extends ConsumerWidget {
                 if (isArchived) ...[
                   const Text('Архивировано', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.brown)),
                   _buildInfoRow(context, 'Когда:',
-                      item.archivedAt?.toLocal().toString().substring(0, 10) ?? 'N/A'),
+                      item.archivedAt?.toCenter().toString().substring(0, 10) ?? 'N/A'),
                   ArchivedByInfo(userId: item.archivedBy),
                   _buildInfoRow(context, 'Причина:', item.archivedReason ?? 'N/A'),
                 ] else ...[

@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 
 import '../providers/analysis_provider.dart';
 
+import '../../../utils/center_time.dart';
+
 class AnalysisScreen extends ConsumerWidget {
   final AnthropometryMeasurement measurement;
 
@@ -37,7 +39,7 @@ class AnalysisScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 16.0),
             child: Text(
-              'Анализ на основе замера от ${DateFormat('dd.MM.yyyy HH:mm', 'ru').format(measurement.dateTime.toLocal())}',
+              'Анализ на основе замера от ${DateFormat('dd.MM.yyyy HH:mm', 'ru').format(measurement.dateTime.toCenter())}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),

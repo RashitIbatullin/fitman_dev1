@@ -9,6 +9,8 @@ import 'package:intl/intl.dart';
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
 import 'package:fitman_app/modules/equipment/providers/maintenance_provider.dart';
 
+import '../../../../utils/center_time.dart';
+
 class MaintenanceDetailsScreen extends ConsumerWidget {
   final String maintenanceId;
 
@@ -24,7 +26,7 @@ class MaintenanceDetailsScreen extends ConsumerWidget {
 
         String formatDate(DateTime? date) {
           if (date == null) return 'N/A';
-          return DateFormat('yyyy-MM-dd HH:mm').format(date.toLocal());
+          return DateFormat('yyyy-MM-dd HH:mm').format(date.toCenter());
         }
 
         final beforePhotos = history.photos?.where((p) => p.timing == PhotoTiming.before).toList() ?? [];

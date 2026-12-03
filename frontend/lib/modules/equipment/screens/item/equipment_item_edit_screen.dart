@@ -16,6 +16,8 @@ import 'package:fitman_app/modules/equipment/widgets/maintenance_list_tile.dart'
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
 
 
+import '../../../../utils/center_time.dart';
+
 class EquipmentItemEditScreen extends ConsumerStatefulWidget {
   final String? itemId; // For existing item
   final EquipmentItem? equipmentItem; // For pre-filling existing
@@ -207,18 +209,18 @@ class _EquipmentItemEditScreenState
     _conditionRating = item.conditionRating;
     _conditionNotesController.text = item.conditionNotes ?? '';
     _lastMaintenanceDateController.text =
-        item.lastMaintenanceDate?.toLocal().toIso8601String().substring(0, 10) ?? '';
+        item.lastMaintenanceDate?.toCenter().toIso8601String().substring(0, 10) ?? '';
     _nextMaintenanceDateController.text =
-        item.nextMaintenanceDate?.toLocal().toIso8601String().substring(0, 10) ?? '';
+        item.nextMaintenanceDate?.toCenter().toIso8601String().substring(0, 10) ?? '';
     _maintenanceNotesController.text = item.maintenanceNotes ?? '';
     _purchaseDateController.text =
-        item.purchaseDate?.toLocal().toIso8601String().substring(0, 10) ?? '';
+        item.purchaseDate?.toCenter().toIso8601String().substring(0, 10) ?? '';
     _purchasePriceController.text = item.purchasePrice?.toString() ?? '';
     _supplierController.text = item.supplier ?? '';
     _warrantyMonthsController.text = item.warrantyMonths?.toString() ?? '';
     _usageHoursController.text = item.usageHours.toString();
     _lastUsedDateController.text =
-        item.lastUsedDate?.toLocal().toIso8601String().substring(0, 10) ?? '';
+        item.lastUsedDate?.toCenter().toIso8601String().substring(0, 10) ?? '';
 
     _initialEquipmentTypeId = item.typeId;
     _initialRoomId = item.roomId;
@@ -370,7 +372,7 @@ class _EquipmentItemEditScreenState
       lastDate: DateTime(2101),
     );
     if (picked != null) {
-      controller.text = picked.toLocal().toIso8601String().substring(0, 10);
+      controller.text = picked.toCenter().toIso8601String().substring(0, 10);
     }
   }
 
@@ -767,7 +769,7 @@ class _EquipmentItemEditScreenState
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text('Архивировано', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.brown)),
-                                  _buildInfoRow(context, 'Когда:', record.archivedAt?.toLocal().toString().substring(0, 10) ?? 'N/A'),
+                                  _buildInfoRow(context, 'Когда:', record.archivedAt?.toCenter().toString().substring(0, 10) ?? 'N/A'),
                                   ArchivedByInfo(userId: record.archivedBy, isSmall: true),
                                   _buildInfoRow(context, 'Причина:', record.archivedReason ?? 'N/A'),
                                 ],

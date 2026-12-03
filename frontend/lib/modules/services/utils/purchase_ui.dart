@@ -1,6 +1,8 @@
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 
+import '../../../utils/center_time.dart';
+
 String purchaseStatusLabel(int status) {
   switch (status) {
     case ServicePurchaseStatus.draft:
@@ -71,7 +73,7 @@ String purchaseQuotaPeriodLabel(int? period) {
 }
 
 String formatPurchaseDate(DateTime value) {
-  final local = value.toLocal();
+  final local = value.toCenter();
   final day = local.day.toString().padLeft(2, '0');
   final month = local.month.toString().padLeft(2, '0');
   return '$day.$month.${local.year}';

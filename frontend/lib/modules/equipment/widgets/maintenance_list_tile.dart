@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:fitman_app/extensions/equipment_ui_extensions.dart';
 
+import '../../../utils/center_time.dart';
+
 class MaintenanceListTile extends ConsumerWidget {
   const MaintenanceListTile({
     super.key,
@@ -46,7 +48,7 @@ class MaintenanceListTile extends ConsumerWidget {
             Text(historyItem.status.title, style: TextStyle(fontWeight: FontWeight.bold, color: historyItem.status.color)),
             // ignore: use_null_aware_elements
             if (historyItem.createdAt case final createdAt?)
-              Text('Создано: ${DateFormat('dd.MM.yy').format(createdAt.toLocal())}'),
+              Text('Создано: ${DateFormat('dd.MM.yy').format(createdAt.toCenter())}'),
             // ignore: use_null_aware_elements
             if (statusDetails case final details?) details,
           ],
