@@ -56,6 +56,9 @@ class StaticDataSeeder {
     ON CONFLICT (name) DO NOTHING;
   ''');
 
+  /// Расписание работы центра. Седьмой день (воскресенье) — рабочий,
+  /// по времени как суббота. `ON CONFLICT DO UPDATE` нужен, чтобы
+  /// существующая dev-база получила исправленное расписание.
   Future<void> _seedWorkSchedules() => _connection.execute('''
     INSERT INTO work_schedules (day_of_week, start_time, end_time, is_day_off) VALUES
       (1, '09:00', '21:00', false),
@@ -64,8 +67,12 @@ class StaticDataSeeder {
       (4, '09:00', '21:00', false),
       (5, '09:00', '21:00', false),
       (6, '10:00', '20:00', false),
-      (7, '10:00', '20:00', true)
-    ON CONFLICT (day_of_week) DO NOTHING;
+      (7, '10:00', '20:00', false)
+    ON CONFLICT (day_of_week) DO UPDATE SET
+      start_time = EXCLUDED.start_time,
+      end_time = EXCLUDED.end_time,
+      is_day_off = EXCLUDED.is_day_off,
+      updated_at = NOW();
   ''');
 
   /// Справочник типов услуг. Дублирует сиды миграции 0003: очистка

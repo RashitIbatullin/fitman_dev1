@@ -90,12 +90,26 @@ class ClientApiService extends BaseApiService {
     return await get('/api/client/calorie-tracking');
   }
 
-  Future<Map<String, dynamic>> getClientPreferences() async {
-    return await get('/api/client/preferences');
+  /// Предпочтения по времени.
+  ///
+  /// Без [clientId] возвращаются свои предпочтения (просмотр для клиента),
+  /// с [clientId] — предпочтения выбранного клиента (просмотр для сотрудника).
+  Future<Map<String, dynamic>> getClientPreferences({String? clientId}) async {
+    final endpoint = clientId == null
+        ? '/api/client/preferences'
+        : '/api/clients/$clientId/preferences';
+    return await get(endpoint);
   }
 
-  Future<void> saveClientPreferences(Map<String, dynamic> preferences) async {
-    await post('/api/client/preferences', body: preferences);
+  /// Полная замена предпочтений клиента. Доступно администратору и менеджеру.
+  Future<Map<String, dynamic>> saveClientPreferences(
+    String clientId,
+    Map<String, dynamic> preferences,
+  ) async {
+    return await put(
+      '/api/clients/$clientId/preferences',
+      body: preferences,
+    );
   }
 
   Future<Map<String, dynamic>> getProgressData() async {

@@ -23,8 +23,8 @@ ClientSchedulePreference _$ClientSchedulePreferenceFromJson(
 
 /// @nodoc
 mixin _$ClientSchedulePreference {
-  int? get id => throw _privateConstructorUsedError;
-  int get clientId => throw _privateConstructorUsedError;
+  String? get id => throw _privateConstructorUsedError;
+  String get clientId => throw _privateConstructorUsedError;
   int get dayOfWeek => throw _privateConstructorUsedError;
   String get preferredStartTime => throw _privateConstructorUsedError;
   String get preferredEndTime => throw _privateConstructorUsedError;
@@ -47,8 +47,8 @@ abstract class $ClientSchedulePreferenceCopyWith<$Res> {
   ) = _$ClientSchedulePreferenceCopyWithImpl<$Res, ClientSchedulePreference>;
   @useResult
   $Res call({
-    int? id,
-    int clientId,
+    String? id,
+    String clientId,
     int dayOfWeek,
     String preferredStartTime,
     String preferredEndTime,
@@ -84,11 +84,11 @@ class _$ClientSchedulePreferenceCopyWithImpl<
             id: freezed == id
                 ? _value.id
                 : id // ignore: cast_nullable_to_non_nullable
-                      as int?,
+                      as String?,
             clientId: null == clientId
                 ? _value.clientId
                 : clientId // ignore: cast_nullable_to_non_nullable
-                      as int,
+                      as String,
             dayOfWeek: null == dayOfWeek
                 ? _value.dayOfWeek
                 : dayOfWeek // ignore: cast_nullable_to_non_nullable
@@ -117,8 +117,8 @@ abstract class _$$ClientSchedulePreferenceImplCopyWith<$Res>
   @override
   @useResult
   $Res call({
-    int? id,
-    int clientId,
+    String? id,
+    String clientId,
     int dayOfWeek,
     String preferredStartTime,
     String preferredEndTime,
@@ -154,11 +154,11 @@ class __$$ClientSchedulePreferenceImplCopyWithImpl<$Res>
         id: freezed == id
             ? _value.id
             : id // ignore: cast_nullable_to_non_nullable
-                  as int?,
+                  as String?,
         clientId: null == clientId
             ? _value.clientId
             : clientId // ignore: cast_nullable_to_non_nullable
-                  as int,
+                  as String,
         dayOfWeek: null == dayOfWeek
             ? _value.dayOfWeek
             : dayOfWeek // ignore: cast_nullable_to_non_nullable
@@ -191,9 +191,9 @@ class _$ClientSchedulePreferenceImpl implements _ClientSchedulePreference {
       _$$ClientSchedulePreferenceImplFromJson(json);
 
   @override
-  final int? id;
+  final String? id;
   @override
-  final int clientId;
+  final String clientId;
   @override
   final int dayOfWeek;
   @override
@@ -252,8 +252,8 @@ class _$ClientSchedulePreferenceImpl implements _ClientSchedulePreference {
 
 abstract class _ClientSchedulePreference implements ClientSchedulePreference {
   const factory _ClientSchedulePreference({
-    final int? id,
-    required final int clientId,
+    final String? id,
+    required final String clientId,
     required final int dayOfWeek,
     required final String preferredStartTime,
     required final String preferredEndTime,
@@ -263,9 +263,9 @@ abstract class _ClientSchedulePreference implements ClientSchedulePreference {
       _$ClientSchedulePreferenceImpl.fromJson;
 
   @override
-  int? get id;
+  String? get id;
   @override
-  int get clientId;
+  String get clientId;
   @override
   int get dayOfWeek;
   @override

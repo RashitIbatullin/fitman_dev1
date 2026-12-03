@@ -6,8 +6,8 @@ part 'client_schedule_preference.model.g.dart';
 @freezed
 class ClientSchedulePreference with _$ClientSchedulePreference {
   const factory ClientSchedulePreference({
-    int? id,
-    required int clientId,
+    String? id,
+    required String clientId,
     required int dayOfWeek,
     required String preferredStartTime,
     required String preferredEndTime,

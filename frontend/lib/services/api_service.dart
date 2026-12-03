@@ -428,10 +428,13 @@ class ApiService {
   static Future<User> updateClientProfile(Map<String, dynamic> profileData) =>
       _clientApi.updateClientProfile(profileData);
   static Future<List<dynamic>> getCalorieTrackingData() => _clientApi.getCalorieTrackingData();
-  static Future<Map<String, dynamic>> getClientPreferences() =>
-      _clientApi.getClientPreferences();
-  static Future<void> saveClientPreferences(Map<String, dynamic> preferences) =>
-      _clientApi.saveClientPreferences(preferences);
+  static Future<Map<String, dynamic>> getClientPreferences({
+    String? clientId,
+  }) => _clientApi.getClientPreferences(clientId: clientId);
+  static Future<Map<String, dynamic>> saveClientPreferences(
+    String clientId,
+    Map<String, dynamic> preferences,
+  ) => _clientApi.saveClientPreferences(clientId, preferences);
   static Future<Map<String, dynamic>> getProgressData() =>
       _clientApi.getProgressData();
 

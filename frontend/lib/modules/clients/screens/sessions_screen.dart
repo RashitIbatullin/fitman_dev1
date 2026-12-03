@@ -3,7 +3,6 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'client_preference_schedule.dart';
 
 // 1. Modern Notifier for managing schedule state
 class ScheduleNotifier extends Notifier<AsyncValue<List<ScheduleItem>>> {
@@ -107,20 +106,8 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Text(
-              'Вам еще не назначены занятия. Заполните, пожалуйста, предпочтения по времени.',
+              'Вам ещё не назначены занятия.',
               textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const ClientPreferenceSchedule(),
-                  ),
-                );
-              },
-              child: const Text('Заполнить предпочтения'),
             ),
           ],
         ),

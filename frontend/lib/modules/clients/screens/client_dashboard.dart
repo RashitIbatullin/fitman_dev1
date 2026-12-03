@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'anthropometry_screen.dart';
+import 'client_preference_schedule.dart';
 import '../../chat/screens/chat_list_screen.dart';
 import '../../services/providers/services_provider.dart';
 import '../../services/screens/my_services_screen.dart';
@@ -165,6 +166,13 @@ class ClientDashboard extends ConsumerWidget {
               leading: const Icon(Icons.fitness_center),
               title: const Text('Занятия'),
               onTap: () => handleDrawerTap(const SessionsPage()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.schedule),
+              title: const Text('Предпочтения по времени'),
+              onTap: () => handleDrawerTap(
+                ClientPreferenceSchedule(clientId: user.id),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.track_changes),

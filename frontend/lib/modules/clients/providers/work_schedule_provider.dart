@@ -10,6 +10,30 @@ final workScheduleProvider =
       },
     );
 
+/// Параметры загрузки предпочтений: чьи предпочтения и каким маршрутом.
+typedef ClientPreferencesArgs = ({String clientId, bool self});
+
+/// Предпочтения клиента по времени занятий.
+///
+/// `self: true` — свой кабинет (маршрут клиента), `self: false` — карточка
+/// клиента для сотрудника с правом просмотра.
+final clientPreferencesProvider =
+    FutureProvider.family<
+      List<ClientSchedulePreference>,
+      ClientPreferencesArgs
+    >((ref, args) async {
+      final response = await ApiService.getClientPreferences(
+        clientId: args.self ? null : args.clientId,
+      );
+      final data = response['preferences'] as List? ?? const [];
+      return data
+          .map(
+            (item) =>
+                ClientSchedulePreference.fromJson(item as Map<String, dynamic>),
+          )
+          .toList();
+    });
+
 class WorkScheduleNotifier
     extends StateNotifier<AsyncValue<List<WorkSchedule>>> {
   WorkScheduleNotifier() : super(const AsyncValue.loading()) {
