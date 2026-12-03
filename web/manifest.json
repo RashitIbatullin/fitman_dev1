@@ -1,11 +1,11 @@
 {
-    "name": "fitman_dev1",
-    "short_name": "fitman_dev1",
+    "name": "Veyonex",
+    "short_name": "Veyonex",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "App fitnes-managment.",
+    "background_color": "#1A2B4C",
+    "theme_color": "#1A2B4C",
+    "description": "Veyonex — автоматизация фитнес-центра.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

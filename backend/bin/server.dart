@@ -62,7 +62,7 @@ Future<void> main(List<String> args) async {
   );
 
   appLog.info(
-    'FitMan backend запущен',
+    'Veyonex backend запущен',
     fields: {
       'host': server.address.host,
       'port': server.port,

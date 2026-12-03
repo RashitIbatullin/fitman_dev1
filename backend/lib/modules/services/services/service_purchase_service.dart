@@ -11,7 +11,7 @@ import 'package:postgres/postgres.dart';
 
 /// Оформление услуги, остатки и история покупок.
 ///
-/// FitMan не принимает деньги: покупка фиксирует факт оплаты
+/// Veyonex не принимает деньги: покупка фиксирует факт оплаты
 /// (`payment_source`, `payment_status`), проводок по счёту нет.
 class ServicePurchaseService {
   ServicePurchaseService(

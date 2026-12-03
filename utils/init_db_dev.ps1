@@ -1,4 +1,4 @@
-# init_db_dev.ps1 - Инициализация базы данных FitMan для DEV окружения (Windows PowerShell)
+# init_db_dev.ps1 - Инициализация базы данных Veyonex для DEV окружения (Windows PowerShell)
 # Использование: 
 #   .\utils\init_db_dev.ps1 (запустит режим 'medium' по умолчанию)
 #   .\utils\init_db_dev.ps1 -Mode demo
@@ -17,7 +17,7 @@ Write-Host "Корень проекта определен как: $ProjectRoot"
 
 
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "Инициализация DEV базы данных FitMan" -ForegroundColor Cyan
+Write-Host "Инициализация DEV базы данных Veyonex" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 

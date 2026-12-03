@@ -14,14 +14,14 @@ abstract final class ServicePurchaseStatus {
   static const int refunded = 6;
 }
 
-/// Статус оплаты оформления. FitMan фиксирует факт, но денег не принимает.
+/// Статус оплаты оформления. Veyonex фиксирует факт, но денег не принимает.
 abstract final class ServicePaymentStatus {
   static const int notRequired = 0;
   static const int paid = 1;
   static const int debt = 2;
 }
 
-/// Источник оплаты: деньги принимаются вне FitMan.
+/// Источник оплаты: деньги принимаются вне Veyonex.
 abstract final class ServicePaymentSource {
   static const int account = 1;
   static const int cash = 2;
@@ -29,7 +29,7 @@ abstract final class ServicePaymentSource {
   static const int external1c = 4;
   static const int none = 5;
 
-  /// СБП: оплата прошла во внешней системе, в FitMan только запись факта.
+  /// СБП: оплата прошла во внешней системе, в Veyonex только запись факта.
   static const int sbp = 6;
 }
 

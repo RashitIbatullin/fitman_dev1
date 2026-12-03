@@ -200,7 +200,7 @@ final Router router = Router()
   // Public routes
   ..get(
     '/api/health',
-    (_) => Response.ok('{"status": "OK", "message": "FitMan Dart API MVP1"}'),
+    (_) => Response.ok('{"status": "OK", "message": "Veyonex Dart API MVP1"}'),
   )
   ..get('/api/config', CenterSettingsController.getPublicConfig)
   ..post('/api/auth/login', AuthController.login)

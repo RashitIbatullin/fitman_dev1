@@ -16,11 +16,11 @@ void main() async {
 
   // Load environment from --dart-define, defaulting to 'dev'
   const env = String.fromEnvironment('env', defaultValue: 'dev');
-  print('--- [Fitman Build] Evironment selected: $env');
+  print('--- [Veyonex Build] Evironment selected: $env');
 
   await dotenv.load(fileName: "packages/fitman_app/.env.$env");
-  print('--- [Fitman Build] Attempted to load .env.$env');
-  print('--- [Fitman Build] Loaded BASE_URL: ${dotenv.env['BASE_URL']}');
+  print('--- [Veyonex Build] Attempted to load .env.$env');
+  print('--- [Veyonex Build] Loaded BASE_URL: ${dotenv.env['BASE_URL']}');
 
   await initializeDateFormatting('ru', null);
   await ApiService.init();
@@ -36,7 +36,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Fitman DEV',
+      title: 'Veyonex',
       navigatorKey: navigatorKey, // Assign the global key
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),

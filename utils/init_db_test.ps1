@@ -1,4 +1,4 @@
-# init_db_test.ps1 - Инициализация тестовой базы FitMan (Windows PowerShell)
+# init_db_test.ps1 - Инициализация тестовой базы Veyonex (Windows PowerShell)
 #
 # Отличия от init_db_dev.ps1:
 #   - база и учётная запись задаются параметрами, а не берутся жёстко из env;
@@ -59,7 +59,7 @@ $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "Инициализация ТЕСТОВОЙ базы FitMan" -ForegroundColor Cyan
+Write-Host "Инициализация ТЕСТОВОЙ базы Veyonex" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 
 # --- psql ---

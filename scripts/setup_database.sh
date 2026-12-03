@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# FitMan Database Setup Script
+# Veyonex Database Setup Script
 # Настройка PostgreSQL базы данных
 
 set -e  # Выход при ошибке
 
-echo "🗄️  Setting up FitMan Database..."
+echo "🗄️  Setting up Veyonex Database..."
 echo "================================"
 
 # Проверка установки PostgreSQL

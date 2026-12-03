@@ -5,7 +5,7 @@
 
     <application
         android:usesCleartextTraffic="true"
-        android:label="fitman_dev1"
+        android:label="Veyonex"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

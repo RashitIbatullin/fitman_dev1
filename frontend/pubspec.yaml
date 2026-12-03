@@ -1,5 +1,5 @@
 name: fitman_app
-description: Фитнес-менеджер App
+description: Veyonex — фитнес-менеджер
 
 publish_to: 'none'
 
@@ -35,6 +35,7 @@ dependencies:
   dio: ^5.5.0+1
   carousel_slider: ^5.1.2
   timezone: ^0.11.2
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:
