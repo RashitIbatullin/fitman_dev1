@@ -331,34 +331,3 @@ CREATE TABLE client_schedule_preferences (
     company_id UUID DEFAULT '00000000-0000-0000-0000-000000000000',
     UNIQUE (client_id, day_of_week)
 );
-
--- Матрица прав: права ролей (сущность × действие) и персональные исключения.
--- Стартовые права в SQL не дублируются: пока таблица пуста, применяется
--- AccessPolicy из кода; первое изменение матрицы переносит их в БД.
-CREATE TABLE IF NOT EXISTS role_permissions (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  role_name TEXT NOT NULL,
-  permission TEXT NOT NULL,
-  allowed BOOLEAN NOT NULL DEFAULT true,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_by UUID REFERENCES users(id),
-  UNIQUE (role_name, permission)
-);
-
-CREATE INDEX IF NOT EXISTS idx_role_permissions_role
-  ON role_permissions(role_name);
-
-CREATE TABLE IF NOT EXISTS user_permission_overrides (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  permission TEXT NOT NULL,
-  allowed BOOLEAN NOT NULL,
-  reason TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_by UUID REFERENCES users(id),
-  UNIQUE (user_id, permission)
-);
-
-CREATE INDEX IF NOT EXISTS idx_user_permission_overrides_user
-  ON user_permission_overrides(user_id);

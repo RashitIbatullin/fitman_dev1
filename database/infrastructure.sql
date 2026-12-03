@@ -286,7 +286,6 @@ CREATE TABLE support_staff (
   employment_type SMALLINT NOT NULL,
   category SMALLINT NOT NULL,
   can_maintain_equipment BOOLEAN DEFAULT false,
-  accessible_equipment_types TEXT[] DEFAULT '{}',
   company_name VARCHAR(255),
   contract_number VARCHAR(100),
   contract_expiry_date DATE,
