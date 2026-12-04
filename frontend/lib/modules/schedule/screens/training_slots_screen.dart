@@ -414,18 +414,18 @@ class _CreateTrainingSlotDialogState extends State<_CreateTrainingSlotDialog> {
 }
 
 enum _SeriesStep {
-  daily('Каждый день', 1, []),
-  everyOtherDay('Через день', 2, []),
-  twiceWeek('2 раза в неделю', 0, [1, 4]),
-  threeWeek('3 раза в неделю', 0, [1, 3, 5]),
-  weekly('Раз в неделю', 7, []),
-  biweekly('Раз в 2 недели', 14, []);
+  daily('Каждый день', 1, 0),
+  everyOtherDay('Через день', 2, 0),
+  twiceWeek('2 раза в неделю', 0, 2),
+  threeWeek('3 раза в неделю', 0, 3),
+  weekly('Раз в неделю', 7, 0),
+  biweekly('Раз в 2 недели', 14, 0);
 
-  const _SeriesStep(this.label, this.intervalDays, this.weekdays);
+  const _SeriesStep(this.label, this.intervalDays, this.weekdayCount);
 
   final String label;
   final int intervalDays;
-  final List<int> weekdays;
+  final int weekdayCount;
 }
 
 class _SeriesRequest {
@@ -450,6 +450,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   TimeOfDay _time = const TimeOfDay(hour: 10, minute: 0);
   int _count = 4;
   _SeriesStep _step = _SeriesStep.weekly;
+  Set<int> _weekdays = {};
   final Set<String> _selectedClients = {};
   String? _error;
 
@@ -476,7 +477,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       _time.minute,
     );
 
-    if (_step.weekdays.isEmpty) {
+    if (_step.weekdayCount == 0) {
       return [
         for (var i = 0; i < _count; i++)
           first.add(Duration(days: i * _step.intervalDays)),
@@ -487,7 +488,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     final result = <tz.TZDateTime>[];
     var current = first;
     while (result.length < _count) {
-      if (_step.weekdays.contains(current.weekday)) {
+      if (_weekdays.contains(current.weekday)) {
         result.add(current);
       }
       current = current.add(const Duration(days: 1));
@@ -536,7 +537,42 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     });
   }
 
+  void _selectStep(_SeriesStep step) {
+    setState(() {
+      _step = step;
+      if (step == _SeriesStep.twiceWeek) {
+        _weekdays = {1, 4};
+      } else if (step == _SeriesStep.threeWeek) {
+        _weekdays = {1, 3, 5};
+      } else {
+        _weekdays = {};
+      }
+      _error = null;
+    });
+  }
+
+  void _toggleWeekday(int weekday) {
+    setState(() {
+      if (_weekdays.contains(weekday)) {
+        _weekdays.remove(weekday);
+      } else if (_weekdays.length < _step.weekdayCount) {
+        _weekdays.add(weekday);
+      } else {
+        _error = 'Выберите ровно ${_step.weekdayCount} дня недели';
+        return;
+      }
+      _error = null;
+    });
+  }
+
   void _submit() {
+    if (_step.weekdayCount > 0 &&
+        _weekdays.length != _step.weekdayCount) {
+      setState(() {
+        _error = 'Выберите ровно ${_step.weekdayCount} дня недели';
+      });
+      return;
+    }
     if (_format != 3) {
       if (_selectedClients.length < _capacityMin ||
           _selectedClients.length > _capacityMax) {
@@ -560,6 +596,11 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
         ],
       ),
     );
+  }
+
+  String _weekdayLabel(int day) {
+    const labels = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    return labels[day];
   }
 
   @override
@@ -642,7 +683,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                           ),
                       ],
                       onChanged: (value) =>
-                          setState(() => _step = value ?? _SeriesStep.weekly),
+                          _selectStep(value ?? _SeriesStep.weekly),
                     ),
                   ),
                 ],
@@ -653,6 +694,25 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                 '${dates.length > 3 ? ' …' : ''}',
                 style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
               ),
+              if (_step.weekdayCount > 0) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Дни недели',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (var day = 1; day <= 7; day++)
+                      FilterChip(
+                        label: Text(_weekdayLabel(day)),
+                        selected: _weekdays.contains(day),
+                        onSelected: (_) => _toggleWeekday(day),
+                      ),
+                  ],
+                ),
+              ],
               if (!isGroup) ...[
                 const Divider(height: 24),
                 Text(
