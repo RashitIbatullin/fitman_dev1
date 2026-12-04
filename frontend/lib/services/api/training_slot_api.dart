@@ -1,11 +1,14 @@
 import 'base_api.dart';
 
-/// API обобщённых слотов расписания.
+/// API обобщённых слотов расписания и занятий.
 class TrainingSlotApi extends BaseApiService {
   TrainingSlotApi({super.client});
 
-  Future<List<dynamic>> list() async {
-    final data = await get('/api/training-slots');
+  Future<List<dynamic>> list({bool includeArchived = false}) async {
+    final data = await get(
+      '/api/training-slots',
+      queryParams: {if (includeArchived) 'include_archived': 'true'},
+    );
     return data['slots'] as List<dynamic>;
   }
 
@@ -14,8 +17,39 @@ class TrainingSlotApi extends BaseApiService {
     return data['rooms'] as List<dynamic>;
   }
 
+  Future<List<dynamic>> equipmentTypes() async {
+    final data = await get('/api/training-slots/equipment-types');
+    return data['equipment_types'] as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getSlot(String id) async {
+    final data = await get('/api/training-slots/$id');
+    return (data['slot'] as Map).cast<String, dynamic>();
+  }
+
   Future<Map<String, dynamic>> create(Map<String, dynamic> body) async {
     final data = await post('/api/training-slots', body: body);
+    return (data['slot'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> update(
+    String id,
+    Map<String, dynamic> body,
+  ) async {
+    final data = await put('/api/training-slots/$id', body: body);
+    return (data['slot'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> archive(String id, {String? reason}) async {
+    final data = await post(
+      '/api/training-slots/$id/archive',
+      body: {'reason': reason},
+    );
+    return (data['slot'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> restore(String id) async {
+    final data = await post('/api/training-slots/$id/restore', body: const {});
     return (data['slot'] as Map).cast<String, dynamic>();
   }
 
@@ -34,5 +68,40 @@ class TrainingSlotApi extends BaseApiService {
       },
     );
     return data['lessons'] as List<dynamic>;
+  }
+
+  Future<List<dynamic>> lessons(String slotId) async {
+    final data = await get('/api/training-slots/$slotId/lessons');
+    return data['lessons'] as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getLesson(String id) async {
+    final data = await get('/api/lessons/$id');
+    return (data['lesson'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> cancelLesson(
+    String id, {
+    required String reason,
+  }) async {
+    final data = await post('/api/lessons/$id/cancel', body: {'reason': reason});
+    return (data['lesson'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> rescheduleLesson(
+    String id, {
+    required String startAt,
+    int? durationMinutes,
+    String? roomId,
+  }) async {
+    final data = await post(
+      '/api/lessons/$id/reschedule',
+      body: {
+        'start_at': startAt,
+        'duration_minutes': durationMinutes,
+        'room_id': roomId,
+      },
+    );
+    return (data['lesson'] as Map).cast<String, dynamic>();
   }
 }
