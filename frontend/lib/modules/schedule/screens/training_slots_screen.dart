@@ -645,7 +645,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       });
       if (conflicts.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _editDataFocusNode.requestFocus();
+          if (mounted) FocusScope.of(context).unfocus();
         });
       }
     } catch (error) {
