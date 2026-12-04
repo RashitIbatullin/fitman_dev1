@@ -1013,11 +1013,13 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
           child: const Text('Отмена'),
         ),
         FilledButton(
-          onPressed: _isSubmitting ? null : _submit,
+          onPressed: _isSubmitting || _conflicts.isNotEmpty ? null : _submit,
           child: Text(
             _isSubmitting
                 ? 'Проверяем…'
-                : 'Создать ${_count > 1 ? 'серию' : 'занятие'}',
+                : _conflicts.isNotEmpty
+                    ? 'Исправьте конфликты'
+                    : 'Создать ${_count > 1 ? 'серию' : 'занятие'}',
           ),
         ),
       ],
