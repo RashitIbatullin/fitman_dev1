@@ -4,7 +4,9 @@ import 'package:fitman_common/modules/chat/chat_models.dart';
 import 'api/admin_api.dart';
 import 'api/auth_api.dart';
 import 'api/base_api.dart';
+export 'api/base_api.dart' show ApiException;
 import 'api/catalogs_api.dart';
+import 'api/center_api.dart';
 import 'api/chat_api.dart';
 import 'api/client_api.dart';
 import 'api/groups_api.dart';
@@ -15,6 +17,7 @@ import 'api/manager_api.dart';
 import 'api/recommendation_api.dart';
 import 'api/room_schedule_api.dart';
 import 'api/schedule_api.dart';
+import 'api/training_slot_api.dart';
 import 'api/support_staff_api.dart';
 import 'api/employee_api.dart';
 import 'package:fitman_common/modules/support_staff/competency.model.dart';
@@ -44,6 +47,8 @@ class ApiService {
   static final SupportStaffApi _supportStaffApi = SupportStaffApi();
   static final RoomScheduleApiService _roomScheduleApi = RoomScheduleApiService();
   static final EmployeeApiService _employeeApi = EmployeeApiService();
+  static final TrainingSlotApi _trainingSlotApi = TrainingSlotApi();
+  static final CenterApiService _centerApi = CenterApiService();
 
 
   // --- Token and Session Management ---
@@ -52,6 +57,14 @@ class ApiService {
   static Future<void> clearToken() => BaseApiService.clearToken();
   static String? get currentToken => BaseApiService.currentToken;
   static String get baseUrl => BaseApiService.baseUrl;
+
+  // --- Center settings ---
+  static Future<Map<String, dynamic>> getPublicConfig() =>
+      _centerApi.getPublicConfig();
+  static Future<Map<String, dynamic>> getCenterSettings() =>
+      _centerApi.getCenterSettings();
+  static Future<Map<String, dynamic>> updateCenterSettings(String timezone) =>
+      _centerApi.updateCenterSettings(timezone);
 
   // --- Auth & User Methods ---
   static Future<AuthResponse> login(String phone, String password) =>
@@ -451,6 +464,39 @@ class ApiService {
   static Future<List<dynamic>> getWorkSchedules() => _scheduleApi.getWorkSchedules();
   static Future<void> updateWorkSchedule(Map<String, dynamic> schedule) =>
       _scheduleApi.updateWorkSchedule(schedule);
+  static Future<Map<String, dynamic>> getWorkScheduleConflicts(
+    String id, {
+    required String startTime,
+    required String endTime,
+    required bool isDayOff,
+  }) => _scheduleApi.getWorkScheduleConflicts(
+    id,
+    startTime: startTime,
+    endTime: endTime,
+    isDayOff: isDayOff,
+  );
+
+  static Future<List<dynamic>> getTrainingSlots() =>
+      _trainingSlotApi.list();
+
+  static Future<List<dynamic>> getTrainingSlotRooms() =>
+      _trainingSlotApi.rooms();
+
+  static Future<Map<String, dynamic>> createTrainingSlot(
+    Map<String, dynamic> body,
+  ) => _trainingSlotApi.create(body);
+
+  static Future<List<dynamic>> createTrainingLessons(
+    String slotId, {
+    required List<String> dates,
+    List<Map<String, dynamic>> participants = const [],
+    int? durationMinutes,
+  }) => _trainingSlotApi.createLessons(
+    slotId,
+    dates: dates,
+    participants: participants,
+    durationMinutes: durationMinutes,
+  );
 
   static Future<Map<String, dynamic>> getRecommendation(String clientId, {String? measurementId}) =>
       _recommendationApi.getRecommendation(clientId, measurementId: measurementId);

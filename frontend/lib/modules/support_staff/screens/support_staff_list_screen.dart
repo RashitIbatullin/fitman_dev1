@@ -7,6 +7,8 @@ import 'package:fitman_common/modules/support_staff/support_staff.model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../utils/center_time.dart';
+
 class SupportStaffListScreen extends ConsumerWidget {
   const SupportStaffListScreen({super.key});
 
@@ -136,7 +138,7 @@ class SupportStaffListScreen extends ConsumerWidget {
                                 context,
                                 'Когда:',
                                 staff.archivedAt
-                                        ?.toLocal()
+                                        ?.toCenter()
                                         .toString()
                                         .substring(0, 10) ??
                                     'N/A'),

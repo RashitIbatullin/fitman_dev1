@@ -129,6 +129,11 @@ abstract final class ResourceCatalog {
     // Расписание занятий.
     ResourceInfo(code: 'schedule', title: 'Занятия', group: 'Расписание'),
     ResourceInfo(
+      code: 'training_slots',
+      title: 'Слоты расписания',
+      group: 'Расписание',
+    ),
+    ResourceInfo(
       code: 'appointments',
       title: 'Записи на занятия',
       group: 'Расписание',

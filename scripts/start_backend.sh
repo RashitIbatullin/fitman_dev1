@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# FitMan Backend Startup Script
+# Veyonex Backend Startup Script
 # Запуск Dart Frog backend сервера
 
 set -e  # Выход при ошибке
 
-echo "🚀 Starting FitMan Backend..."
+echo "🚀 Starting Veyonex Backend..."
 echo "================================"
 
 # Проверка установки Dart

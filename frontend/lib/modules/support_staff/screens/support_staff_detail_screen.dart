@@ -6,6 +6,8 @@ import 'package:fitman_common/modules/support_staff/staff_category.enum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../utils/center_time.dart';
+
 class SupportStaffDetailScreen extends ConsumerWidget {
   final String staffId;
 
@@ -53,7 +55,7 @@ class SupportStaffDetailScreen extends ConsumerWidget {
                 if (staff.contractNumber != null)
                   _buildDetailRow('Номер контракта:', staff.contractNumber!),
                 if (staff.contractExpiryDate != null)
-                  _buildDetailRow('Окончание контракта:', staff.contractExpiryDate!.toLocal().toString().split(' ')[0]),
+                  _buildDetailRow('Окончание контракта:', staff.contractExpiryDate!.toCenter().toString().split(' ')[0]),
                 if (staff.notes != null)
                   _buildDetailRow('Заметки:', staff.notes!),
 

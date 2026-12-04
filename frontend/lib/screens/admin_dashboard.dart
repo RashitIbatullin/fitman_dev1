@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../modules/users/providers/auth_provider.dart';
 import '../modules/users/screens/user_list_screen.dart';
 import 'admin/catalogs_screen.dart';
+import 'admin/center_settings_screen.dart';
 import '../modules/services/screens/services_dashboard_screen.dart';
+import '../modules/schedule/screens/training_slots_screen.dart';
 import '../modules/audit/screens/audit_log_screen.dart';
 import '../modules/permissions/screens/permissions_matrix_screen.dart';
 
@@ -102,6 +104,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.event_available),
+            title: const Text('Слоты расписания'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const TrainingSlotsScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.group),
             title: const Text('Группы тренинга'),
             onTap: () {
@@ -157,9 +172,12 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             leading: const Icon(Icons.settings),
             title: const Text('Настройки'),
             onTap: () {
-               Navigator.pop(context); // Close drawer
-               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Настройки - в разработке')),
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const CenterSettingsScreen(),
+                ),
               );
             },
           ),

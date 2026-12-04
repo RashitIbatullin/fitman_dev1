@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fitman_app/widgets/veyonex_logo.dart';
 import '../modules/users/providers/auth_provider.dart';
 import 'register_screen.dart';
 
@@ -48,13 +49,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.sports_gymnastics, size: 80, color: Colors.blue),
-              const SizedBox(height: 24),
+              const VeyonexLogo(height: 64),
+              const SizedBox(height: 16),
               Text(
                 'Фитнес-менеджер',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blue,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Colors.blueGrey,
                 ),
               ),
               const SizedBox(height: 32),

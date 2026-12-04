@@ -1,4 +1,4 @@
-# Шаблон backend-модуля FitMan
+# Шаблон backend-модуля Veyonex
 
 **Назначение:** единый порядок для модулей после foundation 1a/1b.
 Основа — `controller → service → repository`, ошибки через `AppException`,

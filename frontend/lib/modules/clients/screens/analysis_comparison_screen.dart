@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 
 import '../providers/analysis_provider.dart';
 
+import '../../../utils/center_time.dart';
+
 class AnalysisComparisonScreen extends ConsumerWidget {
   final AnthropometryMeasurement first;
   final AnthropometryMeasurement second;
@@ -151,7 +153,7 @@ class _DynamicComparisonCard extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          '${DateFormat.yMd('ru').add_jm().format(date.toLocal())}:',
+          '${DateFormat.yMd('ru').add_jm().format(date.toCenter())}:',
           style: dateStyle,
         ),
         const SizedBox(width: 16),
@@ -248,7 +250,7 @@ class _MetabolicRateComparisonCard extends ConsumerWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          '${DateFormat.yMd('ru').add_jm().format(date.toLocal())}:',
+          '${DateFormat.yMd('ru').add_jm().format(date.toCenter())}:',
           style: dateStyle,
         ),
         const SizedBox(width: 16),

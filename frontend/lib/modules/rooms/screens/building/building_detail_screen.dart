@@ -5,6 +5,8 @@ import 'package:intl/intl.dart'; // Add this import
 import '../../providers/room/building_provider.dart';
 import 'building_edit_screen.dart';
 
+import '../../../../utils/center_time.dart';
+
 class BuildingDetailScreen extends ConsumerWidget {
   final String buildingId;
 
@@ -77,7 +79,7 @@ class BuildingDetailScreen extends ConsumerWidget {
                             context,
                             'Архивировано:',
                             DateFormat('dd.MM.yyyy HH:mm')
-                                .format(building.archivedAt!.toLocal()),
+                                .format(building.archivedAt!.toCenter()),
                           ),
                           if (building.archivedByName?.isNotEmpty == true)
                             _buildInfoRow(

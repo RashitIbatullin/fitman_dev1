@@ -15,6 +15,8 @@ import 'package:intl/intl.dart';
 import '../../users/providers/auth_provider.dart';
 
 
+import '../../../utils/center_time.dart';
+
 final showArchivedProvider = StateProvider<bool>((ref) => false);
 
 class AnthropometryListParams extends Equatable {
@@ -135,7 +137,7 @@ class _AnthropometryListScreenState
 
             return AlertDialog(
               title: Text(
-                  'Архивировать замер от ${DateFormat.yMd().format(measurement.dateTime.toLocal())}?'),
+                  'Архивировать замер от ${DateFormat.yMd().format(measurement.dateTime.toCenter())}?'),
               content: Form(
                 key: formKey,
                 child: TextFormField(
@@ -405,7 +407,7 @@ class _AnthropometryListScreenState
                               },
                       ),
                       title: Text(
-                        DateFormat.yMMMd('ru').add_jm().format(measurement.dateTime.toLocal()),
+                        DateFormat.yMMMd('ru').add_jm().format(measurement.dateTime.toCenter()),
                         style: TextStyle(
                             decoration: isArchived
                                 ? TextDecoration.lineThrough

@@ -17,6 +17,8 @@ import 'package:fitman_app/extensions/equipment_ui_extensions.dart';
 import 'room_edit_screen.dart'; // Import the edit screen
 import 'package:fitman_app/providers/room_schedule_provider.dart';
 
+import '../../../../utils/center_time.dart';
+
 class RoomDetailScreen extends ConsumerWidget {
   const RoomDetailScreen({super.key, required this.roomId});
 
@@ -487,7 +489,7 @@ class RoomDetailScreen extends ConsumerWidget {
           
           // Дата, Кто (from archive)
           if (room.archivedAt != null) ...[
-            _buildInfoRow(context, 'Архивировано:', DateFormat('dd.MM.yyyy HH:mm').format(room.archivedAt!.toLocal())),
+            _buildInfoRow(context, 'Архивировано:', DateFormat('dd.MM.yyyy HH:mm').format(room.archivedAt!.toCenter())),
             if (room.archivedByName?.isNotEmpty == true)
               _buildInfoRow(context, 'Кем архивировано:', room.archivedByName!),
           ],

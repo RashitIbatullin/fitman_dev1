@@ -75,6 +75,7 @@ class DatabaseSeeder {
       'pool': await _infrastructureSeeder.createRoom(name: 'Бассейн 25м', buildingId: building2Id, type: 6, floor: 1),
     };
     appLog.info('🏡 Created ${rooms.length} rooms in 2 buildings.');
+    await _seedRoomSchedules(rooms);
 
     appLog.info('👥 Seeding users and profiles...');
     final roles = await getIdsForTable('roles', keyColumn: 'name');
@@ -146,6 +147,7 @@ class DatabaseSeeder {
       'pool': await _infrastructureSeeder.createRoom(name: 'Бассейн 25м', buildingId: building2Id, type: 6, floor: 1),
     };
     appLog.info('🏡 Created ${rooms.length} rooms in 2 buildings.');
+    await _seedRoomSchedules(rooms);
     
     appLog.info('🔩 Seeding equipment...');
     final equipmentTypes = await _infrastructureSeeder.seedEquipmentTypes();
@@ -346,25 +348,40 @@ class DatabaseSeeder {
       await _groupSeeder.addMemberToTrainingGroup(groupId: pilatesGroup, userId: clientIds[i], addedBy: adminId);
     }
 
-    // Create semi-personal groups
-    final semiPersonal1 = await _groupSeeder.createTrainingGroup(name: 'Полуперсональная 1', description: 'Тренировка для двоих', trainingGroupTypeId: groupTypes['semi_personal']!, primaryTrainerId: trainerIds[0], createdBy: adminId, maxParticipants: 2);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: semiPersonal1, userId: clientIds[80], addedBy: adminId);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: semiPersonal1, userId: clientIds[81], addedBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: semiPersonal1, dayOfWeek: 1, startTime: '10:00', endTime: '11:00');
-
-    final semiPersonal2 = await _groupSeeder.createTrainingGroup(name: 'Полуперсональная 2', description: 'Тренировка для двоих', trainingGroupTypeId: groupTypes['semi_personal']!, primaryTrainerId: trainerIds[1], createdBy: adminId, maxParticipants: 2);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: semiPersonal2, userId: clientIds[82], addedBy: adminId);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: semiPersonal2, userId: clientIds[83], addedBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: semiPersonal2, dayOfWeek: 2, startTime: '11:00', endTime: '12:00');
-
-    // Create individual groups
-    final individual1 = await _groupSeeder.createTrainingGroup(name: 'Индивидуальная 1', description: 'Персональная тренировка', trainingGroupTypeId: groupTypes['individual']!, primaryTrainerId: trainerIds[2], createdBy: adminId, maxParticipants: 1);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: individual1, userId: clientIds[84], addedBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: individual1, dayOfWeek: 3, startTime: '14:00', endTime: '15:00');
-
-    final individual2 = await _groupSeeder.createTrainingGroup(name: 'Индивидуальная 2', description: 'Персональная тренировка', trainingGroupTypeId: groupTypes['individual']!, primaryTrainerId: trainerIds[3], createdBy: adminId, maxParticipants: 1);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: individual2, userId: clientIds[85], addedBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: individual2, dayOfWeek: 4, startTime: '15:00', endTime: '16:00');
+    // Полуперсональные и индивидуальные занятия — обобщённые слоты,
+    // а не training_groups. Участники добавляются к конкретным занятиям.
+    await _createTrainingSlot(
+      format: 2,
+      trainerId: trainerIds[0],
+      roomId: rooms['strength']!,
+      capacityMin: 2,
+      capacityMax: 4,
+      createdBy: adminId,
+    );
+    await _createTrainingSlot(
+      format: 2,
+      trainerId: trainerIds[1],
+      roomId: rooms['strength']!,
+      capacityMin: 2,
+      capacityMax: 4,
+      createdBy: adminId,
+    );
+    await _createTrainingSlot(
+      format: 1,
+      trainerId: trainerIds[2],
+      roomId: rooms['strength']!,
+      capacityMin: 1,
+      capacityMax: 1,
+      createdBy: adminId,
+    );
+    await _createTrainingSlot(
+      format: 1,
+      trainerId: trainerIds[3],
+      roomId: rooms['strength']!,
+      capacityMin: 1,
+      capacityMax: 1,
+      createdBy: adminId,
+    );
 
     appLog.info('   ✅ Members assigned.');
   }
@@ -418,6 +435,105 @@ class DatabaseSeeder {
         );
       }
     }
+  }
+
+
+  /// Графики помещений с небольшими вариациями по дням недели.
+  Future<void> _seedRoomSchedules(Map<String, String> rooms) async {
+    final configs = <String, Map<String, Object?>>{
+      'reception': {
+        'week': '08:00-22:00',
+        'sat': '09:00-21:00',
+        'sun': '09:00-21:00',
+      },
+      'cardio': {
+        'week': '07:00-23:00',
+        'sat': '08:00-22:00',
+        'sun': '08:00-22:00',
+      },
+      'strength': {
+        'week': '07:00-23:00',
+        'sat': '09:00-21:00',
+        'sun': '09:00-21:00',
+      },
+      'group': {
+        'week': '09:00-22:00',
+        'sat': '10:00-20:00',
+        'sun': '10:00-20:00',
+      },
+      'yoga': {
+        'week': '10:00-21:00',
+        'sat': '10:00-18:00',
+        'sun': null,
+      },
+      'pool': {
+        'week': '07:00-22:00',
+        'sat': '08:00-21:00',
+        'sun': null,
+      },
+    };
+
+    for (final entry in configs.entries) {
+      final roomId = rooms[entry.key];
+      if (roomId == null) continue;
+      for (var day = 1; day <= 7; day++) {
+        final raw = day >= 6
+            ? entry.value[day == 6 ? 'sat' : 'sun']?.toString()
+            : entry.value['week']?.toString();
+        final parts = raw?.split('-');
+        final isWorkingDay = parts != null && parts.length == 2;
+        await _infrastructureSeeder.createRoomSchedule(
+          roomId: roomId,
+          dayOfWeek: day,
+          isWorkingDay: isWorkingDay,
+          openTime: isWorkingDay ? parts[0] : null,
+          closeTime: isWorkingDay ? parts[1] : null,
+        );
+      }
+    }
+    appLog.info('🗓️ Created room schedules with weekday/weekend variations.');
+  }
+
+  /// Создаёт обобщённый слот (individual/semi/group) без участников.
+  Future<String> _createTrainingSlot({
+    required int format,
+    required String trainerId,
+    String? instructorId,
+    required String roomId,
+    required int capacityMin,
+    required int capacityMax,
+    required String createdBy,
+    String? groupId,
+    String? planId,
+    int durationMinutes = 60,
+  }) async {
+    final result = await _connection.execute(
+      Sql.named('''
+        INSERT INTO training_slots (
+          format, trainer_id, instructor_id, venue_type, room_id,
+          capacity_min, capacity_max, duration_minutes,
+          group_id, plan_id, created_by, updated_by
+        ) VALUES (
+          @format, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
+          1, CAST(@roomId AS uuid), @capacityMin, @capacityMax,
+          @durationMinutes, CAST(@groupId AS uuid), CAST(@planId AS uuid),
+          CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
+        ) RETURNING id
+      '''),
+      parameters: {
+        'format': format,
+        'trainerId': trainerId,
+        'instructorId': instructorId,
+        'roomId': roomId,
+        'capacityMin': capacityMin,
+        'capacityMax': capacityMax,
+        'durationMinutes': durationMinutes,
+        'groupId': groupId,
+        'planId': planId,
+        'createdBy': createdBy,
+      },
+    );
+    return result.first.first.toString();
   }
 
   Future<Map<String, String>> getIdsForTable(String tableName, {String idColumn = 'id', required String keyColumn}) async {

@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# FitMan Frontend Startup Script
+# Veyonex Frontend Startup Script
 # Запуск Flutter приложения
 
 set -e  # Выход при ошибке
 
-echo "🚀 Starting FitMan Frontend..."
+echo "🚀 Starting Veyonex Frontend..."
 echo "================================"
 
 # Проверка установки Flutter

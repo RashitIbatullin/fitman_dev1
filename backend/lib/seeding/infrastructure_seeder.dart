@@ -12,6 +12,37 @@ class InfrastructureSeeder {
     return result.first[0].toString();
   }
 
+  Future<void> createRoomSchedule({
+    required String roomId,
+    required int dayOfWeek,
+    required bool isWorkingDay,
+    String? openTime,
+    String? closeTime,
+  }) async {
+    await _connection.execute(
+      Sql.named('''
+        INSERT INTO room_schedules (
+          room_id, day_of_week, is_working_day, open_time, close_time
+        ) VALUES (
+          CAST(@roomId AS uuid), @dayOfWeek, @isWorkingDay,
+          CAST(@openTime AS time), CAST(@closeTime AS time)
+        )
+        ON CONFLICT (room_id, day_of_week) DO UPDATE SET
+          is_working_day = EXCLUDED.is_working_day,
+          open_time = EXCLUDED.open_time,
+          close_time = EXCLUDED.close_time,
+          updated_at = NOW()
+      '''),
+      parameters: {
+        'roomId': roomId,
+        'dayOfWeek': dayOfWeek,
+        'isWorkingDay': isWorkingDay,
+        'openTime': openTime,
+        'closeTime': closeTime,
+      },
+    );
+  }
+
   Future<String> createRoom({required String name, required String buildingId, required int type, required int floor}) async {
     final result = await _connection.execute(Sql.named('''
       INSERT INTO rooms (name, building_id, type, floor) VALUES (@name, @buildingId, @type, @floor) RETURNING id;

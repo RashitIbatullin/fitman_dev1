@@ -1,9 +1,11 @@
 import 'package:shelf_router/shelf_router.dart';
 import 'package:shelf/shelf.dart';
 import '../controllers/auth_controller.dart';
+import '../controllers/center_settings_controller.dart';
 import '../modules/users/controllers/users_controller.dart';
 import '../controllers/training_controller.dart';
 import '../controllers/schedule_controller.dart';
+import '../modules/schedule/controllers/training_slot_controller.dart';
 import '../middleware/auth_middleware.dart';
 import '../middleware/permission_middleware.dart';
 import '../security/access_policy.dart';
@@ -199,8 +201,9 @@ final Router router = Router()
   // Public routes
   ..get(
     '/api/health',
-    (_) => Response.ok('{"status": "OK", "message": "FitMan Dart API MVP1"}'),
+    (_) => Response.ok('{"status": "OK", "message": "Veyonex Dart API MVP1"}'),
   )
+  ..get('/api/config', CenterSettingsController.getPublicConfig)
   ..post('/api/auth/login', AuthController.login)
   ..post('/api/auth/register', AuthController.register)
   // Protected routes - общие
@@ -222,6 +225,16 @@ final Router router = Router()
     '/api/profile/settings',
     (Request request) =>
         _protectedHandler(_usersController.updateMySettings)(request),
+  )
+  ..get(
+    '/api/settings/center',
+    (Request request) =>
+        _adminHandler(CenterSettingsController.getSettings)(request),
+  )
+  ..put(
+    '/api/settings/center',
+    (Request request) =>
+        _adminHandler(CenterSettingsController.updateSettings)(request),
   )
   ..get(
     '/api/catalogs/goals-training',
@@ -419,6 +432,27 @@ final Router router = Router()
     '/api/schedule',
     (Request request) =>
         _trainerHandler(ScheduleController.createSchedule)(request),
+  )
+  ..get(
+    '/api/training-slots',
+    (Request request) =>
+        _guardByPath(TrainingSlotController.list)(request),
+  )
+  ..get(
+    '/api/training-slots/rooms',
+    (Request request) =>
+        _guardByPath(TrainingSlotController.rooms)(request),
+  )
+  ..post(
+    '/api/training-slots',
+    (Request request) =>
+        _guardByPath(TrainingSlotController.create)(request),
+  )
+  ..post(
+    '/api/training-slots/<id>/lessons',
+    (Request request, String id) => _guardByPath(
+      (Request req) => TrainingSlotController.createLessons(req, id),
+    )(request),
   )
   // Manager routes
   ..get(
@@ -707,6 +741,12 @@ final Router router = Router()
     (Request request) =>
         _guardByPath(WorkScheduleController.getWorkSchedules)(request),
   )
+  ..get(
+    '/api/work-schedules/<id>/conflicts',
+    (Request request, String id) => _guardByPath(
+      (Request req) => WorkScheduleController.getConflicts(req, id),
+    )(request),
+  )
   ..post(
     '/api/work-schedules',
     (Request request) =>
@@ -765,12 +805,12 @@ final Router router = Router()
     _adminHandler(_groupScheduleController.router.call),
   )
   // Infrastructure routes
-  ..mount('/api/rooms', (Request request) {
+  ..mount('/api/rooms', _guardByPath((Request request) {
     final router = Router();
     router.mount('/', _roomController.router.call);
     router.mount('/', _roomScheduleController.router.call);
-    return _adminHandler(router.call)(request);
-  })
+    return router.call(request);
+  }))
   ..mount('/api/equipment/items', (Request request) {
     final router = Router();
     router.mount('/', _equipmentItemController.handler);

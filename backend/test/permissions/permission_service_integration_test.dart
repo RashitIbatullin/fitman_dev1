@@ -19,7 +19,7 @@ import 'package:uuid/uuid.dart';
 /// Запуск:
 ///   RUN_DB_TESTS=true dart test test/permissions/permission_service_integration_test.dart
 ///
-/// Нужна тестовая БД со схемой FitMan и миграциями (0008_permissions.sql: таблицы матрицы).
+/// Нужна тестовая БД со схемой Veyonex и миграциями (0008_permissions.sql: таблицы матрицы).
 void main() {
   final enabled = Platform.environment['RUN_DB_TESTS'] == 'true';
   final skipReason = enabled

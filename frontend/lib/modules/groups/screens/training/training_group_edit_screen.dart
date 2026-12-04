@@ -11,6 +11,8 @@ import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../utils/center_time.dart';
+
 class TrainingGroupEditScreen extends ConsumerStatefulWidget {
   final String? groupId;
   const TrainingGroupEditScreen({super.key, this.groupId});
@@ -1017,13 +1019,13 @@ class _MovementHistoryView extends ConsumerWidget {
                 if (movement.fromGroupId != null && movement.toGroupId != null) {
                   title = 'Клиент: $movedUser перемещен';
                   subtitle = 'Из: ${getGroupName(movement.fromGroupId)}\nВ: ${getGroupName(movement.toGroupId)}'
-                             '\nДата: ${DateFormat('dd.MM.yyyy HH:mm').format(movement.movementDate.toLocal())}'
+                             '\nДата: ${DateFormat('dd.MM.yyyy HH:mm').format(movement.movementDate.toCenter())}'
                              '${(movement.reason != null && movement.reason!.isNotEmpty) ? '\nПричина: ${movement.reason}' : ''}'
                              '\nИнициатор: $movedBy';
                 } else {
                   title = 'Клиент: $movedUser добавлен в группу';
                   subtitle = 'В: ${getGroupName(movement.toGroupId)}'
-                             '\nДата: ${DateFormat('dd.MM.yyyy HH:mm').format(movement.movementDate.toLocal())}'
+                             '\nДата: ${DateFormat('dd.MM.yyyy HH:mm').format(movement.movementDate.toCenter())}'
                              '${(movement.reason != null && movement.reason!.isNotEmpty) ? '\nПричина: ${movement.reason}' : ''}'
                              '\nИнициатор: $movedBy';
                 }

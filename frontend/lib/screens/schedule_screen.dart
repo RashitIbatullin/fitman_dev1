@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:timezone/timezone.dart' as tz;
+
 import '../services/api_service.dart';
+import '../utils/center_time.dart';
 
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
@@ -173,10 +176,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   String _formatDateTime(String dateTime) {
     try {
-      final dt = DateTime.parse(dateTime);
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final sessionDate = DateTime(dt.year, dt.month, dt.day);
+      final dt = CenterTime.from(DateTime.parse(dateTime));
+      final now = CenterTime.now();
+      final today = tz.TZDateTime(now.location, now.year, now.month, now.day);
+      final sessionDate = tz.TZDateTime(
+        dt.location,
+        dt.year,
+        dt.month,
+        dt.day,
+      );
 
       String datePart;
       if (sessionDate == today) {

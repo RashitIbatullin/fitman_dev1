@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../utils/center_time.dart';
+
 class AnthropometryDetailScreen extends ConsumerWidget {
   final AnthropometryMeasurement measurement;
 
@@ -14,7 +16,7 @@ class AnthropometryDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-            'Замер от ${DateFormat.yMMMd('ru').format(measurement.dateTime.toLocal())}'),
+            'Замер от ${DateFormat.yMMMd('ru').format(measurement.dateTime.toCenter())}'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -22,7 +24,7 @@ class AnthropometryDetailScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             _buildDetailRow('Дата замера:',
-                DateFormat.yMMMd('ru').add_jm().format(measurement.dateTime.toLocal())),
+                DateFormat.yMMMd('ru').add_jm().format(measurement.dateTime.toCenter())),
             _buildDetailRow('Вес:',
                 '${measurement.weight.toStringAsFixed(1)} кг'),
             _buildDetailRow('Обхват плеч:',

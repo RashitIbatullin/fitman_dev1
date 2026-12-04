@@ -33,7 +33,7 @@ import 'package:uuid/uuid.dart';
 /// Запуск:
 ///   RUN_DB_TESTS=true dart test test/services/service_audit_integration_test.dart
 ///
-/// Нужна тестовая БД со схемой FitMan. Подготовка:
+/// Нужна тестовая БД со схемой Veyonex. Подготовка:
 ///   .\utils\init_db_test.ps1 -DbName fitman_audit_test
 /// Параметры подключения — TEST_DB_HOST, TEST_DB_PORT, TEST_DB_NAME,
 /// TEST_DB_USER, TEST_DB_PASS (по умолчанию postgres/postgres, fitman_test).

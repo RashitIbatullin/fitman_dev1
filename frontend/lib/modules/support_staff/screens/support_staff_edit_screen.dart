@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/extensions/support_staff_ui_extensions.dart';
 
+import '../../../utils/center_time.dart';
+
 class SupportStaffEditScreen extends ConsumerStatefulWidget {
   final SupportStaff? staff;
 
@@ -322,7 +324,7 @@ class _SupportStaffEditScreenState
               ),
               ListTile(
                 title: Text(
-                    'Окончание контракта: ${currentStaff?.contractExpiryDate?.toLocal().toString().split(' ')[0] ?? ''}'),
+                    'Окончание контракта: ${currentStaff?.contractExpiryDate?.toCenter().toString().split(' ')[0] ?? ''}'),
                 trailing: const Icon(Icons.calendar_today),
                 onTap: () async {
                   final date = await showDatePicker(

@@ -11,6 +11,8 @@ import 'package:fitman_app/modules/rooms/providers/room/room_provider.dart';
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
 import 'maintenance_details_screen.dart';
 
+import '../../../../utils/center_time.dart';
+
 class EquipmentItemDetailScreen extends ConsumerStatefulWidget {
   const EquipmentItemDetailScreen({super.key, required this.itemId});
 
@@ -243,7 +245,7 @@ class _EquipmentItemDetailScreenState
           if (item.purchaseDate != null)
             _buildDetailRow(
                 label: 'Дата покупки:',
-                value: item.purchaseDate!.toLocal().toIso8601String().substring(0, 10)),
+                value: item.purchaseDate!.toCenter().toIso8601String().substring(0, 10)),
           if (item.purchasePrice != null)
             _buildDetailRow(
                 label: 'Цена покупки:', value: '${item.purchasePrice}'),
@@ -256,7 +258,7 @@ class _EquipmentItemDetailScreenState
           if (item.lastUsedDate != null)
             _buildDetailRow(
                 label: 'Последнее использ.:',
-                value: item.lastUsedDate!.toLocal().toIso8601String().substring(0, 10)),
+                value: item.lastUsedDate!.toCenter().toIso8601String().substring(0, 10)),
         ],
       ),
     );
@@ -321,7 +323,7 @@ class _EquipmentItemDetailScreenState
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                             Text('Статус: ${record.status.title} | Создано: ${record.createdAt != null ? record.createdAt!.toLocal().toString().substring(0, 10) : 'N/A'}'),
+                             Text('Статус: ${record.status.title} | Создано: ${record.createdAt != null ? record.createdAt!.toCenter().toString().substring(0, 10) : 'N/A'}'),
                              if (isArchived)
                                Padding(
                                  padding: const EdgeInsets.only(top: 4.0),

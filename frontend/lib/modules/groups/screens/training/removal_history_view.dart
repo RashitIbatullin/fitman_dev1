@@ -5,6 +5,8 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:intl/intl.dart';
 import '../../providers/group_providers.dart';
 
+import '../../../../utils/center_time.dart';
+
 class RemovalHistoryView extends ConsumerWidget {
   final String groupId;
 
@@ -60,7 +62,7 @@ class RemovalHistoryView extends ConsumerWidget {
               child: ListTile(
                 title: Text('Удаление: $userName ($roleLabel)'),
                 subtitle: Text(
-                  'Дата: ${DateFormat('dd.MM.yyyy HH:mm').format(removal.removedAt.toLocal())}\n'
+                  'Дата: ${DateFormat('dd.MM.yyyy HH:mm').format(removal.removedAt.toCenter())}\n'
                   'Причина: ${removal.reason}\n'
                   'Инициатор: $initiator',
                 ),

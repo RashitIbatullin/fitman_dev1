@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# FitMan Release Package Creator
+# Veyonex Release Package Creator
 # Создание релизного пакета для распространения
 
 set -e  # Выход при ошибке
@@ -10,7 +10,7 @@ VERSION="1.0.0"
 RELEASE_DIR="${PROJECT_NAME}-v${VERSION}"
 ZIP_FILE="${PROJECT_NAME}-v${VERSION}.zip"
 
-echo "📦 Creating FitMan Release Package v${VERSION}"
+echo "📦 Creating Veyonex Release Package v${VERSION}"
 echo "=============================================="
 
 # Создание временной директории
@@ -76,4 +76,4 @@ echo "   2. Run: ./scripts/setup_database.sh"
 echo "   3. Run: ./scripts/start_backend.sh"
 echo "   4. Run: ./scripts/start_frontend.sh"
 echo ""
-echo "🎉 FitMan MVP 1.0 is ready for distribution!"
+echo "🎉 Veyonex MVP 1.0 is ready for distribution!"

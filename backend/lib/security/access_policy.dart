@@ -86,6 +86,12 @@ abstract final class AccessPolicy {
       'trainer': _all,
       'instructor': _v,
     },
+    'training_slots': {
+      'admin': _all,
+      'manager': _vce,
+      'trainer': _vce,
+      'instructor': _v,
+    },
     'appointments': {
       'admin': _all,
       'manager': _vce,

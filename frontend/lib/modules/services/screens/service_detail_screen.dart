@@ -8,6 +8,8 @@ import '../utils/service_category.dart';
 import '../utils/service_type_visuals.dart';
 import 'service_edit_screen.dart';
 
+import '../../../utils/center_time.dart';
+
 /// Карточка просмотра услуги.
 class ServiceDetailScreen extends ConsumerWidget {
   const ServiceDetailScreen({super.key, required this.serviceId});
@@ -213,7 +215,7 @@ class _ServiceDetails extends StatelessWidget {
                   Text('Причина: ${service.archivedReason}'),
                   if (service.archivedAt != null)
                     Text(
-                      'Дата: ${DateFormat('dd.MM.yyyy HH:mm').format(service.archivedAt!.toLocal())}',
+                      'Дата: ${DateFormat('dd.MM.yyyy HH:mm').format(service.archivedAt!.toCenter())}',
                     ),
                 ],
               ),

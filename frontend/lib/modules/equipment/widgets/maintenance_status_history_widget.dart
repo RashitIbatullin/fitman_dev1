@@ -2,6 +2,8 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../utils/center_time.dart';
+
 class MaintenanceStatusHistoryWidget extends StatelessWidget {
   final List<MaintenanceStatusHistoryRecord> historyRecords;
 
@@ -17,7 +19,7 @@ class MaintenanceStatusHistoryWidget extends StatelessWidget {
       itemCount: historyRecords.length,
       itemBuilder: (context, index) {
         final record = historyRecords[index];
-        final formattedDate = DateFormat('yyyy-MM-dd HH:mm').format(record.changedAt.toLocal());
+        final formattedDate = DateFormat('yyyy-MM-dd HH:mm').format(record.changedAt.toCenter());
         
         return Card(
           margin: const EdgeInsets.symmetric(vertical: 4),

@@ -1,0 +1,1145 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+import '../../../services/api_service.dart';
+import '../../../utils/center_time.dart';
+
+/// Список обобщённых слотов расписания.
+class TrainingSlotsScreen extends StatefulWidget {
+  const TrainingSlotsScreen({super.key});
+
+  @override
+  State<TrainingSlotsScreen> createState() => _TrainingSlotsScreenState();
+}
+
+class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
+  List<Map<String, dynamic>> _slots = [];
+  Map<String, String> _trainerNames = {};
+  Map<String, String> _roomNames = {};
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([
+        ApiService.getTrainingSlots(),
+        ApiService.getUsers(role: 'trainer'),
+        ApiService.getTrainingSlotRooms(),
+      ]);
+      final slots = results[0]
+          .map((e) => (e as Map).cast<String, dynamic>())
+          .toList();
+      final trainers = results[1];
+      final rooms = results[2];
+      if (!mounted) return;
+      setState(() {
+        _slots = slots;
+        _trainerNames = {
+          for (final trainer in trainers) trainer.id: trainer.fullName,
+        };
+        _roomNames = {
+          for (final room in rooms)
+            room['id'].toString(): room['name'].toString(),
+        };
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _openCreateDialog() async {
+    if (_trainerNames.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Сначала добавьте тренеров')),
+      );
+      return;
+    }
+    if (_roomNames.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Сначала добавьте помещения')),
+      );
+      return;
+    }
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => _CreateTrainingSlotDialog(
+        trainerNames: _trainerNames,
+        roomNames: _roomNames,
+      ),
+    );
+    if (result == null || !mounted) return;
+
+    try {
+      await ApiService.createTrainingSlot(result);
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Слот создан')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось создать слот: $error')),
+      );
+    }
+  }
+
+  Future<void> _openScheduleDialog(Map<String, dynamic> slot) async {
+    final format = slot['format'] as int? ?? 1;
+    var clients = <dynamic>[];
+    if (format != 3) {
+      try {
+        clients = await ApiService.getUsers(role: 'client');
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось загрузить клиентов: $error')),
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+
+    final created = await showDialog<int>(
+      context: context,
+      builder: (context) => _ScheduleSeriesDialog(
+        slot: slot,
+        clients: clients,
+        trainerName: _trainerNames[slot['trainer_id']?.toString()],
+        roomName: _roomNames[slot['room_id']?.toString()],
+      ),
+    );
+    if (created == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Создано занятий: $created')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Слоты расписания'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _load,
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openCreateDialog,
+        icon: const Icon(Icons.add),
+        label: const Text('Слот'),
+      ),
+      body: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return _ErrorState(message: _error!, onRetry: _load);
+    }
+    if (_slots.isEmpty) {
+      return const _EmptyState();
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+        itemCount: _slots.length,
+        itemBuilder: (context, index) => _SlotCard(
+          slot: _slots[index],
+          trainerName: _trainerNames[_slots[index]['trainer_id']],
+          roomName: _roomNames[_slots[index]['room_id']],
+          onSchedule: () => _openScheduleDialog(_slots[index]),
+        ),
+      ),
+    );
+  }
+}
+
+class _SlotCard extends StatelessWidget {
+  const _SlotCard({
+    required this.slot,
+    required this.trainerName,
+    required this.roomName,
+    required this.onSchedule,
+  });
+
+  final Map<String, dynamic> slot;
+  final String? trainerName;
+  final String? roomName;
+  final VoidCallback onSchedule;
+
+  @override
+  Widget build(BuildContext context) {
+    final format = slot['format'] as int? ?? 1;
+    final style = _formatStyle(format);
+    final schedule = (slot['schedule'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: style.color.withAlpha(30),
+                  child: Icon(style.icon, color: style.color),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        style.label,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      Text(
+                        trainerName ?? 'Тренер не назначен',
+                        style: TextStyle(color: Colors.grey.shade700),
+                      ),
+                    ],
+                  ),
+                ),
+                _CapacityBadge(
+                  min: slot['capacity_min'] as int? ?? 1,
+                  max: slot['capacity_max'] as int? ?? 1,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 16,
+              runSpacing: 6,
+              children: [
+                _Meta(
+                  icon: Icons.place_outlined,
+                  text: roomName ?? 'Место не указано',
+                ),
+                _Meta(
+                  icon: Icons.timer_outlined,
+                  text: 'Длительность: ${slot['duration_minutes'] ?? 60} мин',
+                ),
+                _Meta(
+                  icon: schedule.isEmpty
+                      ? Icons.event_repeat_outlined
+                      : Icons.event_repeat,
+                  text: schedule.isEmpty
+                      ? 'Разовая серия'
+                      : _scheduleText(schedule),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onSchedule,
+                icon: const Icon(Icons.event_available),
+                label: const Text('Запланировать'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _scheduleText(List<Map> schedule) {
+    const days = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    return schedule.map((item) {
+      final day = item['day_of_week'] as int? ?? 0;
+      final start = item['start_time']?.toString().substring(0, 5) ?? '';
+      final end = item['end_time']?.toString().substring(0, 5) ?? '';
+      return '${day >= 1 && day <= 7 ? days[day] : '?'} $start–$end';
+    }).join(', ');
+  }
+}
+
+class _CreateTrainingSlotDialog extends StatefulWidget {
+  const _CreateTrainingSlotDialog({
+    required this.trainerNames,
+    required this.roomNames,
+  });
+
+  final Map<String, String> trainerNames;
+  final Map<String, String> roomNames;
+
+  @override
+  State<_CreateTrainingSlotDialog> createState() =>
+      _CreateTrainingSlotDialogState();
+}
+
+class _CreateTrainingSlotDialogState extends State<_CreateTrainingSlotDialog> {
+  int _format = 1;
+  late String _trainerId = widget.trainerNames.keys.first;
+  late String _roomId = widget.roomNames.keys.first;
+  int _duration = 60;
+
+  @override
+  Widget build(BuildContext context) {
+    final isSemi = _format == 2;
+    return AlertDialog(
+      title: const Text('Новый слот'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<int>(
+              initialValue: _format,
+              decoration: const InputDecoration(labelText: 'Формат'),
+              items: const [
+                DropdownMenuItem(value: 1, child: Text('Индивидуальный')),
+                DropdownMenuItem(value: 2, child: Text('Полуперсональный')),
+              ],
+              onChanged: (value) => setState(() => _format = value ?? 1),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _trainerId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Тренер'),
+              items: [
+                for (final entry in widget.trainerNames.entries)
+                  DropdownMenuItem(
+                    value: entry.key,
+                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (value) =>
+                  setState(() => _trainerId = value ?? _trainerId),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _roomId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Помещение'),
+              items: [
+                for (final entry in widget.roomNames.entries)
+                  DropdownMenuItem(
+                    value: entry.key,
+                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _roomId = value ?? _roomId),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              initialValue: _duration,
+              decoration: const InputDecoration(labelText: 'Длительность'),
+              items: const [
+                DropdownMenuItem(value: 45, child: Text('45 минут')),
+                DropdownMenuItem(value: 60, child: Text('60 минут')),
+                DropdownMenuItem(value: 90, child: Text('90 минут')),
+              ],
+              onChanged: (value) =>
+                  setState(() => _duration = value ?? 60),
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                isSemi
+                    ? 'Вместимость: 2–4 клиента, у каждого свой план'
+                    : 'Вместимость: 1 клиент',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, {
+            'format': _format,
+            'trainer_id': _trainerId,
+            'venue_type': 1,
+            'room_id': _roomId,
+            'capacity_min': isSemi ? 2 : 1,
+            'capacity_max': isSemi ? 4 : 1,
+            'duration_minutes': _duration,
+            'schedule': const [],
+          }),
+          child: const Text('Создать'),
+        ),
+      ],
+    );
+  }
+}
+
+enum _SeriesStep {
+  daily('Каждый день', 1, 0),
+  everyOtherDay('Через день', 2, 0),
+  twiceWeek('2 раза в неделю', 0, 2),
+  threeWeek('3 раза в неделю', 0, 3),
+  weekly('Раз в неделю', 7, 0),
+  biweekly('Раз в 2 недели', 14, 0);
+
+  const _SeriesStep(this.label, this.intervalDays, this.weekdayCount);
+
+  final String label;
+  final int intervalDays;
+  final int weekdayCount;
+}
+
+class _ScheduleSeriesDialog extends StatefulWidget {
+  const _ScheduleSeriesDialog({
+    required this.slot,
+    required this.clients,
+    this.trainerName,
+    this.roomName,
+  });
+
+  final Map<String, dynamic> slot;
+  final List<dynamic> clients;
+  final String? trainerName;
+  final String? roomName;
+
+  @override
+  State<_ScheduleSeriesDialog> createState() => _ScheduleSeriesDialogState();
+}
+
+class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
+  late DateTime _startDate;
+  TimeOfDay _time = const TimeOfDay(hour: 10, minute: 0);
+  int _count = 4;
+  late final TextEditingController _countController;
+  _SeriesStep _step = _SeriesStep.weekly;
+  Set<int> _weekdays = {};
+  int _duration = 60;
+  late final TextEditingController _durationController;
+  late final FocusNode _editDataFocusNode;
+  final Set<String> _selectedClients = {};
+  List<Map<String, dynamic>> _conflicts = [];
+  bool _isSubmitting = false;
+  String? _error;
+
+  int get _format => widget.slot['format'] as int? ?? 1;
+  int get _capacityMin => widget.slot['capacity_min'] as int? ?? 1;
+  int get _capacityMax => widget.slot['capacity_max'] as int? ?? 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _duration = widget.slot['duration_minutes'] as int? ?? 60;
+    _durationController = TextEditingController(text: '$_duration');
+    _countController = TextEditingController(text: '$_count');
+    _editDataFocusNode = FocusNode(debugLabel: 'editSeriesData');
+    final center = CenterTime.now();
+    _startDate = DateTime(center.year, center.month, center.day)
+        .add(const Duration(days: 1));
+  }
+
+  @override
+  void dispose() {
+    _durationController.dispose();
+    _countController.dispose();
+    _editDataFocusNode.dispose();
+    super.dispose();
+  }
+
+  List<tz.TZDateTime> _buildDates() {
+    final location = CenterTime.location;
+    final first = tz.TZDateTime(
+      location,
+      _startDate.year,
+      _startDate.month,
+      _startDate.day,
+      _time.hour,
+      _time.minute,
+    );
+
+    if (_step.weekdayCount == 0) {
+      return [
+        for (var i = 0; i < _count; i++)
+          first.add(Duration(days: i * _step.intervalDays)),
+      ];
+    }
+
+    // Для «2/3 раза в неделю» идём по календарю и берём выбранные дни.
+    final result = <tz.TZDateTime>[];
+    var current = first;
+    while (result.length < _count) {
+      if (_weekdays.contains(current.weekday)) {
+        result.add(current);
+      }
+      current = current.add(const Duration(days: 1));
+    }
+    return result;
+  }
+
+  Future<void> _pickDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _startDate,
+      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      locale: const Locale('ru'),
+    );
+    if (date != null) {
+      setState(() => _startDate = date);
+    }
+  }
+
+  Future<void> _pickTime() async {
+    final time = await showTimePicker(context: context, initialTime: _time);
+    if (time != null) {
+      setState(() => _time = time);
+    }
+  }
+
+  void _toggleClient(String clientId) {
+    setState(() {
+      if (_selectedClients.contains(clientId)) {
+        _selectedClients.remove(clientId);
+        return;
+      }
+      if (_format == 1) {
+        _selectedClients
+          ..clear()
+          ..add(clientId);
+        return;
+      }
+      if (_selectedClients.length >= _capacityMax) {
+        _error = 'Можно выбрать не больше $_capacityMax клиентов';
+        return;
+      }
+      _selectedClients.add(clientId);
+      _error = null;
+    });
+  }
+
+  void _selectStep(_SeriesStep step) {
+    setState(() {
+      _step = step;
+      if (step == _SeriesStep.twiceWeek) {
+        _weekdays = {1, 4};
+      } else if (step == _SeriesStep.threeWeek) {
+        _weekdays = {1, 3, 5};
+      } else {
+        _weekdays = {};
+      }
+      _error = null;
+    });
+  }
+
+  void _toggleWeekday(int weekday) {
+    setState(() {
+      if (_weekdays.contains(weekday)) {
+        _weekdays.remove(weekday);
+      } else if (_weekdays.length < _step.weekdayCount) {
+        _weekdays.add(weekday);
+      } else {
+        _error = 'Выберите ровно ${_step.weekdayCount} дня недели';
+        return;
+      }
+      _error = null;
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
+    if (_step.weekdayCount > 0 &&
+        _weekdays.length != _step.weekdayCount) {
+      setState(() {
+        _error = 'Выберите ровно ${_step.weekdayCount} дня недели';
+      });
+      return;
+    }
+    final parsedCount = int.tryParse(_countController.text.trim());
+    if (parsedCount == null || parsedCount < 1 || parsedCount > 60) {
+      setState(() {
+        _error = 'Количество занятий должно быть от 1 до 60';
+      });
+      return;
+    }
+    _count = parsedCount;
+
+    final parsedDuration = int.tryParse(_durationController.text.trim());
+    if (parsedDuration == null || parsedDuration < 5 || parsedDuration > 480) {
+      setState(() {
+        _error = 'Длительность должна быть от 5 до 480 минут';
+      });
+      return;
+    }
+    _duration = parsedDuration;
+
+    if (_format != 3) {
+      if (_selectedClients.length < _capacityMin ||
+          _selectedClients.length > _capacityMax) {
+        setState(() {
+          _error = _format == 1
+              ? 'Выберите одного клиента'
+              : 'Выберите от $_capacityMin до $_capacityMax клиентов';
+        });
+        return;
+      }
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _conflicts = [];
+      _error = null;
+    });
+
+    final dates = _buildDates();
+    try {
+      final lessons = await ApiService.createTrainingLessons(
+        widget.slot['id'].toString(),
+        dates: dates.map((date) => date.toUtc().toIso8601String()).toList(),
+        participants: [
+          for (final clientId in _selectedClients)
+            {'client_id': clientId},
+        ],
+        durationMinutes: _duration,
+      );
+      if (!mounted) return;
+      Navigator.pop(context, lessons.length);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      final data = error.data;
+      final conflicts = data is Map && data['conflicts'] is List
+          ? (data['conflicts'] as List)
+              .map((e) => (e as Map).cast<String, dynamic>())
+              .toList()
+          : <Map<String, dynamic>>[];
+      setState(() {
+        _isSubmitting = false;
+        _conflicts = conflicts;
+        _error = conflicts.isEmpty ? error.message : null;
+      });
+      if (conflicts.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) FocusScope.of(context).unfocus();
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _error = 'Не удалось создать занятия: $error';
+      });
+    }
+  }
+
+  Widget _buildConflicts() {
+    if (_conflicts.isEmpty) return const SizedBox.shrink();
+    final clientNames = {
+      for (final client in widget.clients) client.id.toString(): client.fullName,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Конфликты расписания',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            TextButton(
+              focusNode: _editDataFocusNode,
+              onPressed: _isSubmitting
+                  ? null
+                  : () => setState(() => _conflicts = []),
+              child: const Text('Изменить данные'),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            'Занятий: $_count · Длительность: $_duration мин · '
+            '${_format == 3 ? 'состав группы' : 'клиентов: ${_selectedClients.length}'}',
+            style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+          ),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 220),
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: _conflicts.length,
+            separatorBuilder: (_, _) => const Divider(height: 12),
+            itemBuilder: (context, index) {
+              final conflict = _conflicts[index];
+              final kind = conflict['kind']?.toString();
+              final who = switch (kind) {
+                'client' => clientNames[conflict['client_id']?.toString()] ??
+                    'клиент',
+                'trainer' => widget.trainerName ?? 'тренер',
+                'instructor' => 'инструктор',
+                'room' => conflict['name']?.toString() ??
+                    widget.roomName ??
+                    'помещение',
+                'center' => conflict['name']?.toString() ?? 'Центр',
+                'group' => conflict['name']?.toString() ??
+                    'Групповое занятие',
+                _ => kind ?? 'занятие',
+              };
+              final start = _conflictMoment(conflict['start_at']);
+              final finish = _conflictMoment(conflict['finish_at']);
+              final reason = _conflictReason(conflict['reason']);
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  switch (kind) {
+                    'client' => Icons.person_outline,
+                    'room' => Icons.meeting_room_outlined,
+                    'center' => Icons.storefront_outlined,
+                    'group' => Icons.groups_outlined,
+                    _ => Icons.fitness_center,
+                  },
+                  color: Colors.redAccent,
+                ),
+                title: Text(who),
+                subtitle: Text(
+                  reason.isEmpty ? '$start–$finish' : '$reason\n$start–$finish',
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _conflictReason(Object? value) {
+    return switch (value?.toString()) {
+      'day_off' => 'Выходной день',
+      'outside_hours' => 'Вне часов работы',
+      'group_slot' => 'Пересечение с групповым занятием',
+      _ => '',
+    };
+  }
+
+  String _conflictMoment(Object? value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    if (parsed == null) return '';
+    return CenterTime.format(parsed, 'dd.MM HH:mm');
+  }
+
+  String _weekdayLabel(int day) {
+    const labels = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    return labels[day];
+  }
+
+  String _timeRange(tz.TZDateTime start) {
+    final end = start.add(Duration(minutes: _duration));
+    return '${CenterTime.format(start, 'HH:mm')}–'
+        '${CenterTime.format(end, 'HH:mm')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dates = _buildDates();
+    final isGroup = _format == 3;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final contentWidth = screenWidth > 720 ? 640.0 : screenWidth - 48;
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+      title: const Text('Серия занятий'),
+      content: SizedBox(
+        width: contentWidth,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isGroup
+                    ? 'Состав группы подтянется автоматически'
+                    : 'Клиентов: ${_selectedClients.length} из $_capacityMax',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickDate,
+                      icon: const Icon(Icons.calendar_today, size: 18),
+                      label: Text(
+                        '${_startDate.day.toString().padLeft(2, '0')}.'
+                        '${_startDate.month.toString().padLeft(2, '0')}.'
+                        '${_startDate.year}',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickTime,
+                      icon: const Icon(Icons.schedule, size: 18),
+                      label: Text(
+                        '${_time.hour.toString().padLeft(2, '0')}:'
+                        '${_time.minute.toString().padLeft(2, '0')}',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _countController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                      ],
+                      decoration: const InputDecoration(
+                        labelText: 'Занятий',
+                        helperText: 'От 1 до 60',
+                      ),
+                      onChanged: (value) {
+                        final parsed = int.tryParse(value);
+                        if (parsed != null && parsed >= 1 && parsed <= 60) {
+                          setState(() {
+                            _count = parsed;
+                            _error = null;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<_SeriesStep>(
+                      initialValue: _step,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Шаг'),
+                      items: [
+                        for (final step in _SeriesStep.values)
+                          DropdownMenuItem(
+                            value: step,
+                            child: Text(
+                              step.label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) =>
+                          _selectStep(value ?? _SeriesStep.weekly),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _durationController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Длительность занятия',
+                  suffixText: 'мин',
+                  helperText: 'От 5 до 480 минут',
+                ),
+                onChanged: (value) {
+                  final parsed = int.tryParse(value.trim());
+                  if (parsed != null && parsed >= 5 && parsed <= 480) {
+                    setState(() {
+                      _duration = parsed;
+                      _error = null;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.blueGrey.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Даты',
+                      style: TextStyle(
+                        color: Colors.grey.shade800,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final date in dates)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: Colors.blueGrey.shade100,
+                              ),
+                            ),
+                            child: Text(
+                              '${CenterTime.format(date, 'dd.MM')} '
+                              '${_timeRange(date)}',
+                              style: TextStyle(
+                                color: Colors.grey.shade800,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Длительность занятия: $_duration мин',
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_step.weekdayCount > 0) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Дни недели',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (var day = 1; day <= 7; day++)
+                      FilterChip(
+                        label: Text(_weekdayLabel(day)),
+                        selected: _weekdays.contains(day),
+                        onSelected: (_) => _toggleWeekday(day),
+                      ),
+                  ],
+                ),
+              ],
+              if (_conflicts.isNotEmpty) ...[
+                const Divider(height: 24),
+                _buildConflicts(),
+              ] else if (!isGroup) ...[
+                const Divider(height: 24),
+                Text(
+                  'Клиенты',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
+                if (widget.clients.isEmpty)
+                  const Text('Нет доступных клиентов')
+                else
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 220),
+                    child: SingleChildScrollView(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        children: [
+                          for (final client in widget.clients)
+                            FilterChip(
+                              label: Text(client.fullName),
+                              selected:
+                                  _selectedClients.contains(client.id),
+                              onSelected: (_) => _toggleClient(client.id),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSubmitting ? null : () => Navigator.pop(context),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(
+          onPressed: _isSubmitting || _conflicts.isNotEmpty ? null : _submit,
+          child: Text(
+            _isSubmitting
+                ? 'Проверяем…'
+                : _conflicts.isNotEmpty
+                    ? 'Исправьте конфликты'
+                    : 'Создать ${_count > 1 ? 'серию' : 'занятие'}',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CapacityBadge extends StatelessWidget {
+  const _CapacityBadge({required this.min, required this.max});
+
+  final int min;
+  final int max;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.blueGrey.shade50,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        min == max ? '$max чел.' : '$min–$max чел.',
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+
+class _Meta extends StatelessWidget {
+  const _Meta({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: Colors.grey.shade600),
+        const SizedBox(width: 4),
+        Text(text, style: TextStyle(color: Colors.grey.shade700)),
+      ],
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.event_available, size: 64, color: Colors.grey),
+          SizedBox(height: 12),
+          Text('Слотов пока нет'),
+          SizedBox(height: 4),
+          Text(
+            'Создайте индивидуальный или полуперсональный слот',
+            style: TextStyle(color: Colors.grey),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, size: 48, color: Colors.red),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: onRetry, child: const Text('Повторить')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FormatStyle {
+  const _FormatStyle(this.label, this.icon, this.color);
+
+  final String label;
+  final IconData icon;
+  final Color color;
+}
+
+_FormatStyle _formatStyle(int format) {
+  switch (format) {
+    case 2:
+      return const _FormatStyle(
+        'Полуперсональный',
+        Icons.people_outline,
+        Colors.orange,
+      );
+    case 3:
+      return const _FormatStyle('Групповой', Icons.groups, Colors.purple);
+    default:
+      return const _FormatStyle(
+        'Индивидуальный',
+        Icons.person_outline,
+        Colors.teal,
+      );
+  }
+}

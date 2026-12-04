@@ -183,7 +183,7 @@ class _ServiceSaleDialogState extends ConsumerState<ServiceSaleDialog> {
           ],
           const SizedBox(height: 8),
           Text(
-            'FitMan не принимает деньги: фиксируется только факт оплаты.',
+            'Veyonex не принимает деньги: фиксируется только факт оплаты.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

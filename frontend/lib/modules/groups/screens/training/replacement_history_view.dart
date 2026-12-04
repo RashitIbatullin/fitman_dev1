@@ -5,6 +5,8 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:intl/intl.dart';
 import '../../providers/group_providers.dart';
 
+import '../../../../utils/center_time.dart';
+
 class ReplacementHistoryView extends ConsumerWidget {
   final String groupId;
 
@@ -42,7 +44,7 @@ class ReplacementHistoryView extends ConsumerWidget {
               child: ListTile(
                 title: Text(title),
                 subtitle: Text(
-                  'Дата: ${DateFormat('dd.MM.yyyy HH:mm').format(replacement.date.toLocal())}\n'
+                  'Дата: ${DateFormat('dd.MM.yyyy HH:mm').format(replacement.date.toCenter())}\n'
                   'Причина: ${replacement.reason}\n'
                   'Инициатор: $initiator',
                 ),

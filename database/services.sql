@@ -456,7 +456,7 @@ CREATE TABLE account_transactions (
 CREATE INDEX idx_account_transactions_account
   ON account_transactions (account_id, created_at DESC);
 
--- 15. Записи об оплате (деньги приняты вне FitMan)
+-- 15. Записи об оплате (деньги приняты вне Veyonex)
 CREATE TABLE payments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   client_id UUID NOT NULL REFERENCES users(id),
