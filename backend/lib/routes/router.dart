@@ -5,6 +5,7 @@ import '../controllers/center_settings_controller.dart';
 import '../modules/users/controllers/users_controller.dart';
 import '../controllers/training_controller.dart';
 import '../controllers/schedule_controller.dart';
+import '../modules/schedule/controllers/training_slot_controller.dart';
 import '../middleware/auth_middleware.dart';
 import '../middleware/permission_middleware.dart';
 import '../security/access_policy.dart';
@@ -431,6 +432,22 @@ final Router router = Router()
     '/api/schedule',
     (Request request) =>
         _trainerHandler(ScheduleController.createSchedule)(request),
+  )
+  ..get(
+    '/api/training-slots',
+    (Request request) =>
+        _guardByPath(TrainingSlotController.list)(request),
+  )
+  ..post(
+    '/api/training-slots',
+    (Request request) =>
+        _guardByPath(TrainingSlotController.create)(request),
+  )
+  ..post(
+    '/api/training-slots/<id>/lessons',
+    (Request request, String id) => _guardByPath(
+      (Request req) => TrainingSlotController.createLessons(req, id),
+    )(request),
   )
   // Manager routes
   ..get(
