@@ -413,6 +413,21 @@ class _CreateTrainingSlotDialogState extends State<_CreateTrainingSlotDialog> {
   }
 }
 
+enum _SeriesStep {
+  daily('Каждый день', 1, []),
+  everyOtherDay('Через день', 2, []),
+  twiceWeek('2 раза в неделю', 0, [1, 4]),
+  threeWeek('3 раза в неделю', 0, [1, 3, 5]),
+  weekly('Раз в неделю', 7, []),
+  biweekly('Раз в 2 недели', 14, []);
+
+  const _SeriesStep(this.label, this.intervalDays, this.weekdays);
+
+  final String label;
+  final int intervalDays;
+  final List<int> weekdays;
+}
+
 class _SeriesRequest {
   const _SeriesRequest({required this.dates, required this.participants});
 
@@ -434,7 +449,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   late DateTime _startDate;
   TimeOfDay _time = const TimeOfDay(hour: 10, minute: 0);
   int _count = 4;
-  int _intervalDays = 7;
+  _SeriesStep _step = _SeriesStep.weekly;
   final Set<String> _selectedClients = {};
   String? _error;
 
@@ -460,10 +475,24 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       _time.hour,
       _time.minute,
     );
-    return [
-      for (var i = 0; i < _count; i++)
-        first.add(Duration(days: i * _intervalDays)),
-    ];
+
+    if (_step.weekdays.isEmpty) {
+      return [
+        for (var i = 0; i < _count; i++)
+          first.add(Duration(days: i * _step.intervalDays)),
+      ];
+    }
+
+    // Для «2/3 раза в неделю» идём по календарю и берём выбранные дни.
+    final result = <tz.TZDateTime>[];
+    var current = first;
+    while (result.length < _count) {
+      if (_step.weekdays.contains(current.weekday)) {
+        result.add(current);
+      }
+      current = current.add(const Duration(days: 1));
+    }
+    return result;
   }
 
   Future<void> _pickDate() async {
@@ -598,18 +627,22 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: DropdownButtonFormField<int>(
-                      initialValue: _intervalDays,
+                    child: DropdownButtonFormField<_SeriesStep>(
+                      initialValue: _step,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Шаг'),
-                      items: const [
-                        DropdownMenuItem(value: 7, child: Text('Раз в неделю')),
-                        DropdownMenuItem(
-                          value: 14,
-                          child: Text('Раз в 2 недели'),
-                        ),
+                      items: [
+                        for (final step in _SeriesStep.values)
+                          DropdownMenuItem(
+                            value: step,
+                            child: Text(
+                              step.label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                       ],
                       onChanged: (value) =>
-                          setState(() => _intervalDays = value ?? 7),
+                          setState(() => _step = value ?? _SeriesStep.weekly),
                     ),
                   ),
                 ],
