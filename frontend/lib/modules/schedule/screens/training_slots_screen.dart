@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../../services/api_service.dart';
+import '../../../utils/center_time.dart';
 
 /// Список обобщённых слотов расписания.
 class TrainingSlotsScreen extends StatefulWidget {
@@ -98,6 +100,49 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
     }
   }
 
+  Future<void> _openScheduleDialog(Map<String, dynamic> slot) async {
+    final format = slot['format'] as int? ?? 1;
+    var clients = <dynamic>[];
+    if (format != 3) {
+      try {
+        clients = await ApiService.getUsers(role: 'client');
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось загрузить клиентов: $error')),
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+
+    final request = await showDialog<_SeriesRequest>(
+      context: context,
+      builder: (context) => _ScheduleSeriesDialog(
+        slot: slot,
+        clients: clients,
+      ),
+    );
+    if (request == null || !mounted) return;
+
+    try {
+      final lessons = await ApiService.createTrainingLessons(
+        slot['id'].toString(),
+        dates: request.dates,
+        participants: request.participants,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Создано занятий: ${lessons.length}')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось создать занятия: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -138,6 +183,7 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
           slot: _slots[index],
           trainerName: _trainerNames[_slots[index]['trainer_id']],
           roomName: _roomNames[_slots[index]['room_id']],
+          onSchedule: () => _openScheduleDialog(_slots[index]),
         ),
       ),
     );
@@ -149,11 +195,13 @@ class _SlotCard extends StatelessWidget {
     required this.slot,
     required this.trainerName,
     required this.roomName,
+    required this.onSchedule,
   });
 
   final Map<String, dynamic> slot;
   final String? trainerName;
   final String? roomName;
+  final VoidCallback onSchedule;
 
   @override
   Widget build(BuildContext context) {
@@ -223,6 +271,15 @@ class _SlotCard extends StatelessWidget {
                       : _scheduleText(schedule),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onSchedule,
+                icon: const Icon(Icons.event_available),
+                label: const Text('Запланировать'),
+              ),
             ),
           ],
         ),
@@ -350,6 +407,267 @@ class _CreateTrainingSlotDialogState extends State<_CreateTrainingSlotDialog> {
             'schedule': const [],
           }),
           child: const Text('Создать'),
+        ),
+      ],
+    );
+  }
+}
+
+class _SeriesRequest {
+  const _SeriesRequest({required this.dates, required this.participants});
+
+  final List<String> dates;
+  final List<Map<String, dynamic>> participants;
+}
+
+class _ScheduleSeriesDialog extends StatefulWidget {
+  const _ScheduleSeriesDialog({required this.slot, required this.clients});
+
+  final Map<String, dynamic> slot;
+  final List<dynamic> clients;
+
+  @override
+  State<_ScheduleSeriesDialog> createState() => _ScheduleSeriesDialogState();
+}
+
+class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
+  late DateTime _startDate;
+  TimeOfDay _time = const TimeOfDay(hour: 10, minute: 0);
+  int _count = 4;
+  int _intervalDays = 7;
+  final Set<String> _selectedClients = {};
+  String? _error;
+
+  int get _format => widget.slot['format'] as int? ?? 1;
+  int get _capacityMin => widget.slot['capacity_min'] as int? ?? 1;
+  int get _capacityMax => widget.slot['capacity_max'] as int? ?? 1;
+
+  @override
+  void initState() {
+    super.initState();
+    final center = CenterTime.now();
+    _startDate = DateTime(center.year, center.month, center.day)
+        .add(const Duration(days: 1));
+  }
+
+  List<tz.TZDateTime> _buildDates() {
+    final location = CenterTime.location;
+    final first = tz.TZDateTime(
+      location,
+      _startDate.year,
+      _startDate.month,
+      _startDate.day,
+      _time.hour,
+      _time.minute,
+    );
+    return [
+      for (var i = 0; i < _count; i++)
+        first.add(Duration(days: i * _intervalDays)),
+    ];
+  }
+
+  Future<void> _pickDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _startDate,
+      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      locale: const Locale('ru'),
+    );
+    if (date != null) {
+      setState(() => _startDate = date);
+    }
+  }
+
+  Future<void> _pickTime() async {
+    final time = await showTimePicker(context: context, initialTime: _time);
+    if (time != null) {
+      setState(() => _time = time);
+    }
+  }
+
+  void _toggleClient(String clientId) {
+    setState(() {
+      if (_selectedClients.contains(clientId)) {
+        _selectedClients.remove(clientId);
+        return;
+      }
+      if (_format == 1) {
+        _selectedClients
+          ..clear()
+          ..add(clientId);
+        return;
+      }
+      if (_selectedClients.length >= _capacityMax) {
+        _error = 'Можно выбрать не больше $_capacityMax клиентов';
+        return;
+      }
+      _selectedClients.add(clientId);
+      _error = null;
+    });
+  }
+
+  void _submit() {
+    if (_format != 3) {
+      if (_selectedClients.length < _capacityMin ||
+          _selectedClients.length > _capacityMax) {
+        setState(() {
+          _error = _format == 1
+              ? 'Выберите одного клиента'
+              : 'Выберите от $_capacityMin до $_capacityMax клиентов';
+        });
+        return;
+      }
+    }
+
+    final dates = _buildDates();
+    Navigator.pop(
+      context,
+      _SeriesRequest(
+        dates: dates.map((date) => date.toUtc().toIso8601String()).toList(),
+        participants: [
+          for (final clientId in _selectedClients)
+            {'client_id': clientId},
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dates = _buildDates();
+    final isGroup = _format == 3;
+    return AlertDialog(
+      title: const Text('Серия занятий'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isGroup
+                    ? 'Состав группы подтянется автоматически'
+                    : 'Клиентов: ${_selectedClients.length} из $_capacityMax',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickDate,
+                      icon: const Icon(Icons.calendar_today, size: 18),
+                      label: Text(
+                        '${_startDate.day.toString().padLeft(2, '0')}.'
+                        '${_startDate.month.toString().padLeft(2, '0')}.'
+                        '${_startDate.year}',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickTime,
+                      icon: const Icon(Icons.schedule, size: 18),
+                      label: Text(
+                        '${_time.hour.toString().padLeft(2, '0')}:'
+                        '${_time.minute.toString().padLeft(2, '0')}',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      initialValue: _count,
+                      decoration: const InputDecoration(
+                        labelText: 'Занятий',
+                      ),
+                      items: [
+                        for (var i = 1; i <= 16; i++)
+                          DropdownMenuItem(value: i, child: Text('$i')),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _count = value ?? _count),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      initialValue: _intervalDays,
+                      decoration: const InputDecoration(labelText: 'Шаг'),
+                      items: const [
+                        DropdownMenuItem(value: 7, child: Text('Раз в неделю')),
+                        DropdownMenuItem(
+                          value: 14,
+                          child: Text('Раз в 2 недели'),
+                        ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _intervalDays = value ?? 7),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Даты: ${dates.take(3).map((d) => CenterTime.format(d, 'dd.MM HH:mm')).join(', ')}'
+                '${dates.length > 3 ? ' …' : ''}',
+                style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+              ),
+              if (!isGroup) ...[
+                const Divider(height: 24),
+                Text(
+                  'Клиенты',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
+                if (widget.clients.isEmpty)
+                  const Text('Нет доступных клиентов')
+                else
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 220),
+                    child: SingleChildScrollView(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        children: [
+                          for (final client in widget.clients)
+                            FilterChip(
+                              label: Text(client.fullName),
+                              selected:
+                                  _selectedClients.contains(client.id),
+                              onSelected: (_) => _toggleClient(client.id),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text('Создать ${_count > 1 ? 'серию' : 'занятие'}'),
         ),
       ],
     );

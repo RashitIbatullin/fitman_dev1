@@ -485,6 +485,16 @@ class ApiService {
     Map<String, dynamic> body,
   ) => _trainingSlotApi.create(body);
 
+  static Future<List<dynamic>> createTrainingLessons(
+    String slotId, {
+    required List<String> dates,
+    List<Map<String, dynamic>> participants = const [],
+  }) => _trainingSlotApi.createLessons(
+    slotId,
+    dates: dates,
+    participants: participants,
+  );
+
   static Future<Map<String, dynamic>> getRecommendation(String clientId, {String? measurementId}) =>
       _recommendationApi.getRecommendation(clientId, measurementId: measurementId);
 
