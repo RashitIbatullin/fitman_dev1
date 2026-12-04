@@ -374,7 +374,217 @@ class TrainingSlotController {
       }
     }
 
+    conflicts.addAll(
+      await _findAvailabilityConflicts(
+        session,
+        slot: slot,
+        start: start,
+        end: end,
+      ),
+    );
+
     return conflicts;
+  }
+
+  static Future<List<Map<String, dynamic>>> _findAvailabilityConflicts(
+    Session session, {
+    required Map<String, dynamic> slot,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    final conflicts = <Map<String, dynamic>>[];
+    final roomId = slot['room_id']?.toString();
+    final trainerId = slot['trainer_id']?.toString();
+    final instructorId = slot['instructor_id']?.toString();
+
+    final centerRows = await session.execute(
+      Sql.named('''
+        WITH cfg AS (
+          SELECT COALESCE(
+            (SELECT timezone FROM center_settings LIMIT 1),
+            'Asia/Yekaterinburg'
+          ) AS zone
+        ), local AS (
+          SELECT
+            EXTRACT(ISODOW FROM @startAt AT TIME ZONE cfg.zone)::int AS dow,
+            (@startAt AT TIME ZONE cfg.zone)::time AS start_local,
+            (@finishAt AT TIME ZONE cfg.zone)::time AS finish_local
+          FROM cfg
+        )
+        SELECT w.start_time, w.end_time, w.is_day_off,
+               l.start_local, l.finish_local
+        FROM work_schedules w
+        CROSS JOIN local l
+        WHERE w.day_of_week = l.dow
+          AND w.archived_at IS NULL
+          AND COALESCE(w.is_day_off, false) = false
+      '''),
+      parameters: {'startAt': start, 'finishAt': end},
+    );
+    if (centerRows.isEmpty) {
+      final dayOffRows = await session.execute(
+        Sql.named('''
+          WITH cfg AS (
+            SELECT COALESCE(
+              (SELECT timezone FROM center_settings LIMIT 1),
+              'Asia/Yekaterinburg'
+            ) AS zone
+          ), local AS (
+            SELECT EXTRACT(ISODOW FROM @startAt AT TIME ZONE cfg.zone)::int AS dow
+            FROM cfg
+          )
+          SELECT w.start_time, w.end_time
+          FROM work_schedules w CROSS JOIN local l
+          WHERE w.day_of_week = l.dow
+            AND w.archived_at IS NULL
+            AND COALESCE(w.is_day_off, false) = true
+        '''),
+        parameters: {'startAt': start},
+      );
+      if (dayOffRows.isNotEmpty) {
+        conflicts.add({
+          'kind': 'center',
+          'name': 'Центр',
+          'reason': 'day_off',
+          'start_at': start.toUtc().toIso8601String(),
+          'finish_at': end.toUtc().toIso8601String(),
+        });
+      }
+    } else {
+      final row = centerRows.first;
+      final startLocal = row[3];
+      final finishLocal = row[4];
+      final open = row[0];
+      final close = row[1];
+      final outside = _timeBefore(startLocal, open) || _timeAfter(finishLocal, close);
+      if (outside) {
+        conflicts.add({
+          'kind': 'center',
+          'name': 'Центр',
+          'reason': 'outside_hours',
+          'start_at': start.toUtc().toIso8601String(),
+          'finish_at': end.toUtc().toIso8601String(),
+          'open_time': _formatTime(open),
+          'close_time': _formatTime(close),
+        });
+      }
+    }
+
+    if (roomId != null) {
+      final roomRows = await session.execute(
+        Sql.named('''
+          WITH cfg AS (
+            SELECT COALESCE(
+              (SELECT timezone FROM center_settings LIMIT 1),
+              'Asia/Yekaterinburg'
+            ) AS zone
+          ), local AS (
+            SELECT
+              EXTRACT(ISODOW FROM @startAt AT TIME ZONE cfg.zone)::int AS dow,
+              (@startAt AT TIME ZONE cfg.zone)::time AS start_local,
+              (@finishAt AT TIME ZONE cfg.zone)::time AS finish_local
+            FROM cfg
+          )
+          SELECT r.name, rs.is_working_day, rs.open_time, rs.close_time,
+                 l.start_local, l.finish_local
+          FROM room_schedules rs
+          JOIN rooms r ON r.id = rs.room_id
+          CROSS JOIN local l
+          WHERE rs.room_id = CAST(@roomId AS uuid)
+            AND rs.day_of_week = l.dow
+        '''),
+        parameters: {'roomId': roomId, 'startAt': start, 'finishAt': end},
+      );
+      if (roomRows.isNotEmpty) {
+        final row = roomRows.first;
+        final working = row[1] != false;
+        final open = row[2];
+        final close = row[3];
+        final startLocal = row[4];
+        final finishLocal = row[5];
+        final outside =
+            _timeBefore(startLocal, open) || _timeAfter(finishLocal, close);
+        if (!working || outside) {
+          conflicts.add({
+            'kind': 'room',
+            'name': row[0]?.toString() ?? 'Помещение',
+            'reason': working ? 'outside_hours' : 'day_off',
+            'start_at': start.toUtc().toIso8601String(),
+            'finish_at': end.toUtc().toIso8601String(),
+            'open_time': _formatTime(open),
+            'close_time': _formatTime(close),
+          });
+        }
+      }
+    }
+
+    if (trainerId != null || instructorId != null) {
+      final groupRows = await session.execute(
+        Sql.named('''
+          WITH cfg AS (
+            SELECT COALESCE(
+              (SELECT timezone FROM center_settings LIMIT 1),
+              'Asia/Yekaterinburg'
+            ) AS zone
+          ), local AS (
+            SELECT
+              EXTRACT(ISODOW FROM @startAt AT TIME ZONE cfg.zone)::int AS dow,
+              (@startAt AT TIME ZONE cfg.zone)::time AS start_local,
+              (@finishAt AT TIME ZONE cfg.zone)::time AS finish_local
+            FROM cfg
+          )
+          SELECT g.id, g.name, s.start_time, s.end_time
+          FROM group_schedule_slots s
+          JOIN training_groups g ON g.id = s.group_id
+          CROSS JOIN local l
+          WHERE s.day_of_week = l.dow
+            AND COALESCE(s.is_active, true) = true
+            AND COALESCE(g.is_active, true) = true
+            AND (g.end_date IS NULL OR g.end_date >= @startAt)
+            AND (
+              g.primary_trainer_id = CAST(@trainerId AS uuid)
+              OR g.primary_instructor_id = CAST(@instructorId AS uuid)
+            )
+            AND s.start_time < l.finish_local
+            AND s.end_time > l.start_local
+        '''),
+        parameters: {
+          'startAt': start,
+          'finishAt': end,
+          'trainerId': trainerId,
+          'instructorId': instructorId,
+        },
+      );
+      for (final row in groupRows) {
+        conflicts.add({
+          'kind': 'group',
+          'name': row[1]?.toString() ?? 'Групповое занятие',
+          'group_id': row[0].toString(),
+          'reason': 'group_slot',
+          'start_at': start.toUtc().toIso8601String(),
+          'finish_at': end.toUtc().toIso8601String(),
+        });
+      }
+    }
+
+    return conflicts;
+  }
+
+  static bool _timeBefore(Object? left, Object? right) {
+    if (left == null || right == null) return false;
+    return _timeToMinutes(left) < _timeToMinutes(right);
+  }
+
+  static bool _timeAfter(Object? left, Object? right) {
+    if (left == null || right == null) return false;
+    return _timeToMinutes(left) > _timeToMinutes(right);
+  }
+
+  static int _timeToMinutes(Object value) {
+    if (value is Time) return value.hour * 60 + value.minute;
+    final text = value.toString();
+    final parts = text.split(':');
+    return int.parse(parts[0]) * 60 + int.parse(parts[1]);
   }
 
   static _SlotInput _validateSlot(Map<String, dynamic> data) {

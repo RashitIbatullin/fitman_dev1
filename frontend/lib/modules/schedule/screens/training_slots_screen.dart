@@ -189,22 +189,32 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
                     'клиент',
                 'trainer' => trainerName ?? 'тренер',
                 'instructor' => 'инструктор',
-                'room' => roomName ?? 'помещение',
+                'room' => conflict['name']?.toString() ??
+                    roomName ??
+                    'помещение',
+                'center' => conflict['name']?.toString() ?? 'Центр',
+                'group' => conflict['name']?.toString() ??
+                    'Групповое занятие',
                 _ => kind ?? 'занятие',
               };
               final start = _conflictMoment(conflict['start_at']);
               final finish = _conflictMoment(conflict['finish_at']);
+              final reason = _conflictReason(conflict['reason']);
               return ListTile(
                 leading: Icon(
-                  kind == 'client'
-                      ? Icons.person_outline
-                      : kind == 'room'
-                          ? Icons.meeting_room_outlined
-                          : Icons.fitness_center,
+                  switch (kind) {
+                    'client' => Icons.person_outline,
+                    'room' => Icons.meeting_room_outlined,
+                    'center' => Icons.storefront_outlined,
+                    'group' => Icons.groups_outlined,
+                    _ => Icons.fitness_center,
+                  },
                   color: Colors.redAccent,
                 ),
                 title: Text(who),
-                subtitle: Text('$start–$finish'),
+                subtitle: Text(
+                  reason.isEmpty ? '$start–$finish' : '$reason\n$start–$finish',
+                ),
               );
             },
           ),
@@ -217,6 +227,15 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
         ],
       ),
     );
+  }
+
+  String _conflictReason(Object? value) {
+    return switch (value?.toString()) {
+      'day_off' => 'Выходной день',
+      'outside_hours' => 'Вне часов работы',
+      'group_slot' => 'Пересечение с групповым занятием',
+      _ => '',
+    };
   }
 
   String _conflictMoment(Object? value) {
