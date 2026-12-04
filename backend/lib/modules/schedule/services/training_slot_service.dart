@@ -1,0 +1,1155 @@
+import 'package:fitman_backend/audit/audit_context.dart';
+import 'package:fitman_backend/audit/audit_service.dart';
+import 'package:fitman_backend/config/database.dart';
+import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
+import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
+import 'package:postgres/postgres.dart';
+
+/// Бизнес-правила расписания: слоты, серия занятий, отмена и перенос.
+///
+/// Сервис владеет транзакцией: изменение и аудит коммитятся вместе.
+/// Проверка конфликтов выполняется до вставки; внутри транзакции повторно
+/// проверяются только оборудование и услуги, чтобы не занять чужой ресурс.
+class TrainingSlotService {
+  TrainingSlotService(
+    this._repository,
+    this._db, {
+    AuditService auditService = const AuditService(),
+  }) : _auditService = auditService;
+
+  final TrainingSlotRepository _repository;
+  final Database _db;
+  final AuditService _auditService;
+
+  // ---------------------------------------------------------------------------
+  // Слоты
+  // ---------------------------------------------------------------------------
+
+  Future<List<Map<String, dynamic>>> list({bool includeArchived = false}) async {
+    final conn = await _db.connection;
+    final rows = await _repository.listSlots(
+      includeArchived: includeArchived,
+      session: conn,
+    );
+    final slots = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final id = row['id'].toString();
+      final schedule = await _repository.loadSchedule(id, session: conn);
+      final usage = await _repository.slotUsage(id, session: conn);
+      slots.add(
+        _slotJson(row, schedule, usage: usage),
+      );
+    }
+    return slots;
+  }
+
+  Future<Map<String, dynamic>> getSlot(
+    String id, {
+    bool includeArchived = false,
+  }) async {
+    final conn = await _db.connection;
+    final row = await _repository.getSlot(
+      id,
+      includeArchived: includeArchived,
+      session: conn,
+    );
+    if (row == null) {
+      throw const NotFoundException('Слот не найден');
+    }
+    final schedule = await _repository.loadSchedule(id, session: conn);
+    final usage = await _repository.slotUsage(id, session: conn);
+    return _slotJson(row, schedule, usage: usage);
+  }
+
+  Future<List<Map<String, dynamic>>> rooms() async {
+    final rows = await _repository.listRooms();
+    return [
+      for (final row in rows)
+        {'id': row['id'].toString(), 'name': row['name']},
+    ];
+  }
+
+  Future<List<Map<String, dynamic>>> equipmentTypes() async {
+    final rows = await _repository.listEquipmentTypes();
+    return [
+      for (final row in rows)
+        {'id': row['id'].toString(), 'name': row['name']},
+    ];
+  }
+
+  Future<Map<String, dynamic>> create(
+    TrainingSlotInput input,
+    AuditContext audit,
+  ) async {
+    await _validateSlot(input);
+
+    return _db.runTx((session) async {
+      final id = await _repository.insertSlot(input, audit.actorId ?? '', session: session);
+      await _repository.replaceSchedule(id, input.schedule, session: session);
+      final row = await _repository.getSlot(id, session: session);
+      final schedule = await _repository.loadSchedule(id, session: session);
+      final json = _slotJson(row!, schedule);
+
+      await _auditService.record(
+        session: session,
+        tableName: 'training_slots',
+        rowPk: id,
+        action: 'INSERT',
+        context: audit,
+        newValues: json,
+      );
+      return json;
+    });
+  }
+
+  Future<Map<String, dynamic>> update(
+    String id,
+    TrainingSlotInput input,
+    AuditContext audit,
+  ) async {
+    final conn = await _db.connection;
+    final oldRow = await _repository.getSlot(id, session: conn);
+    if (oldRow == null) {
+      throw const NotFoundException('Слот не найден');
+    }
+    await _validateSlot(input);
+
+    final oldFormat = (oldRow['format'] as num).toInt();
+    final usage = await _repository.slotUsage(id, session: conn);
+    if (usage.future > 0) {
+      if (input.format != oldFormat) {
+        throw const ConflictException(
+          'По слоту уже есть будущие занятия — формат менять нельзя',
+        );
+      }
+      if (input.capacityMax < usage.maxParticipants) {
+        throw ConflictException(
+          'В будущих занятиях уже $usage.maxParticipants участников — '
+          'вместимость нельзя уменьшить',
+        );
+      }
+    }
+
+    final oldSchedule = await _repository.loadSchedule(id, session: conn);
+    final oldJson = _slotJson(oldRow, oldSchedule);
+
+    return _db.runTx((session) async {
+      await _repository.updateSlot(id, input, audit.actorId ?? '', session: session);
+      await _repository.replaceSchedule(id, input.schedule, session: session);
+      final row = await _repository.getSlot(id, session: session);
+      final schedule = await _repository.loadSchedule(id, session: session);
+      final json = _slotJson(row!, schedule);
+
+      await _auditService.record(
+        session: session,
+        tableName: 'training_slots',
+        rowPk: id,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: oldJson,
+        newValues: json,
+      );
+      return json;
+    });
+  }
+
+  Future<Map<String, dynamic>> archive(
+    String id,
+    String? reason,
+    AuditContext audit,
+  ) async {
+    final conn = await _db.connection;
+    final oldRow = await _repository.getSlot(id, session: conn);
+    if (oldRow == null) {
+      throw const NotFoundException('Слот не найден');
+    }
+    final usage = await _repository.slotUsage(id, session: conn);
+    if (usage.future > 0) {
+      throw ConflictException(
+        'У слота есть будущие занятия (${usage.future}) — сначала отмените их',
+      );
+    }
+    final oldSchedule = await _repository.loadSchedule(id, session: conn);
+    final oldJson = _slotJson(oldRow, oldSchedule);
+
+    return _db.runTx((session) async {
+      await _repository.archiveSlot(id, reason, audit.actorId ?? '', session: session);
+      final newRow = await _repository.getSlot(
+        id,
+        includeArchived: true,
+        session: session,
+      );
+      final json = _slotJson(newRow!, const []);
+      await _auditService.record(
+        session: session,
+        tableName: 'training_slots',
+        rowPk: id,
+        action: 'ARCHIVE',
+        context: audit,
+        oldValues: oldJson,
+        newValues: json,
+        reason: reason,
+      );
+      return json;
+    });
+  }
+
+  Future<Map<String, dynamic>> restore(String id, AuditContext audit) async {
+    final conn = await _db.connection;
+    final oldRow = await _repository.getSlot(
+      id,
+      includeArchived: true,
+      session: conn,
+    );
+    if (oldRow == null) {
+      throw const NotFoundException('Слот не найден');
+    }
+    final oldJson = _slotJson(oldRow, const []);
+
+    return _db.runTx((session) async {
+      await _repository.restoreSlot(id, audit.actorId ?? '', session: session);
+      final newRow = await _repository.getSlot(id, session: session);
+      final schedule = await _repository.loadSchedule(id, session: session);
+      final json = _slotJson(newRow!, schedule);
+      await _auditService.record(
+        session: session,
+        tableName: 'training_slots',
+        rowPk: id,
+        action: 'RESTORE',
+        context: audit,
+        oldValues: oldJson,
+        newValues: json,
+      );
+      return json;
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Занятия
+  // ---------------------------------------------------------------------------
+
+  Future<List<Map<String, dynamic>>> lessons(
+    String slotId, {
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final conn = await _db.connection;
+    final slot = await _repository.getSlot(slotId, session: conn);
+    if (slot == null) {
+      throw const NotFoundException('Слот не найден');
+    }
+    final rows = await _repository.slotLessons(
+      slotId,
+      from: from,
+      to: to,
+      session: conn,
+    );
+    final result = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final participants = await _repository.lessonParticipants(
+        row['id'].toString(),
+        session: conn,
+      );
+      result.add(_lessonJson(row, participants));
+    }
+    return result;
+  }
+
+  Future<Map<String, dynamic>> lesson(String lessonId) async {
+    final conn = await _db.connection;
+    final row = await _repository.getLesson(lessonId, session: conn);
+    if (row == null) {
+      throw const NotFoundException('Занятие не найдено');
+    }
+    final participants = await _repository.lessonParticipants(
+      lessonId,
+      session: conn,
+    );
+    final events = await _repository.lessonEvents(lessonId, session: conn);
+    final json = _lessonJson(row, participants);
+    json['events'] = [
+      for (final event in events)
+        {
+          'id': event['id'].toString(),
+          'event_type': event['event_type'],
+          'old_start_at': _iso(event['old_start_at']),
+          'new_start_at': _iso(event['new_start_at']),
+          'reason': event['reason'],
+          'changed_by': event['changed_by']?.toString(),
+          'changed_at': _iso(event['changed_at']),
+        },
+    ];
+    return json;
+  }
+
+  Future<LessonSeriesResult> createLessons(
+    String slotId, {
+    required List<DateTime> dates,
+    required List<SlotParticipantInput> participants,
+    int? durationMinutes,
+    required AuditContext audit,
+  }) async {
+    if (dates.isEmpty) {
+      throw const ValidationException('Передайте список дат занятий');
+    }
+    final conn = await _db.connection;
+    final slot = await _repository.getSlot(slotId, session: conn);
+    if (slot == null) {
+      throw const NotFoundException('Слот не найден');
+    }
+    if (slot['is_active'] == false) {
+      throw const ConflictException('Слот отключён');
+    }
+    final format = (slot['format'] as num).toInt();
+    final capacityMin = (slot['capacity_min'] as num).toInt();
+    final capacityMax = (slot['capacity_max'] as num).toInt();
+
+    final effectiveParticipants = participants.isNotEmpty
+        ? participants
+        : await _groupParticipants(slot['group_id']?.toString(), session: conn);
+
+    if (effectiveParticipants.isEmpty) {
+      throw const ValidationException('Укажите хотя бы одного участника');
+    }
+    if (effectiveParticipants.length > capacityMax) {
+      throw ValidationException(
+        'Участников больше вместимости слота ($capacityMax)',
+      );
+    }
+    if (format != 1 && effectiveParticipants.length < capacityMin) {
+      throw ValidationException(
+        'Минимум участников для этого формата — $capacityMin',
+      );
+    }
+
+    final duration = durationMinutes ?? (slot['duration_minutes'] as num).toInt();
+    if (duration < 5 || duration > 480) {
+      throw const ValidationException(
+        'Длительность должна быть от 5 до 480 минут',
+      );
+    }
+    _ensureNoInternalOverlap(dates, Duration(minutes: duration));
+
+    final conflicts = <Map<String, dynamic>>[];
+    final warnings = <Map<String, dynamic>>[];
+    final clientIds = [for (final p in effectiveParticipants) p.clientId];
+
+    for (final start in dates) {
+      final end = start.add(Duration(minutes: duration));
+      conflicts.addAll(
+        await _repository.findConflicts(
+          conn,
+          slot: slot,
+          start: start,
+          end: end,
+          clientIds: clientIds,
+        ),
+      );
+      conflicts.addAll(
+        await _serviceConflicts(
+          conn,
+          participants: effectiveParticipants,
+          at: start,
+        ),
+      );
+      conflicts.addAll(
+        await _equipmentConflicts(conn, slot: slot, start: start, end: end),
+      );
+    }
+    warnings.addAll(
+      await _serviceWarnings(conn, effectiveParticipants, dates.first),
+    );
+
+    if (conflicts.isNotEmpty) {
+      return LessonSeriesResult(
+        lessons: const [],
+        conflicts: conflicts,
+        warnings: warnings,
+      );
+    }
+
+    final userId = audit.actorId ?? '';
+    final lessons = await _db.runTx((session) async {
+      final created = <Map<String, dynamic>>[];
+      for (final start in dates) {
+        final end = start.add(Duration(minutes: duration));
+        final firstPlan =
+            effectiveParticipants.isNotEmpty ? effectiveParticipants.first.planId : null;
+        final legacyClient = format == 3 ? null : effectiveParticipants.first.clientId;
+
+        final lessonId = await _repository.insertLesson(
+          {
+            'slotId': slotId,
+            'planId': firstPlan,
+            'clientId': legacyClient,
+            'instructorId': slot['instructor_id']?.toString(),
+            'trainerId': slot['trainer_id']?.toString(),
+            'startAt': start,
+            'finishAt': end,
+            'format': format,
+            'venueType': slot['venue_type'],
+            'roomId': slot['room_id']?.toString(),
+            'meetingPoint': slot['meeting_point'],
+            'locationNote': slot['location_note'],
+            'groupId': slot['group_id']?.toString(),
+            'createdBy': userId,
+          },
+          session: session,
+        );
+
+        for (final participant in effectiveParticipants) {
+          await _repository.insertParticipant(
+            lessonId: lessonId,
+            participant: participant,
+            session: session,
+          );
+          if (participant.serviceId != null) {
+            await _repository.insertUsage(
+              purchaseId: participant.serviceId!,
+              clientId: participant.clientId,
+              lessonId: lessonId,
+              createdBy: userId,
+              session: session,
+            );
+          }
+        }
+
+        await _bookEquipment(
+          session,
+          slot: slot,
+          lessonId: lessonId,
+          start: start,
+          end: end,
+          userId: userId,
+        );
+
+        await _repository.insertEvent(
+          lessonId: lessonId,
+          eventType: 'created',
+          newStartAt: start,
+          newRoomId: slot['room_id']?.toString(),
+          changedBy: userId,
+          requestId: audit.requestId,
+          session: session,
+        );
+
+        final row = await _repository.getLesson(lessonId, session: session);
+        final participantsRows = await _repository.lessonParticipants(
+          lessonId,
+          session: session,
+        );
+        final json = _lessonJson(row!, participantsRows);
+        await _auditService.record(
+          session: session,
+          tableName: 'lessons',
+          rowPk: lessonId,
+          action: 'INSERT',
+          context: audit,
+          newValues: json,
+        );
+        created.add(json);
+      }
+      return created;
+    });
+
+    return LessonSeriesResult(
+      lessons: lessons,
+      conflicts: const [],
+      warnings: warnings,
+    );
+  }
+
+  Future<Map<String, dynamic>> cancelLesson(
+    String lessonId,
+    String? reason,
+    AuditContext audit,
+  ) async {
+    final normalizedReason = reason?.trim();
+    if (normalizedReason == null || normalizedReason.isEmpty) {
+      throw const ValidationException('Укажите причину отмены');
+    }
+    final conn = await _db.connection;
+    final row = await _repository.getLesson(lessonId, session: conn);
+    if (row == null) {
+      throw const NotFoundException('Занятие не найдено');
+    }
+    final complete = (row['complete'] as num?)?.toInt() ?? 0;
+    if (complete == 2) {
+      throw const ConflictException('Занятие уже отменено');
+    }
+    if (complete == 1) {
+      throw const ConflictException('Завершённое занятие отменить нельзя');
+    }
+
+    final participants = await _repository.lessonParticipants(
+      lessonId,
+      session: conn,
+    );
+    final oldJson = _lessonJson(row, participants);
+    final userId = audit.actorId ?? '';
+
+    return _db.runTx((session) async {
+      await _repository.cancelLessonRow(
+        id: lessonId,
+        reason: normalizedReason,
+        userId: userId,
+        session: session,
+      );
+      await _repository.releaseUsages(lessonId, session: session);
+      await _repository.releaseBookings(lessonId, session: session);
+      await _repository.insertEvent(
+        lessonId: lessonId,
+        eventType: 'cancel',
+        oldStartAt: row['start_plan_at'] as DateTime?,
+        oldRoomId: row['room_id']?.toString(),
+        reason: normalizedReason,
+        changedBy: userId,
+        requestId: audit.requestId,
+        session: session,
+      );
+
+      final updated = await _repository.getLesson(lessonId, session: session);
+      final json = _lessonJson(updated!, participants);
+      await _auditService.record(
+        session: session,
+        tableName: 'lessons',
+        rowPk: lessonId,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: oldJson,
+        newValues: json,
+        reason: normalizedReason,
+      );
+      return json;
+    });
+  }
+
+  /// Перенос занятия. Возвращает занятие и список конфликтов, если новое
+  /// время занято.
+  Future<({Map<String, dynamic> lesson, List<Map<String, dynamic>> conflicts})>
+      rescheduleLesson(
+    String lessonId, {
+    required DateTime startAt,
+    int? durationMinutes,
+    String? roomId,
+    required AuditContext audit,
+  }) async {
+    final conn = await _db.connection;
+    final row = await _repository.getLesson(lessonId, session: conn);
+    if (row == null) {
+      throw const NotFoundException('Занятие не найдено');
+    }
+    final complete = (row['complete'] as num?)?.toInt() ?? 0;
+    if (complete == 2) {
+      throw const ConflictException('Отменённое занятие нельзя перенести');
+    }
+    if (complete == 1) {
+      throw const ConflictException('Завершённое занятие нельзя перенести');
+    }
+    final slotId = row['training_slot_id']?.toString();
+    if (slotId == null) {
+      throw const ValidationException('Занятие не привязано к слоту');
+    }
+    final slot = await _repository.getSlot(slotId, session: conn);
+    if (slot == null) {
+      throw const NotFoundException('Слот не найден');
+    }
+
+    final duration = durationMinutes ??
+        _durationBetween(
+          row['start_plan_at'] as DateTime,
+          row['finish_plan_at'] as DateTime,
+        );
+    if (duration < 5 || duration > 480) {
+      throw const ValidationException(
+        'Длительность должна быть от 5 до 480 минут',
+      );
+    }
+    final end = startAt.add(Duration(minutes: duration));
+    final participants = await _repository.lessonParticipants(
+      lessonId,
+      session: conn,
+    );
+    final clientIds = [
+      for (final participant in participants) participant['client_id'].toString(),
+    ];
+
+    final conflicts = <Map<String, dynamic>>[
+      ...await _repository.findConflicts(
+        conn,
+        slot: slot,
+        start: startAt,
+        end: end,
+        clientIds: clientIds,
+        excludeLessonId: lessonId,
+      ),
+      ...await _equipmentMoveConflicts(
+        conn,
+        lessonId: lessonId,
+        start: startAt,
+        end: end,
+      ),
+    ];
+    if (conflicts.isNotEmpty) {
+      return (lesson: const <String, dynamic>{}, conflicts: conflicts);
+    }
+
+    final oldJson = _lessonJson(row, participants);
+    final newRoomId = roomId ?? row['room_id']?.toString();
+    final userId = audit.actorId ?? '';
+
+    final json = await _db.runTx((session) async {
+      await _repository.updateLessonTimes(
+        id: lessonId,
+        startAt: startAt,
+        finishAt: end,
+        roomId: newRoomId,
+        userId: userId,
+        session: session,
+      );
+      await _repository.rescheduleBookings(
+        lessonId: lessonId,
+        start: startAt,
+        end: end,
+        session: session,
+      );
+      final roomChanged = row['room_id']?.toString() != newRoomId;
+      await _repository.insertEvent(
+        lessonId: lessonId,
+        eventType: roomChanged ? 'room_change' : 'reschedule',
+        oldStartAt: row['start_plan_at'] as DateTime?,
+        newStartAt: startAt,
+        oldRoomId: row['room_id']?.toString(),
+        newRoomId: newRoomId,
+        reason: 'Перенос занятия',
+        changedBy: userId,
+        requestId: audit.requestId,
+        session: session,
+      );
+
+      final updated = await _repository.getLesson(lessonId, session: session);
+      final result = _lessonJson(updated!, participants);
+      await _auditService.record(
+        session: session,
+        tableName: 'lessons',
+        rowPk: lessonId,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: oldJson,
+        newValues: result,
+        reason: 'Перенос занятия',
+      );
+      return result;
+    });
+    return (lesson: json, conflicts: const <Map<String, dynamic>>[]);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Проверки
+  // ---------------------------------------------------------------------------
+
+  Future<void> _validateSlot(TrainingSlotInput input) async {
+    if (![1, 2, 3].contains(input.format)) {
+      throw const ValidationException('Формат должен быть 1, 2 или 3');
+    }
+    if (input.trainerId.isEmpty) {
+      throw const ValidationException('Укажите тренера');
+    }
+    if (![1, 2, 3, 4].contains(input.venueType)) {
+      throw const ValidationException('Неверный тип места');
+    }
+    if (input.venueType == 1 && (input.roomId == null || input.roomId!.isEmpty)) {
+      throw const ValidationException('Для помещения укажите room_id');
+    }
+    if (input.venueType != 1 && input.roomId != null && input.roomId!.isNotEmpty) {
+      throw const ValidationException('Для улицы или онлайна room_id не нужен');
+    }
+    if (input.format == 3 && (input.groupId == null || input.groupId!.isEmpty)) {
+      throw const ValidationException('Для группового слота укажите group_id');
+    }
+    if (input.format != 3 && input.groupId != null && input.groupId!.isNotEmpty) {
+      throw const ValidationException('group_id допустим только для группы');
+    }
+    if (input.capacityMin < 1 || input.capacityMax < input.capacityMin) {
+      throw const ValidationException('Неверная вместимость слота');
+    }
+    if (input.format == 1 && input.capacityMax != 1) {
+      throw const ValidationException(
+        'Для индивидуального занятия capacity_max = 1',
+      );
+    }
+    if (input.format == 2 && (input.capacityMax < 2 || input.capacityMax > 4)) {
+      throw const ValidationException(
+        'Для полуперсонального занятия capacity_max от 2 до 4',
+      );
+    }
+    if (input.format == 3 && input.capacityMax < 2) {
+      throw const ValidationException(
+        'Для группового занятия capacity_max не меньше 2',
+      );
+    }
+    if (input.durationMinutes < 5 || input.durationMinutes > 480) {
+      throw const ValidationException(
+        'Длительность должна быть от 5 до 480 минут',
+      );
+    }
+
+    final conn = await _db.connection;
+    if (!await _repository.userExists(input.trainerId, session: conn)) {
+      throw const ValidationException('Тренер не найден');
+    }
+    if (input.instructorId != null &&
+        input.instructorId!.isNotEmpty &&
+        !await _repository.userExists(input.instructorId!, session: conn)) {
+      throw const ValidationException('Инструктор не найден');
+    }
+    if (input.roomId != null &&
+        input.roomId!.isNotEmpty &&
+        !await _repository.roomExists(input.roomId!, session: conn)) {
+      throw const ValidationException('Помещение не найдено');
+    }
+    if (input.groupId != null &&
+        input.groupId!.isNotEmpty &&
+        !await _repository.groupExists(input.groupId!, session: conn)) {
+      throw const ValidationException('Группа не найдена');
+    }
+    for (final typeId in input.equipmentTypeIds) {
+      if (await _repository.equipmentType(typeId, session: conn) == null) {
+        throw ValidationException('Тип оборудования не найден: $typeId');
+      }
+    }
+  }
+
+  Future<List<SlotParticipantInput>> _groupParticipants(
+    String? groupId, {
+    required Session session,
+  }) async {
+    if (groupId == null || groupId.isEmpty) return const [];
+    final rows = await _repository.groupParticipants(groupId, session: session);
+    return [
+      for (final row in rows)
+        SlotParticipantInput(clientId: row['user_id'].toString()),
+    ];
+  }
+
+  Future<List<Map<String, dynamic>>> _serviceConflicts(
+    Session session, {
+    required List<SlotParticipantInput> participants,
+    required DateTime at,
+  }) async {
+    final conflicts = <Map<String, dynamic>>[];
+    for (final participant in participants) {
+      final serviceId = participant.serviceId;
+      if (serviceId == null || serviceId.isEmpty) continue;
+
+      final purchase = await _repository.purchase(serviceId, session: session);
+      if (purchase == null) {
+        conflicts.add(
+          _conflict(
+            kind: 'service',
+            reason: 'not_found',
+            clientId: participant.clientId,
+            at: at,
+            message: 'Оформленная услуга не найдена',
+          ),
+        );
+        continue;
+      }
+      if (purchase['client_id'].toString() != participant.clientId) {
+        conflicts.add(
+          _conflict(
+            kind: 'service',
+            reason: 'foreign',
+            clientId: participant.clientId,
+            at: at,
+            message: 'Услуга оформлена на другого клиента',
+          ),
+        );
+        continue;
+      }
+      final status = (purchase['status'] as num).toInt();
+      if (status != 1) {
+        conflicts.add(
+          _conflict(
+            kind: 'service',
+            reason: 'inactive',
+            clientId: participant.clientId,
+            at: at,
+            message: 'Услуга не действует',
+          ),
+        );
+        continue;
+      }
+      final expiry =
+          purchase['actual_expiry_date'] ?? purchase['expiry_date'];
+      if (expiry is DateTime && expiry.isBefore(at)) {
+        conflicts.add(
+          _conflict(
+            kind: 'service',
+            reason: 'expired',
+            clientId: participant.clientId,
+            at: at,
+            message: 'Срок действия услуги истёк',
+          ),
+        );
+        continue;
+      }
+      final totalUses = (purchase['total_uses'] as num?)?.toInt();
+      if (totalUses != null) {
+        final used = (purchase['used_uses'] as num?)?.toInt() ?? 0;
+        final pending = await _repository.pendingUsages(
+          serviceId,
+          session: session,
+        );
+        if (used + pending >= totalUses) {
+          conflicts.add(
+            _conflict(
+              kind: 'service',
+              reason: 'exhausted',
+              clientId: participant.clientId,
+              at: at,
+              message: 'Занятия по услуге закончились',
+            ),
+          );
+          continue;
+        }
+      }
+      if (purchase['requires_medical_check'] == true) {
+        final hasClearance = await _repository.hasActiveClearance(
+          participant.clientId,
+          at,
+          session: session,
+        );
+        if (!hasClearance) {
+          conflicts.add(
+            _conflict(
+              kind: 'medical',
+              reason: 'no_clearance',
+              clientId: participant.clientId,
+              at: at,
+              message: 'Требуется действующий меддопуск',
+            ),
+          );
+        }
+      }
+    }
+    return conflicts;
+  }
+
+  Future<List<Map<String, dynamic>>> _serviceWarnings(
+    Session session,
+    List<SlotParticipantInput> participants,
+    DateTime at,
+  ) async {
+    final warnings = <Map<String, dynamic>>[];
+    for (final participant in participants) {
+      if (participant.serviceId != null && participant.serviceId!.isNotEmpty) {
+        continue;
+      }
+      final has = await _repository.hasActivePurchase(
+        participant.clientId,
+        at,
+        session: session,
+      );
+      if (!has) {
+        warnings.add({
+          'kind': 'service',
+          'client_id': participant.clientId,
+          'message': 'У клиента нет действующей услуги',
+        });
+      }
+    }
+    return warnings;
+  }
+
+  Future<List<Map<String, dynamic>>> _equipmentConflicts(
+    Session session, {
+    required Map<String, dynamic> slot,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    final conflicts = <Map<String, dynamic>>[];
+    for (final typeId in _equipmentIds(slot)) {
+      final type = await _repository.equipmentType(typeId, session: session);
+      if (type == null) {
+        conflicts.add(
+          _conflict(
+            kind: 'equipment',
+            reason: 'not_found',
+            at: start,
+            message: 'Тип оборудования не найден',
+          ),
+        );
+        continue;
+      }
+      final item = await _repository.findFreeEquipmentItem(
+        typeId,
+        start,
+        end,
+        session: session,
+      );
+      if (item == null) {
+        conflicts.add(
+          _conflict(
+            kind: 'equipment',
+            reason: 'busy',
+            at: start,
+            message: 'Оборудование занято: ${type['name']}',
+            name: type['name']?.toString(),
+            finishAt: end,
+          ),
+        );
+      }
+    }
+    return conflicts;
+  }
+
+  Future<List<Map<String, dynamic>>> _equipmentMoveConflicts(
+    Session session, {
+    required String lessonId,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    final conflicts = <Map<String, dynamic>>[];
+    for (final itemId in await _repository.lessonEquipmentIds(
+      lessonId,
+      session: session,
+    )) {
+      final busy = await _repository.hasBookingConflict(
+        equipmentItemId: itemId,
+        lessonId: lessonId,
+        start: start,
+        end: end,
+        session: session,
+      );
+      if (busy) {
+        conflicts.add(
+          _conflict(
+            kind: 'equipment',
+            reason: 'busy',
+            at: start,
+            message: 'Оборудование занято в новое время',
+            finishAt: end,
+          ),
+        );
+      }
+    }
+    return conflicts;
+  }
+
+  Future<void> _bookEquipment(
+    Session session, {
+    required Map<String, dynamic> slot,
+    required String lessonId,
+    required DateTime start,
+    required DateTime end,
+    required String userId,
+  }) async {
+    for (final typeId in _equipmentIds(slot)) {
+      final item = await _repository.findFreeEquipmentItem(
+        typeId,
+        start,
+        end,
+        session: session,
+      );
+      if (item == null) {
+        throw const ConflictException(
+          'Оборудование занято, обновите список и попробуйте снова',
+        );
+      }
+      await _repository.insertBooking(
+        equipmentItemId: item['id'].toString(),
+        lessonId: lessonId,
+        start: start,
+        end: end,
+        userId: userId,
+        session: session,
+      );
+    }
+  }
+
+  List<String> _equipmentIds(Map<String, dynamic> slot) {
+    final raw = slot['equipment_type_ids'];
+    if (raw is List) {
+      return [for (final id in raw) id.toString()];
+    }
+    return const [];
+  }
+
+  static void _ensureNoInternalOverlap(
+    List<DateTime> dates,
+    Duration duration,
+  ) {
+    for (var i = 1; i < dates.length; i++) {
+      if (dates[i].isBefore(dates[i - 1].add(duration))) {
+        throw const ValidationException(
+          'Даты занятий пересекаются или повторяются',
+        );
+      }
+    }
+  }
+
+  static int _durationBetween(DateTime start, DateTime finish) {
+    final minutes = finish.difference(start).inMinutes;
+    return minutes <= 0 ? 60 : minutes;
+  }
+
+  Map<String, dynamic> _conflict({
+    required String kind,
+    required String reason,
+    required DateTime at,
+    required String message,
+    String? clientId,
+    String? name,
+    DateTime? finishAt,
+  }) {
+    return {
+      'kind': kind,
+      'reason': reason,
+      'message': message,
+      'client_id': clientId,
+      'name': name,
+      'start_at': at.toUtc().toIso8601String(),
+      'finish_at': (finishAt ?? at).toUtc().toIso8601String(),
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // JSON и снимки
+  // ---------------------------------------------------------------------------
+
+  Map<String, dynamic> _slotJson(
+    Map<String, dynamic> row,
+    List<Map<String, dynamic>> schedule, {
+    ({int total, int future, int maxParticipants})? usage,
+  }) {
+    final result = Map<String, dynamic>.from(row);
+    result['id'] = result['id'].toString();
+    for (final field in [
+      'created_at',
+      'updated_at',
+      'archived_at',
+    ]) {
+      result[field] = _iso(result[field]);
+    }
+    for (final field in [
+      'created_by',
+      'updated_by',
+      'archived_by',
+      'group_id',
+      'plan_id',
+      'room_id',
+      'trainer_id',
+      'instructor_id',
+    ]) {
+      if (result[field] != null) {
+        result[field] = result[field].toString();
+      }
+    }
+    result['equipment_type_ids'] = [
+      for (final id in (result['equipment_type_ids'] as List? ?? const []))
+        id.toString(),
+    ];
+    result['schedule'] = [
+      for (final item in schedule)
+        {
+          'day_of_week': (item['day_of_week'] as num).toInt(),
+          'start_time': _timeText(item['start_time']),
+          'end_time': _timeText(item['end_time']),
+          'is_active': item['is_active'] ?? true,
+        },
+    ];
+    if (usage != null) {
+      result['lessons_total'] = usage.total;
+      result['lessons_future'] = usage.future;
+      result['max_participants_scheduled'] = usage.maxParticipants;
+    }
+    result['is_archived'] = result['archived_at'] != null;
+    result['archived'] = result['archived_at'] != null;
+    return result;
+  }
+
+  Map<String, dynamic> _lessonJson(
+    Map<String, dynamic> row,
+    List<Map<String, dynamic>> participants,
+  ) {
+    final result = Map<String, dynamic>.from(row);
+    result['id'] = result['id'].toString();
+    for (final field in [
+      'training_slot_id',
+      'client_id',
+      'client_training_plan_id',
+      'service_purchase_id',
+      'instructor_id',
+      'trainer_id',
+      'room_id',
+      'group_id',
+      'created_by',
+      'updated_by',
+      'cancelled_by',
+      'schedule_id',
+      'set_exercises_id',
+    ]) {
+      if (result[field] != null) {
+        result[field] = result[field].toString();
+      }
+    }
+    for (final field in [
+      'start_plan_at',
+      'finish_plan_at',
+      'start_fact_at',
+      'finish_fact_at',
+      'cancelled_at',
+      'created_at',
+      'updated_at',
+      'archived_at',
+    ]) {
+      result[field] = _iso(result[field]);
+    }
+    final complete = (result['complete'] as num?)?.toInt() ?? 0;
+    result['complete'] = complete;
+    result['status'] = switch (complete) {
+      1 => 'completed',
+      2 => 'canceled',
+      _ => 'scheduled',
+    };
+    result['status_title'] = switch (complete) {
+      1 => 'Завершено',
+      2 => 'Отменено',
+      _ => 'Запланировано',
+    };
+    result['participants'] = [
+      for (final participant in participants)
+        {
+          'id': participant['id'].toString(),
+          'client_id': participant['client_id'].toString(),
+          'client_training_plan_id':
+              participant['client_training_plan_id']?.toString(),
+          'service_purchase_id':
+              participant['service_purchase_id']?.toString(),
+          'status': (participant['status'] as num?)?.toInt() ?? 0,
+          'note': participant['note'],
+          'full_name': [
+            participant['last_name'],
+            participant['first_name'],
+          ].where((part) => part != null && part.toString().isNotEmpty).join(' '),
+        },
+    ];
+    return result;
+  }
+
+  static String? _iso(Object? value) {
+    if (value is DateTime) return value.toUtc().toIso8601String();
+    return value?.toString();
+  }
+
+  static String _timeText(Object? value) {
+    if (value is Time) {
+      return '${value.hour.toString().padLeft(2, '0')}:'
+          '${value.minute.toString().padLeft(2, '0')}';
+    }
+    final text = value?.toString() ?? '';
+    return text.length >= 5 ? text.substring(0, 5) : text;
+  }
+}

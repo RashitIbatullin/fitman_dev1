@@ -1,22 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../modules/users/access_policy.dart';
+import '../../../modules/users/providers/auth_provider.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import 'slot_lessons_screen.dart';
 
 /// Список обобщённых слотов расписания.
-class TrainingSlotsScreen extends StatefulWidget {
+class TrainingSlotsScreen extends ConsumerStatefulWidget {
   const TrainingSlotsScreen({super.key});
 
   @override
-  State<TrainingSlotsScreen> createState() => _TrainingSlotsScreenState();
+  ConsumerState<TrainingSlotsScreen> createState() =>
+      _TrainingSlotsScreenState();
 }
 
-class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
+class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   List<Map<String, dynamic>> _slots = [];
   Map<String, String> _trainerNames = {};
   Map<String, String> _roomNames = {};
+  Map<String, String> _equipmentNames = {};
   bool _isLoading = true;
   String? _error;
 
@@ -33,15 +39,17 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
     });
     try {
       final results = await Future.wait([
-        ApiService.getTrainingSlots(),
+        ApiService.getTrainingSlots(includeArchived: true),
         ApiService.getUsers(role: 'trainer'),
         ApiService.getTrainingSlotRooms(),
+        ApiService.getTrainingSlotEquipmentTypes(),
       ]);
       final slots = results[0]
           .map((e) => (e as Map).cast<String, dynamic>())
           .toList();
       final trainers = results[1];
       final rooms = results[2];
+      final equipment = results[3];
       if (!mounted) return;
       setState(() {
         _slots = slots;
@@ -51,6 +59,10 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
         _roomNames = {
           for (final room in rooms)
             room['id'].toString(): room['name'].toString(),
+        };
+        _equipmentNames = {
+          for (final type in equipment)
+            type['id'].toString(): type['name'].toString(),
         };
         _isLoading = false;
       });
@@ -63,7 +75,7 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
     }
   }
 
-  Future<void> _openCreateDialog() async {
+  Future<void> _openSlotDialog({Map<String, dynamic>? slot}) async {
     if (_trainerNames.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Сначала добавьте тренеров')),
@@ -79,24 +91,70 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
 
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (context) => _CreateTrainingSlotDialog(
+      builder: (context) => _TrainingSlotDialog(
         trainerNames: _trainerNames,
         roomNames: _roomNames,
+        equipmentNames: _equipmentNames,
+        initialSlot: slot,
       ),
     );
     if (result == null || !mounted) return;
 
     try {
-      await ApiService.createTrainingSlot(result);
+      if (slot == null) {
+        await ApiService.createTrainingSlot(result);
+      } else {
+        await ApiService.updateTrainingSlot(slot['id'].toString(), result);
+      }
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Слот создан')),
+        SnackBar(content: Text(slot == null ? 'Слот создан' : 'Слот сохранён')),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось создать слот: $error')),
+        SnackBar(content: Text('Не удалось сохранить слот: $error')),
+      );
+    }
+  }
+
+  Future<void> _archiveSlot(Map<String, dynamic> slot) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => const _ArchiveSlotDialog(),
+    );
+    if (reason == null || !mounted) return;
+    try {
+      await ApiService.archiveTrainingSlot(
+        slot['id'].toString(),
+        reason: reason.isEmpty ? null : reason,
+      );
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Слот перенесён в архив')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось архивировать слот: $error')),
+      );
+    }
+  }
+
+  Future<void> _restoreSlot(Map<String, dynamic> slot) async {
+    try {
+      await ApiService.restoreTrainingSlot(slot['id'].toString());
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Слот восстановлен')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось восстановить слот: $error')),
       );
     }
   }
@@ -132,8 +190,27 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
     );
   }
 
+  Future<void> _openLessons(Map<String, dynamic> slot) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SlotLessonsScreen(
+          slot: slot,
+          trainerName: _trainerNames[slot['trainer_id']?.toString()],
+          roomName: _roomNames[slot['room_id']?.toString()],
+        ),
+      ),
+    );
+    if (mounted) {
+      await _load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(authProvider).value?.user;
+    final canArchive = AppAccess.isAdmin(user);
+    final canEdit = AppAccess.isStaff(user);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Слоты расписания'),
@@ -144,16 +221,18 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openCreateDialog,
-        icon: const Icon(Icons.add),
-        label: const Text('Слот'),
-      ),
-      body: _buildBody(),
+      floatingActionButton: canEdit
+          ? FloatingActionButton.extended(
+              onPressed: () => _openSlotDialog(),
+              icon: const Icon(Icons.add),
+              label: const Text('Слот'),
+            )
+          : null,
+      body: _buildBody(canEdit: canEdit, canArchive: canArchive),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody({required bool canEdit, required bool canArchive}) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -172,7 +251,14 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
           slot: _slots[index],
           trainerName: _trainerNames[_slots[index]['trainer_id']],
           roomName: _roomNames[_slots[index]['room_id']],
+          equipmentNames: _equipmentNames,
+          canEdit: canEdit,
+          canArchive: canArchive,
           onSchedule: () => _openScheduleDialog(_slots[index]),
+          onLessons: () => _openLessons(_slots[index]),
+          onEdit: () => _openSlotDialog(slot: _slots[index]),
+          onArchive: () => _archiveSlot(_slots[index]),
+          onRestore: () => _restoreSlot(_slots[index]),
         ),
       ),
     );
@@ -184,13 +270,27 @@ class _SlotCard extends StatelessWidget {
     required this.slot,
     required this.trainerName,
     required this.roomName,
+    required this.equipmentNames,
+    required this.canEdit,
+    required this.canArchive,
     required this.onSchedule,
+    required this.onLessons,
+    required this.onEdit,
+    required this.onArchive,
+    required this.onRestore,
   });
 
   final Map<String, dynamic> slot;
   final String? trainerName;
   final String? roomName;
+  final Map<String, String> equipmentNames;
+  final bool canEdit;
+  final bool canArchive;
   final VoidCallback onSchedule;
+  final VoidCallback onLessons;
+  final VoidCallback onEdit;
+  final VoidCallback onArchive;
+  final VoidCallback onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -199,78 +299,165 @@ class _SlotCard extends StatelessWidget {
     final schedule = (slot['schedule'] as List? ?? const [])
         .whereType<Map>()
         .toList();
+    final archived = slot['archived'] == true;
+    final equipment = (slot['equipment_type_ids'] as List? ?? const [])
+        .map((id) => equipmentNames[id.toString()])
+        .whereType<String>()
+        .toList();
+    final lessonsTotal = slot['lessons_total'] as int? ?? 0;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: style.color.withAlpha(30),
-                  child: Icon(style.icon, color: style.color),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        style.label,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                      Text(
-                        trainerName ?? 'Тренер не назначен',
-                        style: TextStyle(color: Colors.grey.shade700),
-                      ),
-                    ],
+        child: Opacity(
+          opacity: archived ? 0.65 : 1,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: style.color.withAlpha(30),
+                    child: Icon(style.icon, color: style.color),
                   ),
-                ),
-                _CapacityBadge(
-                  min: slot['capacity_min'] as int? ?? 1,
-                  max: slot['capacity_max'] as int? ?? 1,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 16,
-              runSpacing: 6,
-              children: [
-                _Meta(
-                  icon: Icons.place_outlined,
-                  text: roomName ?? 'Место не указано',
-                ),
-                _Meta(
-                  icon: Icons.timer_outlined,
-                  text: 'Длительность: ${slot['duration_minutes'] ?? 60} мин',
-                ),
-                _Meta(
-                  icon: schedule.isEmpty
-                      ? Icons.event_repeat_outlined
-                      : Icons.event_repeat,
-                  text: schedule.isEmpty
-                      ? 'Разовая серия'
-                      : _scheduleText(schedule),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: onSchedule,
-                icon: const Icon(Icons.event_available),
-                label: const Text('Запланировать'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              style.label,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            if (archived) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade300,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  'Архив',
+                                  style: TextStyle(fontSize: 11),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        Text(
+                          trainerName ?? 'Тренер не назначен',
+                          style: TextStyle(color: Colors.grey.shade700),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _CapacityBadge(
+                    min: slot['capacity_min'] as int? ?? 1,
+                    max: slot['capacity_max'] as int? ?? 1,
+                  ),
+                  if (canEdit || canArchive)
+                    PopupMenuButton<String>(
+                      tooltip: 'Действия',
+                      onSelected: (value) {
+                        switch (value) {
+                          case 'lessons':
+                            onLessons();
+                          case 'edit':
+                            onEdit();
+                          case 'archive':
+                            onArchive();
+                          case 'restore':
+                            onRestore();
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: 'lessons',
+                          child: Text('Занятия'),
+                        ),
+                        if (canEdit)
+                          const PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Изменить'),
+                          ),
+                        if (canArchive && !archived)
+                          const PopupMenuItem(
+                            value: 'archive',
+                            child: Text('Архивировать'),
+                          ),
+                        if (canArchive && archived)
+                          const PopupMenuItem(
+                            value: 'restore',
+                            child: Text('Вернуть из архива'),
+                          ),
+                      ],
+                    ),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 16,
+                runSpacing: 6,
+                children: [
+                  _Meta(
+                    icon: Icons.place_outlined,
+                    text: roomName ?? 'Место не указано',
+                  ),
+                  _Meta(
+                    icon: Icons.timer_outlined,
+                    text: 'Длительность: ${slot['duration_minutes'] ?? 60} мин',
+                  ),
+                  _Meta(
+                    icon: schedule.isEmpty
+                        ? Icons.event_repeat_outlined
+                        : Icons.event_repeat,
+                    text: schedule.isEmpty
+                        ? 'Разовая серия'
+                        : _scheduleText(schedule),
+                  ),
+                  if (equipment.isNotEmpty)
+                    _Meta(
+                      icon: Icons.fitness_center,
+                      text: equipment.join(', '),
+                    ),
+                  _Meta(
+                    icon: Icons.event_note_outlined,
+                    text: 'Занятий: $lessonsTotal',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    TextButton.icon(
+                      onPressed: onLessons,
+                      icon: const Icon(Icons.list_alt),
+                      label: const Text('Занятия'),
+                    ),
+                    if (canEdit)
+                      FilledButton.tonalIcon(
+                        onPressed: onSchedule,
+                        icon: const Icon(Icons.event_available),
+                        label: const Text('Запланировать'),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -287,96 +474,199 @@ class _SlotCard extends StatelessWidget {
   }
 }
 
-class _CreateTrainingSlotDialog extends StatefulWidget {
-  const _CreateTrainingSlotDialog({
+/// Создание и редактирование слота.
+class _TrainingSlotDialog extends StatefulWidget {
+  const _TrainingSlotDialog({
     required this.trainerNames,
     required this.roomNames,
+    required this.equipmentNames,
+    this.initialSlot,
   });
 
   final Map<String, String> trainerNames;
   final Map<String, String> roomNames;
+  final Map<String, String> equipmentNames;
+  final Map<String, dynamic>? initialSlot;
 
   @override
-  State<_CreateTrainingSlotDialog> createState() =>
-      _CreateTrainingSlotDialogState();
+  State<_TrainingSlotDialog> createState() => _TrainingSlotDialogState();
 }
 
-class _CreateTrainingSlotDialogState extends State<_CreateTrainingSlotDialog> {
-  int _format = 1;
-  late String _trainerId = widget.trainerNames.keys.first;
-  late String _roomId = widget.roomNames.keys.first;
-  int _duration = 60;
+class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
+  late int _format;
+  late String _trainerId;
+  late String _roomId;
+  late final TextEditingController _durationController;
+  late final Set<String> _equipmentTypeIds;
+  String? _error;
+
+  bool get _isEditing => widget.initialSlot != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final slot = widget.initialSlot;
+    _format = slot?['format'] as int? ?? 1;
+    final trainerId = slot?['trainer_id']?.toString();
+    _trainerId = widget.trainerNames.containsKey(trainerId)
+        ? trainerId!
+        : widget.trainerNames.keys.first;
+    final roomId = slot?['room_id']?.toString();
+    _roomId = widget.roomNames.containsKey(roomId)
+        ? roomId!
+        : widget.roomNames.keys.first;
+    _durationController = TextEditingController(
+      text: '${slot?['duration_minutes'] ?? 60}',
+    );
+    _equipmentTypeIds = {
+      for (final id in (slot?['equipment_type_ids'] as List? ?? const []))
+        id.toString(),
+    };
+  }
+
+  @override
+  void dispose() {
+    _durationController.dispose();
+    super.dispose();
+  }
+
+  void _toggleEquipment(String id) {
+    setState(() {
+      if (!_equipmentTypeIds.add(id)) {
+        _equipmentTypeIds.remove(id);
+      }
+    });
+  }
+
+  void _submit() {
+    final duration = int.tryParse(_durationController.text.trim());
+    if (duration == null || duration < 5 || duration > 480) {
+      setState(() {
+        _error = 'Длительность должна быть от 5 до 480 минут';
+      });
+      return;
+    }
+    Navigator.pop(context, {
+      'format': _format,
+      'trainer_id': _trainerId,
+      'venue_type': 1,
+      'room_id': _roomId,
+      'capacity_min': _format == 2 ? 2 : 1,
+      'capacity_max': _format == 2 ? 4 : 1,
+      'duration_minutes': duration,
+      'equipment_type_ids': _equipmentTypeIds.toList(),
+      'schedule': widget.initialSlot?['schedule'] ?? const [],
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final isSemi = _format == 2;
     return AlertDialog(
-      title: const Text('Новый слот'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<int>(
-              initialValue: _format,
-              decoration: const InputDecoration(labelText: 'Формат'),
-              items: const [
-                DropdownMenuItem(value: 1, child: Text('Индивидуальный')),
-                DropdownMenuItem(value: 2, child: Text('Полуперсональный')),
-              ],
-              onChanged: (value) => setState(() => _format = value ?? 1),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _trainerId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Тренер'),
-              items: [
-                for (final entry in widget.trainerNames.entries)
-                  DropdownMenuItem(
-                    value: entry.key,
-                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (value) =>
-                  setState(() => _trainerId = value ?? _trainerId),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _roomId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Помещение'),
-              items: [
-                for (final entry in widget.roomNames.entries)
-                  DropdownMenuItem(
-                    value: entry.key,
-                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _roomId = value ?? _roomId),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              initialValue: _duration,
-              decoration: const InputDecoration(labelText: 'Длительность'),
-              items: const [
-                DropdownMenuItem(value: 45, child: Text('45 минут')),
-                DropdownMenuItem(value: 60, child: Text('60 минут')),
-                DropdownMenuItem(value: 90, child: Text('90 минут')),
-              ],
-              onChanged: (value) =>
-                  setState(() => _duration = value ?? 60),
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                isSemi
-                    ? 'Вместимость: 2–4 клиента, у каждого свой план'
-                    : 'Вместимость: 1 клиент',
-                style: Theme.of(context).textTheme.bodySmall,
+      title: Text(_isEditing ? 'Слот' : 'Новый слот'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DropdownButtonFormField<int>(
+                initialValue: _format,
+                decoration: const InputDecoration(labelText: 'Формат'),
+                items: const [
+                  DropdownMenuItem(value: 1, child: Text('Индивидуальный')),
+                  DropdownMenuItem(value: 2, child: Text('Полуперсональный')),
+                ],
+                onChanged: _isEditing
+                    ? null
+                    : (value) => setState(() => _format = value ?? 1),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _trainerId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Тренер'),
+                items: [
+                  for (final entry in widget.trainerNames.entries)
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (value) =>
+                    setState(() => _trainerId = value ?? _trainerId),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _roomId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Помещение'),
+                items: [
+                  for (final entry in widget.roomNames.entries)
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (value) =>
+                    setState(() => _roomId = value ?? _roomId),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _durationController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Длительность',
+                  suffixText: 'мин',
+                  helperText: 'От 5 до 480 минут',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  isSemi
+                      ? 'Вместимость: 2–4 клиента, у каждого свой план'
+                      : 'Вместимость: 1 клиент',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              if (widget.equipmentNames.isNotEmpty) ...[
+                const Divider(height: 24),
+                Text(
+                  'Требуемое оборудование',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 160),
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      children: [
+                        for (final entry in widget.equipmentNames.entries)
+                          FilterChip(
+                            label: Text(entry.value),
+                            selected: _equipmentTypeIds.contains(entry.key),
+                            onSelected: (_) => _toggleEquipment(entry.key),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
       actions: [
@@ -385,17 +675,57 @@ class _CreateTrainingSlotDialogState extends State<_CreateTrainingSlotDialog> {
           child: const Text('Отмена'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, {
-            'format': _format,
-            'trainer_id': _trainerId,
-            'venue_type': 1,
-            'room_id': _roomId,
-            'capacity_min': isSemi ? 2 : 1,
-            'capacity_max': isSemi ? 4 : 1,
-            'duration_minutes': _duration,
-            'schedule': const [],
-          }),
-          child: const Text('Создать'),
+          onPressed: _submit,
+          child: Text(_isEditing ? 'Сохранить' : 'Создать'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Причина архивации слота: необязательная, но сохраняется в аудите.
+class _ArchiveSlotDialog extends StatefulWidget {
+  const _ArchiveSlotDialog();
+
+  @override
+  State<_ArchiveSlotDialog> createState() => _ArchiveSlotDialogState();
+}
+
+class _ArchiveSlotDialogState extends State<_ArchiveSlotDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Архивировать слот?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Слот пропадёт из списка, будущие занятия по нему нужно отменить '
+            'заранее.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            decoration: const InputDecoration(labelText: 'Причина'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Архивировать'),
         ),
       ],
     );
@@ -712,11 +1042,20 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                 'center' => conflict['name']?.toString() ?? 'Центр',
                 'group' => conflict['name']?.toString() ??
                     'Групповое занятие',
+                'equipment' => conflict['name']?.toString() ?? 'Оборудование',
+                'service' => clientNames[conflict['client_id']?.toString()] ??
+                    'клиент',
+                'medical' => clientNames[conflict['client_id']?.toString()] ??
+                    'клиент',
+                'capacity' => 'Вместимость',
                 _ => kind ?? 'занятие',
               };
               final start = _conflictMoment(conflict['start_at']);
               final finish = _conflictMoment(conflict['finish_at']);
-              final reason = _conflictReason(conflict['reason']);
+              final message = conflict['message']?.toString();
+              final reason = message != null && message.isNotEmpty
+                  ? message
+                  : _conflictReason(conflict['reason']);
               return ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
@@ -726,6 +1065,9 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                     'room' => Icons.meeting_room_outlined,
                     'center' => Icons.storefront_outlined,
                     'group' => Icons.groups_outlined,
+                    'equipment' => Icons.fitness_center,
+                    'service' => Icons.card_membership,
+                    'medical' => Icons.medical_information_outlined,
                     _ => Icons.fitness_center,
                   },
                   color: Colors.redAccent,

@@ -1,0 +1,624 @@
+import 'dart:io';
+
+import 'package:fitman_backend/audit/audit_context.dart';
+import 'package:fitman_backend/config/database.dart';
+import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
+import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
+import 'package:fitman_backend/modules/schedule/services/training_slot_service.dart';
+import 'package:postgres/postgres.dart';
+import 'package:test/test.dart';
+import 'package:uuid/uuid.dart';
+
+/// Интеграционные тесты расписания на реальной PostgreSQL.
+///
+/// Проверяют жизненный цикл слота и занятия: аудит в транзакции,
+/// конфликты услуги, меддопуска и оборудования, отмену с освобождением
+/// резерва, перенос и архивацию.
+///
+/// Запуск:
+///   RUN_DB_TESTS=true dart test test/schedule/training_slot_integration_test.dart
+///
+/// Подготовка тестовой БД:
+///   .\utils\init_db_test.ps1 -DbName fitman_schedule_test -Recreate
+/// Параметры: TEST_DB_HOST, TEST_DB_PORT, TEST_DB_NAME, TEST_DB_USER,
+/// TEST_DB_PASS.
+void main() {
+  final enabled = Platform.environment['RUN_DB_TESTS'] == 'true';
+  final skipReason = enabled
+      ? null
+      : 'Нужна тестовая БД: RUN_DB_TESTS=true dart test '
+          'test/schedule/training_slot_integration_test.dart';
+
+  late Connection connection;
+  late _TestDatabase database;
+  late TrainingSlotService service;
+  late String actorId;
+  late String trainerId;
+  late String clientOneId;
+  late String clientTwoId;
+  late String roomId;
+  late String equipmentTypeId;
+  late String equipmentItemId;
+  late String serviceNormalId;
+  late String serviceMedicalId;
+  late String purchaseNormalId;
+  late String purchaseMedicalId;
+  late String purchaseExhaustedId;
+  final suffix = DateTime.now().microsecondsSinceEpoch.toString();
+
+  final baseDate = DateTime.utc(2030, 1, 9, 5); // 10:00 в Екатеринбурге.
+
+  AuditContext audit() => AuditContext(
+        actorId: actorId,
+        actorRole: 'admin',
+        requestId: const Uuid().v4(),
+      );
+
+  Future<Map<String, dynamic>> createSlot({
+    String? trainer,
+    List<String> equipment = const [],
+    int format = 1,
+  }) {
+    return service.create(
+      TrainingSlotInput(
+        format: format,
+        trainerId: trainer ?? trainerId,
+        instructorId: null,
+        venueType: 1,
+        roomId: roomId,
+        meetingPoint: null,
+        locationNote: null,
+        capacityMin: format == 1 ? 1 : 2,
+        capacityMax: format == 1 ? 1 : 4,
+        durationMinutes: 60,
+        groupId: null,
+        planId: null,
+        equipmentTypeIds: equipment,
+        schedule: const [],
+      ),
+      audit(),
+    );
+  }
+
+  setUpAll(() async {
+    if (!enabled) return;
+    connection = await Connection.open(
+      Endpoint(
+        host: Platform.environment['TEST_DB_HOST'] ?? '127.0.0.1',
+        port: int.tryParse(Platform.environment['TEST_DB_PORT'] ?? '') ?? 5432,
+        database:
+            Platform.environment['TEST_DB_NAME'] ?? 'fitman_schedule_test',
+        username: Platform.environment['TEST_DB_USER'] ?? 'postgres',
+        password: Platform.environment['TEST_DB_PASS'] ?? 'postgres',
+      ),
+      settings: ConnectionSettings(sslMode: SslMode.disable),
+    );
+    database = _TestDatabase(connection);
+    service = TrainingSlotService(TrainingSlotRepository(database), database);
+
+    actorId = const Uuid().v4();
+    trainerId = const Uuid().v4();
+    clientOneId = const Uuid().v4();
+    clientTwoId = const Uuid().v4();
+    roomId = const Uuid().v4();
+    equipmentTypeId = const Uuid().v4();
+    equipmentItemId = const Uuid().v4();
+    serviceNormalId = const Uuid().v4();
+    serviceMedicalId = const Uuid().v4();
+    purchaseNormalId = const Uuid().v4();
+    purchaseMedicalId = const Uuid().v4();
+    purchaseExhaustedId = const Uuid().v4();
+
+    for (final (id, first, last, phoneIndex) in [
+      (actorId, 'Админ', 'Расписания', '1'),
+      (trainerId, 'Тренер', 'Тестов', '2'),
+      (clientOneId, 'Клиент', 'Первый', '3'),
+      (clientTwoId, 'Клиент', 'Второй', '4'),
+    ]) {
+      await connection.execute(
+        Sql.named('''
+          INSERT INTO users (id, password_hash, phone, first_name, last_name)
+          VALUES (@id, 'schedule-test-hash', @phone, @first, @last)
+        '''),
+        parameters: {
+          'id': id,
+          'phone': '+7999$phoneIndex$suffix',
+          'first': first,
+          'last': last,
+        },
+      );
+    }
+
+    await connection.execute(
+      Sql.named('''
+        INSERT INTO rooms (id, name, type, max_capacity)
+        VALUES (@id, @name, 1, 20)
+      '''),
+      parameters: {'id': roomId, 'name': 'Зал расписания $suffix'},
+    );
+
+    await connection.execute(
+      Sql.named('''
+        INSERT INTO equipment_types (id, name, category)
+        VALUES (@id, @name, 0)
+      '''),
+      parameters: {'id': equipmentTypeId, 'name': 'Тип расписания $suffix'},
+    );
+    await connection.execute(
+      Sql.named('''
+        INSERT INTO equipment_items (
+          id, type_id, inventory_number, status, room_id
+        ) VALUES (@id, @typeId, @inventory, 0, @roomId)
+      '''),
+      parameters: {
+        'id': equipmentItemId,
+        'typeId': equipmentTypeId,
+        'inventory': 'INV-$suffix',
+        'roomId': roomId,
+      },
+    );
+
+    // Центр и помещение работают круглосуточно — проверки часов не мешают.
+    for (var day = 1; day <= 7; day++) {
+      await connection.execute(
+        Sql.named('''
+          INSERT INTO work_schedules (day_of_week, start_time, end_time, is_day_off)
+          VALUES (@day, TIME '00:00', TIME '23:59', FALSE)
+          ON CONFLICT (day_of_week) DO UPDATE
+            SET start_time = TIME '00:00', end_time = TIME '23:59',
+                is_day_off = FALSE, archived_at = NULL
+        '''),
+        parameters: {'day': day},
+      );
+      await connection.execute(
+        Sql.named('''
+          INSERT INTO room_schedules (
+            room_id, day_of_week, is_working_day, open_time, close_time
+          ) VALUES (@roomId, @day, TRUE, TIME '00:00', TIME '23:59')
+          ON CONFLICT (room_id, day_of_week) DO UPDATE
+            SET is_working_day = TRUE, open_time = TIME '00:00',
+                close_time = TIME '23:59'
+        '''),
+        parameters: {'roomId': roomId, 'day': day},
+      );
+    }
+
+    await connection.execute(
+      Sql.named('''
+        INSERT INTO service_types (id, code, title)
+        VALUES (@id, @code, 'Тип услуг расписания')
+      '''),
+      parameters: {'id': const Uuid().v4(), 'code': 'SCHED-$suffix'},
+    );
+    final serviceTypeId = (await connection.execute(
+      Sql.named('SELECT id FROM service_types WHERE code = @code'),
+      parameters: {'code': 'SCHED-$suffix'},
+    ))
+        .first
+        .first
+        .toString();
+
+    for (final (id, code, requiresMedical) in [
+      (serviceNormalId, 'SCHED-NORMAL-$suffix', false),
+      (serviceMedicalId, 'SCHED-MED-$suffix', true),
+    ]) {
+      await connection.execute(
+        Sql.named('''
+          INSERT INTO services (
+            id, code, name, service_type_id, usage_limit_mode, max_uses,
+            duration_days, requires_medical_check
+          ) VALUES (
+            @id, @code, @name, CAST(@typeId AS uuid), 1, 10, 365, @medical
+          )
+        '''),
+        parameters: {
+          'id': id,
+          'code': code,
+          'name': 'Услуга $code',
+          'typeId': serviceTypeId,
+          'medical': requiresMedical,
+        },
+      );
+    }
+
+    Future<void> insertPurchase({
+      required String id,
+      required String clientId,
+      required String serviceId,
+      required int totalUses,
+      required int usedUses,
+    }) {
+      return connection.execute(
+        Sql.named('''
+          INSERT INTO service_purchases (
+            id, client_id, service_id, status, total_uses, used_uses,
+            purchase_date, activation_date, expiry_date, actual_expiry_date,
+            payment_status, final_price
+          ) VALUES (
+            @id, CAST(@clientId AS uuid), CAST(@serviceId AS uuid), 1,
+            @total, @used, NOW(), NOW(), NOW() + INTERVAL '3650 days',
+            NOW() + INTERVAL '3650 days', 1, 0
+          )
+        '''),
+        parameters: {
+          'id': id,
+          'clientId': clientId,
+          'serviceId': serviceId,
+          'total': totalUses,
+          'used': usedUses,
+        },
+      );
+    }
+
+    await insertPurchase(
+      id: purchaseNormalId,
+      clientId: clientOneId,
+      serviceId: serviceNormalId,
+      totalUses: 10,
+      usedUses: 0,
+    );
+    await insertPurchase(
+      id: purchaseMedicalId,
+      clientId: clientTwoId,
+      serviceId: serviceMedicalId,
+      totalUses: 10,
+      usedUses: 0,
+    );
+    await insertPurchase(
+      id: purchaseExhaustedId,
+      clientId: clientTwoId,
+      serviceId: serviceNormalId,
+      totalUses: 1,
+      usedUses: 1,
+    );
+  });
+
+  tearDownAll(() async {
+    if (!enabled) return;
+    await connection.close();
+  });
+
+  group('Слоты: аудит и архивация', skip: skipReason, () {
+    test('создание слота пишет аудит INSERT', () async {
+      final context = audit();
+      final slot = await service.create(
+        TrainingSlotInput(
+          format: 1,
+          trainerId: trainerId,
+          instructorId: null,
+          venueType: 1,
+          roomId: roomId,
+          meetingPoint: null,
+          locationNote: null,
+          capacityMin: 1,
+          capacityMax: 1,
+          durationMinutes: 45,
+          groupId: null,
+          planId: null,
+          equipmentTypeIds: const [],
+          schedule: const [
+            SlotScheduleInput(
+              dayOfWeek: 3,
+              startTime: '10:00',
+              endTime: '10:45',
+            ),
+          ],
+        ),
+        context,
+      );
+
+      expect(slot['id'], isNotEmpty);
+      expect(slot['duration_minutes'], 45);
+      final rows = await _auditRows(connection, context.requestId!);
+      expect(rows, hasLength(1));
+      expect(rows.first['table_name'], 'training_slots');
+      expect(rows.first['action'], 'INSERT');
+    });
+
+    test('обновление слота пишет снимки до и после', () async {
+      final slot = await createSlot();
+      final context = audit();
+      await service.update(
+        slot['id'].toString(),
+        TrainingSlotInput(
+          format: 1,
+          trainerId: trainerId,
+          instructorId: null,
+          venueType: 1,
+          roomId: roomId,
+          meetingPoint: null,
+          locationNote: null,
+          capacityMin: 1,
+          capacityMax: 1,
+          durationMinutes: 90,
+          groupId: null,
+          planId: null,
+          equipmentTypeIds: const [],
+          schedule: const [],
+        ),
+        context,
+      );
+
+      final rows = await _auditRows(connection, context.requestId!);
+      expect(rows, hasLength(1));
+      expect(rows.first['action'], 'UPDATE');
+      expect((rows.first['old_values'] as Map)['duration_minutes'], 60);
+      expect((rows.first['new_values'] as Map)['duration_minutes'], 90);
+    });
+
+    test('слот с будущим занятием не архивируется', () async {
+      final slot = await createSlot();
+      await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        durationMinutes: 60,
+        audit: audit(),
+      );
+
+      expect(
+        () => service.archive(slot['id'].toString(), 'Тест', audit()),
+        throwsA(isA<ConflictException>()),
+      );
+    });
+  });
+
+  group('Занятия: проверки и жизненный цикл', skip: skipReason, () {
+    test('исчерпанная услуга — конфликт service/exhausted', () async {
+      final slot = await createSlot();
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 1))],
+        participants: [
+          SlotParticipantInput(
+            clientId: clientTwoId,
+            serviceId: purchaseExhaustedId,
+          ),
+        ],
+        audit: audit(),
+      );
+
+      expect(result.hasConflicts, isTrue);
+      expect(
+        result.conflicts.any(
+          (conflict) =>
+              conflict['kind'] == 'service' &&
+              conflict['reason'] == 'exhausted',
+        ),
+        isTrue,
+      );
+    });
+
+    test('без меддопуска — конфликт medical/no_clearance', () async {
+      final slot = await createSlot();
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 2))],
+        participants: [
+          SlotParticipantInput(
+            clientId: clientTwoId,
+            serviceId: purchaseMedicalId,
+          ),
+        ],
+        audit: audit(),
+      );
+
+      expect(
+        result.conflicts.any(
+          (conflict) =>
+              conflict['kind'] == 'medical' &&
+              conflict['reason'] == 'no_clearance',
+        ),
+        isTrue,
+      );
+    });
+
+    test('занятое оборудование — конфликт equipment/busy', () async {
+      final slot = await createSlot(equipment: [equipmentTypeId]);
+      await connection.execute(
+        Sql.named('''
+          INSERT INTO equipment_bookings (
+            equipment_item_id, booked_by, start_time, end_time, purpose, status
+          ) VALUES (
+            CAST(@itemId AS uuid), CAST(@actorId AS uuid),
+            CAST(@startAt AS timestamptz), CAST(@finishAt AS timestamptz),
+            'Тест', 0
+          )
+        '''),
+        parameters: {
+          'itemId': equipmentItemId,
+          'actorId': actorId,
+          'startAt': baseDate.add(const Duration(days: 3)),
+          'finishAt': baseDate.add(const Duration(days: 3, hours: 1)),
+        },
+      );
+
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 3))],
+        participants: [
+          SlotParticipantInput(clientId: clientOneId, serviceId: purchaseNormalId),
+        ],
+        audit: audit(),
+      );
+
+      expect(
+        result.conflicts.any(
+          (conflict) =>
+              conflict['kind'] == 'equipment' && conflict['reason'] == 'busy',
+        ),
+        isTrue,
+      );
+    });
+
+    test('серия резервирует услугу и оборудование, отмена освобождает',
+        () async {
+      final slot = await createSlot(equipment: [equipmentTypeId]);
+      final createContext = audit();
+      final dates = [
+        baseDate.add(const Duration(days: 10)),
+        baseDate.add(const Duration(days: 11)),
+      ];
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: dates,
+        participants: [
+          SlotParticipantInput(clientId: clientOneId, serviceId: purchaseNormalId),
+        ],
+        durationMinutes: 60,
+        audit: createContext,
+      );
+      expect(result.conflicts, isEmpty);
+      expect(result.lessons, hasLength(2));
+
+      final lessonId = result.lessons.first['id'].toString();
+      final usages = await connection.execute(
+        Sql.named('''
+          SELECT status FROM service_usages
+          WHERE lesson_id = CAST(@lessonId AS uuid)
+        '''),
+        parameters: {'lessonId': lessonId},
+      );
+      expect(usages, hasLength(1));
+      expect((usages.first[0] as num).toInt(), 0);
+
+      final bookings = await connection.execute(
+        Sql.named('''
+          SELECT status FROM equipment_bookings
+          WHERE lesson_id = CAST(@lessonId AS uuid)
+        '''),
+        parameters: {'lessonId': lessonId},
+      );
+      expect(bookings, hasLength(1));
+
+      final events = await connection.execute(
+        Sql.named('''
+          SELECT event_type FROM lesson_events
+          WHERE lesson_id = CAST(@lessonId AS uuid)
+        '''),
+        parameters: {'lessonId': lessonId},
+      );
+      expect(events.map((row) => row[0]), contains('created'));
+
+      final createAudit = await _auditRows(connection, createContext.requestId!);
+      expect(
+        createAudit.where((row) => row['table_name'] == 'lessons'),
+        hasLength(2),
+      );
+
+      final cancelContext = audit();
+      final canceled = await service.cancelLesson(
+        lessonId,
+        'Клиент заболел',
+        cancelContext,
+      );
+      expect(canceled['status'], 'canceled');
+      expect(canceled['cancel_reason'], 'Клиент заболел');
+
+      final released = await connection.execute(
+        Sql.named('''
+          SELECT status FROM service_usages
+          WHERE lesson_id = CAST(@lessonId AS uuid)
+        '''),
+        parameters: {'lessonId': lessonId},
+      );
+      expect((released.first[0] as num).toInt(), 2);
+
+      final canceledBookings = await connection.execute(
+        Sql.named('''
+          SELECT status FROM equipment_bookings
+          WHERE lesson_id = CAST(@lessonId AS uuid)
+        '''),
+        parameters: {'lessonId': lessonId},
+      );
+      expect((canceledBookings.first[0] as num).toInt(), 3);
+
+      final cancelEvents = await connection.execute(
+        Sql.named('''
+          SELECT reason FROM lesson_events
+          WHERE lesson_id = CAST(@lessonId AS uuid) AND event_type = 'cancel'
+        '''),
+        parameters: {'lessonId': lessonId},
+      );
+      expect(cancelEvents, hasLength(1));
+      expect(cancelEvents.first[0], 'Клиент заболел');
+
+      final cancelAudit = await _auditRows(connection, cancelContext.requestId!);
+      expect(cancelAudit, hasLength(1));
+      expect(cancelAudit.first['action'], 'UPDATE');
+      expect(cancelAudit.first['reason'], 'Клиент заболел');
+    });
+
+    test('перенос на занятое время возвращает конфликт и не меняет занятие',
+        () async {
+      final slot = await createSlot();
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [
+          baseDate.add(const Duration(days: 20)),
+          baseDate.add(const Duration(days: 21)),
+        ],
+        participants: [
+          SlotParticipantInput(clientId: clientOneId, serviceId: purchaseNormalId),
+        ],
+        audit: audit(),
+      );
+      final first = result.lessons[0];
+      final second = result.lessons[1];
+
+      final move = await service.rescheduleLesson(
+        second['id'].toString(),
+        startAt: DateTime.parse(first['start_plan_at'].toString()),
+        audit: audit(),
+      );
+
+      expect(move.conflicts, isNotEmpty);
+      expect(
+        move.conflicts.any((conflict) => conflict['kind'] == 'trainer'),
+        isTrue,
+      );
+
+      final stored = await service.lesson(second['id'].toString());
+      expect(
+        stored['start_plan_at'],
+        second['start_plan_at'],
+      );
+    });
+  });
+}
+
+Future<List<Map<String, dynamic>>> _auditRows(
+  Connection connection,
+  String requestId,
+) async {
+  final result = await connection.execute(
+    Sql.named(
+      'SELECT table_name, action, changed_by, actor_role, reason, '
+      'old_values, new_values FROM audit_log '
+      'WHERE request_id = CAST(@id AS uuid)',
+    ),
+    parameters: {'id': requestId},
+  );
+  return result.map((row) => row.toColumnMap()).toList();
+}
+
+/// Тестовая обёртка `Database` поверх реального соединения.
+class _TestDatabase implements Database {
+  _TestDatabase(this._connection);
+
+  final Connection _connection;
+
+  @override
+  Future<Connection> get connection async => _connection;
+
+  @override
+  Future<T> runTx<T>(Future<T> Function(TxSession session) action) {
+    return _connection.runTx(action);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    throw UnimplementedError('Database.${invocation.memberName}');
+  }
+}

@@ -476,15 +476,58 @@ class ApiService {
     isDayOff: isDayOff,
   );
 
-  static Future<List<dynamic>> getTrainingSlots() =>
-      _trainingSlotApi.list();
+  static Future<List<dynamic>> getTrainingSlots({
+    bool includeArchived = false,
+  }) => _trainingSlotApi.list(includeArchived: includeArchived);
 
   static Future<List<dynamic>> getTrainingSlotRooms() =>
       _trainingSlotApi.rooms();
 
+  static Future<List<dynamic>> getTrainingSlotEquipmentTypes() =>
+      _trainingSlotApi.equipmentTypes();
+
+  static Future<Map<String, dynamic>> getTrainingSlot(String id) =>
+      _trainingSlotApi.getSlot(id);
+
   static Future<Map<String, dynamic>> createTrainingSlot(
     Map<String, dynamic> body,
   ) => _trainingSlotApi.create(body);
+
+  static Future<Map<String, dynamic>> updateTrainingSlot(
+    String id,
+    Map<String, dynamic> body,
+  ) => _trainingSlotApi.update(id, body);
+
+  static Future<Map<String, dynamic>> archiveTrainingSlot(
+    String id, {
+    String? reason,
+  }) => _trainingSlotApi.archive(id, reason: reason);
+
+  static Future<Map<String, dynamic>> restoreTrainingSlot(String id) =>
+      _trainingSlotApi.restore(id);
+
+  static Future<List<dynamic>> getTrainingSlotLessons(String slotId) =>
+      _trainingSlotApi.lessons(slotId);
+
+  static Future<Map<String, dynamic>> getTrainingLesson(String id) =>
+      _trainingSlotApi.getLesson(id);
+
+  static Future<Map<String, dynamic>> cancelTrainingLesson(
+    String id, {
+    required String reason,
+  }) => _trainingSlotApi.cancelLesson(id, reason: reason);
+
+  static Future<Map<String, dynamic>> rescheduleTrainingLesson(
+    String id, {
+    required String startAt,
+    int? durationMinutes,
+    String? roomId,
+  }) => _trainingSlotApi.rescheduleLesson(
+    id,
+    startAt: startAt,
+    durationMinutes: durationMinutes,
+    roomId: roomId,
+  );
 
   static Future<List<dynamic>> createTrainingLessons(
     String slotId, {

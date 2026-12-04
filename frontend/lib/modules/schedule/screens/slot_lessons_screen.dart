@@ -1,0 +1,806 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+import '../../../services/api_service.dart';
+import '../../../utils/center_time.dart';
+
+/// Занятия одного слота: список, карточка, отмена и перенос.
+class SlotLessonsScreen extends StatefulWidget {
+  const SlotLessonsScreen({
+    super.key,
+    required this.slot,
+    this.trainerName,
+    this.roomName,
+  });
+
+  final Map<String, dynamic> slot;
+  final String? trainerName;
+  final String? roomName;
+
+  @override
+  State<SlotLessonsScreen> createState() => _SlotLessonsScreenState();
+}
+
+class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
+  List<Map<String, dynamic>> _lessons = [];
+  bool _isLoading = true;
+  String? _error;
+
+  String get _slotId => widget.slot['id'].toString();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final rows = await ApiService.getTrainingSlotLessons(_slotId);
+      if (!mounted) return;
+      setState(() {
+        _lessons = [
+          for (final row in rows) (row as Map).cast<String, dynamic>(),
+        ];
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _openDetails(Map<String, dynamic> lesson) async {
+    try {
+      final full = await ApiService.getTrainingLesson(lesson['id'].toString());
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => _LessonDetailsDialog(
+          lesson: full,
+          trainerName: widget.trainerName,
+          roomName: widget.roomName,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось загрузить занятие: $error')),
+      );
+    }
+  }
+
+  Future<void> _cancel(Map<String, dynamic> lesson) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => const _CancelLessonDialog(),
+    );
+    if (reason == null || !mounted) return;
+    try {
+      await ApiService.cancelTrainingLesson(
+        lesson['id'].toString(),
+        reason: reason,
+      );
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Занятие отменено')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось отменить занятие: $error')),
+      );
+    }
+  }
+
+  Future<void> _reschedule(Map<String, dynamic> lesson) async {
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (context) => _RescheduleLessonDialog(lesson: lesson),
+    );
+    if (changed != true || !mounted) return;
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final format = widget.slot['format'] as int? ?? 1;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Занятия слота'),
+        actions: [
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+        ],
+      ),
+      body: Column(
+        children: [
+          _SlotSummary(
+            slot: widget.slot,
+            trainerName: widget.trainerName,
+            roomName: widget.roomName,
+            format: format,
+          ),
+          Expanded(child: _buildBody()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: _load, child: const Text('Повторить')),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_lessons.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.event_busy, size: 56, color: Colors.grey),
+              SizedBox(height: 12),
+              Text('По слоту ещё нет занятий'),
+              SizedBox(height: 4),
+              Text(
+                'Вернитесь к слоту и нажмите «Запланировать»',
+                style: TextStyle(color: Colors.grey),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+        itemCount: _lessons.length,
+        itemBuilder: (context, index) {
+          final lesson = _lessons[index];
+          return _LessonCard(
+            lesson: lesson,
+            trainerName: widget.trainerName,
+            roomName: widget.roomName,
+            onOpen: () => _openDetails(lesson),
+            onCancel: () => _cancel(lesson),
+            onReschedule: () => _reschedule(lesson),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SlotSummary extends StatelessWidget {
+  const _SlotSummary({
+    required this.slot,
+    required this.trainerName,
+    required this.roomName,
+    required this.format,
+  });
+
+  final Map<String, dynamic> slot;
+  final String? trainerName;
+  final String? roomName;
+  final int format;
+
+  @override
+  Widget build(BuildContext context) {
+    final schedule = (slot['schedule'] as List? ?? const []).whereType<Map>();
+    const days = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    final scheduleText = schedule.isEmpty
+        ? 'Разовая серия'
+        : schedule
+            .map(
+              (item) =>
+                  '${days[item['day_of_week'] as int? ?? 0]} '
+                  '${item['start_time']?.toString().substring(0, 5)}–'
+                  '${item['end_time']?.toString().substring(0, 5)}',
+            )
+            .join(', ');
+    final formatLabel = switch (format) {
+      2 => 'Полуперсональный',
+      3 => 'Групповой',
+      _ => 'Индивидуальный',
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      color: Colors.blueGrey.shade50,
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 4,
+        children: [
+          Text(formatLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(trainerName ?? 'Тренер не назначен'),
+          Text(roomName ?? 'Место не указано'),
+          Text(scheduleText),
+        ],
+      ),
+    );
+  }
+}
+
+class _LessonCard extends StatelessWidget {
+  const _LessonCard({
+    required this.lesson,
+    required this.trainerName,
+    required this.roomName,
+    required this.onOpen,
+    required this.onCancel,
+    required this.onReschedule,
+  });
+
+  final Map<String, dynamic> lesson;
+  final String? trainerName;
+  final String? roomName;
+  final VoidCallback onOpen;
+  final VoidCallback onCancel;
+  final VoidCallback onReschedule;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = DateTime.tryParse(lesson['start_plan_at']?.toString() ?? '');
+    final finish =
+        DateTime.tryParse(lesson['finish_plan_at']?.toString() ?? '');
+    final status = lesson['status']?.toString() ?? 'scheduled';
+    final style = _statusStyle(status);
+    final participants = (lesson['participants'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => item['full_name']?.toString() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
+    final canceled = status == 'canceled';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(style.icon, color: style.color, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      start == null
+                          ? 'Время не указано'
+                          : '${CenterTime.format(start, 'dd.MM.yyyy HH:mm')}'
+                              '${finish == null ? '' : '–${CenterTime.format(finish, 'HH:mm')}'}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        decoration:
+                            canceled ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: style.color.withAlpha(28),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      lesson['status_title']?.toString() ?? style.label,
+                      style: TextStyle(color: style.color, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                [
+                  roomName,
+                  trainerName,
+                  if (participants.isNotEmpty) participants.join(', '),
+                ].whereType<String>().join(' · '),
+                style: TextStyle(color: Colors.grey.shade700),
+              ),
+              if (canceled && lesson['cancel_reason'] != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Причина: ${lesson['cancel_reason']}',
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                ),
+              ],
+              if (!canceled && status != 'completed')
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    spacing: 4,
+                    children: [
+                      TextButton(
+                        onPressed: onCancel,
+                        child: const Text('Отменить'),
+                      ),
+                      TextButton(
+                        onPressed: onReschedule,
+                        child: const Text('Перенести'),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LessonDetailsDialog extends StatelessWidget {
+  const _LessonDetailsDialog({
+    required this.lesson,
+    this.trainerName,
+    this.roomName,
+  });
+
+  final Map<String, dynamic> lesson;
+  final String? trainerName;
+  final String? roomName;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = DateTime.tryParse(lesson['start_plan_at']?.toString() ?? '');
+    final finish =
+        DateTime.tryParse(lesson['finish_plan_at']?.toString() ?? '');
+    final participants = (lesson['participants'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+    final events = (lesson['events'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+
+    return AlertDialog(
+      title: Text(lesson['status_title']?.toString() ?? 'Занятие'),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Field(
+                label: 'Время',
+                value: start == null
+                    ? '—'
+                    : '${CenterTime.format(start, 'dd.MM.yyyy HH:mm')}'
+                        '${finish == null ? '' : '–${CenterTime.format(finish, 'HH:mm')}'}',
+              ),
+              _Field(label: 'Помещение', value: roomName ?? '—'),
+              _Field(label: 'Тренер', value: trainerName ?? '—'),
+              if (lesson['cancel_reason'] != null)
+                _Field(
+                  label: 'Причина отмены',
+                  value: lesson['cancel_reason'].toString(),
+                ),
+              const Divider(height: 24),
+              Text(
+                'Участники (${participants.length})',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 4),
+              if (participants.isEmpty)
+                const Text('Участников нет')
+              else
+                for (final participant in participants)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(participant['full_name']?.toString() ?? ''),
+                    subtitle: participant['service_purchase_id'] == null
+                        ? null
+                        : const Text('Услуга привязана'),
+                  ),
+              if (events.isNotEmpty) ...[
+                const Divider(height: 24),
+                Text(
+                  'История',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                for (final event in events)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.history, size: 18),
+                    title: Text(_eventLabel(event)),
+                    subtitle: Text(
+                      CenterTime.format(
+                        DateTime.tryParse(
+                              event['changed_at']?.toString() ?? '',
+                            ) ??
+                            DateTime.now(),
+                        'dd.MM.yyyy HH:mm',
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Закрыть'),
+        ),
+      ],
+    );
+  }
+
+  static String _eventLabel(Map event) {
+    return switch (event['event_type']?.toString()) {
+      'created' => 'Занятие создано',
+      'cancel' => 'Занятие отменено',
+      'reschedule' => 'Занятие перенесено',
+      'room_change' => 'Изменено помещение',
+      _ => event['event_type']?.toString() ?? 'Событие',
+    };
+  }
+}
+
+class _Field extends StatelessWidget {
+  const _Field({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 130,
+            child: Text(
+              label,
+              style: TextStyle(color: Colors.grey.shade600),
+            ),
+          ),
+          Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+}
+
+class _CancelLessonDialog extends StatefulWidget {
+  const _CancelLessonDialog();
+
+  @override
+  State<_CancelLessonDialog> createState() => _CancelLessonDialogState();
+}
+
+class _CancelLessonDialogState extends State<_CancelLessonDialog> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final reason = _controller.text.trim();
+    if (reason.isEmpty) {
+      setState(() => _error = 'Укажите причину отмены');
+      return;
+    }
+    Navigator.pop(context, reason);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Отменить занятие?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Отменяется только это занятие, серия не меняется.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            maxLines: 2,
+            decoration: InputDecoration(
+              labelText: 'Причина',
+              errorText: _error,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Назад'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Отменить занятие'),
+        ),
+      ],
+    );
+  }
+}
+
+class _RescheduleLessonDialog extends StatefulWidget {
+  const _RescheduleLessonDialog({required this.lesson});
+
+  final Map<String, dynamic> lesson;
+
+  @override
+  State<_RescheduleLessonDialog> createState() =>
+      _RescheduleLessonDialogState();
+}
+
+class _RescheduleLessonDialogState extends State<_RescheduleLessonDialog> {
+  late DateTime _date;
+  late TimeOfDay _time;
+  late final TextEditingController _durationController;
+  bool _isSubmitting = false;
+  String? _error;
+  List<Map<String, dynamic>> _conflicts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final start =
+        DateTime.tryParse(widget.lesson['start_plan_at']?.toString() ?? '') ??
+            CenterTime.now();
+    final center = CenterTime.from(start);
+    _date = DateTime(center.year, center.month, center.day);
+    _time = TimeOfDay(hour: center.hour, minute: center.minute);
+    final finish =
+        DateTime.tryParse(widget.lesson['finish_plan_at']?.toString() ?? '');
+    final minutes = finish == null ? 60 : finish.difference(start).inMinutes;
+    _durationController =
+        TextEditingController(text: '${minutes <= 0 ? 60 : minutes}');
+  }
+
+  @override
+  void dispose() {
+    _durationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime.now().subtract(const Duration(days: 365)),
+      lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+      locale: const Locale('ru'),
+    );
+    if (date != null) setState(() => _date = date);
+  }
+
+  Future<void> _pickTime() async {
+    final time = await showTimePicker(context: context, initialTime: _time);
+    if (time != null) setState(() => _time = time);
+  }
+
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
+    final duration = int.tryParse(_durationController.text.trim());
+    if (duration == null || duration < 5 || duration > 480) {
+      setState(() => _error = 'Длительность должна быть от 5 до 480 минут');
+      return;
+    }
+    final start = tz.TZDateTime(
+      CenterTime.location,
+      _date.year,
+      _date.month,
+      _date.day,
+      _time.hour,
+      _time.minute,
+    );
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+      _conflicts = [];
+    });
+    try {
+      await ApiService.rescheduleTrainingLesson(
+        widget.lesson['id'].toString(),
+        startAt: start.toUtc().toIso8601String(),
+        durationMinutes: duration,
+      );
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      final data = error.data;
+      final conflicts = data is Map && data['conflicts'] is List
+          ? (data['conflicts'] as List)
+              .map((item) => (item as Map).cast<String, dynamic>())
+              .toList()
+          : <Map<String, dynamic>>[];
+      setState(() {
+        _isSubmitting = false;
+        _conflicts = conflicts;
+        _error = conflicts.isEmpty ? error.message : null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _error = 'Не удалось перенести занятие: $error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Перенести занятие'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickDate,
+                      icon: const Icon(Icons.calendar_today, size: 18),
+                      label: Text(
+                        '${_date.day.toString().padLeft(2, '0')}.'
+                        '${_date.month.toString().padLeft(2, '0')}.'
+                        '${_date.year}',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickTime,
+                      icon: const Icon(Icons.schedule, size: 18),
+                      label: Text(
+                        '${_time.hour.toString().padLeft(2, '0')}:'
+                        '${_time.minute.toString().padLeft(2, '0')}',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _durationController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Длительность',
+                  suffixText: 'мин',
+                ),
+              ),
+              if (_conflicts.isNotEmpty) ...[
+                const Divider(height: 24),
+                Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded,
+                        color: Colors.redAccent),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Новое время занято',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                for (final conflict in _conflicts)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '• ${_conflictLabel(conflict)}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSubmitting ? null : () => Navigator.pop(context),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(
+          onPressed: _isSubmitting ? null : _submit,
+          child: Text(_isSubmitting ? 'Проверяем…' : 'Перенести'),
+        ),
+      ],
+    );
+  }
+
+  static String _conflictLabel(Map<String, dynamic> conflict) {
+    final message = conflict['message']?.toString();
+    if (message != null && message.isNotEmpty) return message;
+    return switch (conflict['kind']?.toString()) {
+      'trainer' => 'Тренер занят',
+      'instructor' => 'Инструктор занят',
+      'room' => 'Помещение занято',
+      'client' => 'У клиента другое занятие',
+      'center' => conflict['reason'] == 'day_off'
+          ? 'Центр не работает'
+          : 'Вне часов работы центра',
+      'group' => 'Пересечение с групповым занятием',
+      'equipment' => 'Оборудование занято',
+      _ => 'Конфликт расписания',
+    };
+  }
+}
+
+class _StatusStyle {
+  const _StatusStyle(this.label, this.icon, this.color);
+
+  final String label;
+  final IconData icon;
+  final Color color;
+}
+
+_StatusStyle _statusStyle(String status) {
+  return switch (status) {
+    'completed' => const _StatusStyle(
+        'Завершено',
+        Icons.check_circle_outline,
+        Colors.green,
+      ),
+    'canceled' => const _StatusStyle(
+        'Отменено',
+        Icons.cancel_outlined,
+        Colors.redAccent,
+      ),
+    _ => const _StatusStyle(
+        'Запланировано',
+        Icons.schedule,
+        Colors.blue,
+      ),
+  };
+}
