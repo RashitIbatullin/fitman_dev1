@@ -3,6 +3,19 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Ошибка API с телом ответа: нужна для конфликтов расписания и других
+/// структурированных ошибок.
+class ApiException implements Exception {
+  ApiException(this.message, {this.statusCode, this.data});
+
+  final String message;
+  final int? statusCode;
+  final dynamic data;
+
+  @override
+  String toString() => message;
+}
+
 class BaseApiService {
   static String get baseUrl => dotenv.env['BASE_URL'] ?? 'http://localhost:8080';
 
@@ -139,8 +152,9 @@ class BaseApiService {
       return jsonDecode(response.body);
     } else {
       String errorMessage = 'Request failed with status ${response.statusCode}';
+      dynamic errorData;
       try {
-        final errorData = jsonDecode(response.body);
+        errorData = jsonDecode(response.body);
         if (errorData is Map && errorData.containsKey('error')) {
           final errorMsgFromServer = errorData['error'];
           if (errorMsgFromServer != null) {
@@ -152,7 +166,11 @@ class BaseApiService {
           errorMessage = response.body;
         }
       }
-      throw Exception(errorMessage);
+      throw ApiException(
+        errorMessage,
+        statusCode: response.statusCode,
+        data: errorData,
+      );
     }
   }
 
@@ -164,8 +182,9 @@ class BaseApiService {
       return null;
     } else {
       String errorMessage = 'Request failed with status ${response.statusCode}';
+      dynamic errorData;
       try {
-        final errorData = jsonDecode(response.body);
+        errorData = jsonDecode(response.body);
         if (errorData is Map && errorData.containsKey('error')) {
           final errorMsgFromServer = errorData['error'];
           if (errorMsgFromServer != null) {
@@ -177,7 +196,11 @@ class BaseApiService {
           errorMessage = response.body;
         }
       }
-      throw Exception(errorMessage);
+      throw ApiException(
+        errorMessage,
+        statusCode: response.statusCode,
+        data: errorData,
+      );
     }
   }
 }

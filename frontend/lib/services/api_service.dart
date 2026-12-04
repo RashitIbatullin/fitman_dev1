@@ -4,6 +4,7 @@ import 'package:fitman_common/modules/chat/chat_models.dart';
 import 'api/admin_api.dart';
 import 'api/auth_api.dart';
 import 'api/base_api.dart';
+export 'api/base_api.dart' show ApiException;
 import 'api/catalogs_api.dart';
 import 'api/center_api.dart';
 import 'api/chat_api.dart';

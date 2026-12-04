@@ -137,12 +137,92 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Создано занятий: ${lessons.length}')),
       );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      await _showConflicts(error, slot, clients);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Не удалось создать занятия: $error')),
       );
     }
+  }
+
+  Future<void> _showConflicts(
+    ApiException error,
+    Map<String, dynamic> slot,
+    List<dynamic> clients,
+  ) async {
+    final data = error.data;
+    final conflicts = data is Map && data['conflicts'] is List
+        ? (data['conflicts'] as List)
+        : const [];
+    if (conflicts.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+      return;
+    }
+
+    final clientNames = {
+      for (final client in clients) client.id.toString(): client.fullName,
+    };
+    final trainerName = _trainerNames[slot['trainer_id']?.toString()];
+    final roomName = _roomNames[slot['room_id']?.toString()];
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Конфликты расписания'),
+        content: SizedBox(
+          width: 460,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: conflicts.length,
+            separatorBuilder: (_, _) => const Divider(height: 16),
+            itemBuilder: (context, index) {
+              final conflict = (conflicts[index] as Map).cast<String, dynamic>();
+              final kind = conflict['kind']?.toString();
+              final who = switch (kind) {
+                'client' => clientNames[conflict['client_id']?.toString()] ??
+                    'клиент',
+                'trainer' => trainerName ?? 'тренер',
+                'instructor' => 'инструктор',
+                'room' => roomName ?? 'помещение',
+                _ => kind ?? 'занятие',
+              };
+              final start = _conflictMoment(conflict['start_at']);
+              final finish = _conflictMoment(conflict['finish_at']);
+              return ListTile(
+                leading: Icon(
+                  kind == 'client'
+                      ? Icons.person_outline
+                      : kind == 'room'
+                          ? Icons.meeting_room_outlined
+                          : Icons.fitness_center,
+                  color: Colors.redAccent,
+                ),
+                title: Text(who),
+                subtitle: Text('$start–$finish'),
+              );
+            },
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Понятно'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _conflictMoment(Object? value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    if (parsed == null) return '';
+    return CenterTime.format(parsed, 'dd.MM HH:mm');
   }
 
   @override
