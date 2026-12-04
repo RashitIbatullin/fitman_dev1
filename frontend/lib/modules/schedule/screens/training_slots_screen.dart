@@ -260,7 +260,7 @@ class _SlotCard extends StatelessWidget {
                 ),
                 _Meta(
                   icon: Icons.timer_outlined,
-                  text: '${slot['duration_minutes'] ?? 60} мин',
+                  text: 'Длительность: ${slot['duration_minutes'] ?? 60} мин',
                 ),
                 _Meta(
                   icon: schedule.isEmpty
@@ -603,6 +603,14 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     return labels[day];
   }
 
+  int get _duration => widget.slot['duration_minutes'] as int? ?? 60;
+
+  String _timeRange(tz.TZDateTime start) {
+    final end = start.add(Duration(minutes: _duration));
+    return '${CenterTime.format(start, 'HH:mm')}–'
+        '${CenterTime.format(end, 'HH:mm')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final dates = _buildDates();
@@ -703,8 +711,9 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  'Даты: ${dates.take(3).map((d) => CenterTime.format(d, 'dd.MM HH:mm')).join(', ')}'
-                  '${dates.length > 3 ? ' …' : ''}',
+                  'Даты: ${dates.take(3).map((d) => '${CenterTime.format(d, 'dd.MM')} ${_timeRange(d)}').join(', ')}'
+                  '${dates.length > 3 ? ' …' : ''}\n'
+                  'Длительность занятия: $_duration мин',
                   softWrap: true,
                   style: TextStyle(
                     color: Colors.grey.shade800,
