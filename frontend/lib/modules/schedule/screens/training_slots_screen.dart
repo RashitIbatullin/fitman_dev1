@@ -130,6 +130,7 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
         slot['id'].toString(),
         dates: request.dates,
         participants: request.participants,
+        durationMinutes: request.durationMinutes,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -429,10 +430,15 @@ enum _SeriesStep {
 }
 
 class _SeriesRequest {
-  const _SeriesRequest({required this.dates, required this.participants});
+  const _SeriesRequest({
+    required this.dates,
+    required this.participants,
+    required this.durationMinutes,
+  });
 
   final List<String> dates;
   final List<Map<String, dynamic>> participants;
+  final int durationMinutes;
 }
 
 class _ScheduleSeriesDialog extends StatefulWidget {
@@ -451,6 +457,8 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   int _count = 4;
   _SeriesStep _step = _SeriesStep.weekly;
   Set<int> _weekdays = {};
+  int _duration = 60;
+  late final TextEditingController _durationController;
   final Set<String> _selectedClients = {};
   String? _error;
 
@@ -461,9 +469,17 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   @override
   void initState() {
     super.initState();
+    _duration = widget.slot['duration_minutes'] as int? ?? 60;
+    _durationController = TextEditingController(text: '$_duration');
     final center = CenterTime.now();
     _startDate = DateTime(center.year, center.month, center.day)
         .add(const Duration(days: 1));
+  }
+
+  @override
+  void dispose() {
+    _durationController.dispose();
+    super.dispose();
   }
 
   List<tz.TZDateTime> _buildDates() {
@@ -573,6 +589,15 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       });
       return;
     }
+    final parsedDuration = int.tryParse(_durationController.text.trim());
+    if (parsedDuration == null || parsedDuration < 5 || parsedDuration > 480) {
+      setState(() {
+        _error = 'Длительность должна быть от 5 до 480 минут';
+      });
+      return;
+    }
+    _duration = parsedDuration;
+
     if (_format != 3) {
       if (_selectedClients.length < _capacityMin ||
           _selectedClients.length > _capacityMax) {
@@ -594,6 +619,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
           for (final clientId in _selectedClients)
             {'client_id': clientId},
         ],
+        durationMinutes: _duration,
       ),
     );
   }
@@ -602,8 +628,6 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     const labels = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
     return labels[day];
   }
-
-  int get _duration => widget.slot['duration_minutes'] as int? ?? 60;
 
   String _timeRange(tz.TZDateTime start) {
     final end = start.add(Duration(minutes: _duration));
@@ -698,6 +722,25 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _durationController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Длительность занятия',
+                  suffixText: 'мин',
+                  helperText: 'От 5 до 480 минут',
+                ),
+                onChanged: (value) {
+                  final parsed = int.tryParse(value.trim());
+                  if (parsed != null && parsed >= 5 && parsed <= 480) {
+                    setState(() {
+                      _duration = parsed;
+                      _error = null;
+                    });
+                  }
+                },
               ),
               const SizedBox(height: 12),
               Container(

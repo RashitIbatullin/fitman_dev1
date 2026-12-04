@@ -160,7 +160,15 @@ class TrainingSlotController {
         );
       }
 
-      final duration = (slot['duration_minutes'] as num).toInt();
+      final requestedDuration = data['duration_minutes'];
+      final duration = requestedDuration == null
+          ? (slot['duration_minutes'] as num).toInt()
+          : _asInt(requestedDuration, 'duration_minutes');
+      if (duration < 5 || duration > 480) {
+        throw const ValidationException(
+          'Длительность должна быть от 5 до 480 минут',
+        );
+      }
       _ensureNoInternalOverlap(dates, Duration(minutes: duration));
 
       final conflicts = <Map<String, dynamic>>[];
