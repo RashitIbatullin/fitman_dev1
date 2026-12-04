@@ -1,0 +1,28 @@
+import 'base_api.dart';
+
+/// API обобщённых слотов расписания.
+class TrainingSlotApi extends BaseApiService {
+  TrainingSlotApi({super.client});
+
+  Future<List<dynamic>> list() async {
+    final data = await get('/api/training-slots');
+    return data['slots'] as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> create(Map<String, dynamic> body) async {
+    final data = await post('/api/training-slots', body: body);
+    return (data['slot'] as Map).cast<String, dynamic>();
+  }
+
+  Future<List<dynamic>> createLessons(
+    String slotId, {
+    required List<String> dates,
+    List<Map<String, dynamic>> participants = const [],
+  }) async {
+    final data = await post(
+      '/api/training-slots/$slotId/lessons',
+      body: {'dates': dates, 'participants': participants},
+    );
+    return data['lessons'] as List<dynamic>;
+  }
+}

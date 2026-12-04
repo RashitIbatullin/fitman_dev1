@@ -16,6 +16,7 @@ import 'api/manager_api.dart';
 import 'api/recommendation_api.dart';
 import 'api/room_schedule_api.dart';
 import 'api/schedule_api.dart';
+import 'api/training_slot_api.dart';
 import 'api/support_staff_api.dart';
 import 'api/employee_api.dart';
 import 'package:fitman_common/modules/support_staff/competency.model.dart';
@@ -45,6 +46,7 @@ class ApiService {
   static final SupportStaffApi _supportStaffApi = SupportStaffApi();
   static final RoomScheduleApiService _roomScheduleApi = RoomScheduleApiService();
   static final EmployeeApiService _employeeApi = EmployeeApiService();
+  static final TrainingSlotApi _trainingSlotApi = TrainingSlotApi();
   static final CenterApiService _centerApi = CenterApiService();
 
 
@@ -472,6 +474,13 @@ class ApiService {
     endTime: endTime,
     isDayOff: isDayOff,
   );
+
+  static Future<List<dynamic>> getTrainingSlots() =>
+      _trainingSlotApi.list();
+
+  static Future<Map<String, dynamic>> createTrainingSlot(
+    Map<String, dynamic> body,
+  ) => _trainingSlotApi.create(body);
 
   static Future<Map<String, dynamic>> getRecommendation(String clientId, {String? measurementId}) =>
       _recommendationApi.getRecommendation(clientId, measurementId: measurementId);
