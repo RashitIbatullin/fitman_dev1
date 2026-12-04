@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../services/api_service.dart';
@@ -455,6 +456,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   late DateTime _startDate;
   TimeOfDay _time = const TimeOfDay(hour: 10, minute: 0);
   int _count = 4;
+  late final TextEditingController _countController;
   _SeriesStep _step = _SeriesStep.weekly;
   Set<int> _weekdays = {};
   int _duration = 60;
@@ -471,6 +473,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     super.initState();
     _duration = widget.slot['duration_minutes'] as int? ?? 60;
     _durationController = TextEditingController(text: '$_duration');
+    _countController = TextEditingController(text: '$_count');
     final center = CenterTime.now();
     _startDate = DateTime(center.year, center.month, center.day)
         .add(const Duration(days: 1));
@@ -479,6 +482,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   @override
   void dispose() {
     _durationController.dispose();
+    _countController.dispose();
     super.dispose();
   }
 
@@ -589,6 +593,15 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       });
       return;
     }
+    final parsedCount = int.tryParse(_countController.text.trim());
+    if (parsedCount == null || parsedCount < 1 || parsedCount > 60) {
+      setState(() {
+        _error = 'Количество занятий должно быть от 1 до 60';
+      });
+      return;
+    }
+    _count = parsedCount;
+
     final parsedDuration = int.tryParse(_durationController.text.trim());
     if (parsedDuration == null || parsedDuration < 5 || parsedDuration > 480) {
       setState(() {
@@ -688,17 +701,25 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<int>(
-                      initialValue: _count,
+                    child: TextField(
+                      controller: _countController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                      ],
                       decoration: const InputDecoration(
                         labelText: 'Занятий',
+                        helperText: 'От 1 до 60',
                       ),
-                      items: [
-                        for (var i = 1; i <= 16; i++)
-                          DropdownMenuItem(value: i, child: Text('$i')),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => _count = value ?? _count),
+                      onChanged: (value) {
+                        final parsed = int.tryParse(value);
+                        if (parsed != null && parsed >= 1 && parsed <= 60) {
+                          setState(() {
+                            _count = parsed;
+                            _error = null;
+                          });
+                        }
+                      },
                     ),
                   ),
                   const SizedBox(width: 12),
