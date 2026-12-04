@@ -117,131 +117,19 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
     }
     if (!mounted) return;
 
-    final request = await showDialog<_SeriesRequest>(
+    final created = await showDialog<int>(
       context: context,
       builder: (context) => _ScheduleSeriesDialog(
         slot: slot,
         clients: clients,
+        trainerName: _trainerNames[slot['trainer_id']?.toString()],
+        roomName: _roomNames[slot['room_id']?.toString()],
       ),
     );
-    if (request == null || !mounted) return;
-
-    try {
-      final lessons = await ApiService.createTrainingLessons(
-        slot['id'].toString(),
-        dates: request.dates,
-        participants: request.participants,
-        durationMinutes: request.durationMinutes,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Создано занятий: ${lessons.length}')),
-      );
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      await _showConflicts(error, slot, clients);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось создать занятия: $error')),
-      );
-    }
-  }
-
-  Future<void> _showConflicts(
-    ApiException error,
-    Map<String, dynamic> slot,
-    List<dynamic> clients,
-  ) async {
-    final data = error.data;
-    final conflicts = data is Map && data['conflicts'] is List
-        ? (data['conflicts'] as List)
-        : const [];
-    if (conflicts.isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
-      return;
-    }
-
-    final clientNames = {
-      for (final client in clients) client.id.toString(): client.fullName,
-    };
-    final trainerName = _trainerNames[slot['trainer_id']?.toString()];
-    final roomName = _roomNames[slot['room_id']?.toString()];
-
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Конфликты расписания'),
-        content: SizedBox(
-          width: 460,
-          child: ListView.separated(
-            shrinkWrap: true,
-            itemCount: conflicts.length,
-            separatorBuilder: (_, _) => const Divider(height: 16),
-            itemBuilder: (context, index) {
-              final conflict = (conflicts[index] as Map).cast<String, dynamic>();
-              final kind = conflict['kind']?.toString();
-              final who = switch (kind) {
-                'client' => clientNames[conflict['client_id']?.toString()] ??
-                    'клиент',
-                'trainer' => trainerName ?? 'тренер',
-                'instructor' => 'инструктор',
-                'room' => conflict['name']?.toString() ??
-                    roomName ??
-                    'помещение',
-                'center' => conflict['name']?.toString() ?? 'Центр',
-                'group' => conflict['name']?.toString() ??
-                    'Групповое занятие',
-                _ => kind ?? 'занятие',
-              };
-              final start = _conflictMoment(conflict['start_at']);
-              final finish = _conflictMoment(conflict['finish_at']);
-              final reason = _conflictReason(conflict['reason']);
-              return ListTile(
-                leading: Icon(
-                  switch (kind) {
-                    'client' => Icons.person_outline,
-                    'room' => Icons.meeting_room_outlined,
-                    'center' => Icons.storefront_outlined,
-                    'group' => Icons.groups_outlined,
-                    _ => Icons.fitness_center,
-                  },
-                  color: Colors.redAccent,
-                ),
-                title: Text(who),
-                subtitle: Text(
-                  reason.isEmpty ? '$start–$finish' : '$reason\n$start–$finish',
-                ),
-              );
-            },
-          ),
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Понятно'),
-          ),
-        ],
-      ),
+    if (created == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Создано занятий: $created')),
     );
-  }
-
-  String _conflictReason(Object? value) {
-    return switch (value?.toString()) {
-      'day_off' => 'Выходной день',
-      'outside_hours' => 'Вне часов работы',
-      'group_slot' => 'Пересечение с групповым занятием',
-      _ => '',
-    };
-  }
-
-  String _conflictMoment(Object? value) {
-    final parsed = DateTime.tryParse(value?.toString() ?? '');
-    if (parsed == null) return '';
-    return CenterTime.format(parsed, 'dd.MM HH:mm');
   }
 
   @override
@@ -529,23 +417,18 @@ enum _SeriesStep {
   final int weekdayCount;
 }
 
-class _SeriesRequest {
-  const _SeriesRequest({
-    required this.dates,
-    required this.participants,
-    required this.durationMinutes,
-  });
-
-  final List<String> dates;
-  final List<Map<String, dynamic>> participants;
-  final int durationMinutes;
-}
-
 class _ScheduleSeriesDialog extends StatefulWidget {
-  const _ScheduleSeriesDialog({required this.slot, required this.clients});
+  const _ScheduleSeriesDialog({
+    required this.slot,
+    required this.clients,
+    this.trainerName,
+    this.roomName,
+  });
 
   final Map<String, dynamic> slot;
   final List<dynamic> clients;
+  final String? trainerName;
+  final String? roomName;
 
   @override
   State<_ScheduleSeriesDialog> createState() => _ScheduleSeriesDialogState();
@@ -561,6 +444,8 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   int _duration = 60;
   late final TextEditingController _durationController;
   final Set<String> _selectedClients = {};
+  List<Map<String, dynamic>> _conflicts = [];
+  bool _isSubmitting = false;
   String? _error;
 
   int get _format => widget.slot['format'] as int? ?? 1;
@@ -684,7 +569,8 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
     if (_step.weekdayCount > 0 &&
         _weekdays.length != _step.weekdayCount) {
       setState(() {
@@ -722,18 +608,144 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       }
     }
 
+    setState(() {
+      _isSubmitting = true;
+      _conflicts = [];
+      _error = null;
+    });
+
     final dates = _buildDates();
-    Navigator.pop(
-      context,
-      _SeriesRequest(
+    try {
+      final lessons = await ApiService.createTrainingLessons(
+        widget.slot['id'].toString(),
         dates: dates.map((date) => date.toUtc().toIso8601String()).toList(),
         participants: [
           for (final clientId in _selectedClients)
             {'client_id': clientId},
         ],
         durationMinutes: _duration,
-      ),
+      );
+      if (!mounted) return;
+      Navigator.pop(context, lessons.length);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      final data = error.data;
+      final conflicts = data is Map && data['conflicts'] is List
+          ? (data['conflicts'] as List)
+              .map((e) => (e as Map).cast<String, dynamic>())
+              .toList()
+          : <Map<String, dynamic>>[];
+      setState(() {
+        _isSubmitting = false;
+        _conflicts = conflicts;
+        _error = conflicts.isEmpty ? error.message : null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _error = 'Не удалось создать занятия: $error';
+      });
+    }
+  }
+
+  Widget _buildConflicts() {
+    if (_conflicts.isEmpty) return const SizedBox.shrink();
+    final clientNames = {
+      for (final client in widget.clients) client.id.toString(): client.fullName,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Конфликты расписания',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            TextButton(
+              onPressed: _isSubmitting
+                  ? null
+                  : () => setState(() => _conflicts = []),
+              child: const Text('Изменить данные'),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            'Занятий: $_count · Длительность: $_duration мин · '
+            '${_format == 3 ? 'состав группы' : 'клиентов: ${_selectedClients.length}'}',
+            style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+          ),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 220),
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: _conflicts.length,
+            separatorBuilder: (_, _) => const Divider(height: 12),
+            itemBuilder: (context, index) {
+              final conflict = _conflicts[index];
+              final kind = conflict['kind']?.toString();
+              final who = switch (kind) {
+                'client' => clientNames[conflict['client_id']?.toString()] ??
+                    'клиент',
+                'trainer' => widget.trainerName ?? 'тренер',
+                'instructor' => 'инструктор',
+                'room' => conflict['name']?.toString() ??
+                    widget.roomName ??
+                    'помещение',
+                'center' => conflict['name']?.toString() ?? 'Центр',
+                'group' => conflict['name']?.toString() ??
+                    'Групповое занятие',
+                _ => kind ?? 'занятие',
+              };
+              final start = _conflictMoment(conflict['start_at']);
+              final finish = _conflictMoment(conflict['finish_at']);
+              final reason = _conflictReason(conflict['reason']);
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  switch (kind) {
+                    'client' => Icons.person_outline,
+                    'room' => Icons.meeting_room_outlined,
+                    'center' => Icons.storefront_outlined,
+                    'group' => Icons.groups_outlined,
+                    _ => Icons.fitness_center,
+                  },
+                  color: Colors.redAccent,
+                ),
+                title: Text(who),
+                subtitle: Text(
+                  reason.isEmpty ? '$start–$finish' : '$reason\n$start–$finish',
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
+  }
+
+  String _conflictReason(Object? value) {
+    return switch (value?.toString()) {
+      'day_off' => 'Выходной день',
+      'outside_hours' => 'Вне часов работы',
+      'group_slot' => 'Пересечение с групповым занятием',
+      _ => '',
+    };
+  }
+
+  String _conflictMoment(Object? value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    if (parsed == null) return '';
+    return CenterTime.format(parsed, 'dd.MM HH:mm');
   }
 
   String _weekdayLabel(int day) {
@@ -943,7 +955,10 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                   ],
                 ),
               ],
-              if (!isGroup) ...[
+              if (_conflicts.isNotEmpty) ...[
+                const Divider(height: 24),
+                _buildConflicts(),
+              ] else if (!isGroup) ...[
                 const Divider(height: 24),
                 Text(
                   'Клиенты',
@@ -985,12 +1000,16 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _isSubmitting ? null : () => Navigator.pop(context),
           child: const Text('Отмена'),
         ),
         FilledButton(
-          onPressed: _submit,
-          child: Text('Создать ${_count > 1 ? 'серию' : 'занятие'}'),
+          onPressed: _isSubmitting ? null : _submit,
+          child: Text(
+            _isSubmitting
+                ? 'Проверяем…'
+                : 'Создать ${_count > 1 ? 'серию' : 'занятие'}',
+          ),
         ),
       ],
     );
