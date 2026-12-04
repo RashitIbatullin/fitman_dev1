@@ -6,6 +6,8 @@ import '../modules/users/controllers/users_controller.dart';
 import '../controllers/training_controller.dart';
 import '../controllers/schedule_controller.dart';
 import '../modules/schedule/controllers/training_slot_controller.dart';
+import '../modules/schedule/repositories/training_slot_repository.dart';
+import '../modules/schedule/services/training_slot_service.dart';
 import '../middleware/auth_middleware.dart';
 import '../middleware/permission_middleware.dart';
 import '../security/access_policy.dart';
@@ -118,6 +120,10 @@ final _maintenanceService = MaintenanceService(_maintenanceRepository);
 final _repairTimeStandardService = RepairTimeStandardService(
   _repairTimeStandardRepository,
 );
+
+final _trainingSlotRepository = TrainingSlotRepository(_db);
+final _trainingSlotService = TrainingSlotService(_trainingSlotRepository, _db);
+final _trainingSlotController = TrainingSlotController(_trainingSlotService);
 final _supportStaffService = SupportStaffService(
   _supportStaffRepository,
   _competencyRepository,
@@ -435,23 +441,73 @@ final Router router = Router()
   )
   ..get(
     '/api/training-slots',
-    (Request request) =>
-        _guardByPath(TrainingSlotController.list)(request),
+    (Request request) => _guardByPath(_trainingSlotController.list)(request),
   )
   ..get(
     '/api/training-slots/rooms',
+    (Request request) => _guardByPath(_trainingSlotController.rooms)(request),
+  )
+  ..get(
+    '/api/training-slots/equipment-types',
     (Request request) =>
-        _guardByPath(TrainingSlotController.rooms)(request),
+        _guardByPath(_trainingSlotController.equipmentTypes)(request),
   )
   ..post(
     '/api/training-slots',
-    (Request request) =>
-        _guardByPath(TrainingSlotController.create)(request),
+    (Request request) => _guardByPath(_trainingSlotController.create)(request),
+  )
+  ..get(
+    '/api/training-slots/<id>',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.getSlot(req, id),
+    )(request),
+  )
+  ..put(
+    '/api/training-slots/<id>',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.update(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/training-slots/<id>/archive',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.archive(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/training-slots/<id>/restore',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.restore(req, id),
+    )(request),
   )
   ..post(
     '/api/training-slots/<id>/lessons',
     (Request request, String id) => _guardByPath(
-      (Request req) => TrainingSlotController.createLessons(req, id),
+      (Request req) => _trainingSlotController.createLessons(req, id),
+    )(request),
+  )
+  ..get(
+    '/api/training-slots/<id>/lessons',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.lessons(req, id),
+    )(request),
+  )
+  ..get(
+    '/api/lessons/<id>',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.lesson(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/lessons/<id>/cancel',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.cancelLesson(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/lessons/<id>/reschedule',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.rescheduleLesson(req, id),
     )(request),
   )
   // Manager routes

@@ -1,0 +1,107 @@
+/// Входные модели расписания: слот, повторяемость и участники.
+///
+/// Модели не зависят от HTTP: контроллер разбирает JSON, сервис работает
+/// с этими классами, репозиторий — с параметрами SQL.
+library;
+
+/// Окно повторяемости слота: день недели и интервал.
+class SlotScheduleInput {
+  const SlotScheduleInput({
+    required this.dayOfWeek,
+    required this.startTime,
+    required this.endTime,
+  });
+
+  final int dayOfWeek;
+  final String startTime;
+  final String endTime;
+
+  Map<String, Object?> toJson() => {
+        'day_of_week': dayOfWeek,
+        'start_time': startTime,
+        'end_time': endTime,
+        'is_active': true,
+      };
+}
+
+/// Участник занятия: клиент, его план и оформленная услуга.
+class SlotParticipantInput {
+  const SlotParticipantInput({
+    required this.clientId,
+    this.planId,
+    this.serviceId,
+  });
+
+  final String clientId;
+  final String? planId;
+  final String? serviceId;
+}
+
+/// Проверенный слот: формат, тренер, место, вместимость и требуемое
+/// оборудование.
+class TrainingSlotInput {
+  const TrainingSlotInput({
+    required this.format,
+    required this.trainerId,
+    required this.instructorId,
+    required this.venueType,
+    required this.roomId,
+    required this.meetingPoint,
+    required this.locationNote,
+    required this.capacityMin,
+    required this.capacityMax,
+    required this.durationMinutes,
+    required this.groupId,
+    required this.planId,
+    required this.equipmentTypeIds,
+    required this.schedule,
+  });
+
+  final int format;
+  final String trainerId;
+  final String? instructorId;
+  final int venueType;
+  final String? roomId;
+  final String? meetingPoint;
+  final String? locationNote;
+  final int capacityMin;
+  final int capacityMax;
+  final int durationMinutes;
+  final String? groupId;
+  final String? planId;
+  final List<String> equipmentTypeIds;
+  final List<SlotScheduleInput> schedule;
+
+  /// Снимок для аудита: без HTTP-полей и с читаемыми значениями.
+  Map<String, Object?> toSnapshot() => {
+        'format': format,
+        'trainer_id': trainerId,
+        'instructor_id': instructorId,
+        'venue_type': venueType,
+        'room_id': roomId,
+        'meeting_point': meetingPoint,
+        'location_note': locationNote,
+        'capacity_min': capacityMin,
+        'capacity_max': capacityMax,
+        'duration_minutes': durationMinutes,
+        'group_id': groupId,
+        'plan_id': planId,
+        'equipment_type_ids': equipmentTypeIds,
+        'schedule': [for (final item in schedule) item.toJson()],
+      };
+}
+
+/// Результат создания серии: занятия, конфликты и некритичные предупреждения.
+class LessonSeriesResult {
+  const LessonSeriesResult({
+    required this.lessons,
+    required this.conflicts,
+    required this.warnings,
+  });
+
+  final List<Map<String, dynamic>> lessons;
+  final List<Map<String, dynamic>> conflicts;
+  final List<Map<String, dynamic>> warnings;
+
+  bool get hasConflicts => conflicts.isNotEmpty;
+}
