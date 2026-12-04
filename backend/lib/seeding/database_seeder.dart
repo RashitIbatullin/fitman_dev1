@@ -346,25 +346,40 @@ class DatabaseSeeder {
       await _groupSeeder.addMemberToTrainingGroup(groupId: pilatesGroup, userId: clientIds[i], addedBy: adminId);
     }
 
-    // Create semi-personal groups
-    final semiPersonal1 = await _groupSeeder.createTrainingGroup(name: 'Полуперсональная 1', description: 'Тренировка для двоих', trainingGroupTypeId: groupTypes['semi_personal']!, primaryTrainerId: trainerIds[0], createdBy: adminId, maxParticipants: 2);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: semiPersonal1, userId: clientIds[80], addedBy: adminId);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: semiPersonal1, userId: clientIds[81], addedBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: semiPersonal1, dayOfWeek: 1, startTime: '10:00', endTime: '11:00');
-
-    final semiPersonal2 = await _groupSeeder.createTrainingGroup(name: 'Полуперсональная 2', description: 'Тренировка для двоих', trainingGroupTypeId: groupTypes['semi_personal']!, primaryTrainerId: trainerIds[1], createdBy: adminId, maxParticipants: 2);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: semiPersonal2, userId: clientIds[82], addedBy: adminId);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: semiPersonal2, userId: clientIds[83], addedBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: semiPersonal2, dayOfWeek: 2, startTime: '11:00', endTime: '12:00');
-
-    // Create individual groups
-    final individual1 = await _groupSeeder.createTrainingGroup(name: 'Индивидуальная 1', description: 'Персональная тренировка', trainingGroupTypeId: groupTypes['individual']!, primaryTrainerId: trainerIds[2], createdBy: adminId, maxParticipants: 1);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: individual1, userId: clientIds[84], addedBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: individual1, dayOfWeek: 3, startTime: '14:00', endTime: '15:00');
-
-    final individual2 = await _groupSeeder.createTrainingGroup(name: 'Индивидуальная 2', description: 'Персональная тренировка', trainingGroupTypeId: groupTypes['individual']!, primaryTrainerId: trainerIds[3], createdBy: adminId, maxParticipants: 1);
-    await _groupSeeder.addMemberToTrainingGroup(groupId: individual2, userId: clientIds[85], addedBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: individual2, dayOfWeek: 4, startTime: '15:00', endTime: '16:00');
+    // Полуперсональные и индивидуальные занятия — обобщённые слоты,
+    // а не training_groups. Участники добавляются к конкретным занятиям.
+    await _createTrainingSlot(
+      format: 2,
+      trainerId: trainerIds[0],
+      roomId: rooms['strength']!,
+      capacityMin: 2,
+      capacityMax: 4,
+      createdBy: adminId,
+    );
+    await _createTrainingSlot(
+      format: 2,
+      trainerId: trainerIds[1],
+      roomId: rooms['strength']!,
+      capacityMin: 2,
+      capacityMax: 4,
+      createdBy: adminId,
+    );
+    await _createTrainingSlot(
+      format: 1,
+      trainerId: trainerIds[2],
+      roomId: rooms['strength']!,
+      capacityMin: 1,
+      capacityMax: 1,
+      createdBy: adminId,
+    );
+    await _createTrainingSlot(
+      format: 1,
+      trainerId: trainerIds[3],
+      roomId: rooms['strength']!,
+      capacityMin: 1,
+      capacityMax: 1,
+      createdBy: adminId,
+    );
 
     appLog.info('   ✅ Members assigned.');
   }
@@ -418,6 +433,49 @@ class DatabaseSeeder {
         );
       }
     }
+  }
+
+
+  /// Создаёт обобщённый слот (individual/semi/group) без участников.
+  Future<String> _createTrainingSlot({
+    required int format,
+    required String trainerId,
+    String? instructorId,
+    required String roomId,
+    required int capacityMin,
+    required int capacityMax,
+    required String createdBy,
+    String? groupId,
+    String? planId,
+    int durationMinutes = 60,
+  }) async {
+    final result = await _connection.execute(
+      Sql.named('''
+        INSERT INTO training_slots (
+          format, trainer_id, instructor_id, venue_type, room_id,
+          capacity_min, capacity_max, duration_minutes,
+          group_id, plan_id, created_by, updated_by
+        ) VALUES (
+          @format, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
+          1, CAST(@roomId AS uuid), @capacityMin, @capacityMax,
+          @durationMinutes, CAST(@groupId AS uuid), CAST(@planId AS uuid),
+          CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
+        ) RETURNING id
+      '''),
+      parameters: {
+        'format': format,
+        'trainerId': trainerId,
+        'instructorId': instructorId,
+        'roomId': roomId,
+        'capacityMin': capacityMin,
+        'capacityMax': capacityMax,
+        'durationMinutes': durationMinutes,
+        'groupId': groupId,
+        'planId': planId,
+        'createdBy': createdBy,
+      },
+    );
+    return result.first.first.toString();
   }
 
   Future<Map<String, String>> getIdsForTable(String tableName, {String idColumn = 'id', required String keyColumn}) async {
