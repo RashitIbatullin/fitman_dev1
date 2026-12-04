@@ -438,6 +438,11 @@ final Router router = Router()
     (Request request) =>
         _guardByPath(TrainingSlotController.list)(request),
   )
+  ..get(
+    '/api/training-slots/rooms',
+    (Request request) =>
+        _guardByPath(TrainingSlotController.rooms)(request),
+  )
   ..post(
     '/api/training-slots',
     (Request request) =>
@@ -800,12 +805,12 @@ final Router router = Router()
     _adminHandler(_groupScheduleController.router.call),
   )
   // Infrastructure routes
-  ..mount('/api/rooms', (Request request) {
+  ..mount('/api/rooms', _guardByPath((Request request) {
     final router = Router();
     router.mount('/', _roomController.router.call);
     router.mount('/', _roomScheduleController.router.call);
-    return _adminHandler(router.call)(request);
-  })
+    return router.call(request);
+  }))
   ..mount('/api/equipment/items', (Request request) {
     final router = Router();
     router.mount('/', _equipmentItemController.handler);

@@ -9,6 +9,11 @@ class TrainingSlotApi extends BaseApiService {
     return data['slots'] as List<dynamic>;
   }
 
+  Future<List<dynamic>> rooms() async {
+    final data = await get('/api/training-slots/rooms');
+    return data['rooms'] as List<dynamic>;
+  }
+
   Future<Map<String, dynamic>> create(Map<String, dynamic> body) async {
     final data = await post('/api/training-slots', body: body);
     return (data['slot'] as Map).cast<String, dynamic>();

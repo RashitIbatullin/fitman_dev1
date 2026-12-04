@@ -478,6 +478,9 @@ class ApiService {
   static Future<List<dynamic>> getTrainingSlots() =>
       _trainingSlotApi.list();
 
+  static Future<List<dynamic>> getTrainingSlotRooms() =>
+      _trainingSlotApi.rooms();
+
   static Future<Map<String, dynamic>> createTrainingSlot(
     Map<String, dynamic> body,
   ) => _trainingSlotApi.create(body);

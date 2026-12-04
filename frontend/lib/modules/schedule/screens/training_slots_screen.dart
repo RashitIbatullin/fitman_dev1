@@ -32,7 +32,7 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
       final results = await Future.wait([
         ApiService.getTrainingSlots(),
         ApiService.getUsers(role: 'trainer'),
-        ApiService.getAllRooms(isActive: true, isArchived: false),
+        ApiService.getTrainingSlotRooms(),
       ]);
       final slots = results[0]
           .map((e) => (e as Map).cast<String, dynamic>())
@@ -45,7 +45,10 @@ class _TrainingSlotsScreenState extends State<TrainingSlotsScreen> {
         _trainerNames = {
           for (final trainer in trainers) trainer.id: trainer.fullName,
         };
-        _roomNames = {for (final room in rooms) room.id: room.name};
+        _roomNames = {
+          for (final room in rooms)
+            room['id'].toString(): room['name'].toString(),
+        };
         _isLoading = false;
       });
     } catch (error) {

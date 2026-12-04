@@ -36,6 +36,29 @@ class TrainingSlotController {
     }
   }
 
+  /// Помещения для выбора в слоте. Отдельный маршрут, чтобы менеджеру и
+  /// тренеру не требовалось право на весь модуль помещений.
+  static Future<Response> rooms(Request request) async {
+    try {
+      final db = Database();
+      final connection = await db.connection;
+      final result = await connection.execute(
+        'SELECT id, name FROM rooms '
+        'WHERE archived_at IS NULL AND is_active = TRUE ORDER BY name',
+      );
+      return _json({
+        'rooms': [
+          for (final row in result)
+            {'id': row[0].toString(), 'name': row[1]},
+        ],
+      });
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   static Future<Response> create(Request request) async {
     try {
       final user = _user(request);
