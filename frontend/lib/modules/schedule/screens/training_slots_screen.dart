@@ -607,10 +607,13 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   Widget build(BuildContext context) {
     final dates = _buildDates();
     final isGroup = _format == 3;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final contentWidth = screenWidth > 720 ? 640.0 : screenWidth - 48;
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
       title: const Text('Серия занятий'),
       content: SizedBox(
-        width: 520,
+        width: contentWidth,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -689,10 +692,25 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                 ],
               ),
               const SizedBox(height: 12),
-              Text(
-                'Даты: ${dates.take(3).map((d) => CenterTime.format(d, 'dd.MM HH:mm')).join(', ')}'
-                '${dates.length > 3 ? ' …' : ''}',
-                style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.blueGrey.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'Даты: ${dates.take(3).map((d) => CenterTime.format(d, 'dd.MM HH:mm')).join(', ')}'
+                  '${dates.length > 3 ? ' …' : ''}',
+                  softWrap: true,
+                  style: TextStyle(
+                    color: Colors.grey.shade800,
+                    fontSize: 12,
+                  ),
+                ),
               ),
               if (_step.weekdayCount > 0) ...[
                 const SizedBox(height: 10),
