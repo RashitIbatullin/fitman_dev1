@@ -753,15 +753,55 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                   color: Colors.blueGrey.shade50,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Text(
-                  'Даты: ${dates.take(3).map((d) => '${CenterTime.format(d, 'dd.MM')} ${_timeRange(d)}').join(', ')}'
-                  '${dates.length > 3 ? ' …' : ''}\n'
-                  'Длительность занятия: $_duration мин',
-                  softWrap: true,
-                  style: TextStyle(
-                    color: Colors.grey.shade800,
-                    fontSize: 12,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Даты',
+                      style: TextStyle(
+                        color: Colors.grey.shade800,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final date in dates)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: Colors.blueGrey.shade100,
+                              ),
+                            ),
+                            child: Text(
+                              '${CenterTime.format(date, 'dd.MM')} '
+                              '${_timeRange(date)}',
+                              style: TextStyle(
+                                color: Colors.grey.shade800,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Длительность занятия: $_duration мин',
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (_step.weekdayCount > 0) ...[
