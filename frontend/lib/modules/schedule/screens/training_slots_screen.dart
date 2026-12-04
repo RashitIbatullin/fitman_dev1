@@ -443,6 +443,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   Set<int> _weekdays = {};
   int _duration = 60;
   late final TextEditingController _durationController;
+  late final FocusNode _editDataFocusNode;
   final Set<String> _selectedClients = {};
   List<Map<String, dynamic>> _conflicts = [];
   bool _isSubmitting = false;
@@ -458,6 +459,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     _duration = widget.slot['duration_minutes'] as int? ?? 60;
     _durationController = TextEditingController(text: '$_duration');
     _countController = TextEditingController(text: '$_count');
+    _editDataFocusNode = FocusNode(debugLabel: 'editSeriesData');
     final center = CenterTime.now();
     _startDate = DateTime(center.year, center.month, center.day)
         .add(const Duration(days: 1));
@@ -467,6 +469,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   void dispose() {
     _durationController.dispose();
     _countController.dispose();
+    _editDataFocusNode.dispose();
     super.dispose();
   }
 
@@ -640,6 +643,11 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
         _conflicts = conflicts;
         _error = conflicts.isEmpty ? error.message : null;
       });
+      if (conflicts.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _editDataFocusNode.requestFocus();
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -668,6 +676,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
               ),
             ),
             TextButton(
+              focusNode: _editDataFocusNode,
               onPressed: _isSubmitting
                   ? null
                   : () => setState(() => _conflicts = []),
