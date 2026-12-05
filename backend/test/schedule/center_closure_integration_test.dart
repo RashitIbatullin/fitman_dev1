@@ -78,6 +78,9 @@ void main() {
       settings: ConnectionSettings(sslMode: SslMode.disable),
     );
     database = _TestDatabase(connection);
+    // Тестовая БД общая: убираем закрытия прошлых прогонов, чтобы активные
+    // интервалы не пересекались с новыми датами.
+    await connection.execute(Sql.named('DELETE FROM center_closures'));
     final slotRepository = TrainingSlotRepository(database);
     slotService = TrainingSlotService(slotRepository, database);
     closureService = CenterClosureService(
