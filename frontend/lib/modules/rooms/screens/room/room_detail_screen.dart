@@ -48,7 +48,7 @@ class RoomDetailScreen extends ConsumerWidget {
                 );
                 if (result == true) {
                   ref.invalidate(roomByIdProvider(roomId));
-                  await ref.read(roomScheduleProvider(roomId).notifier).refresh();
+                  ref.invalidate(roomScheduleProvider(roomId));
                 }
               },
               tooltip: 'Редактировать',
@@ -297,8 +297,6 @@ class RoomDetailScreen extends ConsumerWidget {
     final roomScheduleAsync = ref.watch(roomScheduleProvider(room.id));
     return roomScheduleAsync.when(
       data: (schedules) {
-        // Sort schedules by day of the week to ensure correct order
-        schedules.sort((a, b) => a.dayOfWeek.compareTo(b.dayOfWeek));
         return ListView.builder(
           itemCount: schedules.length,
           itemBuilder: (context, index) {

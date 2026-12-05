@@ -32,6 +32,7 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
   late TextEditingController _areaController;
   late TextEditingController _deactivationReasonController;
   List<RoomSchedule> _editedSchedules = [];
+  bool _schedulesLoading = true;
 
   String? _selectedBuildingId;
   late RoomType _selectedRoomType;
@@ -52,27 +53,24 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
     _selectedRoomType = widget.room.type;
     _isActive = widget.room.isActive;
 
-    // Fetch initial schedules after widget is built, ref is available
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(roomScheduleProvider(widget.room.id)).when(
-            data: (schedules) {
-              setState(() {
-                _editedSchedules = schedules.map((s) => s.copyWith()).toList();
-              });
-            },
-            loading: () {
-              // Optionally show a loading indicator or use default schedules
-              setState(() {
-                _editedSchedules = _createDefaultEditedSchedules(widget.room.id);
-              });
-            },
-            error: (err, st) {
-              // Handle error, maybe show a snackbar or use default schedules
-              setState(() {
-                _editedSchedules = _createDefaultEditedSchedules(widget.room.id);
-              });
-            },
-          );
+    // Загружаем расписание напрямую, а не снимком состояния провайдера:
+    // иначе при `loading` в редактор попадали значения по умолчанию и
+    // затирали реальное расписание при сохранении.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final schedules = await ApiService.getRoomSchedules(widget.room.id);
+        if (!mounted) return;
+        setState(() {
+          _editedSchedules = schedules.map((s) => s.copyWith()).toList();
+          _schedulesLoading = false;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _editedSchedules = _createDefaultEditedSchedules(widget.room.id);
+          _schedulesLoading = false;
+        });
+      }
     });
   }
 
@@ -153,8 +151,8 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
-          onPressed: _updateRoom,
-          label: const Text('Сохранить'),
+          onPressed: _schedulesLoading ? null : _updateRoom,
+          label: Text(_schedulesLoading ? 'Загрузка…' : 'Сохранить'),
           icon: const Icon(Icons.save),
         ),
       ),
@@ -313,6 +311,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
   }
 
   Widget _buildScheduleEditor() {
+    if (_schedulesLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
       child: Column(
