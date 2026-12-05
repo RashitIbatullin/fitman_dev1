@@ -454,6 +454,7 @@ class TrainingSlotRepository {
     required String? reason,
     required String userId,
     String? closureId,
+    String? roomClosureId,
     Session? session,
   }) async {
     final conn = session ?? await _db.connection;
@@ -465,6 +466,7 @@ class TrainingSlotRepository {
           cancelled_at = NOW(),
           cancelled_by = CAST(@userId AS uuid),
           closure_id = CAST(@closureId AS uuid),
+          room_closure_id = CAST(@roomClosureId AS uuid),
           updated_at = NOW(),
           updated_by = CAST(@userId AS uuid)
         WHERE id = CAST(@id AS uuid)
@@ -474,6 +476,7 @@ class TrainingSlotRepository {
         'reason': reason,
         'userId': _idOrNull(userId),
         'closureId': _idOrNull(closureId),
+        'roomClosureId': _idOrNull(roomClosureId),
       },
     );
   }
@@ -675,6 +678,45 @@ class TrainingSlotRepository {
         });
       }
       return conflicts;
+    }
+
+    if (roomId != null) {
+      final roomClosures = await session.execute(
+        Sql.named('''
+          SELECT rc.id, rc.kind, rc.title, rc.starts_at, rc.ends_at, r.name
+          FROM room_closures rc
+          JOIN rooms r ON r.id = rc.room_id
+          WHERE rc.room_id = CAST(@roomId AS uuid) AND rc.status = 1
+            AND rc.starts_at < CAST(@finishAt AS timestamptz)
+            AND (rc.ends_at IS NULL
+                 OR rc.ends_at > CAST(@startAt AS timestamptz))
+          ORDER BY rc.starts_at
+        '''),
+        parameters: {
+          'roomId': roomId,
+          'startAt': start,
+          'finishAt': end,
+        },
+      );
+      if (roomClosures.isNotEmpty) {
+        for (final row in roomClosures) {
+          conflicts.add({
+            'kind': 'room_closure',
+            'name': row[5]?.toString() ?? 'Помещение закрыто',
+            'room_id': roomId,
+            'reason': _roomClosureReason((row[1] as num).toInt()),
+            'closure_id': row[0].toString(),
+            'closure_starts_at':
+                (row[3] as DateTime).toUtc().toIso8601String(),
+            'closure_ends_at': row[4] == null
+                ? null
+                : (row[4] as DateTime).toUtc().toIso8601String(),
+            'start_at': start.toUtc().toIso8601String(),
+            'finish_at': end.toUtc().toIso8601String(),
+          });
+        }
+        return conflicts;
+      }
     }
 
     final centerRows = await session.execute(
@@ -1219,6 +1261,12 @@ class TrainingSlotRepository {
         2 => 'suspension',
         3 => 'technical',
         _ => 'closure',
+      };
+
+  static String _roomClosureReason(int kind) => switch (kind) {
+        1 => 'suspension',
+        2 => 'technical',
+        _ => 'room_closure',
       };
 
   static bool _timeBefore(Object? left, Object? right) {

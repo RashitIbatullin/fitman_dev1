@@ -70,6 +70,10 @@ abstract final class ResourceRoutePolicy {
       ['api', 'center-closures'],
       'catalog.work_schedule',
     ),
+    ResourceRouteRule(
+      ['api', 'room-closures'],
+      'catalog.work_schedule',
+    ),
     ResourceRouteRule(['api', 'appointments'], 'appointments'),
 
     // Коммуникации.
