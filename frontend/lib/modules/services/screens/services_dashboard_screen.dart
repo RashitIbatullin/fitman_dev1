@@ -21,6 +21,15 @@ class ServicesDashboardScreen extends ConsumerStatefulWidget {
 class _ServicesDashboardScreenState
     extends ConsumerState<ServicesDashboardScreen>
     with SingleTickerProviderStateMixin {
+  /// `null` — вкладка «Все», остальные — разделы каталога.
+  static const List<ServiceCategory?> _tabs = [
+    null,
+    ServiceCategory.training,
+    ServiceCategory.medical,
+    ServiceCategory.cosmetology,
+    ServiceCategory.other,
+  ];
+
   late final TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
 
@@ -31,7 +40,7 @@ class _ServicesDashboardScreenState
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: ServiceCategory.values.length,
+      length: _tabs.length,
       vsync: this,
     );
     _searchController.addListener(() => setState(() {}));
@@ -154,10 +163,14 @@ class _ServicesDashboardScreenState
           ),
           TabBar(
             controller: _tabController,
+            // На узком экране вкладки прокручиваются по горизонтали,
+            // чтобы последние разделы оставались доступными.
             isScrollable: true,
-            tabs: ServiceCategory.values
-                .map((category) => Tab(text: category.label))
-                .toList(),
+            tabAlignment: TabAlignment.start,
+            tabs: [
+              for (final category in _tabs)
+                Tab(text: category?.label ?? 'Все'),
+            ],
           ),
           Expanded(
             child: _buildTabViews(
@@ -188,10 +201,12 @@ class _ServicesDashboardScreenState
         final filtered = _applyFilters(items);
         return TabBarView(
           controller: _tabController,
-          children: ServiceCategory.values.map((category) {
-            final categoryItems = filtered
-                .where((service) => classifyService(service) == category)
-                .toList();
+          children: _tabs.map((category) {
+            final categoryItems = category == null
+                ? filtered
+                : filtered
+                    .where((service) => classifyService(service) == category)
+                    .toList();
             if (categoryItems.isEmpty) {
               return _EmptyTab(category: category);
             }
@@ -586,20 +601,30 @@ class _InfoChip extends StatelessWidget {
 class _EmptyTab extends StatelessWidget {
   const _EmptyTab({required this.category});
 
-  final ServiceCategory category;
+  /// `null` — вкладка «Все».
+  final ServiceCategory? category;
 
   @override
   Widget build(BuildContext context) {
+    final category = this.category;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(_categoryIcon(category), size: 56, color: Colors.grey),
+            Icon(
+              category == null
+                  ? Icons.spa_outlined
+                  : _categoryIcon(category),
+              size: 56,
+              color: Colors.grey,
+            ),
             const SizedBox(height: 12),
             Text(
-              'В разделе «${category.label}» услуг нет',
+              category == null
+                  ? 'Услуг пока нет'
+                  : 'В разделе «${category.label}» услуг нет',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.grey),
             ),
