@@ -6,8 +6,11 @@ import '../modules/users/controllers/users_controller.dart';
 import '../controllers/training_controller.dart';
 import '../controllers/schedule_controller.dart';
 import '../modules/schedule/controllers/training_slot_controller.dart';
+import '../modules/schedule/controllers/center_closure_controller.dart';
 import '../modules/schedule/repositories/training_slot_repository.dart';
+import '../modules/schedule/repositories/center_closure_repository.dart';
 import '../modules/schedule/services/training_slot_service.dart';
+import '../modules/schedule/services/center_closure_service.dart';
 import '../middleware/auth_middleware.dart';
 import '../middleware/permission_middleware.dart';
 import '../security/access_policy.dart';
@@ -124,6 +127,13 @@ final _repairTimeStandardService = RepairTimeStandardService(
 final _trainingSlotRepository = TrainingSlotRepository(_db);
 final _trainingSlotService = TrainingSlotService(_trainingSlotRepository, _db);
 final _trainingSlotController = TrainingSlotController(_trainingSlotService);
+final _centerClosureRepository = CenterClosureRepository(_db);
+final _centerClosureService = CenterClosureService(
+  _centerClosureRepository,
+  _trainingSlotRepository,
+  _db,
+);
+final _centerClosureController = CenterClosureController(_centerClosureService);
 final _supportStaffService = SupportStaffService(
   _supportStaffRepository,
   _competencyRepository,
@@ -508,6 +518,28 @@ final Router router = Router()
     '/api/lessons/<id>/reschedule',
     (Request request, String id) => _guardByPath(
       (Request req) => _trainingSlotController.rescheduleLesson(req, id),
+    )(request),
+  )
+  // Разовые закрытия центра: праздники, приостановка, техзакрытие.
+  ..get(
+    '/api/center-closures',
+    (Request request) =>
+        _guardByPath(_centerClosureController.list)(request),
+  )
+  ..get(
+    '/api/center-closures/preview',
+    (Request request) =>
+        _guardByPath(_centerClosureController.preview)(request),
+  )
+  ..post(
+    '/api/center-closures',
+    (Request request) =>
+        _guardByPath(_centerClosureController.create)(request),
+  )
+  ..post(
+    '/api/center-closures/<id>/cancel',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _centerClosureController.cancel(req, id),
     )(request),
   )
   // Manager routes

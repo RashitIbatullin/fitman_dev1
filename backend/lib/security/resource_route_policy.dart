@@ -66,6 +66,10 @@ abstract final class ResourceRoutePolicy {
     ResourceRouteRule(['api', 'schedule'], 'schedule'),
     ResourceRouteRule(['api', 'training-slots'], 'training_slots'),
     ResourceRouteRule(['api', 'lessons'], 'training_slots'),
+    ResourceRouteRule(
+      ['api', 'center-closures'],
+      'catalog.work_schedule',
+    ),
     ResourceRouteRule(['api', 'appointments'], 'appointments'),
 
     // Коммуникации.
