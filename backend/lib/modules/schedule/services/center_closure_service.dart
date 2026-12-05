@@ -56,14 +56,6 @@ class CenterClosureService {
       input.endsAt,
       session: conn,
     );
-    if (affected.isEmpty) {
-      return _createWithCancellation(input, const [], audit);
-    }
-    if (!input.cancelLessons) {
-      return CenterClosureResult(
-        affectedLessons: [for (final row in affected) _affectedJson(row)],
-      );
-    }
     return _createWithCancellation(input, affected, audit);
   }
 

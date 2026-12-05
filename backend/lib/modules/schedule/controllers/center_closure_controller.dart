@@ -57,12 +57,6 @@ class CenterClosureController {
         input,
         AuditContext.fromRequest(request, user: user),
       );
-      if (result.blocked) {
-        return _json({
-          'error': 'В интервал закрытия попадают занятия',
-          'affected_lessons': result.affectedLessons,
-        }, status: 409);
-      }
       return _json({
         'closure': result.closure,
         'cancelled_lessons': result.cancelledLessons,
@@ -111,7 +105,6 @@ class CenterClosureController {
       reason: data['reason']?.toString() ?? '',
       startsAt: startsAt,
       endsAt: endsAt,
-      cancelLessons: data['cancel_lessons'] != false,
     );
   }
 

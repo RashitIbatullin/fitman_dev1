@@ -5,7 +5,6 @@ import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboa
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
 import 'package:fitman_app/modules/support_staff/screens/support_staff_list_screen.dart'; // Import the SupportStaffListScreen
 import 'work_schedule_screen.dart'; // Import the WorkScheduleScreen
-import '../../modules/schedule/screens/center_closures_screen.dart';
 import 'generic_catalog_screen.dart'; // Import the GenericCatalogScreen
 
 class CatalogsScreen extends StatelessWidget {
@@ -75,19 +74,6 @@ class CatalogsScreen extends StatelessWidget {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const WorkScheduleScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.event_busy),
-            title: const Text('Закрытия центра'),
-            subtitle: const Text('Внезапный выходной или приостановка'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CenterClosuresScreen(),
                 ),
               );
             },

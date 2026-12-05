@@ -24,7 +24,6 @@ class CenterClosureInput {
     required this.reason,
     required this.startsAt,
     required this.endsAt,
-    required this.cancelLessons,
   });
 
   final int kind;
@@ -34,24 +33,15 @@ class CenterClosureInput {
 
   /// `null` — закрытие до особого распоряжения.
   final DateTime? endsAt;
-
-  /// Отменить занятия, попавшие в интервал. Иначе закрытие не создаётся,
-  /// пока занятия не перенесены вручную.
-  final bool cancelLessons;
 }
 
-/// Результат создания: либо закрытие и отменённые занятия, либо список
-/// занятий, которые мешают закрытию.
+/// Результат создания: закрытие и занятия, отменённые вместе с ним.
 class CenterClosureResult {
   const CenterClosureResult({
-    this.closure,
+    required this.closure,
     this.cancelledLessons = const [],
-    this.affectedLessons = const [],
   });
 
-  final Map<String, dynamic>? closure;
+  final Map<String, dynamic> closure;
   final List<Map<String, dynamic>> cancelledLessons;
-  final List<Map<String, dynamic>> affectedLessons;
-
-  bool get blocked => closure == null && affectedLessons.isNotEmpty;
 }

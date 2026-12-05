@@ -51,11 +51,12 @@ class _WorkScheduleScreenState extends ConsumerState<WorkScheduleScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Расписание работы центра'),
+        title: const Text(
+          'Расписание работы центра',
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
-          IconButton(
-            tooltip: 'Закрытия центра',
-            icon: const Icon(Icons.event_busy),
+          TextButton.icon(
             onPressed: () {
               Navigator.push(
                 context,
@@ -64,7 +65,13 @@ class _WorkScheduleScreenState extends ConsumerState<WorkScheduleScreen> {
                 ),
               );
             },
+            icon: const Icon(Icons.event_busy),
+            label: const Text(
+              'Закрытия центра',
+              style: TextStyle(fontSize: 13),
+            ),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: workSchedules.when(
