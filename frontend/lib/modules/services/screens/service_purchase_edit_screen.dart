@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../services/api/services_api.dart';
+import '../utils/payment_source_options.dart';
 import '../utils/purchase_ui.dart';
 
 /// Карточка редактирования покупки для сотрудника.
@@ -141,31 +142,16 @@ class _ServicePurchaseEditScreenState
                       labelText: 'Источник оплаты',
                       border: OutlineInputBorder(),
                     ),
-                    items: const [
-                      DropdownMenuItem<int?>(
+                    items: [
+                      const DropdownMenuItem<int?>(
                         value: null,
                         child: Text('Не указан'),
                       ),
-                      DropdownMenuItem<int?>(
-                        value: ServicePaymentSource.cash,
-                        child: Text('Касса'),
-                      ),
-                      DropdownMenuItem<int?>(
-                        value: ServicePaymentSource.terminal,
-                        child: Text('Терминал'),
-                      ),
-                      DropdownMenuItem<int?>(
-                        value: ServicePaymentSource.sbp,
-                        child: Text('СБП'),
-                      ),
-                      DropdownMenuItem<int?>(
-                        value: ServicePaymentSource.external1c,
-                        child: Text('1С'),
-                      ),
-                      DropdownMenuItem<int?>(
-                        value: ServicePaymentSource.none,
-                        child: Text('Без оплаты'),
-                      ),
+                      for (final option in paymentSourceOptions)
+                        DropdownMenuItem<int?>(
+                          value: option.value,
+                          child: Text(option.label),
+                        ),
                     ],
                     onChanged: (value) =>
                         setState(() => _paymentSource = value),

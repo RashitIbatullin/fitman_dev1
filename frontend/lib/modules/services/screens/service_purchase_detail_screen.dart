@@ -2,6 +2,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../utils/payment_source_options.dart' as payment_sources;
 import '../utils/purchase_ui.dart';
 import '../utils/service_category.dart';
 import '../utils/service_type_visuals.dart';
@@ -163,24 +164,8 @@ class _ServicePurchaseDetailScreenState
     }
   }
 
-  String _paymentSourceLabel(int? source) {
-    switch (source) {
-      case ServicePaymentSource.account:
-        return 'Лицевой счёт';
-      case ServicePaymentSource.cash:
-        return 'Касса';
-      case ServicePaymentSource.terminal:
-        return 'Терминал';
-      case ServicePaymentSource.external1c:
-        return '1С';
-      case ServicePaymentSource.sbp:
-        return 'СБП';
-      case ServicePaymentSource.none:
-        return 'Без оплаты';
-      default:
-        return 'Не указан';
-    }
-  }
+  String _paymentSourceLabel(int? source) =>
+      payment_sources.paymentSourceLabel(source);
 }
 
 class _InfoCard extends StatelessWidget {

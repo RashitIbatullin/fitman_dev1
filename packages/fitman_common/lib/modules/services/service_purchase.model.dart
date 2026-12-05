@@ -31,6 +31,9 @@ abstract final class ServicePaymentSource {
 
   /// СБП: оплата прошла во внешней системе, в Veyonex только запись факта.
   static const int sbp = 6;
+
+  /// Перевод: банковский перевод или перевод по реквизитам.
+  static const int transfer = 7;
 }
 
 /// Оформленная услуга клиента: срок, остаток, цена и статус.
