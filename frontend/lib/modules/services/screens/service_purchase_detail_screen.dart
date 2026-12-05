@@ -6,6 +6,7 @@ import '../utils/payment_source_options.dart' as payment_sources;
 import '../utils/purchase_ui.dart';
 import '../utils/service_category.dart';
 import '../utils/service_type_visuals.dart';
+import '../widgets/service_payment_dialog.dart';
 
 /// Карточка просмотра оформленной услуги клиента.
 class ServicePurchaseDetailScreen extends ConsumerStatefulWidget {
@@ -26,7 +27,25 @@ class _ServicePurchaseDetailScreenState
     final category = classifyPurchase(purchase);
 
     return Scaffold(
-      appBar: AppBar(title: Text(purchase.serviceName)),
+      appBar: AppBar(
+        title: Text(purchase.serviceName),
+        actions: [
+          if (purchase.paymentStatus == ServicePaymentStatus.debt)
+            TextButton(
+              onPressed: () async {
+                final paid = await showDialog<bool>(
+                  context: context,
+                  builder: (context) =>
+                      ServicePaymentDialog(purchase: purchase),
+                );
+                if (paid == true && context.mounted) {
+                  Navigator.pop(context, true);
+                }
+              },
+              child: const Text('Оплатить'),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

@@ -1071,6 +1071,12 @@ final Router router = Router()
       (Request req) => _servicePurchaseController.activate(req, id),
     )(request),
   )
+  ..post(
+    '/api/service-purchases/<id>/payment',
+    (Request request, String id) => _purchaseManageHandler(
+      (Request req) => _servicePurchaseController.registerPayment(req, id),
+    )(request),
+  )
   ..put('/api/service-purchases/<id>', (Request request, String id) {
     return _purchaseManageHandler(
       (Request req) => _servicePurchaseController.update(req, id),

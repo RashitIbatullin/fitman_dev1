@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../services/api/services_api.dart';
 import '../providers/services_provider.dart';
-import '../utils/payment_source_options.dart';
 import '../utils/service_category.dart';
 import '../utils/service_type_visuals.dart';
 
@@ -21,7 +20,6 @@ class ServiceSaleDialog extends ConsumerStatefulWidget {
 class _ServiceSaleDialogState extends ConsumerState<ServiceSaleDialog> {
   final TextEditingController _discountController = TextEditingController();
   String? _serviceId;
-  int _paymentSource = ServicePaymentSource.cash;
   bool _saving = false;
 
   @override
@@ -37,7 +35,6 @@ class _ServiceSaleDialogState extends ConsumerState<ServiceSaleDialog> {
       await ServicesApiService().createPurchase(
         clientId: widget.clientId,
         serviceId: service.id,
-        paymentSource: _paymentSource,
         discount: double.tryParse(
           _discountController.text.replaceAll(',', '.'),
         ),
@@ -157,25 +154,6 @@ class _ServiceSaleDialogState extends ConsumerState<ServiceSaleDialog> {
             ),
           ),
           const SizedBox(height: 12),
-          DropdownButtonFormField<int>(
-            initialValue: _paymentSource,
-            decoration: const InputDecoration(
-              labelText: 'Источник оплаты',
-              border: OutlineInputBorder(),
-            ),
-            items: salePaymentSourceOptions
-                .map(
-                  (source) => DropdownMenuItem<int>(
-                    value: source.value,
-                    child: Text(source.label),
-                  ),
-                )
-                .toList(),
-            onChanged: (value) {
-              if (value != null) setState(() => _paymentSource = value);
-            },
-          ),
-          const SizedBox(height: 12),
           TextField(
             controller: _discountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -199,9 +177,11 @@ class _ServiceSaleDialogState extends ConsumerState<ServiceSaleDialog> {
           ],
           const SizedBox(height: 8),
           Text(
-            'Veyonex не принимает деньги: фиксируется только факт оплаты.',
+            'Оплата регистрируется отдельно — кнопкой «Оплатить» в карточке '
+            'услуги, когда клиент действительно заплатит.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
+          const SizedBox(height: 4),
         ],
       ),
     );
