@@ -42,7 +42,7 @@ class _ServicePurchaseDetailScreenState
                   Navigator.pop(context, true);
                 }
               },
-              child: const Text('Оплатить'),
+              child: const Text('Фиксация оплаты'),
             ),
         ],
       ),

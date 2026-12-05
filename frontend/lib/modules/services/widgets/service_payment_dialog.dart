@@ -55,7 +55,7 @@ class _ServicePaymentDialogState extends State<ServicePaymentDialog> {
   Widget build(BuildContext context) {
     final purchase = widget.purchase;
     return AlertDialog(
-      title: const Text('Оплатить услугу'),
+      title: const Text('Фиксация оплаты'),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -133,7 +133,7 @@ class _ServicePaymentDialogState extends State<ServicePaymentDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Оплатить'),
+              : const Text('Зафиксировать'),
         ),
       ],
     );

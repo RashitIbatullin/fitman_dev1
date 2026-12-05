@@ -177,8 +177,8 @@ class _ServiceSaleDialogState extends ConsumerState<ServiceSaleDialog> {
           ],
           const SizedBox(height: 8),
           Text(
-            'Оплата регистрируется отдельно — кнопкой «Оплатить» в карточке '
-            'услуги, когда клиент действительно заплатит.',
+            'Оплата регистрируется отдельно — кнопкой «Фиксация оплаты» '
+            'в карточке услуги, когда клиент действительно заплатит.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 4),
