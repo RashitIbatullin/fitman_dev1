@@ -223,31 +223,29 @@ void main() {
       expect(lessons.any((lesson) => lesson['id'] == lessonId), isTrue);
     });
 
-    test('без отмены занятий закрытие не создаётся', () async {
-      final startsAt = base.add(const Duration(days: 30));
+    test('закрытие без занятий создаётся без отмен', () async {
+      final startsAt = base.add(const Duration(days: 45));
       final endsAt = startsAt.add(const Duration(hours: 6));
       final result = await closureService.create(
         CenterClosureInput(
-          kind: CenterClosureKind.suspension,
+          kind: CenterClosureKind.technical,
           title: null,
-          reason: 'Внешний запрет деятельности $suffix',
+          reason: 'Техзакрытие без занятий $suffix',
           startsAt: startsAt,
           endsAt: endsAt,
-          cancelLessons: false,
         ),
         audit(),
       );
 
-      expect(result.blocked, isTrue);
-      expect(result.affectedLessons, isNotEmpty);
-      expect(result.closure, isNull);
+      expect(result.cancelledLessons, isEmpty);
+      expect(result.closure['title'], 'Техническое закрытие');
       final rows = await connection.execute(
         Sql.named(
           'SELECT count(*)::int FROM center_closures WHERE reason = @reason',
         ),
-        parameters: {'reason': 'Внешний запрет деятельности $suffix'},
+        parameters: {'reason': 'Техзакрытие без занятий $suffix'},
       );
-      expect((rows.first[0] as num).toInt(), 0);
+      expect((rows.first[0] as num).toInt(), 1);
     });
 
     test('закрытие отменяет занятия и освобождает резерв', () async {
@@ -265,12 +263,10 @@ void main() {
           reason: 'Распоряжение администрации',
           startsAt: startsAt,
           endsAt: endsAt,
-          cancelLessons: true,
         ),
         context,
       );
 
-      expect(result.blocked, isFalse);
       expect(result.closure, isNotNull);
       expect(result.cancelledLessons, hasLength(1));
 
@@ -284,7 +280,7 @@ void main() {
       final lesson = lessonRows.first;
       expect((lesson[0] as num).toInt(), 2);
       expect(lesson[1].toString(), contains('Внезапный праздник'));
-      expect(lesson[2].toString(), result.closure!['id']);
+      expect(lesson[2].toString(), result.closure['id']);
 
       final usages = await connection.execute(
         Sql.named(
@@ -347,11 +343,10 @@ void main() {
           reason: 'Деятельность приостановлена',
           startsAt: startsAt,
           endsAt: null,
-          cancelLessons: true,
         ),
         audit(),
       );
-      expect(closure.closure!['open_ended'], isTrue);
+      expect(closure.closure['open_ended'], isTrue);
 
       final result = await slotService.createLessons(
         slotId,
@@ -370,7 +365,7 @@ void main() {
       );
 
       await closureService.cancel(
-        closure.closure!['id'].toString(),
+        closure.closure['id'].toString(),
         'Ограничения сняты',
         audit(),
       );
@@ -393,11 +388,10 @@ void main() {
           reason: 'Авария',
           startsAt: startsAt,
           endsAt: startsAt.add(const Duration(hours: 3)),
-          cancelLessons: true,
         ),
         audit(),
       );
-      final id = closure.closure!['id'].toString();
+      final id = closure.closure['id'].toString();
       await closureService.cancel(id, 'Закрытие снято', audit());
       expect(
         () => closureService.cancel(id, 'Ещё раз', audit()),

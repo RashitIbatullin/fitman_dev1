@@ -313,15 +313,12 @@ class _CreateClosureDialogState extends State<_CreateClosureDialog> {
   late DateTime _startsAt;
   DateTime? _endsAt;
   bool _openEnded = false;
-  bool _cancelLessons = true;
   bool _isSubmitting = false;
   bool _previewLoading = false;
   String? _error;
   List<Map<String, dynamic>> _affected = [];
   final _reasonController = TextEditingController();
   int _previewToken = 0;
-
-  bool get _affectsLessons => _affected.isNotEmpty;
 
   @override
   void initState() {
@@ -496,12 +493,6 @@ class _CreateClosureDialogState extends State<_CreateClosureDialog> {
       setState(() => _error = 'Укажите причину закрытия');
       return;
     }
-    if (_affectsLessons && !_cancelLessons) {
-      setState(() {
-        _error = 'Перенесите занятия вручную или включите их отмену';
-      });
-      return;
-    }
     setState(() {
       _isSubmitting = true;
       _error = null;
@@ -512,26 +503,15 @@ class _CreateClosureDialogState extends State<_CreateClosureDialog> {
         'reason': _reasonController.text.trim(),
         'starts_at': _iso(_startsAt),
         'ends_at': _effectiveEnd == null ? null : _iso(_effectiveEnd!),
-        'cancel_lessons': _cancelLessons,
       });
       if (!mounted) return;
       final cancelled = (result['cancelled_lessons'] as List?)?.length ?? 0;
       Navigator.pop(context, {'cancelled_lessons': cancelled});
     } on ApiException catch (error) {
       if (!mounted) return;
-      final data = error.data;
-      final affected = data is Map && data['affected_lessons'] is List
-          ? (data['affected_lessons'] as List)
-              .map((item) => (item as Map).cast<String, dynamic>())
-              .toList()
-          : <Map<String, dynamic>>[];
       setState(() {
         _isSubmitting = false;
-        _affected = affected.isEmpty ? _affected : affected;
-        _error = affected.isEmpty
-            ? error.message
-            : 'Есть занятия в интервале закрытия — отмените их или включите '
-                'автоматическую отмену';
+        _error = error.message;
       });
     } catch (error) {
       if (!mounted) return;
@@ -692,19 +672,18 @@ class _CreateClosureDialogState extends State<_CreateClosureDialog> {
                 )
               else
                 _buildAffected(),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Отменить занятия в интервале'),
-                subtitle: const Text(
-                  'Занятия будут отменены с причиной закрытия; резервы услуг '
-                  'и брони оборудования освободятся',
+              if (_affected.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Занятия из списка будут отменены автоматически с причиной '
+                    'закрытия; резервы услуг и брони оборудования освободятся.',
+                    style: TextStyle(
+                      color: Colors.grey.shade700,
+                      fontSize: 12,
+                    ),
+                  ),
                 ),
-                value: _cancelLessons,
-                onChanged: (value) => setState(() {
-                  _cancelLessons = value;
-                  _error = null;
-                }),
-              ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
                 Text(
