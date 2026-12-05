@@ -208,7 +208,10 @@ class _ServicesDashboardScreenState
                     .where((service) => classifyService(service) == category)
                     .toList();
             if (categoryItems.isEmpty) {
-              return _EmptyTab(category: category);
+              return _EmptyTab(
+                category: category,
+                onlyArchived: _onlyArchived,
+              );
             }
             return ListView.builder(
               padding: const EdgeInsets.only(bottom: 88),
@@ -599,14 +602,26 @@ class _InfoChip extends StatelessWidget {
 }
 
 class _EmptyTab extends StatelessWidget {
-  const _EmptyTab({required this.category});
+  const _EmptyTab({required this.category, required this.onlyArchived});
 
   /// `null` — вкладка «Все».
   final ServiceCategory? category;
 
+  /// Включён переключатель «Архив»: текст пустого состояния другой.
+  final bool onlyArchived;
+
   @override
   Widget build(BuildContext context) {
     final category = this.category;
+    final message = switch ((category, onlyArchived)) {
+      (null, true) => 'Архивных услуг нет',
+      (null, false) => 'Услуг пока нет',
+      (final ServiceCategory value, true) =>
+        'В разделе «${value.label}» архивных услуг нет',
+      (final ServiceCategory value, false) =>
+        'В разделе «${value.label}» услуг нет',
+    };
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -622,9 +637,7 @@ class _EmptyTab extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              category == null
-                  ? 'Услуг пока нет'
-                  : 'В разделе «${category.label}» услуг нет',
+              message,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.grey),
             ),
