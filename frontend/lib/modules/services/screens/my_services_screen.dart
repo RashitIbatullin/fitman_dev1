@@ -5,18 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../services/api/services_api.dart';
 import '../../users/access_policy.dart';
 import '../../users/providers/auth_provider.dart';
-import '../providers/catalog_provider.dart';
 import '../providers/services_provider.dart';
 import '../utils/purchase_ui.dart';
 import '../utils/service_category.dart';
 import '../utils/service_type_visuals.dart';
 import '../widgets/service_sale_dialog.dart';
-import 'service_edit_screen.dart';
 import 'service_purchase_detail_screen.dart';
 import 'service_purchase_edit_screen.dart';
 import 'services_dashboard_screen.dart';
 
-/// Экран «Мои услуги»: дашборд остатков, сроков и статусов покупок клиента.
+/// Оформленные услуги клиента.
+///
+/// Для самого клиента — «Мои услуги», для сотрудника в карточке клиента —
+/// «Услуги клиента». Создание позиции каталога живёт в разделе «Услуги»,
+/// здесь только просмотр и оформление покупки.
 class MyServicesScreen extends ConsumerStatefulWidget {
   const MyServicesScreen({super.key, required this.clientId});
 
@@ -61,24 +63,6 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen> {
     if (created == true) {
       _reload();
     }
-  }
-
-  /// Создаёт позицию каталога услуг — доступно только сотруднику.
-  Future<void> _openCreateService() async {
-    final saved = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (context) => const ServiceEditScreen()),
-    );
-    if (saved != true) {
-      return;
-    }
-    ref.invalidate(serviceCatalogProvider(false));
-    ref.invalidate(serviceCatalogProvider(true));
-    ref.invalidate(activeServicesProvider);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Услуга создана')),
-    );
   }
 
   Future<void> _openDetail(ServicePurchase purchase) async {
@@ -150,11 +134,13 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen> {
   @override
   Widget build(BuildContext context) {
     final purchasesAsync = ref.watch(clientServicesProvider(widget.clientId));
-    final canManage = _isStaff();
+    final currentUser = ref.watch(authProvider).value?.user;
+    final canManage = AppAccess.isManagerOrAdmin(currentUser);
+    final isOwn = currentUser?.id == widget.clientId;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Мои услуги'),
+        title: Text(isOwn ? 'Мои услуги' : 'Услуги клиента'),
         actions: [
           if (canManage)
             IconButton(
@@ -172,24 +158,11 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen> {
         ],
       ),
       floatingActionButton: canManage
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                FloatingActionButton.small(
-                  heroTag: 'create-service-fab',
-                  onPressed: _openCreateService,
-                  tooltip: 'Создать услугу',
-                  child: const Icon(Icons.add),
-                ),
-                const SizedBox(height: 12),
-                FloatingActionButton.extended(
-                  heroTag: 'sale-service-fab',
-                  onPressed: _openSale,
-                  icon: const Icon(Icons.add_shopping_cart),
-                  label: const Text('Оформить услугу'),
-                ),
-              ],
+          ? FloatingActionButton.extended(
+              heroTag: 'sale-service-fab',
+              onPressed: _openSale,
+              icon: const Icon(Icons.add_shopping_cart),
+              label: const Text('Оформить услугу'),
             )
           : null,
       body: purchasesAsync.when(
