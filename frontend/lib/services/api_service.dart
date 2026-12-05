@@ -19,6 +19,7 @@ import 'api/room_schedule_api.dart';
 import 'api/schedule_api.dart';
 import 'api/training_slot_api.dart';
 import 'api/center_closure_api.dart';
+import 'api/room_closure_api.dart';
 import 'api/support_staff_api.dart';
 import 'api/employee_api.dart';
 import 'package:fitman_common/modules/support_staff/competency.model.dart';
@@ -50,6 +51,7 @@ class ApiService {
   static final EmployeeApiService _employeeApi = EmployeeApiService();
   static final TrainingSlotApi _trainingSlotApi = TrainingSlotApi();
   static final CenterClosureApi _centerClosureApi = CenterClosureApi();
+  static final RoomClosureApi _roomClosureApi = RoomClosureApi();
   static final CenterApiService _centerApi = CenterApiService();
 
 
@@ -526,6 +528,27 @@ class ApiService {
     String id, {
     required String reason,
   }) => _centerClosureApi.cancel(id, reason: reason);
+
+  static Future<List<dynamic>> getRoomClosures() => _roomClosureApi.list();
+
+  static Future<List<dynamic>> previewRoomClosure({
+    required String roomId,
+    required String startAt,
+    String? endsAt,
+  }) => _roomClosureApi.preview(
+    roomId: roomId,
+    startAt: startAt,
+    endsAt: endsAt,
+  );
+
+  static Future<Map<String, dynamic>> createRoomClosure(
+    Map<String, dynamic> body,
+  ) => _roomClosureApi.create(body);
+
+  static Future<Map<String, dynamic>> cancelRoomClosure(
+    String id, {
+    required String reason,
+  }) => _roomClosureApi.cancel(id, reason: reason);
 
   static Future<Map<String, dynamic>> getTrainingLesson(String id) =>
       _trainingSlotApi.getLesson(id);

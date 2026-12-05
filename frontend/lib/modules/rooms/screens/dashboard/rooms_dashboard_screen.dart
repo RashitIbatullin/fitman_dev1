@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/modules/rooms/providers/room/room_provider.dart';
 import 'package:fitman_app/modules/equipment/providers/equipment/equipment_provider.dart';
 import 'package:fitman_app/modules/rooms/screens/building/buildings_list_screen.dart';
+import 'package:fitman_app/modules/schedule/screens/room_closures_screen.dart';
 import 'package:fitman_common/fitman_common.dart';
 
 import '../room/rooms_list_screen.dart';
@@ -29,6 +30,21 @@ class RoomsDashboardScreen extends ConsumerWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (context) => const BuildingsListScreen()),
+              );
+            },
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.event_busy, size: 18, color: Colors.black),
+            label: const Text(
+              'Закрытия помещений',
+              style: TextStyle(color: Colors.black, fontSize: 12),
+            ),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const RoomClosuresScreen(),
+                ),
               );
             },
           ),
