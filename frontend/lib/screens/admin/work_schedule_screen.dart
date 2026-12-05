@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../modules/clients/providers/work_schedule_provider.dart';
+import '../../modules/schedule/screens/center_closures_screen.dart';
 import '../../services/api_service.dart';
 
 /// Расписание работы центра.
@@ -49,7 +50,23 @@ class _WorkScheduleScreenState extends ConsumerState<WorkScheduleScreen> {
     final workSchedules = ref.watch(workScheduleProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Расписание работы центра')),
+      appBar: AppBar(
+        title: const Text('Расписание работы центра'),
+        actions: [
+          IconButton(
+            tooltip: 'Закрытия центра',
+            icon: const Icon(Icons.event_busy),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const CenterClosuresScreen(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
       body: workSchedules.when(
         data: (schedules) {
           final sorted = [...schedules]

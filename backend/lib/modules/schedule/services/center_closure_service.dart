@@ -1,0 +1,273 @@
+import 'package:fitman_backend/audit/audit_context.dart';
+import 'package:fitman_backend/audit/audit_service.dart';
+import 'package:fitman_backend/config/database.dart';
+import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_backend/modules/schedule/models/center_closure_input.dart';
+import 'package:fitman_backend/modules/schedule/repositories/center_closure_repository.dart';
+import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
+
+/// Бизнес-правила разовых закрытий центра.
+///
+/// Закрытие — исключение на интервал, а не правка недельного графика.
+/// Если в интервал попадают будущие занятия, сервис либо отменяет их
+/// в той же транзакции, либо возвращает список, пока администратор
+/// не перенесёт их вручную.
+class CenterClosureService {
+  CenterClosureService(
+    this._repository,
+    this._slotRepository,
+    this._db, {
+    AuditService auditService = const AuditService(),
+  }) : _auditService = auditService;
+
+  final CenterClosureRepository _repository;
+  final TrainingSlotRepository _slotRepository;
+  final Database _db;
+  final AuditService _auditService;
+
+  Future<List<Map<String, dynamic>>> list() async {
+    final conn = await _db.connection;
+    final rows = await _repository.list(session: conn);
+    return [for (final row in rows) _closureJson(row)];
+  }
+
+  Future<List<Map<String, dynamic>>> preview(
+    DateTime startsAt,
+    DateTime? endsAt,
+  ) async {
+    _validatePeriod(startsAt, endsAt);
+    final conn = await _db.connection;
+    final rows = await _repository.affectedLessons(
+      startsAt,
+      endsAt,
+      session: conn,
+    );
+    return [for (final row in rows) _affectedJson(row)];
+  }
+
+  Future<CenterClosureResult> create(
+    CenterClosureInput input,
+    AuditContext audit,
+  ) async {
+    _validateInput(input);
+    final conn = await _db.connection;
+    final affected = await _repository.affectedLessons(
+      input.startsAt,
+      input.endsAt,
+      session: conn,
+    );
+    if (affected.isEmpty) {
+      return _createWithCancellation(input, const [], audit);
+    }
+    if (!input.cancelLessons) {
+      return CenterClosureResult(
+        affectedLessons: [for (final row in affected) _affectedJson(row)],
+      );
+    }
+    return _createWithCancellation(input, affected, audit);
+  }
+
+  Future<CenterClosureResult> _createWithCancellation(
+    CenterClosureInput input,
+    List<Map<String, dynamic>> affected,
+    AuditContext audit,
+  ) async {
+    final userId = audit.actorId ?? '';
+    return _db.runTx((session) async {
+      final closureId = await _repository.insert(input, userId, session: session);
+      final reason = 'Центр закрыт: ${input.title}. ${input.reason}'.trim();
+      final cancelled = <Map<String, dynamic>>[];
+
+      for (final row in affected) {
+        final lessonId = row['id'].toString();
+        final oldLesson = await _slotRepository.getLesson(
+          lessonId,
+          session: session,
+        );
+        if (oldLesson == null) continue;
+        final participants = await _slotRepository.lessonParticipants(
+          lessonId,
+          session: session,
+        );
+        final oldJson = _lessonSnapshot(oldLesson, participants);
+
+        await _slotRepository.cancelLessonRow(
+          id: lessonId,
+          reason: reason,
+          userId: userId,
+          closureId: closureId,
+          session: session,
+        );
+        await _slotRepository.releaseUsages(lessonId, session: session);
+        await _slotRepository.releaseBookings(lessonId, session: session);
+        await _slotRepository.insertEvent(
+          lessonId: lessonId,
+          eventType: 'cancel',
+          oldStartAt: row['start_plan_at'] as DateTime?,
+          oldRoomId: row['room_id']?.toString(),
+          reason: reason,
+          changedBy: userId,
+          requestId: audit.requestId,
+          session: session,
+        );
+
+        final updated = await _slotRepository.getLesson(
+          lessonId,
+          session: session,
+        );
+        final newJson = _lessonSnapshot(updated!, participants);
+        await _auditService.record(
+          session: session,
+          tableName: 'lessons',
+          rowPk: lessonId,
+          action: 'UPDATE',
+          context: audit,
+          oldValues: oldJson,
+          newValues: newJson,
+          reason: reason,
+        );
+        cancelled.add(_affectedJson(row));
+      }
+
+      final created = await _repository.get(closureId, session: session);
+      final json = _closureJson(created!);
+      await _auditService.record(
+        session: session,
+        tableName: 'center_closures',
+        rowPk: closureId,
+        action: 'INSERT',
+        context: audit,
+        newValues: json,
+      );
+      return CenterClosureResult(closure: json, cancelledLessons: cancelled);
+    });
+  }
+
+  Future<Map<String, dynamic>> cancel(
+    String id,
+    String? reason,
+    AuditContext audit,
+  ) async {
+    final normalized = reason?.trim();
+    if (normalized == null || normalized.isEmpty) {
+      throw const ValidationException('Укажите причину отмены закрытия');
+    }
+    final conn = await _db.connection;
+    final old = await _repository.get(id, session: conn);
+    if (old == null) {
+      throw const NotFoundException('Закрытие не найдено');
+    }
+    if ((old['status'] as num).toInt() == 2) {
+      throw const ConflictException('Закрытие уже отменено');
+    }
+    final oldJson = _closureJson(old);
+
+    return _db.runTx((session) async {
+      await _repository.cancel(
+        id: id,
+        reason: normalized,
+        userId: audit.actorId ?? '',
+        session: session,
+      );
+      final updated = await _repository.get(id, session: session);
+      final newJson = _closureJson(updated!);
+      await _auditService.record(
+        session: session,
+        tableName: 'center_closures',
+        rowPk: id,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: oldJson,
+        newValues: newJson,
+        reason: normalized,
+      );
+      return newJson;
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Проверки и JSON
+  // ---------------------------------------------------------------------------
+
+  void _validateInput(CenterClosureInput input) {
+    if (!CenterClosureKind.all.contains(input.kind)) {
+      throw const ValidationException('Неверный вид закрытия');
+    }
+    if (input.reason.trim().isEmpty) {
+      throw const ValidationException('Укажите причину закрытия');
+    }
+    _validatePeriod(input.startsAt, input.endsAt);
+    if (input.endsAt != null && !input.endsAt!.isAfter(DateTime.now())) {
+      throw const ValidationException('Интервал закрытия уже прошёл');
+    }
+  }
+
+  void _validatePeriod(DateTime startsAt, DateTime? endsAt) {
+    if (endsAt != null && !endsAt.isAfter(startsAt)) {
+      throw const ValidationException('Окончание должно быть позже начала');
+    }
+  }
+
+  Map<String, dynamic> _closureJson(Map<String, dynamic> row) {
+    final kind = (row['kind'] as num).toInt();
+    final status = (row['status'] as num).toInt();
+    return {
+      'id': row['id'].toString(),
+      'kind': kind,
+      'kind_title': CenterClosureKind.title(kind),
+      'title': row['title'],
+      'reason': row['reason'],
+      'starts_at': _iso(row['starts_at']),
+      'ends_at': _iso(row['ends_at']),
+      'open_ended': row['ends_at'] == null,
+      'status': status,
+      'status_title': status == 1 ? 'Действует' : 'Отменено',
+      'is_active': status == 1,
+      'created_at': _iso(row['created_at']),
+      'created_by': row['created_by']?.toString(),
+      'cancelled_at': _iso(row['cancelled_at']),
+      'cancel_reason': row['cancel_reason'],
+      'cancelled_lessons_count':
+          (row['cancelled_lessons_count'] as num?)?.toInt() ?? 0,
+    };
+  }
+
+  Map<String, dynamic> _affectedJson(Map<String, dynamic> row) {
+    final lastName = row['trainer_last_name']?.toString() ?? '';
+    final firstName = row['trainer_first_name']?.toString() ?? '';
+    return {
+      'id': row['id'].toString(),
+      'start_plan_at': _iso(row['start_plan_at']),
+      'finish_plan_at': _iso(row['finish_plan_at']),
+      'room_name': row['room_name'],
+      'trainer_name': '$lastName $firstName'.trim(),
+      'participants_count': (row['participants_count'] as num?)?.toInt() ?? 0,
+    };
+  }
+
+  Map<String, dynamic> _lessonSnapshot(
+    Map<String, dynamic> row,
+    List<Map<String, dynamic>> participants,
+  ) {
+    return {
+      'id': row['id'].toString(),
+      'training_slot_id': row['training_slot_id']?.toString(),
+      'complete': (row['complete'] as num?)?.toInt() ?? 0,
+      'cancel_reason': row['cancel_reason'],
+      'cancelled_at': _iso(row['cancelled_at']),
+      'closure_id': row['closure_id']?.toString(),
+      'start_plan_at': _iso(row['start_plan_at']),
+      'finish_plan_at': _iso(row['finish_plan_at']),
+      'room_id': row['room_id']?.toString(),
+      'trainer_id': row['trainer_id']?.toString(),
+      'participants': [
+        for (final participant in participants) participant['client_id'].toString(),
+      ],
+    };
+  }
+
+  static String? _iso(Object? value) {
+    if (value is DateTime) return value.toUtc().toIso8601String();
+    return value?.toString();
+  }
+}

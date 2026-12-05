@@ -772,6 +772,7 @@ class _RescheduleLessonDialogState extends State<_RescheduleLessonDialog> {
           : 'Вне часов работы центра',
       'group' => 'Пересечение с групповым занятием',
       'equipment' => 'Оборудование занято',
+      'closure' => 'Центр закрыт в это время',
       _ => 'Конфликт расписания',
     };
   }

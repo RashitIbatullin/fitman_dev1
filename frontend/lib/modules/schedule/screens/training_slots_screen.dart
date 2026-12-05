@@ -1048,6 +1048,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                 'medical' => clientNames[conflict['client_id']?.toString()] ??
                     'клиент',
                 'capacity' => 'Вместимость',
+                'closure' => conflict['name']?.toString() ?? 'Центр закрыт',
                 _ => kind ?? 'занятие',
               };
               final start = _conflictMoment(conflict['start_at']);
@@ -1068,6 +1069,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                     'equipment' => Icons.fitness_center,
                     'service' => Icons.card_membership,
                     'medical' => Icons.medical_information_outlined,
+                    'closure' => Icons.event_busy,
                     _ => Icons.fitness_center,
                   },
                   color: Colors.redAccent,
@@ -1089,6 +1091,9 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       'day_off' => 'Выходной день',
       'outside_hours' => 'Вне часов работы',
       'group_slot' => 'Пересечение с групповым занятием',
+      'holiday' => 'Праздничный выходной центра',
+      'suspension' => 'Деятельность центра приостановлена',
+      'technical' => 'Центр закрыт по техническим причинам',
       _ => '',
     };
   }

@@ -453,6 +453,7 @@ class TrainingSlotRepository {
     required String id,
     required String? reason,
     required String userId,
+    String? closureId,
     Session? session,
   }) async {
     final conn = session ?? await _db.connection;
@@ -463,11 +464,17 @@ class TrainingSlotRepository {
           cancel_reason = @reason,
           cancelled_at = NOW(),
           cancelled_by = CAST(@userId AS uuid),
+          closure_id = CAST(@closureId AS uuid),
           updated_at = NOW(),
           updated_by = CAST(@userId AS uuid)
         WHERE id = CAST(@id AS uuid)
       '''),
-      parameters: {'id': id, 'reason': reason, 'userId': _idOrNull(userId)},
+      parameters: {
+        'id': id,
+        'reason': reason,
+        'userId': _idOrNull(userId),
+        'closureId': _idOrNull(closureId),
+      },
     );
   }
 
@@ -637,6 +644,38 @@ class TrainingSlotRepository {
     final roomId = slot['room_id']?.toString();
     final trainerId = slot['trainer_id']?.toString();
     final instructorId = slot['instructor_id']?.toString();
+
+    // Разовое закрытие центра важнее недельного графика: если интервал
+    // попадает в закрытие, остальные проверки доступности не нужны.
+    final closures = await session.execute(
+      Sql.named('''
+        SELECT id, kind, title, starts_at, ends_at
+        FROM center_closures
+        WHERE status = 1
+          AND starts_at < CAST(@finishAt AS timestamptz)
+          AND (ends_at IS NULL
+               OR ends_at > CAST(@startAt AS timestamptz))
+        ORDER BY starts_at
+      '''),
+      parameters: {'startAt': start, 'finishAt': end},
+    );
+    if (closures.isNotEmpty) {
+      for (final row in closures) {
+        conflicts.add({
+          'kind': 'closure',
+          'name': row[2]?.toString() ?? 'Центр закрыт',
+          'reason': _closureReason((row[1] as num).toInt()),
+          'closure_id': row[0].toString(),
+          'closure_starts_at': (row[3] as DateTime).toUtc().toIso8601String(),
+          'closure_ends_at': row[4] == null
+              ? null
+              : (row[4] as DateTime).toUtc().toIso8601String(),
+          'start_at': start.toUtc().toIso8601String(),
+          'finish_at': end.toUtc().toIso8601String(),
+        });
+      }
+      return conflicts;
+    }
 
     final centerRows = await session.execute(
       Sql.named('''
@@ -1174,6 +1213,13 @@ class TrainingSlotRepository {
     if (id == null || id.isEmpty) return null;
     return id;
   }
+
+  static String _closureReason(int kind) => switch (kind) {
+        1 => 'holiday',
+        2 => 'suspension',
+        3 => 'technical',
+        _ => 'closure',
+      };
 
   static bool _timeBefore(Object? left, Object? right) {
     if (left == null || right == null) return false;
