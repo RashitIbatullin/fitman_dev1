@@ -90,6 +90,33 @@ class ServicePurchaseController {
     return _json(activated.toJson());
   }
 
+  /// Регистрирует оплату покупки. Способ оплаты выбирается здесь, а не
+  /// при оформлении услуги.
+  Future<Response> registerPayment(Request request, String id) async {
+    final user = _currentUser(request);
+    final body = await request.readAsString();
+    final data = body.isEmpty
+        ? const <String, dynamic>{}
+        : jsonDecode(body) as Map<String, dynamic>;
+
+    final paymentSource = _optionalInt(
+      data['paymentSource'] ?? data['payment_source'],
+      'paymentSource',
+    );
+    if (paymentSource == null) {
+      throw const ValidationException('Укажите способ оплаты');
+    }
+
+    final purchase = await _service.registerPayment(
+      id,
+      paymentSource: paymentSource,
+      documentNumber:
+          (data['documentNumber'] ?? data['document_number'])?.toString(),
+      audit: AuditContext.fromRequest(request, user: user),
+    );
+    return _json(purchase.toJson());
+  }
+
   /// Исправление факта оплаты — только сотрудник.
   Future<Response> update(Request request, String id) async {
     final user = _currentUser(request);

@@ -104,6 +104,22 @@ class ServicesApiService extends BaseApiService {
     return ServicePurchase.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Регистрирует оплату покупки: способ выбирается в момент оплаты.
+  Future<ServicePurchase> registerPayment(
+    String purchaseId, {
+    required int paymentSource,
+    String? documentNumber,
+  }) async {
+    final data = await post(
+      '/api/service-purchases/$purchaseId/payment',
+      body: {
+        'paymentSource': paymentSource,
+        'documentNumber': ?documentNumber,
+      },
+    );
+    return ServicePurchase.fromJson(data as Map<String, dynamic>);
+  }
+
   /// Исправление факта оплаты покупки сотрудником.
   Future<ServicePurchase> updatePurchase(
     String purchaseId, {

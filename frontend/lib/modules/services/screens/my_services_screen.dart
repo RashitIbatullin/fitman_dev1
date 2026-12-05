@@ -9,6 +9,7 @@ import '../providers/services_provider.dart';
 import '../utils/purchase_ui.dart';
 import '../utils/service_category.dart';
 import '../utils/service_type_visuals.dart';
+import '../widgets/service_payment_dialog.dart';
 import '../widgets/service_sale_dialog.dart';
 import 'service_purchase_detail_screen.dart';
 import 'service_purchase_edit_screen.dart';
@@ -66,13 +67,26 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen> {
   }
 
   Future<void> _openDetail(ServicePurchase purchase) async {
-    await Navigator.push<void>(
+    final changed = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<bool>(
         builder: (context) =>
             ServicePurchaseDetailScreen(purchase: purchase),
       ),
     );
+    if (changed == true) {
+      _reload();
+    }
+  }
+
+  Future<void> _openPayment(ServicePurchase purchase) async {
+    final paid = await showDialog<bool>(
+      context: context,
+      builder: (context) => ServicePaymentDialog(purchase: purchase),
+    );
+    if (paid == true) {
+      _reload();
+    }
   }
 
   Future<void> _openEdit(ServicePurchase purchase) async {
@@ -258,6 +272,11 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen> {
             canManage: canManage,
             onTap: () => _openDetail(purchase),
             onEdit: canManage ? () => _openEdit(purchase) : null,
+            onPay: canManage &&
+                    purchase.archivedAt == null &&
+                    purchase.paymentStatus == ServicePaymentStatus.debt
+                ? () => _openPayment(purchase)
+                : null,
             onArchive: canManage &&
                     purchase.archivedAt == null &&
                     purchase.status >= ServicePurchaseStatus.exhausted
@@ -505,6 +524,7 @@ class _PurchaseRow extends StatelessWidget {
     required this.canManage,
     required this.onTap,
     required this.onEdit,
+    required this.onPay,
     required this.onArchive,
     required this.onUnarchive,
   });
@@ -513,6 +533,7 @@ class _PurchaseRow extends StatelessWidget {
   final bool canManage;
   final VoidCallback onTap;
   final VoidCallback? onEdit;
+  final VoidCallback? onPay;
   final VoidCallback? onArchive;
   final VoidCallback? onUnarchive;
 
@@ -570,6 +591,17 @@ class _PurchaseRow extends StatelessWidget {
                   backgroundColor: purchaseStatusColor(purchase.status),
                   visualDensity: VisualDensity.compact,
                 ),
+                if (purchase.paymentStatus == ServicePaymentStatus.debt) ...[
+                  const SizedBox(width: 4),
+                  const Chip(
+                    label: Text(
+                      'Долг',
+                      style: TextStyle(fontSize: 11, color: Colors.white),
+                    ),
+                    backgroundColor: Colors.redAccent,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 4),
@@ -597,6 +629,9 @@ class _PurchaseRow extends StatelessWidget {
             : PopupMenuButton<String>(
                 onSelected: (value) {
                   switch (value) {
+                    case 'pay':
+                      onPay?.call();
+                      break;
                     case 'edit':
                       onEdit?.call();
                       break;
@@ -610,6 +645,11 @@ class _PurchaseRow extends StatelessWidget {
                 },
                 itemBuilder: (context) => <PopupMenuEntry<String>>[
                   if (!archived) ...[
+                    if (onPay != null)
+                      const PopupMenuItem<String>(
+                        value: 'pay',
+                        child: Text('Оплатить'),
+                      ),
                     const PopupMenuItem<String>(
                       value: 'edit',
                       child: Text('Изменить'),

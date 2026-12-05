@@ -99,11 +99,14 @@ class ServicePurchaseService {
               ? null
               : service.maxUses;
 
-      final source = paymentSource ?? ServicePaymentSource.none;
       final status = paymentStatus ??
-          (source == ServicePaymentSource.none
-              ? ServicePaymentStatus.notRequired
-              : ServicePaymentStatus.paid);
+          (paymentSource == null
+              ? (finalPrice != null && finalPrice > 0
+                  ? ServicePaymentStatus.debt
+                  : ServicePaymentStatus.notRequired)
+              : (paymentSource == ServicePaymentSource.none
+                  ? ServicePaymentStatus.notRequired
+                  : ServicePaymentStatus.paid));
 
       final purchaseId = await _purchaseRepository.createPurchase(
         clientId: clientId,
@@ -178,6 +181,130 @@ class ServicePurchaseService {
       );
 
       return purchase;
+    });
+  }
+
+  /// Регистрирует состоявшуюся оплату покупки.
+  ///
+  /// Способ оплаты выбирается в момент оплаты, а не при оформлении.
+  /// Создаётся запись в `payments`, покупка переходит в `paid`.
+  Future<ServicePurchase> registerPayment(
+    String purchaseId, {
+    required int paymentSource,
+    String? documentNumber,
+    required AuditContext audit,
+  }) async {
+    if (!const {
+      ServicePaymentSource.cash,
+      ServicePaymentSource.terminal,
+      ServicePaymentSource.sbp,
+      ServicePaymentSource.transfer,
+    }.contains(paymentSource)) {
+      throw const ValidationException(
+        'Выберите способ оплаты: наличные, карта, СБП или перевод',
+      );
+    }
+
+    final purchase = await _purchaseRepository.getById(purchaseId);
+    if (purchase == null) {
+      throw const NotFoundException('Покупка не найдена');
+    }
+    if (purchase.paymentStatus == ServicePaymentStatus.paid) {
+      throw const ConflictException('Покупка уже оплачена');
+    }
+    if (purchase.status == ServicePurchaseStatus.cancelled ||
+        purchase.status == ServicePurchaseStatus.refunded) {
+      throw const ConflictException(
+        'Нельзя оплатить отменённую или возвращённую покупку',
+      );
+    }
+    final amount = purchase.finalPrice;
+    if (amount == null || amount <= 0) {
+      throw const ValidationException(
+        'У услуги нет стоимости — оплата не требуется',
+      );
+    }
+    final (method, sourceSystem) = switch (paymentSource) {
+      ServicePaymentSource.cash => (1, 1),
+      ServicePaymentSource.terminal => (2, 2),
+      ServicePaymentSource.sbp => (3, 3),
+      ServicePaymentSource.transfer => (4, 5),
+      _ => throw const ValidationException('Неизвестный способ оплаты'),
+    };
+
+    return _database.runTx((session) async {
+      final paymentId = await _purchaseRepository.createPayment(
+        purchaseId: purchaseId,
+        clientId: purchase.clientId,
+        amount: amount,
+        method: method,
+        sourceSystem: sourceSystem,
+        documentNumber: documentNumber,
+        purpose: 'Оплата услуги «${purchase.serviceName}»',
+        registeredBy: audit.actorId ?? '',
+        session: session,
+      );
+
+      await _purchaseRepository.updatePayment(
+        id: purchaseId,
+        paymentStatus: ServicePaymentStatus.paid,
+        paymentSource: paymentSource,
+        updatedBy: audit.actorId ?? '',
+        session: session,
+      );
+
+      final updated = await _purchaseRepository.getById(
+        purchaseId,
+        session: session,
+      );
+      if (updated == null) {
+        throw const NotFoundException('Покупка не найдена после оплаты');
+      }
+
+      await _auditService.record(
+        session: session,
+        tableName: 'payments',
+        rowPk: paymentId,
+        action: 'INSERT',
+        context: audit,
+        newValues: {
+          'purchase_id': purchaseId,
+          'client_id': purchase.clientId,
+          'amount': amount,
+          'method': method,
+          'source_system': sourceSystem,
+          'document_number': documentNumber,
+          'status': 1,
+        },
+      );
+      await _auditService.record(
+        session: session,
+        tableName: 'service_purchases',
+        rowPk: purchaseId,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: {
+          'payment_status': purchase.paymentStatus,
+          'payment_source': purchase.paymentSource,
+        },
+        newValues: {
+          'payment_status': updated.paymentStatus,
+          'payment_source': updated.paymentSource,
+        },
+      );
+
+      appLog.info(
+        'Оплата услуги зарегистрирована',
+        fields: {
+          'entity': 'payments',
+          'entity_id': paymentId,
+          'purchase_id': purchaseId,
+          'actor_id': audit.actorId,
+          'request_id': audit.requestId,
+        },
+      );
+
+      return updated;
     });
   }
 

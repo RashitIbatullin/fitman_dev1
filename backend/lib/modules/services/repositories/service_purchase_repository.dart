@@ -81,6 +81,19 @@ abstract class ServicePurchaseRepository {
     Session? session,
   });
 
+  /// Регистрирует состоявшуюся оплату покупки.
+  Future<String> createPayment({
+    required String purchaseId,
+    required String clientId,
+    required double amount,
+    required int method,
+    required int sourceSystem,
+    required String? documentNumber,
+    required String purpose,
+    required String registeredBy,
+    Session? session,
+  });
+
   Future<void> unarchive({
     required String id,
     required String updatedBy,
@@ -455,6 +468,44 @@ class ServicePurchaseRepositoryImpl implements ServicePurchaseRepository {
         'updatedBy': updatedBy,
       },
     );
+  }
+
+  @override
+  Future<String> createPayment({
+    required String purchaseId,
+    required String clientId,
+    required double amount,
+    required int method,
+    required int sourceSystem,
+    required String? documentNumber,
+    required String purpose,
+    required String registeredBy,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final rows = await conn.execute(
+      Sql.named('''
+        INSERT INTO payments (
+          client_id, purchase_id, amount, currency, method, source_system,
+          document_number, status, purpose, registered_by, created_by
+        ) VALUES (
+          CAST(@clientId AS uuid), CAST(@purchaseId AS uuid), @amount,
+          'RUB', @method, @sourceSystem, @documentNumber, 1, @purpose,
+          CAST(@registeredBy AS uuid), CAST(@registeredBy AS uuid)
+        ) RETURNING id
+      '''),
+      parameters: {
+        'purchaseId': purchaseId,
+        'clientId': clientId,
+        'amount': amount,
+        'method': method,
+        'sourceSystem': sourceSystem,
+        'documentNumber': documentNumber,
+        'purpose': purpose,
+        'registeredBy': registeredBy,
+      },
+    );
+    return rows.first.first.toString();
   }
 
   @override

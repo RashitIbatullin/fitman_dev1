@@ -34,6 +34,17 @@ List<PaymentSourceOption> get salePaymentSourceOptions =>
         .where((option) => option.value != ServicePaymentSource.account)
         .toList();
 
+/// Способы оплаты, которые сотрудник выбирает в момент оплаты.
+///
+/// «1С» и «Оплата не требуется» сюда не входят: первое приходит из
+/// интеграции, второе — не оплата.
+const List<PaymentSourceOption> manualPaymentSourceOptions = [
+  PaymentSourceOption(ServicePaymentSource.cash, 'Наличные'),
+  PaymentSourceOption(ServicePaymentSource.terminal, 'Карта (терминал)'),
+  PaymentSourceOption(ServicePaymentSource.sbp, 'СБП'),
+  PaymentSourceOption(ServicePaymentSource.transfer, 'Перевод'),
+];
+
 String paymentSourceLabel(int? source) {
   if (source == null) return 'Не указан';
   for (final option in paymentSourceOptions) {
