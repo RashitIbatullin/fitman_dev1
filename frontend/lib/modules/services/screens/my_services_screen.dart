@@ -648,7 +648,7 @@ class _PurchaseRow extends StatelessWidget {
                     if (onPay != null)
                       const PopupMenuItem<String>(
                         value: 'pay',
-                        child: Text('Оплатить'),
+                        child: Text('Фиксация оплаты'),
                       ),
                     const PopupMenuItem<String>(
                       value: 'edit',
