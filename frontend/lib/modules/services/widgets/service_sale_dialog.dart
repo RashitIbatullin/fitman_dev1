@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../services/api/services_api.dart';
 import '../providers/services_provider.dart';
+import '../utils/service_category.dart';
+import '../utils/service_type_visuals.dart';
 
 /// Диалог оформления услуги клиенту (менеджер или администратор).
 class ServiceSaleDialog extends ConsumerStatefulWidget {
@@ -55,6 +57,19 @@ class _ServiceSaleDialogState extends ConsumerState<ServiceSaleDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Не удалось оформить услугу: $error')),
       );
+    }
+  }
+
+  Future<void> _pickService(List<Service> services) async {
+    final selected = await showDialog<Service>(
+      context: context,
+      builder: (context) => _ServicePickerDialog(
+        services: services,
+        selectedId: _serviceId,
+      ),
+    );
+    if (selected != null) {
+      setState(() => _serviceId = selected.id);
     }
   }
 
@@ -121,24 +136,32 @@ class _ServiceSaleDialogState extends ConsumerState<ServiceSaleDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DropdownButtonFormField<String>(
-            initialValue: _serviceId,
-            decoration: const InputDecoration(
-              labelText: 'Услуга',
-              border: OutlineInputBorder(),
-            ),
-            items: services
-                .map(
-                  (service) => DropdownMenuItem<String>(
-                    value: service.id,
+          InkWell(
+            onTap: () => _pickService(services),
+            borderRadius: BorderRadius.circular(4),
+            child: InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Услуга',
+                border: OutlineInputBorder(),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
                     child: Text(
-                      '${service.name} · ${_formatPrice(service.basePrice)}',
+                      selected == null
+                          ? 'Выберите услугу'
+                          : '${selected.name} · '
+                              '${_formatPrice(selected.basePrice)}',
                       overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: selected == null ? Colors.grey.shade600 : null,
+                      ),
                     ),
                   ),
-                )
-                .toList(),
-            onChanged: (value) => setState(() => _serviceId = value),
+                  const Icon(Icons.arrow_drop_down),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<int>(
@@ -202,4 +225,183 @@ class _PaymentSourceOption {
 
   final int value;
   final String label;
+}
+
+/// Выбор услуги из каталога: поиск и группировка по разделам.
+class _ServicePickerDialog extends StatefulWidget {
+  const _ServicePickerDialog({
+    required this.services,
+    required this.selectedId,
+  });
+
+  final List<Service> services;
+  final String? selectedId;
+
+  @override
+  State<_ServicePickerDialog> createState() => _ServicePickerDialogState();
+}
+
+class _ServicePickerDialogState extends State<_ServicePickerDialog> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _searchController.text.trim().toLowerCase();
+    final filtered = widget.services.where((service) {
+      if (query.isEmpty) return true;
+      final name = service.name.toLowerCase();
+      final type = service.serviceTypeTitle.toLowerCase();
+      return name.contains(query) || type.contains(query);
+    }).toList();
+
+    final grouped = <ServiceCategory, List<Service>>{};
+    for (final service in filtered) {
+      grouped.putIfAbsent(classifyService(service), () => []).add(service);
+    }
+
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+      title: const Text('Выбрать услугу'),
+      content: SizedBox(
+        width: 560,
+        height: MediaQuery.sizeOf(context).height * 0.6,
+        child: Column(
+          children: [
+            TextField(
+              controller: _searchController,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'Поиск по названию или типу',
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() {});
+                        },
+                      ),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: filtered.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Ничего не найдено',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    )
+                  : ListView(
+                      children: [
+                        for (final category in ServiceCategory.values)
+                          if (grouped[category] case final items?
+                              when items.isNotEmpty) ...[
+                            _SectionHeader(
+                              category: category,
+                              count: items.length,
+                            ),
+                            for (final service in items)
+                              _ServiceOption(
+                                service: service,
+                                category: category,
+                                selected: service.id == widget.selectedId,
+                                onTap: () =>
+                                    Navigator.pop(context, service),
+                              ),
+                          ],
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Отмена'),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.category, required this.count});
+
+  final ServiceCategory category;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+      child: Row(
+        children: [
+          Icon(
+            Icons.folder_outlined,
+            size: 16,
+            color: serviceCategoryColor(category),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '${category.label} · $count',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: serviceCategoryColor(category),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ServiceOption extends StatelessWidget {
+  const _ServiceOption({
+    required this.service,
+    required this.category,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Service service;
+  final ServiceCategory category;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = serviceCategoryColor(category);
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      leading: CircleAvatar(
+        backgroundColor: color.withAlpha(28),
+        child: Icon(serviceTypeIcon(service.serviceTypeCode, category),
+            color: color),
+      ),
+      title: Text(service.name),
+      subtitle: Text(
+        '${service.serviceTypeTitle} · ${_formatSalePrice(service.basePrice)}',
+      ),
+      trailing: selected
+          ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
+          : null,
+      onTap: onTap,
+    );
+  }
+}
+
+String _formatSalePrice(double? value) {
+  if (value == null) return 'без стоимости';
+  return '${value.toStringAsFixed(value.truncateToDouble() == value ? 0 : 2)} ₽';
 }
