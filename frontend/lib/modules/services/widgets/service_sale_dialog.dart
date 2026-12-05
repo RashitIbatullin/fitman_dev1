@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../services/api/services_api.dart';
 import '../providers/services_provider.dart';
+import '../utils/payment_source_options.dart';
 import '../utils/service_category.dart';
 import '../utils/service_type_visuals.dart';
 
@@ -22,14 +23,6 @@ class _ServiceSaleDialogState extends ConsumerState<ServiceSaleDialog> {
   String? _serviceId;
   int _paymentSource = ServicePaymentSource.cash;
   bool _saving = false;
-
-  static const List<_PaymentSourceOption> _sources = [
-    _PaymentSourceOption(ServicePaymentSource.cash, 'Касса'),
-    _PaymentSourceOption(ServicePaymentSource.terminal, 'Терминал'),
-    _PaymentSourceOption(ServicePaymentSource.sbp, 'СБП'),
-    _PaymentSourceOption(ServicePaymentSource.external1c, '1С'),
-    _PaymentSourceOption(ServicePaymentSource.none, 'Без оплаты'),
-  ];
 
   @override
   void dispose() {
@@ -170,7 +163,7 @@ class _ServiceSaleDialogState extends ConsumerState<ServiceSaleDialog> {
               labelText: 'Источник оплаты',
               border: OutlineInputBorder(),
             ),
-            items: _sources
+            items: salePaymentSourceOptions
                 .map(
                   (source) => DropdownMenuItem<int>(
                     value: source.value,
@@ -218,13 +211,6 @@ class _ServiceSaleDialogState extends ConsumerState<ServiceSaleDialog> {
     if (value == null) return 'без стоимости';
     return '${value.toStringAsFixed(value.truncateToDouble() == value ? 0 : 2)} ₽';
   }
-}
-
-class _PaymentSourceOption {
-  const _PaymentSourceOption(this.value, this.label);
-
-  final int value;
-  final String label;
 }
 
 /// Выбор услуги из каталога: поиск и группировка по разделам.

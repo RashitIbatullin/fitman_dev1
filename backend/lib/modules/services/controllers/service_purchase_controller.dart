@@ -38,6 +38,7 @@ class ServicePurchaseController {
           ServicePaymentSource.external1c,
           ServicePaymentSource.none,
           ServicePaymentSource.sbp,
+          ServicePaymentSource.transfer,
         }.contains(paymentSource)) {
       throw const ValidationException('Неизвестный источник оплаты');
     }
