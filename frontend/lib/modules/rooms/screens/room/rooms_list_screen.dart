@@ -2,6 +2,7 @@ import 'package:fitman_app/modules/rooms/room_type_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/modules/rooms/providers/room/room_provider.dart';
+import 'package:fitman_app/providers/room_schedule_provider.dart';
 import 'package:fitman_common/fitman_common.dart'; // Import RoomType enum
 import 'room_detail_screen.dart';
 import 'room_create_screen.dart';
@@ -311,6 +312,8 @@ class _RoomsListViewScreenState extends ConsumerState<RoomsListViewScreen> {
                           ),
                         );
                         ref.invalidate(allRoomsProvider);
+                        ref.invalidate(roomByIdProvider(room.id));
+                        ref.invalidate(roomScheduleProvider(room.id));
                       } else if (value == 'archive') {
                         _showArchiveRoomDialog(room);
                       } else if (value == 'unarchive') {
