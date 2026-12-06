@@ -312,8 +312,10 @@ class TrainingSlotRepository {
         LEFT JOIN rooms r ON r.id = l.room_id
         WHERE l.training_slot_id = CAST(@slotId AS uuid)
           AND l.archived_at IS NULL
-          AND (@from IS NULL OR l.start_plan_at >= CAST(@from AS timestamptz))
-          AND (@to IS NULL OR l.start_plan_at < CAST(@to AS timestamptz))
+          AND (CAST(@from AS timestamptz) IS NULL
+               OR l.start_plan_at >= CAST(@from AS timestamptz))
+          AND (CAST(@to AS timestamptz) IS NULL
+               OR l.start_plan_at < CAST(@to AS timestamptz))
         ORDER BY l.start_plan_at
       '''),
       parameters: {'slotId': slotId, 'from': from, 'to': to},
