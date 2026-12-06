@@ -1647,7 +1647,7 @@ class _ClientPickerDialogState extends State<_ClientPickerDialog> {
                                 ),
                           onTap: () {
                             if (widget.single) {
-                              Navigator.pop(context, {client.id});
+                              Navigator.pop(context, <String>{client.id});
                             } else {
                               _toggle(client.id);
                             }
