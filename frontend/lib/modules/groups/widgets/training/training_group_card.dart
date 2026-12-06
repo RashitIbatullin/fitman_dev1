@@ -71,9 +71,14 @@ class TrainingGroupCard extends ConsumerWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          buildCombinedRow(Icons.person, 'Тренер: ${trainer?.fullName ?? 'Неизвестно'}'),
-          if (manager != null)
-            buildCombinedRow(Icons.manage_accounts, 'Менеджер: ${manager.fullName}'),
+          buildCombinedRow(
+            Icons.person,
+            'Тренер: ${trainer?.fullName ?? 'Не назначен'}',
+          ),
+          buildCombinedRow(
+            Icons.manage_accounts,
+            'Менеджер: ${manager?.fullName ?? 'Не назначен'}',
+          ),
           buildCombinedRow(
             Icons.meeting_room_outlined,
             'Помещение: ${roomName ?? 'Не указано'}',
