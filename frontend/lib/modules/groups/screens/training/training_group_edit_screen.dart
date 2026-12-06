@@ -775,11 +775,18 @@ class _TrainingGroupEditScreenState
       length: isEditing ? 3 : 1,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            isEditing
-                ? 'Группа'
-                : 'Создать группу',
-          ),
+          title: isEditing
+              ? ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _nameController,
+                  builder: (context, value, child) {
+                    final name = value.text.trim();
+                    return Text(
+                      name.isEmpty ? 'Группа' : 'Группа: $name',
+                      overflow: TextOverflow.ellipsis,
+                    );
+                  },
+                )
+              : const Text('Создать группу'),
           actions: [
             IconButton(
               icon: const Icon(Icons.save),
