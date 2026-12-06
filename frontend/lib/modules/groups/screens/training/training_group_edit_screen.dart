@@ -776,7 +776,7 @@ class _TrainingGroupEditScreenState
         appBar: AppBar(
           title: Text(
             isEditing
-                ? 'Редактировать группу: ${_nameController.text}'
+                ? 'Группа'
                 : 'Создать группу',
           ),
           actions: [
