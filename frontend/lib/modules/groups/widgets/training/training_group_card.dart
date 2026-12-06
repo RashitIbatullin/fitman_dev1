@@ -116,16 +116,6 @@ class TrainingGroupCard extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (group.description != null && group.description!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4.0),
-                  child: Text(
-                    group.description!,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
               const SizedBox(height: 12.0),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
