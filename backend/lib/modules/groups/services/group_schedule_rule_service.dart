@@ -1,0 +1,153 @@
+import 'package:fitman_backend/audit/audit_context.dart';
+import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_backend/modules/groups/repositories/group_repository.dart';
+import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
+import 'package:fitman_backend/modules/schedule/services/training_slot_service.dart';
+import 'package:fitman_common/fitman_common.dart';
+
+/// Правило серии группы и генерация занятий по нему.
+class GroupScheduleRuleService {
+  const GroupScheduleRuleService(
+    this._repository,
+    this._trainingSlotService,
+  );
+
+  final GroupRepository _repository;
+  final TrainingSlotService _trainingSlotService;
+
+  Future<Map<String, dynamic>> get(String groupId) async {
+    final context = await _repository.getGroupScheduleContext(groupId);
+    if (context == null) {
+      throw const NotFoundException('Группа не найдена');
+    }
+    final rule = await _repository.getGroupScheduleRule(groupId);
+    final start = _dateOnly(context['start_date'] as DateTime);
+    final end = context['end_date'] == null
+        ? null
+        : _dateOnly(context['end_date'] as DateTime);
+    final from = DateTime.now().isAfter(start) ? _dateOnly(DateTime.now()) : start;
+    final dates = rule == null
+        ? const <DateTime>[]
+        : rule.occurrences(
+            anchor: start,
+            from: from,
+            to: end,
+            limit: 60,
+          );
+    return {
+      if (rule != null) 'rule': rule.toJson(),
+      'period_start': start.toIso8601String(),
+      'period_end': end?.toIso8601String(),
+      'dates': [for (final date in dates) date.toIso8601String()],
+    };
+  }
+
+  Future<Map<String, dynamic>> save(
+    String groupId,
+    GroupScheduleRule rule,
+    AuditContext audit,
+  ) async {
+    _validate(rule);
+    final saved = await _repository.saveGroupScheduleRule(
+      rule,
+      actorId: audit.actorId,
+    );
+    final result = await get(groupId);
+    return {...result, 'rule': saved.toJson()};
+  }
+
+  Future<LessonSeriesResult> generate(
+    String groupId, {
+    DateTime? from,
+    DateTime? to,
+    required AuditContext audit,
+  }) async {
+    final context = await _repository.getGroupScheduleContext(groupId);
+    if (context == null) {
+      throw const NotFoundException('Группа не найдена');
+    }
+    final rule = await _repository.getGroupScheduleRule(groupId);
+    if (rule == null) {
+      throw const ValidationException('Сначала настройте расписание группы');
+    }
+    if (!rule.isActive) {
+      throw const ConflictException('Расписание группы отключено');
+    }
+    final slotId = await _repository.getGroupRuleSlotId(groupId);
+    if (slotId == null) {
+      throw const NotFoundException('Слот расписания группы не найден');
+    }
+
+    final groupStart = _dateOnly(context['start_date'] as DateTime);
+    final groupEnd = context['end_date'] == null
+        ? null
+        : _dateOnly(context['end_date'] as DateTime);
+    var start = _dateOnly(from ?? DateTime.now());
+    if (start.isBefore(groupStart)) start = groupStart;
+    var end = to == null ? null : _dateOnly(to);
+    if (end == null || (groupEnd != null && end.isAfter(groupEnd))) {
+      end = groupEnd;
+    }
+    if (end == null) {
+      end = start.add(const Duration(days: 90));
+    }
+    if (end.isBefore(start)) {
+      throw const ValidationException(
+        'Период генерации закончился раньше начала',
+      );
+    }
+
+    final dates = rule
+        .occurrences(
+          anchor: groupStart,
+          from: start,
+          to: end,
+          limit: 365,
+        )
+        .map(
+          (date) => DateTime(
+            date.year,
+            date.month,
+            date.day,
+            rule.startTime.hour,
+            rule.startTime.minute,
+          ),
+        )
+        .toList();
+    if (dates.isEmpty) {
+      throw const ValidationException(
+        'В выбранном периоде нет дат по расписанию группы',
+      );
+    }
+    return _trainingSlotService.createLessons(
+      slotId,
+      dates: dates,
+      participants: const [],
+      durationMinutes: rule.durationMinutes,
+      audit: audit,
+    );
+  }
+
+  void _validate(GroupScheduleRule rule) {
+    if (!GroupScheduleStep.all.contains(rule.step)) {
+      throw const ValidationException('Неизвестный шаг расписания');
+    }
+    if (rule.durationMinutes < 5 || rule.durationMinutes > 480) {
+      throw const ValidationException(
+        'Длительность должна быть от 5 до 480 минут',
+      );
+    }
+    final expected = GroupScheduleStep.weekdayCount(rule.step);
+    if (expected != null) {
+      final days = rule.weekdays.toSet();
+      if (days.length != expected || days.any((day) => day < 1 || day > 7)) {
+        throw ValidationException(
+          'Выберите ${expected == 1 ? 'один день' : '$expected дня'} недели',
+        );
+      }
+    }
+  }
+
+  static DateTime _dateOnly(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+}

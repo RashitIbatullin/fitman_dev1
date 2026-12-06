@@ -2,6 +2,7 @@ import 'package:fitman_common/modules/groups/training_group_replacement_employee
 import 'package:fitman_common/modules/groups/training_group_user_remove.model.dart';
 import 'package:fitman_common/modules/groups/analytic_group.model.dart';
 import 'package:fitman_common/modules/groups/group_schedule.model.dart';
+import 'package:fitman_common/modules/groups/group_schedule_rule.model.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:fitman_common/modules/groups/training_group_type.model.dart';
 import 'package:fitman_common/modules/groups/group_movement.model.dart';
@@ -103,6 +104,37 @@ class GroupsApiService extends BaseApiService {
 
   Future<void> deleteGroupSchedule(String id) async {
     await delete('/api/group_schedules/$id');
+  }
+
+  Future<Map<String, dynamic>> getGroupScheduleRule(String groupId) async {
+    final data = await get('/api/group_schedules/$groupId/rule');
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<Map<String, dynamic>> saveGroupScheduleRule(
+    String groupId,
+    GroupScheduleRule rule,
+  ) async {
+    final data = await put(
+      '/api/group_schedules/$groupId/rule',
+      body: rule.toJson(),
+    );
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  Future<Map<String, dynamic>> generateGroupLessons(
+    String groupId, {
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final data = await post(
+      '/api/group_schedules/$groupId/generate',
+      body: {
+        if (from != null) 'from': from.toIso8601String(),
+        if (to != null) 'to': to.toIso8601String(),
+      },
+    );
+    return Map<String, dynamic>.from(data as Map);
   }
 
   // --- Training Group Member Methods ---

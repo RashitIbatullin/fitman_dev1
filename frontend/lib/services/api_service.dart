@@ -305,6 +305,19 @@ class ApiService {
       _groupsApi.createGroupSchedule(groupId, slot);
   static Future<GroupSchedule> updateGroupSchedule(GroupSchedule slot) => _groupsApi.updateGroupSchedule(slot);
   static Future<void> deleteGroupSchedule(String id) => _groupsApi.deleteGroupSchedule(id);
+  static Future<Map<String, dynamic>> getGroupScheduleRule(String groupId) =>
+      _groupsApi.getGroupScheduleRule(groupId);
+  static Future<Map<String, dynamic>> saveGroupScheduleRule(
+    String groupId,
+    GroupScheduleRule rule,
+  ) =>
+      _groupsApi.saveGroupScheduleRule(groupId, rule);
+  static Future<Map<String, dynamic>> generateGroupLessons(
+    String groupId, {
+    DateTime? from,
+    DateTime? to,
+  }) =>
+      _groupsApi.generateGroupLessons(groupId, from: from, to: to);
 
   static Future<List<String>> getTrainingGroupMembers(String groupId) => _groupsApi.getTrainingGroupMembers(groupId);
   static Future<void> addTrainingGroupMember(String groupId, String userId) =>

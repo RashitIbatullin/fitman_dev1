@@ -209,26 +209,65 @@ class _TrainingGroupDetailScreenState
               _DetailCard(
                 title: 'Расписание',
                 children: [
-                  ref.watch(groupSchedulesProvider(widget.groupId)).when(
-                        data: (slots) {
-                          if (slots.isEmpty) {
+                  ref.watch(groupScheduleRuleProvider(widget.groupId)).when(
+                        data: (view) {
+                          final rule = view.rule;
+                          if (rule == null) {
                             return const Text('Расписание не задано');
                           }
+                          final weekdays = GroupScheduleStep.usesWeekdays(
+                            rule.step,
+                          )
+                              ? rule.weekdays.map(_weekdayName).join(', ')
+                              : null;
                           return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              for (final slot in slots)
-                                ListTile(
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(
-                                    '${_weekdayName(slot.dayOfWeek)}, '
-                                    '${_timeText(slot.startTime)}–'
-                                    '${_timeText(slot.endTime)}',
+                              _InfoRow(
+                                label: 'Периодичность',
+                                value: GroupScheduleStep.label(rule.step),
+                              ),
+                              _InfoRow(
+                                label: 'Время',
+                                value:
+                                    '${_timeText(rule.startTime)} · '
+                                    '${rule.durationMinutes} мин',
+                              ),
+                              if (weekdays != null)
+                                _InfoRow(label: 'Дни', value: weekdays),
+                              _InfoRow(
+                                label: 'Период',
+                                value: [
+                                  DateFormat('dd.MM.yyyy')
+                                      .format(view.periodStart),
+                                  if (view.periodEnd != null)
+                                    DateFormat('dd.MM.yyyy')
+                                        .format(view.periodEnd!),
+                                ].join(' — '),
+                              ),
+                              if (!rule.isActive)
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    'Расписание отключено',
+                                    style: TextStyle(color: Colors.orange),
                                   ),
-                                  subtitle: slot.isActive
-                                      ? null
-                                      : const Text('Неактивно'),
                                 ),
+                              if (view.dates.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Ближайшие занятия',
+                                  style: Theme.of(context).textTheme.labelLarge,
+                                ),
+                                for (final date in view.dates.take(5))
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Text(
+                                      '${DateFormat('dd.MM.yyyy').format(date)}, '
+                                      '${_timeText(rule.startTime)}',
+                                    ),
+                                  ),
+                              ],
                             ],
                           );
                         },
