@@ -31,6 +31,7 @@ import '../modules/groups/controllers/training_group_controller.dart';
 import '../modules/groups/services/group_service.dart';
 import '../modules/groups/controllers/analytic_group_controller.dart';
 import '../modules/groups/controllers/group_schedule_controller.dart';
+import '../modules/groups/services/group_schedule_rule_service.dart';
 import '../modules/groups/controllers/training_group_types_controller.dart';
 import '../modules/rooms/controllers/room_controller.dart';
 import '../modules/equipment/controllers/equipment_item.controller.dart';
@@ -164,7 +165,14 @@ final _trainingGroupsController = TrainingGroupsController(
   _groupService,
 );
 final _analyticGroupsController = AnalyticGroupsController(_db);
-final _groupScheduleController = GroupScheduleController(_db);
+final _groupScheduleRuleService = GroupScheduleRuleService(
+  _db.groups,
+  _trainingSlotService,
+);
+final _groupScheduleController = GroupScheduleController(
+  _db,
+  ruleService: _groupScheduleRuleService,
+);
 final _trainingGroupTypesController = TrainingGroupTypesController(_db);
 final _roomController = RoomController();
 final _usersController = UsersController();

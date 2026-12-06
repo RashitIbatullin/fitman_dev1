@@ -2,13 +2,18 @@ import 'dart:convert';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 import '../../../config/database.dart';
+import '../../../audit/audit_context.dart';
+import '../../../errors/app_exception.dart';
+import '../../../modules/groups/services/group_schedule_rule_service.dart';
 import 'package:fitman_common/modules/groups/group_schedule.model.dart';
-import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_common/fitman_common.dart';
 
 class GroupScheduleController {
   final Database _db;
+  final GroupScheduleRuleService? _ruleService;
 
-  GroupScheduleController(this._db);
+  GroupScheduleController(this._db, {GroupScheduleRuleService? ruleService})
+      : _ruleService = ruleService;
 
   Router get router {
     final router = Router();
@@ -18,6 +23,9 @@ class GroupScheduleController {
     router.post('/<groupId>', _createGroupSchedule);
     router.put('/<groupId>', _updateGroupSchedule);
     router.delete('/<groupId>', _deleteGroupSchedule);
+    router.get('/<groupId>/rule', _getRule);
+    router.put('/<groupId>/rule', _saveRule);
+    router.post('/<groupId>/generate', _generateLessons);
 
     return router;
   }
@@ -76,5 +84,83 @@ class GroupScheduleController {
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
+  }
+
+  Future<Response> _getRule(Request request) async {
+    try {
+      final groupId = request.params['groupId']!;
+      final result = await _ruleService!.get(groupId);
+      return Response.ok(jsonEncode(result));
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> _saveRule(Request request) async {
+    try {
+      final groupId = request.params['groupId']!;
+      final payload = jsonDecode(await request.readAsString());
+      final rule = GroupScheduleRule.fromJson({
+        ...payload,
+        'group_id': groupId,
+      });
+      final result = await _ruleService!.save(
+        groupId,
+        rule,
+        AuditContext.fromRequest(request, user: _user(request)),
+      );
+      return Response.ok(jsonEncode(result));
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> _generateLessons(Request request) async {
+    try {
+      final groupId = request.params['groupId']!;
+      final body = await _readJsonOptional(request);
+      final from = body['from'] == null
+          ? null
+          : DateTime.tryParse(body['from'].toString());
+      final to = body['to'] == null
+          ? null
+          : DateTime.tryParse(body['to'].toString());
+      final result = await _ruleService!.generate(
+        groupId,
+        from: from,
+        to: to,
+        audit: AuditContext.fromRequest(request, user: _user(request)),
+      );
+      return Response.ok(
+        jsonEncode({
+          'lessons': result.lessons,
+          'conflicts': result.conflicts,
+          'warnings': result.warnings,
+        }),
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  static Future<Map<String, dynamic>> _readJsonOptional(Request request) async {
+    final text = await request.readAsString();
+    if (text.trim().isEmpty) return const {};
+    final decoded = jsonDecode(text);
+    return decoded is Map<String, dynamic> ? decoded : const {};
+  }
+
+  static User _user(Request request) {
+    final user = request.context['user'] as User?;
+    if (user == null) {
+      throw const UnauthorizedException('Требуется авторизация');
+    }
+    return user;
   }
 }

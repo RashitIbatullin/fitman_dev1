@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/group_providers.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
-import 'package:fitman_common/modules/groups/group_schedule.model.dart';
 import 'package:fitman_common/custom/time_of_day_custom.dart';
 import 'replacement_history_view.dart';
 import 'removal_history_view.dart';
@@ -1026,170 +1025,226 @@ class _GroupScheduleEditor extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final schedulesAsync = ref.watch(groupSchedulesProvider(groupId));
-    return schedulesAsync.when(
-      data: (slots) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (slots.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('Расписание ещё не задано'),
-            )
-          else
-            for (final slot in slots)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  '${_weekdayName(slot.dayOfWeek)}, '
-                  '${_timeText(slot.startTime)}–${_timeText(slot.endTime)}',
-                ),
-                subtitle: slot.isActive
-                    ? null
-                    : const Text(
-                        'Неактивно',
-                        style: TextStyle(color: Colors.orange),
-                      ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Изменить',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => _openDialog(context, ref, slot),
-                    ),
-                    IconButton(
-                      tooltip: 'Удалить',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => _delete(context, ref, slot),
-                    ),
-                  ],
-                ),
-              ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => _openDialog(context, ref),
-              icon: const Icon(Icons.add),
-              label: const Text('Добавить окно расписания'),
-            ),
-          ),
-        ],
-      ),
+    final ruleAsync = ref.watch(groupScheduleRuleProvider(groupId));
+    return ruleAsync.when(
+      data: (view) => _content(context, ref, view),
       loading: () => const Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (error, stackTrace) => Text('Не удалось загрузить расписание: $error'),
+      error: (error, stackTrace) =>
+          Text('Не удалось загрузить расписание: $error'),
+    );
+  }
+
+  Widget _content(
+    BuildContext context,
+    WidgetRef ref,
+    GroupScheduleRuleView view,
+  ) {
+    final rule = view.rule;
+    if (rule == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('Расписание ещё не задано'),
+          ),
+          FilledButton.tonalIcon(
+            onPressed: () => _openDialog(context, ref, view),
+            icon: const Icon(Icons.event_repeat),
+            label: const Text('Настроить расписание'),
+          ),
+        ],
+      );
+    }
+
+    final weekdayText = GroupScheduleStep.usesWeekdays(rule.step)
+        ? rule.weekdays.map(_weekdayName).join(', ')
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.event_repeat),
+          title: Text(GroupScheduleStep.label(rule.step)),
+          subtitle: Text(
+            [
+              '${_timeText(rule.startTime)} · ${rule.durationMinutes} мин',
+              ?weekdayText,
+              if (!rule.isActive) 'Неактивно',
+            ].join('\n'),
+          ),
+        ),
+        if (view.dates.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Ближайшие занятия',
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          const SizedBox(height: 4),
+          for (final date in view.dates.take(6))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text(
+                '${DateFormat('dd.MM.yyyy').format(date)}, '
+                '${_timeText(rule.startTime)}',
+              ),
+            ),
+          if (view.dates.length > 6)
+            Text('… и ещё ${view.dates.length - 6}'),
+        ],
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              onPressed: () => _openDialog(context, ref, view),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Изменить'),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: () => _generate(context, ref, view),
+              icon: const Icon(Icons.event_available),
+              label: const Text('Создать занятия'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
   Future<void> _openDialog(
     BuildContext context,
-    WidgetRef ref, [
-    GroupSchedule? slot,
-  ]) async {
-    final result = await showDialog<GroupSchedule>(
+    WidgetRef ref,
+    GroupScheduleRuleView view,
+  ) async {
+    final result = await showDialog<GroupScheduleRule>(
       context: context,
-      builder: (context) => _GroupScheduleDialog(
+      builder: (context) => _GroupScheduleRuleDialog(
         groupId: groupId,
-        initial: slot,
+        initial: view.rule,
       ),
     );
     if (result == null) return;
-    final notifier = ref.read(groupSchedulesProvider(groupId).notifier);
-    if (slot == null) {
-      await notifier.createGroupSchedule(result);
-    } else {
-      await notifier.updateGroupSchedule(result);
+    try {
+      await ApiService.saveGroupScheduleRule(groupId, result);
+      ref.invalidate(groupScheduleRuleProvider(groupId));
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось сохранить расписание: $error')),
+        );
+      }
     }
   }
 
-  Future<void> _delete(
+  Future<void> _generate(
     BuildContext context,
     WidgetRef ref,
-    GroupSchedule slot,
+    GroupScheduleRuleView view,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Удалить окно расписания?'),
-        content: Text(
-          '${_weekdayName(slot.dayOfWeek)}, '
-          '${_timeText(slot.startTime)}–${_timeText(slot.endTime)}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Удалить'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || slot.id == null) return;
-    await ref
-        .read(groupSchedulesProvider(groupId).notifier)
-        .deleteGroupSchedule(slot.id!);
+    try {
+      final result = await ApiService.generateGroupLessons(groupId);
+      final lessons = (result['lessons'] as List? ?? const []);
+      final conflicts = (result['conflicts'] as List? ?? const []);
+      if (!context.mounted) return;
+      if (conflicts.isNotEmpty) {
+        final names = conflicts
+            .take(3)
+            .map((item) => (item as Map)['name']?.toString() ?? 'конфликт')
+            .join(', ');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось создать занятия: $names')),
+        );
+        return;
+      }
+      ref.invalidate(groupScheduleRuleProvider(groupId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Создано занятий: ${lessons.length}')),
+      );
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось создать занятия: $error')),
+        );
+      }
+    }
   }
 }
 
-class _GroupScheduleDialog extends StatefulWidget {
-  const _GroupScheduleDialog({required this.groupId, this.initial});
+class _GroupScheduleRuleDialog extends StatefulWidget {
+  const _GroupScheduleRuleDialog({required this.groupId, this.initial});
 
   final String groupId;
-  final GroupSchedule? initial;
+  final GroupScheduleRule? initial;
 
   @override
-  State<_GroupScheduleDialog> createState() => _GroupScheduleDialogState();
+  State<_GroupScheduleRuleDialog> createState() =>
+      _GroupScheduleRuleDialogState();
 }
 
-class _GroupScheduleDialogState extends State<_GroupScheduleDialog> {
-  late int _dayOfWeek = widget.initial?.dayOfWeek ?? 1;
+class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
+  static const _durations = [30, 45, 60, 75, 90, 120];
+
+  late int _step = widget.initial?.step ?? GroupScheduleStep.weekly;
+  late Set<int> _weekdays = {
+    for (final day in widget.initial?.weekdays ?? const <int>[1]) day,
+  };
   late TimeOfDayCustom _start =
       widget.initial?.startTime ?? const TimeOfDayCustom(hour: 10, minute: 0);
-  late TimeOfDayCustom _end =
-      widget.initial?.endTime ?? const TimeOfDayCustom(hour: 11, minute: 0);
+  late int _duration = _durations.contains(widget.initial?.durationMinutes)
+      ? widget.initial!.durationMinutes
+      : 60;
   late bool _isActive = widget.initial?.isActive ?? true;
   String? _error;
 
-  Future<void> _pickTime({required bool isStart}) async {
-    final current = isStart ? _start : _end;
+  Future<void> _pickTime() async {
     final picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay(hour: current.hour, minute: current.minute),
+      initialTime: TimeOfDay(hour: _start.hour, minute: _start.minute),
     );
     if (picked == null) return;
     setState(() {
-      final value = TimeOfDayCustom(hour: picked.hour, minute: picked.minute);
-      if (isStart) {
-        _start = value;
-      } else {
-        _end = value;
-      }
+      _start = TimeOfDayCustom(hour: picked.hour, minute: picked.minute);
+    });
+  }
+
+  void _toggleDay(int day) {
+    final expected = GroupScheduleStep.weekdayCount(_step);
+    setState(() {
       _error = null;
+      if (_weekdays.contains(day)) {
+        _weekdays.remove(day);
+      } else if (expected == 1) {
+        _weekdays = {day};
+      } else if (expected != null && _weekdays.length >= expected) {
+        _error = 'Можно выбрать не больше $expected дней';
+      } else {
+        _weekdays.add(day);
+      }
     });
   }
 
   void _submit() {
-    final startMinutes = _start.hour * 60 + _start.minute;
-    final endMinutes = _end.hour * 60 + _end.minute;
-    if (endMinutes <= startMinutes) {
-      setState(() => _error = 'Окончание должно быть позже начала');
+    final expected = GroupScheduleStep.weekdayCount(_step);
+    if (expected != null && _weekdays.length != expected) {
+      setState(() => _error = 'Выберите $expected дня недели');
       return;
     }
     Navigator.pop(
       context,
-      GroupSchedule(
+      GroupScheduleRule(
         id: widget.initial?.id,
         groupId: widget.groupId,
-        dayOfWeek: _dayOfWeek,
+        step: _step,
+        weekdays: GroupScheduleStep.usesWeekdays(_step)
+            ? (_weekdays.toList()..sort())
+            : const [],
         startTime: _start,
-        endTime: _end,
+        durationMinutes: _duration,
         isActive: _isActive,
       ),
     );
@@ -1197,64 +1252,109 @@ class _GroupScheduleDialogState extends State<_GroupScheduleDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final usesWeekdays = GroupScheduleStep.usesWeekdays(_step);
     return AlertDialog(
       title: Text(
         widget.initial == null
-            ? 'Добавить окно расписания'
-            : 'Изменить окно расписания',
+            ? 'Настроить расписание'
+            : 'Изменить расписание',
       ),
       content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<int>(
-              initialValue: _dayOfWeek,
-              decoration: const InputDecoration(
-                labelText: 'День недели',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (var day = 1; day <= 7; day++)
-                  DropdownMenuItem(
-                    value: day,
-                    child: Text(_weekdayName(day)),
-                  ),
-              ],
-              onChanged: (value) {
-                if (value != null) setState(() => _dayOfWeek = value);
-              },
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickTime(isStart: true),
-                    child: Text('Начало: ${_timeText(_start)}'),
-                  ),
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DropdownButtonFormField<int>(
+                initialValue: _step,
+                decoration: const InputDecoration(
+                  labelText: 'Периодичность',
+                  border: OutlineInputBorder(),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickTime(isStart: false),
-                    child: Text('Окончание: ${_timeText(_end)}'),
-                  ),
+                items: [
+                  for (final step in GroupScheduleStep.all)
+                    DropdownMenuItem(
+                      value: step,
+                      child: Text(GroupScheduleStep.label(step)),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() {
+                    _step = value;
+                    _error = null;
+                    if (!GroupScheduleStep.usesWeekdays(value)) {
+                      _weekdays = {};
+                    } else if (_weekdays.isEmpty) {
+                      _weekdays = {1};
+                    }
+                  });
+                },
+              ),
+              if (usesWeekdays) ...[
+                const SizedBox(height: 12),
+                const Text('Дни недели'),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var day = 1; day <= 7; day++)
+                      FilterChip(
+                        label: Text(_weekdayName(day)),
+                        selected: _weekdays.contains(day),
+                        onSelected: (_) => _toggleDay(day),
+                      ),
+                  ],
                 ),
               ],
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Активно'),
-              value: _isActive,
-              onChanged: (value) => setState(() => _isActive = value),
-            ),
-            if (_error != null)
-              Text(
-                _error!,
-                style: const TextStyle(color: Colors.red, fontSize: 12),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _pickTime,
+                      child: Text('Начало: ${_timeText(_start)}'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      initialValue: _duration,
+                      decoration: const InputDecoration(
+                        labelText: 'Длительность',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (final minutes in _durations)
+                          DropdownMenuItem(
+                            value: minutes,
+                            child: Text('$minutes мин'),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _duration = value);
+                        }
+                      },
+                    ),
+                  ),
+                ],
               ),
-          ],
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Активно'),
+                value: _isActive,
+                onChanged: (value) => setState(() => _isActive = value),
+              ),
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+            ],
+          ),
         ),
       ),
       actions: [

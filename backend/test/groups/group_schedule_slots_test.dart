@@ -1,9 +1,14 @@
 import 'dart:io';
 
 import 'package:fitman_backend/config/database.dart';
+import 'package:fitman_backend/audit/audit_context.dart';
 import 'package:fitman_backend/modules/groups/repositories/group_repository.dart';
+import 'package:fitman_backend/modules/groups/services/group_schedule_rule_service.dart';
+import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
+import 'package:fitman_backend/modules/schedule/services/training_slot_service.dart';
 import 'package:fitman_common/custom/time_of_day_custom.dart';
 import 'package:fitman_common/modules/groups/group_schedule.model.dart';
+import 'package:fitman_common/modules/groups/group_schedule_rule.model.dart';
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
@@ -20,6 +25,8 @@ void main() {
   late _TestDatabase database;
   late GroupRepository repository;
   late String groupId;
+  late String memberId;
+  late String trainerId;
   final suffix = DateTime.now().microsecondsSinceEpoch.toString();
 
   setUpAll(() async {
@@ -38,7 +45,7 @@ void main() {
     database = _TestDatabase(connection);
     repository = GroupRepository(database);
 
-    final trainerId = const Uuid().v4();
+    trainerId = const Uuid().v4();
     await connection.execute(
       Sql.named('''
         INSERT INTO users (id, password_hash, phone, first_name, last_name)
@@ -57,6 +64,14 @@ void main() {
       Sql.named("SELECT id FROM training_group_types WHERE name = 'group'"),
     );
     final typeId = typeRows.first.first.toString();
+    memberId = const Uuid().v4();
+    await connection.execute(
+      Sql.named('''
+        INSERT INTO users (id, password_hash, phone, first_name, last_name)
+        VALUES (@id, 'group-slot-member-hash', @phone, 'Клиент', 'Групповой')
+      '''),
+      parameters: {'id': memberId, 'phone': '+7995$suffix'},
+    );
     groupId = const Uuid().v4();
     await connection.execute(
       Sql.named('''
@@ -72,6 +87,18 @@ void main() {
         'id': groupId,
         'name': 'Группа слотов $suffix',
         'typeId': typeId,
+        'trainerId': trainerId,
+      },
+    );
+    await connection.execute(
+      Sql.named('''
+        INSERT INTO training_group_members (training_group_id, user_id, added_by)
+        VALUES (CAST(@groupId AS uuid), CAST(@memberId AS uuid),
+                CAST(@trainerId AS uuid))
+      '''),
+      parameters: {
+        'groupId': groupId,
+        'memberId': memberId,
         'trainerId': trainerId,
       },
     );
@@ -127,6 +154,38 @@ void main() {
       await repository.deleteGroupSchedule(created.id!);
       final after = await repository.getGroupSchedules(groupId);
       expect(after, isEmpty);
+    });
+
+    test('правило серии создаёт технический слот и занятия', () async {
+      final scheduleService = GroupScheduleRuleService(
+        repository,
+        TrainingSlotService(TrainingSlotRepository(database), database),
+      );
+      final audit = AuditContext(actorId: trainerId, actorRole: 'admin');
+
+      final saved = await scheduleService.save(
+        groupId,
+        GroupScheduleRule(
+          groupId: groupId,
+          step: GroupScheduleStep.daily,
+          weekdays: const [],
+          startTime: const TimeOfDayCustom(hour: 10, minute: 0),
+          durationMinutes: 60,
+        ),
+        audit,
+      );
+      expect(saved['rule'], isNotNull);
+      expect(await repository.getGroupRuleSlotId(groupId), isNotNull);
+
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      final result = await scheduleService.generate(
+        groupId,
+        from: tomorrow,
+        to: tomorrow,
+        audit: audit,
+      );
+      expect(result.conflicts, isEmpty);
+      expect(result.lessons, hasLength(1));
     });
   });
 }

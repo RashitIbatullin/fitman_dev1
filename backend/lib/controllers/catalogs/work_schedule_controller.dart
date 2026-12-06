@@ -258,6 +258,47 @@ class WorkScheduleController {
       });
     }
 
+    // Серии групп: проверяем время правила, даже если его окно ещё не
+    // материализовано в training_slots.
+    final ruleRows = await session.execute(
+      Sql.named('''
+        SELECT g.id, g.name, r.start_time,
+               (r.start_time
+                 + make_interval(mins => r.duration_minutes))::time AS end_time
+        FROM group_schedule_rules r
+        JOIN training_groups g ON g.id = r.group_id
+        WHERE r.is_active
+          AND COALESCE(g.is_active, true) = true
+          AND (g.end_date IS NULL OR g.end_date >= NOW())
+          AND (
+            r.step IN (1, 2, 6)
+            OR @dayOfWeek = ANY(r.weekdays)
+          )
+        ORDER BY g.name, r.start_time
+      '''),
+    );
+    final seen = <String>{
+      for (final group in groups)
+        '${group['id']}|${group['start_time']}|${group['end_time']}',
+    };
+    for (final row in ruleRows) {
+      final startTime = _formatTime(row[2]);
+      final endTime = _formatTime(row[3]);
+      if (startTime == null || endTime == null) continue;
+      final conflicts = schedule.isDayOff ||
+          _toMinutes(startTime) < _toMinutes(schedule.startTime) ||
+          _toMinutes(endTime) > _toMinutes(schedule.endTime);
+      if (!conflicts) continue;
+      final key = '${row[0]}|$startTime|$endTime';
+      if (!seen.add(key)) continue;
+      groups.add({
+        'id': row[0].toString(),
+        'name': row[1] as String,
+        'start_time': startTime,
+        'end_time': endTime,
+      });
+    }
+
     return {'rooms': rooms, 'groups': groups};
   }
 

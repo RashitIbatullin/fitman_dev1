@@ -4,6 +4,7 @@ import '../../../errors/app_exception.dart';
 import 'package:fitman_common/custom/time_of_day_custom.dart';
 import 'package:fitman_common/modules/groups/analytic_group.model.dart';
 import 'package:fitman_common/modules/groups/group_schedule.model.dart';
+import 'package:fitman_common/modules/groups/group_schedule_rule.model.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:fitman_common/modules/groups/training_group_type.model.dart';
 import 'package:fitman_common/modules/groups/training_group_replacement_employee.model.dart';
@@ -932,8 +933,209 @@ class GroupRepository {
     );
   }
 
-  Future<Map<String, dynamic>?> _loadGroupForSchedule(String groupId) async {
+  // --- Group Schedule Rule ---
+
+  Future<GroupScheduleRule?> getGroupScheduleRule(String groupId) async {
     final conn = await _db.connection;
+    final rows = await conn.execute(
+      Sql.named('''
+        SELECT id, group_id, step, weekdays, start_time,
+               duration_minutes, is_active
+        FROM group_schedule_rules
+        WHERE group_id = CAST(@groupId AS uuid)
+      '''),
+      parameters: {'groupId': groupId},
+    );
+    if (rows.isEmpty) return null;
+    return _ruleFromRow(rows.first.toColumnMap());
+  }
+
+  Future<GroupScheduleRule> saveGroupScheduleRule(
+    GroupScheduleRule rule, {
+    String? actorId,
+  }) async {
+    final group = await _loadGroupForSchedule(rule.groupId);
+    if (group == null) {
+      throw const NotFoundException('Группа не найдена');
+    }
+    if (group['type_name'] != 'group') {
+      throw const ValidationException(
+        'Расписание доступно только для групповых тренировок',
+      );
+    }
+    final weekdays = rule.weekdays.isEmpty
+        ? '{}'
+        : '{${rule.weekdays.join(',')}}';
+
+    final conn = await _db.connection;
+    return conn.runTx((session) async {
+      final ruleRows = await session.execute(
+        Sql.named('''
+          INSERT INTO group_schedule_rules (
+            group_id, step, weekdays, start_time, duration_minutes,
+            is_active, created_by, updated_by
+          ) VALUES (
+            CAST(@groupId AS uuid), @step, CAST(@weekdays AS smallint[]),
+            CAST(@startTime AS time), @durationMinutes, @isActive,
+            CAST(@actorId AS uuid), CAST(@actorId AS uuid)
+          )
+          ON CONFLICT (group_id) DO UPDATE SET
+            step = EXCLUDED.step,
+            weekdays = EXCLUDED.weekdays,
+            start_time = EXCLUDED.start_time,
+            duration_minutes = EXCLUDED.duration_minutes,
+            is_active = EXCLUDED.is_active,
+            updated_at = NOW(),
+            updated_by = EXCLUDED.updated_by
+          RETURNING id
+        '''),
+        parameters: {
+          'groupId': rule.groupId,
+          'step': rule.step,
+          'weekdays': weekdays,
+          'startTime': rule.startTime.toJson(),
+          'durationMinutes': rule.durationMinutes,
+          'isActive': rule.isActive,
+          'actorId': actorId,
+        },
+      );
+      final ruleId = ruleRows.first.first.toString();
+      final capacityMax =
+          ((group['max_participants'] as num?)?.toInt() ?? 2).clamp(2, 100);
+
+      final existing = await session.execute(
+        Sql.named('''
+          SELECT id FROM training_slots
+          WHERE group_schedule_rule_id = CAST(@ruleId AS uuid)
+            AND archived_at IS NULL
+        '''),
+        parameters: {'ruleId': ruleId},
+      );
+      if (existing.isEmpty) {
+        await session.execute(
+          Sql.named('''
+            INSERT INTO training_slots (
+              format, trainer_id, instructor_id, venue_type, room_id,
+              capacity_min, capacity_max, duration_minutes,
+              group_id, plan_id, is_active, group_schedule_rule_id,
+              created_by, updated_by
+            ) VALUES (
+              3, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
+              1, NULL, 1, @capacityMax, @durationMinutes,
+              CAST(@groupId AS uuid), CAST(@planId AS uuid), @isActive,
+              CAST(@ruleId AS uuid), CAST(@actorId AS uuid),
+              CAST(@actorId AS uuid)
+            )
+          '''),
+          parameters: {
+            'trainerId': group['primary_trainer_id'],
+            'instructorId': group['primary_instructor_id'],
+            'capacityMax': capacityMax.toInt(),
+            'durationMinutes': rule.durationMinutes,
+            'groupId': rule.groupId,
+            'planId': group['program_id'],
+            'isActive': rule.isActive,
+            'ruleId': ruleId,
+            'actorId': actorId,
+          },
+        );
+      } else {
+        await session.execute(
+          Sql.named('''
+            UPDATE training_slots
+               SET duration_minutes = @durationMinutes,
+                   capacity_max = @capacityMax,
+                   trainer_id = CAST(@trainerId AS uuid),
+                   instructor_id = CAST(@instructorId AS uuid),
+                   group_id = CAST(@groupId AS uuid),
+                   plan_id = CAST(@planId AS uuid),
+                   is_active = @isActive,
+                   updated_at = NOW(),
+                   updated_by = CAST(@actorId AS uuid)
+             WHERE group_schedule_rule_id = CAST(@ruleId AS uuid)
+               AND archived_at IS NULL
+          '''),
+          parameters: {
+            'durationMinutes': rule.durationMinutes,
+            'capacityMax': capacityMax.toInt(),
+            'trainerId': group['primary_trainer_id'],
+            'instructorId': group['primary_instructor_id'],
+            'groupId': rule.groupId,
+            'planId': group['program_id'],
+            'isActive': rule.isActive,
+            'ruleId': ruleId,
+            'actorId': actorId,
+          },
+        );
+      }
+      return GroupScheduleRule(
+        id: ruleId,
+        groupId: rule.groupId,
+        step: rule.step,
+        weekdays: rule.weekdays,
+        startTime: rule.startTime,
+        durationMinutes: rule.durationMinutes,
+        isActive: rule.isActive,
+      );
+    });
+  }
+
+  Future<Map<String, dynamic>?> getGroupScheduleContext(String groupId) async {
+    final conn = await _db.connection;
+    final rows = await conn.execute(
+      Sql.named('''
+        SELECT g.id, g.name, g.start_date, g.end_date,
+               g.max_participants, g.primary_trainer_id,
+               g.primary_instructor_id, g.created_by
+        FROM training_groups g
+        WHERE g.id = CAST(@groupId AS uuid) AND g.archived_at IS NULL
+      '''),
+      parameters: {'groupId': groupId},
+    );
+    return rows.isEmpty ? null : rows.first.toColumnMap();
+  }
+
+  Future<String?> getGroupRuleSlotId(String groupId) async {
+    final conn = await _db.connection;
+    final rows = await conn.execute(
+      Sql.named('''
+        SELECT id FROM training_slots
+        WHERE group_id = CAST(@groupId AS uuid)
+          AND group_schedule_rule_id IS NOT NULL
+          AND archived_at IS NULL
+        LIMIT 1
+      '''),
+      parameters: {'groupId': groupId},
+    );
+    return rows.isEmpty ? null : rows.first.first.toString();
+  }
+
+  static GroupScheduleRule _ruleFromRow(Map<String, dynamic> row) {
+    final rawWeekdays = row['weekdays'];
+    final weekdays = <int>[];
+    if (rawWeekdays is List) {
+      for (final value in rawWeekdays) {
+        if (value is num) weekdays.add(value.toInt());
+      }
+    } else if (rawWeekdays is String) {
+      final text = rawWeekdays.replaceAll('{', '').replaceAll('}', '');
+      for (final part in text.split(',')) {
+        final value = int.tryParse(part.trim());
+        if (value != null) weekdays.add(value);
+      }
+    }
+    return GroupScheduleRule(
+      id: row['id'].toString(),
+      groupId: row['group_id'].toString(),
+      step: (row['step'] as num).toInt(),
+      weekdays: weekdays,
+      startTime: TimeOfDayCustom.parse(_timeText(row['start_time'])),
+      durationMinutes: (row['duration_minutes'] as num).toInt(),
+      isActive: row['is_active'] == true,
+    );
+  }
+
+  Future<Map<String, dynamic>?> _loadGroupForSchedule(String groupId) async {    final conn = await _db.connection;
     final result = await conn.execute(
       Sql.named('''
         SELECT g.primary_trainer_id, g.primary_instructor_id,

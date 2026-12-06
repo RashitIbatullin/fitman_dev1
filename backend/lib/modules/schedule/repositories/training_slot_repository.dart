@@ -1,5 +1,7 @@
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
+import 'package:fitman_common/fitman_common.dart';
+import 'package:fitman_common/custom/time_of_day_custom.dart';
 import 'package:postgres/postgres.dart';
 
 /// SQL-слой расписания: слоты, повторяемость, занятия, участники,
@@ -21,7 +23,9 @@ class TrainingSlotRepository {
     Session? session,
   }) async {
     final conn = session ?? await _db.connection;
-    final where = includeArchived ? '' : 'WHERE archived_at IS NULL';
+    final where = includeArchived
+        ? 'WHERE group_schedule_rule_id IS NULL'
+        : 'WHERE archived_at IS NULL AND group_schedule_rule_id IS NULL';
     final result = await conn.execute(
       Sql.named(
         'SELECT * FROM training_slots $where ORDER BY created_at DESC',
@@ -905,6 +909,86 @@ class TrainingSlotRepository {
           'name': row[1]?.toString() ?? 'Групповое занятие',
           'group_id': row[0].toString(),
           'reason': 'group_slot',
+          'start_at': start.toUtc().toIso8601String(),
+          'finish_at': end.toUtc().toIso8601String(),
+        });
+      }
+
+      // Серии групп, у которых ещё нет материализованных занятий:
+      // проверяем правило по календарной дате, а не по дням недели.
+      final ruleCondition = [
+        if (trainerId != null)
+          'g.primary_trainer_id = CAST(@trainerId AS uuid)',
+        if (instructorId != null)
+          'g.primary_instructor_id = CAST(@instructorId AS uuid)',
+      ].join(' OR ');
+      final ruleRows = await session.execute(
+        Sql.named('''
+          WITH cfg AS (
+            SELECT COALESCE(
+              (SELECT timezone FROM center_settings LIMIT 1),
+              'Asia/Yekaterinburg'
+            ) AS zone
+          ), local AS (
+            SELECT
+              (CAST(@startAt AS timestamptz) AT TIME ZONE cfg.zone)::date AS local_date,
+              (CAST(@startAt AS timestamptz) AT TIME ZONE cfg.zone)::time AS local_start,
+              (CAST(@finishAt AS timestamptz) AT TIME ZONE cfg.zone)::time AS local_finish
+            FROM cfg
+          )
+          SELECT r.id, r.group_id, r.step, r.weekdays, r.start_time,
+                 r.duration_minutes, g.name, g.start_date,
+                 l.local_date, l.local_start, l.local_finish
+          FROM group_schedule_rules r
+          JOIN training_groups g ON g.id = r.group_id
+          CROSS JOIN local l
+          WHERE r.is_active
+            AND COALESCE(g.is_active, true) = true
+            AND (g.end_date IS NULL
+                 OR g.end_date >= CAST(@startAt AS timestamptz))
+            AND (g.start_date <= CAST(@startAt AS timestamptz))
+            AND (CAST(@ruleId AS uuid) IS NULL
+                 OR r.id <> CAST(@ruleId AS uuid))
+            AND ($ruleCondition)
+        '''),
+        parameters: {
+          'startAt': start,
+          'finishAt': end,
+          'ruleId': slot['group_schedule_rule_id'],
+          if (trainerId != null) 'trainerId': trainerId,
+          if (instructorId != null) 'instructorId': instructorId,
+        },
+      );
+      for (final row in ruleRows) {
+        final map = row.toColumnMap();
+        final rule = GroupScheduleRule(
+          id: map['id'].toString(),
+          groupId: map['group_id'].toString(),
+          step: (map['step'] as num).toInt(),
+          weekdays: [
+            for (final day in (map['weekdays'] as List? ?? const []))
+              (day as num).toInt(),
+          ],
+          startTime: TimeOfDayCustom.fromJson(
+            _formatTime(map['start_time']),
+          ),
+          durationMinutes: (map['duration_minutes'] as num).toInt(),
+        );
+        final localDate = map['local_date'] as DateTime;
+        final localStart = _timeToMinutes(map['local_start']);
+        final localFinish = _timeToMinutes(map['local_finish']);
+        final ruleStart = rule.startTime.hour * 60 + rule.startTime.minute;
+        final anchor = map['start_date'] as DateTime;
+        if (!rule.occursOn(localDate, anchor: anchor)) continue;
+        if (ruleStart >= localFinish ||
+            ruleStart + rule.durationMinutes <= localStart) {
+          continue;
+        }
+        conflicts.add({
+          'kind': 'group',
+          'name': map['name']?.toString() ?? 'Групповое занятие',
+          'group_id': map['group_id'].toString(),
+          'reason': 'group_rule',
           'start_at': start.toUtc().toIso8601String(),
           'finish_at': end.toUtc().toIso8601String(),
         });

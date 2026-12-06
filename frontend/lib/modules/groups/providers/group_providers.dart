@@ -260,3 +260,43 @@ Future<List<GroupMovement>> userMovements(
     UserMovementsRef ref, String userId) async {
   return ApiService.getUserMovements(userId);
 }
+
+/// Правило серии группы и ближайшие даты, посчитанные сервером.
+class GroupScheduleRuleView {
+  const GroupScheduleRuleView({
+    required this.rule,
+    required this.periodStart,
+    required this.periodEnd,
+    required this.dates,
+  });
+
+  final GroupScheduleRule? rule;
+  final DateTime periodStart;
+  final DateTime? periodEnd;
+  final List<DateTime> dates;
+
+  factory GroupScheduleRuleView.fromJson(Map<String, dynamic> json) {
+    final rawRule = json['rule'];
+    return GroupScheduleRuleView(
+      rule: rawRule is Map
+          ? GroupScheduleRule.fromJson(Map<String, dynamic>.from(rawRule))
+          : null,
+      periodStart: DateTime.parse(json['period_start'].toString()),
+      periodEnd: json['period_end'] == null
+          ? null
+          : DateTime.parse(json['period_end'].toString()),
+      dates: [
+        for (final value in (json['dates'] as List? ?? const []))
+          DateTime.parse(value.toString()),
+      ],
+    );
+  }
+}
+
+final groupScheduleRuleProvider =
+    FutureProvider.autoDispose.family<GroupScheduleRuleView, String>(
+  (ref, groupId) async {
+    final data = await ApiService.getGroupScheduleRule(groupId);
+    return GroupScheduleRuleView.fromJson(data);
+  },
+);
