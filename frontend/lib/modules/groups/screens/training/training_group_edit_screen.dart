@@ -1018,13 +1018,23 @@ class _GroupHistoryTabState extends State<_GroupHistoryTab> {
   }
 }
 
-class _GroupScheduleEditor extends ConsumerWidget {
+class _GroupScheduleEditor extends ConsumerStatefulWidget {
   const _GroupScheduleEditor({required this.groupId});
 
   final String groupId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_GroupScheduleEditor> createState() =>
+      _GroupScheduleEditorState();
+}
+
+class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
+  bool _savingActive = false;
+
+  String get groupId => widget.groupId;
+
+  @override
+  Widget build(BuildContext context) {
     final ruleAsync = ref.watch(groupScheduleRuleProvider(groupId));
     return ruleAsync.when(
       data: (view) => _content(context, ref, view),
@@ -1093,7 +1103,21 @@ class _GroupScheduleEditor extends ConsumerWidget {
               'По умолчанию занятия создаются на месяц вперёд.',
             ),
           ),
-        if (view.dates.isNotEmpty) ...[
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: const Text('Расписание активно'),
+          subtitle: Text(
+            rule.isActive
+                ? 'Занятия создаются по правилу'
+                : 'Занятия приостановлены',
+          ),
+          value: rule.isActive,
+          onChanged: _savingActive
+              ? null
+              : (value) => _setActive(context, ref, rule, value),
+        ),
+        if (rule.isActive && view.dates.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
             view.periodOpen
@@ -1123,7 +1147,9 @@ class _GroupScheduleEditor extends ConsumerWidget {
               label: const Text('Изменить'),
             ),
             FilledButton.tonalIcon(
-              onPressed: () => _generate(context, ref, view),
+              onPressed: rule.isActive
+                  ? () => _generate(context, ref, view)
+                  : null,
               icon: const Icon(Icons.event_available),
               label: const Text('Создать занятия'),
             ),
@@ -1131,6 +1157,40 @@ class _GroupScheduleEditor extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _setActive(
+    BuildContext context,
+    WidgetRef ref,
+    GroupScheduleRule rule,
+    bool value,
+  ) async {
+    setState(() => _savingActive = true);
+    try {
+      await ApiService.saveGroupScheduleRule(
+        groupId,
+        GroupScheduleRule(
+          id: rule.id,
+          groupId: groupId,
+          step: rule.step,
+          weekdays: rule.weekdays,
+          startTime: rule.startTime,
+          durationMinutes: rule.durationMinutes,
+          isActive: value,
+        ),
+      );
+      ref.invalidate(groupScheduleRuleProvider(groupId));
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Не удалось изменить активность: $error'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingActive = false);
+    }
   }
 
   Future<void> _openDialog(
@@ -1245,7 +1305,6 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
   late int _duration = _durations.contains(widget.initial?.durationMinutes)
       ? widget.initial!.durationMinutes
       : 60;
-  late bool _isActive = widget.initial?.isActive ?? true;
   String? _error;
 
   Future<void> _pickTime() async {
@@ -1289,7 +1348,7 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
             : const [],
         startTime: _start,
         durationMinutes: _duration,
-        isActive: _isActive,
+        isActive: widget.initial?.isActive ?? true,
       ),
     );
   }
@@ -1391,15 +1450,6 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
                     ),
                   ),
                 ],
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Расписание активно'),
-                subtitle: const Text(
-                  'Выключите, чтобы приостановить занятия, не удаляя расписание',
-                ),
-                value: _isActive,
-                onChanged: (value) => setState(() => _isActive = value),
               ),
               if (_error != null)
                 Text(
