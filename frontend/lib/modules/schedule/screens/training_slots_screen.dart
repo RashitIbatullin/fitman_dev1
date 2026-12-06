@@ -991,6 +991,10 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   void _toggleWeekday(int weekday) {
     setState(() {
       if (_weekdays.contains(weekday)) {
+        if (_weekdays.length <= _step.weekdayCount) {
+          _error = 'Нужно выбрать ровно ${_step.weekdayCount} дня недели';
+          return;
+        }
         _weekdays.remove(weekday);
       } else if (_weekdays.length < _step.weekdayCount) {
         _weekdays.add(weekday);
@@ -1015,6 +1019,13 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     if (parsedCount == null || parsedCount < 1 || parsedCount > 60) {
       setState(() {
         _error = 'Количество занятий должно быть от 1 до 60';
+      });
+      return;
+    }
+    if (_step.weekdayCount > 0 && parsedCount < _step.weekdayCount) {
+      setState(() {
+        _error = 'Для «${_step.label}» нужно минимум '
+            '${_step.weekdayCount} занятия';
       });
       return;
     }
