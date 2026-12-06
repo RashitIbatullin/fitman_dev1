@@ -1,4 +1,5 @@
 import 'package:fitman_common/fitman_common.dart';
+import '../../../rooms/providers/room/room_provider.dart';
 import '../../../../modules/users/providers/users_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
@@ -22,6 +23,7 @@ class TrainingGroupCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final usersState = ref.watch(usersProvider);
+    final rooms = ref.watch(allRoomsProvider).valueOrNull ?? const [];
 
     Widget buildCombinedRow(IconData icon, String text) {
       return Padding(
@@ -60,17 +62,22 @@ class TrainingGroupCard extends ConsumerWidget {
       }
 
       final trainer = findUser(group.primaryTrainerId);
-      final instructor = findUser(group.primaryInstructorId);
       final manager = findUser(group.responsibleManagerId);
+      final roomMatches = rooms
+          .where((room) => room.id == group.primaryRoomId)
+          .toList();
+      final roomName = roomMatches.isEmpty ? null : roomMatches.first.name;
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           buildCombinedRow(Icons.person, 'Тренер: ${trainer?.fullName ?? 'Неизвестно'}'),
-          if (instructor != null)
-            buildCombinedRow(Icons.person_outline, 'Инструктор: ${instructor.fullName}'),
           if (manager != null)
             buildCombinedRow(Icons.manage_accounts, 'Менеджер: ${manager.fullName}'),
+          buildCombinedRow(
+            Icons.meeting_room_outlined,
+            'Помещение: ${roomName ?? 'Не указано'}',
+          ),
         ],
       );
     }
