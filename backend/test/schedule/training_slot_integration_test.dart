@@ -472,6 +472,10 @@ void main() {
       expect(result.conflicts, isEmpty);
       expect(result.lessons, hasLength(2));
 
+      // Лента занятий без фильтра дат: регрессия на nullable-параметры SQL.
+      final listed = await service.lessons(slot['id'].toString());
+      expect(listed, hasLength(2));
+
       final lessonId = result.lessons.first['id'].toString();
       final usages = await connection.execute(
         Sql.named('''
