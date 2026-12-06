@@ -11,6 +11,7 @@ import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
 import '../../services/utils/purchase_ui.dart';
 import 'slot_lessons_screen.dart';
+import 'lesson_reschedules_screen.dart';
 
 /// Список обобщённых слотов расписания.
 class TrainingSlotsScreen extends ConsumerStatefulWidget {
@@ -218,6 +219,16 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       appBar: AppBar(
         title: const Text('Слоты расписания'),
         actions: [
+          IconButton(
+            tooltip: 'Переносы занятий',
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const LessonReschedulesScreen(),
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _load,
