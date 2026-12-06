@@ -1,6 +1,4 @@
-import 'package:fitman_common/modules/groups/training_group_type.model.dart';
 import 'package:fitman_common/fitman_common.dart';
-import '../../providers/group_providers.dart';
 import '../../../../modules/users/providers/users_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
@@ -10,19 +8,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class TrainingGroupCard extends ConsumerWidget {
   final TrainingGroup group;
   final VoidCallback onTap;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const TrainingGroupCard({
     super.key,
     required this.group,
     required this.onTap,
+    required this.onEdit,
     required this.onDelete,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final usersState = ref.watch(usersProvider);
-    final groupTypesAsync = ref.watch(trainingGroupTypesProvider);
 
     Widget buildCombinedRow(IconData icon, String text) {
       return Padding(
@@ -76,22 +75,6 @@ class TrainingGroupCard extends ConsumerWidget {
       );
     }
     
-    Widget buildGroupTypeInfo() {
-      return groupTypesAsync.when(
-        data: (types) {
-          TrainingGroupType? type;
-          try {
-            type = types.firstWhere((t) => t.id == group.trainingGroupTypeId);
-          } catch (e) {
-            type = null;
-          }
-          return buildCombinedRow(Icons.groups, 'Тип: ${type?.title ?? 'Неизвестно'}');
-        },
-        loading: () => buildCombinedRow(Icons.groups, 'Тип: Загрузка...'),
-        error: (e, st) => buildCombinedRow(Icons.groups, 'Тип: Ошибка'),
-      );
-    }
-
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: InkWell(
@@ -114,7 +97,7 @@ class TrainingGroupCard extends ConsumerWidget {
                   PopupMenuButton<String>(
                     onSelected: (value) {
                       if (value == 'edit') {
-                        onTap();
+                        onEdit();
                       } else if (value == 'archive') {
                         onDelete();
                       }
@@ -152,7 +135,6 @@ class TrainingGroupCard extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         buildPersonnelInfo(),
-                        buildGroupTypeInfo(),
                       ],
                     ),
                   ),

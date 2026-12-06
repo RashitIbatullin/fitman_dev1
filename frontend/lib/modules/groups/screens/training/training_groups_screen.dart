@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/group_providers.dart';
 import './training_group_edit_screen.dart';
+import './training_group_detail_screen.dart';
 import '../../widgets/training/training_group_card.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:fitman_app/services/api_service.dart';
@@ -227,8 +228,20 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
                   onTap: () async {
                     await Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (context) =>
-                            TrainingGroupEditScreen(groupId: group.id?.toString()),
+                        builder: (context) => TrainingGroupDetailScreen(
+                          groupId: group.id!.toString(),
+                          initialGroup: group,
+                        ),
+                      ),
+                    );
+                    ref.invalidate(trainingGroupsProvider);
+                  },
+                  onEdit: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) => TrainingGroupEditScreen(
+                          groupId: group.id?.toString(),
+                        ),
                       ),
                     );
                     ref.invalidate(trainingGroupsProvider);
