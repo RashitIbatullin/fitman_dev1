@@ -849,11 +849,14 @@ class TrainingSlotRepository {
     }
 
     if (trainerId != null || instructorId != null) {
+      final slotId = slot['id']?.toString();
       final trainerCondition = [
         if (trainerId != null)
-          'g.primary_trainer_id = CAST(@trainerId AS uuid)',
+          '(ts.trainer_id = CAST(@trainerId AS uuid) '
+              'OR g.primary_trainer_id = CAST(@trainerId AS uuid))',
         if (instructorId != null)
-          'g.primary_instructor_id = CAST(@instructorId AS uuid)',
+          '(ts.instructor_id = CAST(@instructorId AS uuid) '
+              'OR g.primary_instructor_id = CAST(@instructorId AS uuid))',
       ].join(' OR ');
       final groupRows = await session.execute(
         Sql.named('''
@@ -869,21 +872,29 @@ class TrainingSlotRepository {
               (CAST(@finishAt AS timestamptz) AT TIME ZONE cfg.zone)::time AS finish_local
             FROM cfg
           )
-          SELECT g.id, g.name, s.start_time, s.end_time
-          FROM group_schedule_slots s
-          JOIN training_groups g ON g.id = s.group_id
+          SELECT g.id, g.name, ss.start_time, ss.end_time
+          FROM training_slots ts
+          JOIN training_groups g ON g.id = ts.group_id
+          JOIN schedule_slots ss ON ss.training_slot_id = ts.id
           CROSS JOIN local l
-          WHERE s.day_of_week = l.dow
-            AND COALESCE(s.is_active, true) = true
+          WHERE ts.format = 3
+            AND ts.archived_at IS NULL
+            AND COALESCE(ts.is_active, true) = true
+            AND COALESCE(ss.is_active, true) = true
+            AND ss.day_of_week = l.dow
             AND COALESCE(g.is_active, true) = true
-            AND (g.end_date IS NULL OR g.end_date >= CAST(@startAt AS timestamptz))
+            AND (g.end_date IS NULL
+                 OR g.end_date >= CAST(@startAt AS timestamptz))
+            AND (CAST(@slotId AS uuid) IS NULL
+                 OR ts.id <> CAST(@slotId AS uuid))
             AND ($trainerCondition)
-            AND s.start_time < l.finish_local
-            AND s.end_time > l.start_local
+            AND ss.start_time < l.finish_local
+            AND ss.end_time > l.start_local
         '''),
         parameters: {
           'startAt': start,
           'finishAt': end,
+          'slotId': slotId,
           if (trainerId != null) 'trainerId': trainerId,
           if (instructorId != null) 'instructorId': instructorId,
         },

@@ -298,6 +298,7 @@ class _SlotCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final format = slot['format'] as int? ?? 1;
+    final isGroup = format == 3;
     final style = _formatStyle(format);
     final schedule = (slot['schedule'] as List? ?? const [])
         .whereType<Map>()
@@ -388,17 +389,17 @@ class _SlotCard extends StatelessWidget {
                           value: 'lessons',
                           child: Text('Занятия'),
                         ),
-                        if (canEdit)
+                        if (canEdit && !isGroup)
                           const PopupMenuItem(
                             value: 'edit',
                             child: Text('Изменить'),
                           ),
-                        if (canArchive && !archived)
+                        if (canArchive && !isGroup && !archived)
                           const PopupMenuItem(
                             value: 'archive',
                             child: Text('Архивировать'),
                           ),
-                        if (canArchive && archived)
+                        if (canArchive && !isGroup && archived)
                           const PopupMenuItem(
                             value: 'restore',
                             child: Text('Вернуть из архива'),

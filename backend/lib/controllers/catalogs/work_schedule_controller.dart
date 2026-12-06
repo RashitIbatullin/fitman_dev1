@@ -225,9 +225,13 @@ class WorkScheduleController {
     final groupRows = await session.execute(
       Sql.named('''
         SELECT g.id, g.name, s.start_time, s.end_time
-        FROM group_schedule_slots s
-        JOIN training_groups g ON g.id = s.group_id
-        WHERE s.day_of_week = @dayOfWeek
+        FROM training_slots ts
+        JOIN training_groups g ON g.id = ts.group_id
+        JOIN schedule_slots s ON s.training_slot_id = ts.id
+        WHERE ts.format = 3
+          AND ts.archived_at IS NULL
+          AND COALESCE(ts.is_active, true) = true
+          AND s.day_of_week = @dayOfWeek
           AND COALESCE(s.is_active, true) = true
           AND COALESCE(g.is_active, true) = true
           AND (g.end_date IS NULL OR g.end_date >= NOW())
