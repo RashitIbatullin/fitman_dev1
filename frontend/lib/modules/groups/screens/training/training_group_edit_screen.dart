@@ -1217,6 +1217,12 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
     setState(() {
       _error = null;
       if (_weekdays.contains(day)) {
+        if (expected != null && _weekdays.length <= expected) {
+          _error = expected == 1
+              ? 'Нужно выбрать ровно 1 день недели'
+              : 'Нужно выбрать ровно $expected дня недели';
+          return;
+        }
         _weekdays.remove(day);
       } else if (expected == 1) {
         _weekdays = {day};
@@ -1231,7 +1237,9 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
   void _submit() {
     final expected = GroupScheduleStep.weekdayCount(_step);
     if (expected != null && _weekdays.length != expected) {
-      setState(() => _error = 'Выберите $expected дня недели');
+      setState(() => _error = expected == 1
+          ? 'Выберите 1 день недели'
+          : 'Выберите $expected дня недели');
       return;
     }
     Navigator.pop(
@@ -1284,10 +1292,16 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
                   setState(() {
                     _step = value;
                     _error = null;
-                    if (!GroupScheduleStep.usesWeekdays(value)) {
+                    if (value == GroupScheduleStep.twiceWeek) {
+                      _weekdays = {1, 4};
+                    } else if (value == GroupScheduleStep.threeWeek) {
+                      _weekdays = {1, 3, 5};
+                    } else if (value == GroupScheduleStep.weekly) {
+                      _weekdays = _weekdays.isEmpty
+                          ? {1}
+                          : {_weekdays.first};
+                    } else {
                       _weekdays = {};
-                    } else if (_weekdays.isEmpty) {
-                      _weekdays = {1};
                     }
                   });
                 },
