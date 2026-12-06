@@ -25,19 +25,24 @@ class GroupScheduleRuleService {
     final end = context['end_date'] == null
         ? null
         : _dateOnly(context['end_date'] as DateTime);
+    final periodOpen = end == null;
     final from = DateTime.now().isAfter(start) ? _dateOnly(DateTime.now()) : start;
+    // Для открытого периода показываем ближайший месяц как предпросмотр,
+    // но сама генерация потребует явную дату окончания.
+    final previewEnd = end ?? from.add(const Duration(days: 30));
     final dates = rule == null
         ? const <DateTime>[]
         : rule.occurrences(
             anchor: start,
             from: from,
-            to: end,
-            limit: 60,
+            to: previewEnd,
+            limit: 30,
           );
     return {
       if (rule != null) 'rule': rule.toJson(),
       'period_start': start.toIso8601String(),
       'period_end': end?.toIso8601String(),
+      'period_open': periodOpen,
       'dates': [for (final date in dates) date.toIso8601String()],
     };
   }
@@ -89,7 +94,9 @@ class GroupScheduleRuleService {
       end = groupEnd;
     }
     if (end == null) {
-      end = start.add(const Duration(days: 90));
+      throw const ValidationException(
+        'Укажите дату окончания группы или период генерации',
+      );
     }
     if (end.isBefore(start)) {
       throw const ValidationException(
@@ -119,9 +126,22 @@ class GroupScheduleRuleService {
         'В выбранном периоде нет дат по расписанию группы',
       );
     }
+    final existing = await _repository.lessonStartsForSlot(
+      slotId,
+      from: dates.first.subtract(const Duration(hours: 1)),
+      to: dates.last.add(const Duration(days: 1)),
+    );
+    final pending = dates
+        .where((date) => !existing.contains(date.millisecondsSinceEpoch))
+        .toList();
+    if (pending.isEmpty) {
+      throw const ValidationException(
+        'Занятия на выбранный период уже созданы',
+      );
+    }
     return _trainingSlotService.createLessons(
       slotId,
-      dates: dates,
+      dates: pending,
       participants: const [],
       durationMinutes: rule.durationMinutes,
       audit: audit,

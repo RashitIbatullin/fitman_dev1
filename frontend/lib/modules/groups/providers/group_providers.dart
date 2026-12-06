@@ -267,12 +267,14 @@ class GroupScheduleRuleView {
     required this.rule,
     required this.periodStart,
     required this.periodEnd,
+    required this.periodOpen,
     required this.dates,
   });
 
   final GroupScheduleRule? rule;
   final DateTime periodStart;
   final DateTime? periodEnd;
+  final bool periodOpen;
   final List<DateTime> dates;
 
   factory GroupScheduleRuleView.fromJson(Map<String, dynamic> json) {
@@ -285,6 +287,7 @@ class GroupScheduleRuleView {
       periodEnd: json['period_end'] == null
           ? null
           : DateTime.parse(json['period_end'].toString()),
+      periodOpen: json['period_open'] == true,
       dates: [
         for (final value in (json['dates'] as List? ?? const []))
           DateTime.parse(value.toString()),

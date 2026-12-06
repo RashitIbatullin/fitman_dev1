@@ -237,13 +237,11 @@ class _TrainingGroupDetailScreenState
                                 _InfoRow(label: 'Дни', value: weekdays),
                               _InfoRow(
                                 label: 'Период',
-                                value: [
-                                  DateFormat('dd.MM.yyyy')
-                                      .format(view.periodStart),
-                                  if (view.periodEnd != null)
-                                    DateFormat('dd.MM.yyyy')
-                                        .format(view.periodEnd!),
-                                ].join(' — '),
+                                value: view.periodEnd == null
+                                    ? 'с ${DateFormat('dd.MM.yyyy').format(view.periodStart)}, '
+                                        'без окончания'
+                                    : '${DateFormat('dd.MM.yyyy').format(view.periodStart)} — '
+                                        '${DateFormat('dd.MM.yyyy').format(view.periodEnd!)}',
                               ),
                               if (!rule.isActive)
                                 const Padding(

@@ -1110,6 +1110,29 @@ class GroupRepository {
     return rows.isEmpty ? null : rows.first.first.toString();
   }
 
+  /// Начала уже созданных занятий слота — чтобы повторная генерация
+  /// не плодила дубли при продлении серии.
+  Future<Set<int>> lessonStartsForSlot(
+    String slotId, {
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final conn = await _db.connection;
+    final rows = await conn.execute(
+      Sql.named('''
+        SELECT start_plan_at FROM lessons
+        WHERE training_slot_id = CAST(@slotId AS uuid)
+          AND start_plan_at >= @from
+          AND start_plan_at < @to
+      '''),
+      parameters: {'slotId': slotId, 'from': from, 'to': to},
+    );
+    return {
+      for (final row in rows)
+        (row.first as DateTime).millisecondsSinceEpoch,
+    };
+  }
+
   static GroupScheduleRule _ruleFromRow(Map<String, dynamic> row) {
     final rawWeekdays = row['weekdays'];
     final weekdays = <int>[];

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/audit/audit_context.dart';
+import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/groups/repositories/group_repository.dart';
 import 'package:fitman_backend/modules/groups/services/group_schedule_rule_service.dart';
 import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
@@ -186,6 +187,16 @@ void main() {
       );
       expect(result.conflicts, isEmpty);
       expect(result.lessons, hasLength(1));
+
+      await expectLater(
+        scheduleService.generate(
+          groupId,
+          from: tomorrow,
+          to: tomorrow,
+          audit: audit,
+        ),
+        throwsA(isA<ValidationException>()),
+      );
     });
   });
 }
