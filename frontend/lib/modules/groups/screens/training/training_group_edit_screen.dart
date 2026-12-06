@@ -1393,7 +1393,10 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Активно'),
+                title: const Text('Расписание активно'),
+                subtitle: const Text(
+                  'Выключите, чтобы приостановить занятия, не удаляя расписание',
+                ),
                 value: _isActive,
                 onChanged: (value) => setState(() => _isActive = value),
               ),
