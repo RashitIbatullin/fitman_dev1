@@ -137,11 +137,33 @@ class GroupScheduleController {
                   DateTime.parse(value.toString()),
             ]
           : null;
+      final rawMoves = body['moves'];
+      final moves = <DateTime, DateTime>{};
+      if (rawMoves is List) {
+        for (final item in rawMoves.whereType<Map>()) {
+          final fromMs = item['from_ms'];
+          final toMs = item['to_ms'];
+          if (fromMs is num && toMs is num) {
+            moves[DateTime.fromMillisecondsSinceEpoch(
+              toMs.toInt(),
+              isUtc: true,
+            )] = DateTime.fromMillisecondsSinceEpoch(
+              fromMs.toInt(),
+              isUtc: true,
+            );
+            continue;
+          }
+          final from = DateTime.tryParse(item['from']?.toString() ?? '');
+          final to = DateTime.tryParse(item['to']?.toString() ?? '');
+          if (from != null && to != null) moves[to] = from;
+        }
+      }
       final result = await _ruleService!.generate(
         groupId,
         from: from,
         to: to,
         dates: dates,
+        moves: moves.isEmpty ? null : moves,
         audit: AuditContext.fromRequest(request, user: _user(request)),
       );
       return Response.ok(

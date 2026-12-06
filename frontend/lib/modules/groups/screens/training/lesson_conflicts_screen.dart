@@ -32,6 +32,7 @@ class LessonConflictsScreen extends StatefulWidget {
 class _LessonConflictsScreenState extends State<LessonConflictsScreen> {
   late final List<DateTime> _dates = [...widget.dates];
   late List<Map<String, dynamic>> _conflicts = [...widget.conflicts];
+  final Map<DateTime, DateTime> _moves = {};
   bool _busy = false;
 
   Future<void> _retry() async {
@@ -46,6 +47,7 @@ class _LessonConflictsScreenState extends State<LessonConflictsScreen> {
       final result = await ApiService.generateGroupLessons(
         widget.groupId,
         dates: _dates,
+        moves: _moves,
       );
       if (!mounted) return;
       final conflicts = (result['conflicts'] as List? ?? const [])
@@ -100,7 +102,12 @@ class _LessonConflictsScreenState extends State<LessonConflictsScreen> {
       (date) => date.millisecondsSinceEpoch == oldStart.millisecondsSinceEpoch,
     );
     if (index < 0) return;
-    setState(() => _dates[index] = picked);
+    final source = _moves[oldStart] ?? oldStart;
+    setState(() {
+      _dates[index] = picked;
+      _moves.remove(oldStart);
+      _moves[picked] = source;
+    });
     await _retry();
   }
 
@@ -141,6 +148,7 @@ class _LessonConflictsScreenState extends State<LessonConflictsScreen> {
       _dates.removeWhere(
         (date) => date.millisecondsSinceEpoch == start.millisecondsSinceEpoch,
       );
+      _moves.remove(start);
     });
     await _retry();
   }
