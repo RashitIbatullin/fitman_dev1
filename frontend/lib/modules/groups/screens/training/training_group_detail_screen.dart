@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../users/providers/users_provider.dart';
+import '../../../rooms/providers/room/room_provider.dart';
 import '../../providers/group_providers.dart';
 import '../../../schedule/screens/slot_lessons_screen.dart';
 import 'training_group_edit_screen.dart';
@@ -84,6 +85,11 @@ class _TrainingGroupDetailScreenState
     final group = _group;
     final users = ref.watch(usersProvider).users;
     final types = ref.watch(trainingGroupTypesProvider).valueOrNull ?? const [];
+    final rooms = ref.watch(allRoomsProvider).valueOrNull ?? const [];
+    final roomMatches = rooms
+        .where((room) => room.id == group?.primaryRoomId)
+        .toList();
+    final roomTitle = roomMatches.isEmpty ? null : roomMatches.first.name;
     final typeMatches = types
         .where((type) => type.id == group?.trainingGroupTypeId)
         .toList();
@@ -143,6 +149,7 @@ class _TrainingGroupDetailScreenState
                     Text(group.description!),
                   const SizedBox(height: 8),
                   _InfoRow(label: 'Тип', value: typeTitle ?? '—'),
+                  _InfoRow(label: 'Помещение', value: roomTitle ?? 'Не указано'),
                   _InfoRow(
                     label: 'Участников',
                     value:

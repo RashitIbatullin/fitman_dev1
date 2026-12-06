@@ -16,6 +16,7 @@ class TrainingGroup extends Equatable {
   // ПЕРСОНАЛ (обязательные для тренировочного процесса)
   final String? primaryTrainerId; // Основной тренер группы (обязательно)
   final String? primaryInstructorId; // Основной инструктор группы
+  final String? primaryRoomId; // Основное помещение группы
   final String? responsibleManagerId; // Ответственный менеджер
 
   // СОСТАВ ГРУППЫ (фиксированный)
@@ -65,6 +66,7 @@ class TrainingGroup extends Equatable {
     required this.trainingGroupTypeId,
     this.primaryTrainerId,
     this.primaryInstructorId,
+    this.primaryRoomId,
     this.responsibleManagerId,
     this.clientIds = const [],
     this.programId,
@@ -97,6 +99,7 @@ class TrainingGroup extends Equatable {
         trainingGroupTypeId,
         primaryTrainerId,
         primaryInstructorId,
+        primaryRoomId,
         responsibleManagerId,
         clientIds,
         programId,
@@ -124,6 +127,7 @@ class TrainingGroup extends Equatable {
     String? trainingGroupTypeId,
     Object? primaryTrainerId = _copyWithUnset,
     Object? primaryInstructorId = _copyWithUnset,
+    Object? primaryRoomId = _copyWithUnset,
     Object? responsibleManagerId = _copyWithUnset,
     List<String>? clientIds,
     String? programId,
@@ -156,6 +160,9 @@ class TrainingGroup extends Equatable {
       primaryInstructorId: identical(primaryInstructorId, _copyWithUnset)
           ? this.primaryInstructorId
           : primaryInstructorId as String?,
+      primaryRoomId: identical(primaryRoomId, _copyWithUnset)
+          ? this.primaryRoomId
+          : primaryRoomId as String?,
       responsibleManagerId: identical(responsibleManagerId, _copyWithUnset)
           ? this.responsibleManagerId
           : responsibleManagerId as String?,
