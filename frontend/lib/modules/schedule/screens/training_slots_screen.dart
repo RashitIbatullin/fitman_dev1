@@ -1,3 +1,4 @@
+import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,8 +6,10 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../modules/users/access_policy.dart';
 import '../../../modules/users/providers/auth_provider.dart';
+import '../../../services/api/services_api.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../../services/utils/purchase_ui.dart';
 import 'slot_lessons_screen.dart';
 
 /// Список обобщённых слотов расписания.
@@ -775,6 +778,10 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   late final TextEditingController _durationController;
   late final FocusNode _editDataFocusNode;
   final Set<String> _selectedClients = {};
+  final Map<String, List<ServicePurchase>> _clientServices = {};
+  final Map<String, bool> _servicesLoading = {};
+  final Map<String, String> _servicesError = {};
+  final Map<String, String?> _selectedService = {};
   List<Map<String, dynamic>> _conflicts = [];
   bool _isSubmitting = false;
   String? _error;
@@ -854,15 +861,18 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   }
 
   void _toggleClient(String clientId) {
+    var added = false;
     setState(() {
       if (_selectedClients.contains(clientId)) {
         _selectedClients.remove(clientId);
+        _selectedService.remove(clientId);
         return;
       }
       if (_format == 1) {
         _selectedClients
           ..clear()
           ..add(clientId);
+        added = true;
         return;
       }
       if (_selectedClients.length >= _capacityMax) {
@@ -870,8 +880,101 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
         return;
       }
       _selectedClients.add(clientId);
+      added = true;
       _error = null;
     });
+    if (added) {
+      _loadClientServices(clientId);
+    }
+  }
+
+  bool _isSuitablePurchase(ServicePurchase purchase) {
+    if (purchase.status != ServicePurchaseStatus.active) return false;
+    if (purchase.actualExpiryDate != null &&
+        purchase.actualExpiryDate!.isBefore(DateTime.now())) {
+      return false;
+    }
+    return purchase.remainingUses == null || purchase.remainingUses! > 0;
+  }
+
+  Future<void> _loadClientServices(String clientId) async {
+    if (_servicesLoading[clientId] == true ||
+        _clientServices.containsKey(clientId)) {
+      return;
+    }
+    setState(() => _servicesLoading[clientId] = true);
+    try {
+      final all = await ServicesApiService().getClientServices(clientId);
+      final suitable = all.where(_isSuitablePurchase).toList();
+      if (!mounted) return;
+      setState(() {
+        _clientServices[clientId] = suitable;
+        _servicesLoading[clientId] = false;
+        _servicesError.remove(clientId);
+        if (suitable.length == 1) {
+          _selectedService[clientId] = suitable.first.id;
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _servicesLoading[clientId] = false;
+        _servicesError[clientId] = 'Не удалось загрузить услуги: $error';
+      });
+    }
+  }
+
+  Widget _buildClientServices(String clientId) {
+    if (_servicesLoading[clientId] == true) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 4),
+        child: LinearProgressIndicator(),
+      );
+    }
+    final error = _servicesError[clientId];
+    if (error != null) {
+      return Text(
+        error,
+        style: const TextStyle(color: Colors.red, fontSize: 12),
+      );
+    }
+    final purchases = _clientServices[clientId] ?? const <ServicePurchase>[];
+    if (purchases.isEmpty) {
+      return Text(
+        'Нет действующих услуг — занятие создастся без резерва услуги',
+        style: TextStyle(color: Colors.orange.shade800, fontSize: 12),
+      );
+    }
+    final selectedId = purchases.any(
+      (purchase) => purchase.id == _selectedService[clientId],
+    )
+        ? _selectedService[clientId]
+        : null;
+    return DropdownButtonFormField<String?>(
+      key: ValueKey('service-$clientId-$selectedId'),
+      initialValue: selectedId,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Услуга',
+        helperText: 'Остаток уменьшится при создании занятия',
+      ),
+      items: [
+        const DropdownMenuItem<String?>(
+          value: null,
+          child: Text('Без услуги'),
+        ),
+        for (final purchase in purchases)
+          DropdownMenuItem<String?>(
+            value: purchase.id,
+            child: Text(
+              '${purchase.serviceName} · ${purchaseRemainingLabel(purchase)}',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: (value) =>
+          setState(() => _selectedService[clientId] = value),
+    );
   }
 
   void _selectStep(_SeriesStep step) {
@@ -954,7 +1057,11 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
         dates: dates.map((date) => date.toUtc().toIso8601String()).toList(),
         participants: [
           for (final clientId in _selectedClients)
-            {'client_id': clientId},
+            {
+              'client_id': clientId,
+              if (_selectedService[clientId] != null)
+                'service_purchase_id': _selectedService[clientId],
+            },
         ],
         durationMinutes: _duration,
       );
@@ -1345,6 +1452,32 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                       ),
                     ),
                   ),
+                if (_selectedClients.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Услуга для занятия',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  for (final client in widget.clients)
+                    if (_selectedClients.contains(client.id))
+                      Card(
+                        margin: const EdgeInsets.only(top: 8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                client.fullName,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 8),
+                              _buildClientServices(client.id),
+                            ],
+                          ),
+                        ),
+                      ),
+                ],
               ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
