@@ -265,6 +265,7 @@ Future<List<GroupMovement>> userMovements(
 class GroupScheduleRuleView {
   const GroupScheduleRuleView({
     required this.rule,
+    required this.slotId,
     required this.periodStart,
     required this.periodEnd,
     required this.periodOpen,
@@ -272,6 +273,7 @@ class GroupScheduleRuleView {
   });
 
   final GroupScheduleRule? rule;
+  final String? slotId;
   final DateTime periodStart;
   final DateTime? periodEnd;
   final bool periodOpen;
@@ -283,6 +285,7 @@ class GroupScheduleRuleView {
       rule: rawRule is Map
           ? GroupScheduleRule.fromJson(Map<String, dynamic>.from(rawRule))
           : null,
+      slotId: json['slot_id']?.toString(),
       periodStart: DateTime.parse(json['period_start'].toString()),
       periodEnd: json['period_end'] == null
           ? null

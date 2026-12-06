@@ -21,6 +21,7 @@ class GroupScheduleRuleService {
       throw const NotFoundException('Группа не найдена');
     }
     final rule = await _repository.getGroupScheduleRule(groupId);
+    final slotId = await _repository.getGroupRuleSlotId(groupId);
     final start = _dateOnly(context['start_date'] as DateTime);
     final end = context['end_date'] == null
         ? null
@@ -40,6 +41,7 @@ class GroupScheduleRuleService {
           );
     return {
       if (rule != null) 'rule': rule.toJson(),
+      'slot_id': slotId,
       'period_start': start.toIso8601String(),
       'period_end': end?.toIso8601String(),
       'period_open': periodOpen,

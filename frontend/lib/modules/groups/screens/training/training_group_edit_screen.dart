@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/group_providers.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:fitman_common/custom/time_of_day_custom.dart';
+import '../../../schedule/screens/slot_lessons_screen.dart';
 import 'replacement_history_view.dart';
 import 'removal_history_view.dart';
 import '../../widgets/common/group_member_list.dart';
@@ -1153,6 +1154,24 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
               icon: const Icon(Icons.event_available),
               label: const Text('Создать занятия'),
             ),
+            if (view.slotId != null)
+              TextButton.icon(
+                onPressed: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => SlotLessonsScreen(
+                      slot: {
+                        'id': view.slotId,
+                        'format': 3,
+                        'group_id': groupId,
+                        'duration_minutes': rule.durationMinutes,
+                      },
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.list_alt),
+                label: const Text('Все занятия группы'),
+              ),
           ],
         ),
       ],
