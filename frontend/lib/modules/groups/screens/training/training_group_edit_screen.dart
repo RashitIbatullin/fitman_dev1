@@ -1227,7 +1227,9 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
       } else if (expected == 1) {
         _weekdays = {day};
       } else if (expected != null && _weekdays.length >= expected) {
-        _error = 'Можно выбрать не больше $expected дней';
+        // Набор полный: меняем первый выбранный день на новый.
+        _weekdays.remove(_weekdays.first);
+        _weekdays.add(day);
       } else {
         _weekdays.add(day);
       }

@@ -999,8 +999,10 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       } else if (_weekdays.length < _step.weekdayCount) {
         _weekdays.add(weekday);
       } else {
-        _error = 'Выберите ровно ${_step.weekdayCount} дня недели';
-        return;
+        // Набор уже полный: новый день заменяет первый выбранный,
+        // чтобы можно было поменять день, не снимая его вручную.
+        _weekdays.remove(_weekdays.first);
+        _weekdays.add(weekday);
       }
       _error = null;
     });
