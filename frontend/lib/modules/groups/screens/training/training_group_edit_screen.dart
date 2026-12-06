@@ -1239,6 +1239,16 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
     );
   }
 
+  void _showError(BuildContext context, String message) {
+    final colors = Theme.of(context).colorScheme;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: colors.error,
+        content: Text(message, style: TextStyle(color: colors.onError)),
+      ),
+    );
+  }
+
   Future<void> _setActive(
     BuildContext context,
     WidgetRef ref,
@@ -1262,11 +1272,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
       ref.invalidate(groupScheduleRuleProvider(groupId));
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Не удалось изменить активность: $error'),
-          ),
-        );
+        _showError(context, 'Не удалось изменить активность: $error');
       }
     } finally {
       if (mounted) setState(() => _savingActive = false);
@@ -1291,9 +1297,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
       ref.invalidate(groupScheduleRuleProvider(groupId));
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось сохранить расписание: $error')),
-        );
+        _showError(context, 'Не удалось сохранить расписание: $error');
       }
     }
   }
@@ -1309,9 +1313,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
         : DateTime(now.year, now.month, now.day);
     final lastDate = view.periodEnd ?? now.add(const Duration(days: 365 * 5));
     if (lastDate.isBefore(firstDate)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Период группы уже закончился')),
-      );
+      _showError(context, 'Период группы уже закончился');
       return;
     }
     var initialDate = view.periodEnd ?? now.add(const Duration(days: 30));
@@ -1343,9 +1345,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
             .take(3)
             .map((item) => (item as Map)['name']?.toString() ?? 'конфликт')
             .join(', ');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось создать занятия: $names')),
-        );
+        _showError(context, 'Не удалось создать занятия: $names');
         return;
       }
       ref.invalidate(groupScheduleRuleProvider(groupId));
@@ -1354,9 +1354,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
       );
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось создать занятия: $error')),
-        );
+        _showError(context, 'Не удалось создать занятия: $error');
       }
     }
   }

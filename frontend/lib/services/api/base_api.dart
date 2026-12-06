@@ -131,12 +131,7 @@ class BaseApiService {
       String errorMessage = 'Request failed with status ${response.statusCode}';
       try {
         final errorData = jsonDecode(responseBody);
-        if (errorData is Map && errorData.containsKey('error')) {
-          final errorMsgFromServer = errorData['error'];
-          if (errorMsgFromServer != null) {
-            errorMessage = errorMsgFromServer.toString();
-          }
-        }
+        errorMessage = _messageFromError(errorData, errorMessage);
       } catch (e) {
         if (responseBody.isNotEmpty) {
           errorMessage = responseBody;
@@ -155,12 +150,7 @@ class BaseApiService {
       dynamic errorData;
       try {
         errorData = jsonDecode(response.body);
-        if (errorData is Map && errorData.containsKey('error')) {
-          final errorMsgFromServer = errorData['error'];
-          if (errorMsgFromServer != null) {
-            errorMessage = errorMsgFromServer.toString();
-          }
-        }
+        errorMessage = _messageFromError(errorData, errorMessage);
       } catch (e) {
         if (response.body.isNotEmpty) {
           errorMessage = response.body;
@@ -185,12 +175,7 @@ class BaseApiService {
       dynamic errorData;
       try {
         errorData = jsonDecode(response.body);
-        if (errorData is Map && errorData.containsKey('error')) {
-          final errorMsgFromServer = errorData['error'];
-          if (errorMsgFromServer != null) {
-            errorMessage = errorMsgFromServer.toString();
-          }
-        }
+        errorMessage = _messageFromError(errorData, errorMessage);
       } catch (e) {
         if (response.body.isNotEmpty) {
           errorMessage = response.body;
@@ -202,5 +187,23 @@ class BaseApiService {
         data: errorData,
       );
     }
+  }
+
+  /// Достаёт человекочитаемый текст из `{error: {code,message,requestId}}`.
+  /// `requestId` остаётся в логах и заголовке, но не попадает в UI.
+  static String _messageFromError(dynamic data, String fallback) {
+    if (data is! Map || !data.containsKey('error')) return fallback;
+    final error = data['error'];
+    if (error is Map) {
+      final message = error['message'] ?? error['code'];
+      if (message != null && message.toString().isNotEmpty) {
+        return message.toString();
+      }
+      return fallback;
+    }
+    if (error != null && error.toString().isNotEmpty) {
+      return error.toString();
+    }
+    return fallback;
   }
 }
