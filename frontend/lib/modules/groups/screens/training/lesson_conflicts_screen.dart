@@ -116,6 +116,7 @@ class _LessonConflictsScreenState extends State<LessonConflictsScreen> {
         lessonId,
         startAt: picked.toIso8601String(),
         reasonCode: 'admin',
+        comment: 'Перенесено из-за конфликта с занятием группы',
       );
       if (!mounted) return;
       await _retry();
