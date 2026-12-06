@@ -268,6 +268,7 @@ class GroupScheduleRuleView {
     required this.slotId,
     required this.roomId,
     required this.roomName,
+    required this.trainerName,
     required this.periodStart,
     required this.periodEnd,
     required this.periodOpen,
@@ -278,6 +279,7 @@ class GroupScheduleRuleView {
   final String? slotId;
   final String? roomId;
   final String? roomName;
+  final String? trainerName;
   final DateTime periodStart;
   final DateTime? periodEnd;
   final bool periodOpen;
@@ -292,6 +294,7 @@ class GroupScheduleRuleView {
       slotId: json['slot_id']?.toString(),
       roomId: json['room_id']?.toString(),
       roomName: json['room_name']?.toString(),
+      trainerName: json['trainer_name']?.toString(),
       periodStart: DateTime.parse(json['period_start'].toString()),
       periodEnd: json['period_end'] == null
           ? null
