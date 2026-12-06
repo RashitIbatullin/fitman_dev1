@@ -85,6 +85,7 @@ class GroupScheduleRuleService {
     String groupId, {
     DateTime? from,
     DateTime? to,
+    List<DateTime>? dates,
     required AuditContext audit,
   }) async {
     final context = await _repository.getGroupScheduleContext(groupId);
@@ -124,6 +125,12 @@ class GroupScheduleRuleService {
     if (end == null || (groupEnd != null && end.isAfter(groupEnd))) {
       end = groupEnd;
     }
+    if (dates != null && dates.isNotEmpty) {
+      // Повторная попытка после разрешения конфликтов: диапазон берём
+      // из самих дат, период группы уже проверен на первом шаге.
+      start = _dateOnly(dates.first);
+      end = _dateOnly(dates.last);
+    }
     if (end == null) {
       throw const ValidationException(
         'Укажите дату окончания группы или период генерации',
@@ -135,34 +142,37 @@ class GroupScheduleRuleService {
       );
     }
 
-    final dates = rule
-        .occurrences(
-          anchor: groupStart,
-          from: start,
-          to: end,
-          limit: 365,
-        )
-        .map(
-          (date) => DateTime(
-            date.year,
-            date.month,
-            date.day,
-            rule.startTime.hour,
-            rule.startTime.minute,
-          ),
-        )
-        .toList();
-    if (dates.isEmpty) {
+    final generatedDates = dates == null
+        ? rule
+            .occurrences(
+              anchor: groupStart,
+              from: start,
+              to: end,
+              limit: 365,
+            )
+            .map(
+              (date) => DateTime(
+                date.year,
+                date.month,
+                date.day,
+                rule.startTime.hour,
+                rule.startTime.minute,
+              ),
+            )
+            .toList()
+        : (dates..sort());
+    final datesToCreate = generatedDates;
+    if (datesToCreate.isEmpty) {
       throw const ValidationException(
         'В выбранном периоде нет дат по расписанию группы',
       );
     }
     final existing = await _repository.lessonStartsForSlot(
       slotId,
-      from: dates.first.subtract(const Duration(hours: 1)),
-      to: dates.last.add(const Duration(days: 1)),
+      from: datesToCreate.first.subtract(const Duration(hours: 1)),
+      to: datesToCreate.last.add(const Duration(days: 1)),
     );
-    final pending = dates
+    final pending = datesToCreate
         .where((date) => !existing.contains(date.millisecondsSinceEpoch))
         .toList();
     if (pending.isEmpty) {

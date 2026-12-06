@@ -126,12 +126,15 @@ class GroupsApiService extends BaseApiService {
     String groupId, {
     DateTime? from,
     DateTime? to,
+    List<DateTime>? dates,
   }) async {
     final data = await post(
       '/api/group_schedules/$groupId/generate',
       body: {
         if (from != null) 'from': from.toIso8601String(),
         if (to != null) 'to': to.toIso8601String(),
+        if (dates != null)
+          'dates': [for (final date in dates) date.toIso8601String()],
       },
     );
     return Map<String, dynamic>.from(data as Map);
