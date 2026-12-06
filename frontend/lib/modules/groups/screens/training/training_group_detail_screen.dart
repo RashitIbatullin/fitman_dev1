@@ -251,7 +251,7 @@ class _TrainingGroupDetailScreenState
                                     style: TextStyle(color: Colors.orange),
                                   ),
                                 ),
-                              if (view.dates.isNotEmpty) ...[
+                              if (rule.isActive && view.dates.isNotEmpty) ...[
                                 const SizedBox(height: 8),
                                 Text(
                                   'Ближайшие занятия',
