@@ -353,7 +353,8 @@ class _LessonCard extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text(
                       'Перенесено с '
-                      '${CenterTime.format(rescheduledFrom, 'dd.MM.yyyy HH:mm')}',
+                      '${CenterTime.format(rescheduledFrom, 'dd.MM.yyyy HH:mm')}'
+                      '${lesson['reschedule_reason'] == null ? '' : '\n${lesson['reschedule_reason']}'}',
                       style: TextStyle(
                         color: Colors.orange.shade900,
                         fontSize: 12,

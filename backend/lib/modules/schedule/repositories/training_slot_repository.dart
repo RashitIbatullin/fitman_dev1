@@ -315,7 +315,11 @@ class TrainingSlotRepository {
                (SELECT e.old_start_at FROM lesson_events e
                  WHERE e.lesson_id = l.id
                    AND e.event_type IN ('reschedule', 'room_change')
-                 ORDER BY e.changed_at DESC LIMIT 1) AS rescheduled_from
+                 ORDER BY e.changed_at DESC LIMIT 1) AS rescheduled_from,
+               (SELECT e.reason FROM lesson_events e
+                 WHERE e.lesson_id = l.id
+                   AND e.event_type IN ('reschedule', 'room_change')
+                 ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason
         FROM lessons l
         LEFT JOIN rooms r ON r.id = l.room_id
         WHERE l.training_slot_id = CAST(@slotId AS uuid)
@@ -344,7 +348,11 @@ class TrainingSlotRepository {
                (SELECT e.old_start_at FROM lesson_events e
                  WHERE e.lesson_id = l.id
                    AND e.event_type IN ('reschedule', 'room_change')
-                 ORDER BY e.changed_at DESC LIMIT 1) AS rescheduled_from
+                 ORDER BY e.changed_at DESC LIMIT 1) AS rescheduled_from,
+               (SELECT e.reason FROM lesson_events e
+                 WHERE e.lesson_id = l.id
+                   AND e.event_type IN ('reschedule', 'room_change')
+                 ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason
         FROM lessons l
         LEFT JOIN rooms r ON r.id = l.room_id
         WHERE l.id = CAST(@id AS uuid) AND l.archived_at IS NULL
