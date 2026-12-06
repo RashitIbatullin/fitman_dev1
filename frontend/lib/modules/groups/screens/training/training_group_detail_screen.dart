@@ -272,6 +272,7 @@ class _TrainingGroupDetailScreenState
                                           roomName: view.roomName,
                                           seriesLabel:
                                               GroupScheduleStep.label(rule.step),
+                                          title: 'Занятия группы',
                                         ),
                                       ),
                                     ),
