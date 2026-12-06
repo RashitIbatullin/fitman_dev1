@@ -76,11 +76,11 @@ class TrainingGroupCard extends ConsumerWidget {
     }
     
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -95,6 +95,7 @@ class TrainingGroupCard extends ConsumerWidget {
                     ),
                   ),
                   PopupMenuButton<String>(
+                    padding: EdgeInsets.zero,
                     onSelected: (value) {
                       if (value == 'edit') {
                         onEdit();
@@ -112,11 +113,15 @@ class TrainingGroupCard extends ConsumerWidget {
                         child: Text('Архивировать'),
                       ),
                     ],
-                    icon: const Icon(Icons.more_vert),
+                    child: const SizedBox(
+                      width: 36,
+                      height: 32,
+                      child: Icon(Icons.more_vert),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12.0),
+              const SizedBox(height: 6.0),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
