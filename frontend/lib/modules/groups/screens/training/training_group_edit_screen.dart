@@ -1078,10 +1078,26 @@ class _GroupScheduleEditor extends ConsumerWidget {
             ].join('\n'),
           ),
         ),
+        if (view.periodOpen)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 4, bottom: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.orange.shade50,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Text(
+              'Дата окончания группы не задана. Расписание можно сохранить, '
+              'а при создании занятий выбрать, до какой даты их создать.',
+            ),
+          ),
         if (view.dates.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
-            'Ближайшие занятия',
+            view.periodOpen
+                ? 'Ближайшие даты (предпросмотр)'
+                : 'Ближайшие занятия',
             style: Theme.of(context).textTheme.labelLarge,
           ),
           const SizedBox(height: 4),
@@ -1146,8 +1162,38 @@ class _GroupScheduleEditor extends ConsumerWidget {
     WidgetRef ref,
     GroupScheduleRuleView view,
   ) async {
+    final now = DateTime.now();
+    final firstDate = view.periodStart.isAfter(now)
+        ? view.periodStart
+        : DateTime(now.year, now.month, now.day);
+    final lastDate = view.periodEnd ?? now.add(const Duration(days: 365 * 5));
+    if (lastDate.isBefore(firstDate)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Период группы уже закончился')),
+      );
+      return;
+    }
+    var initialDate = view.periodEnd ?? now.add(const Duration(days: 30));
+    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+
+    final endDate = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      helpText: 'Создать занятия до',
+      cancelText: 'Отмена',
+      confirmText: 'Создать',
+      locale: const Locale('ru'),
+    );
+    if (endDate == null) return;
+
     try {
-      final result = await ApiService.generateGroupLessons(groupId);
+      final result = await ApiService.generateGroupLessons(
+        groupId,
+        to: endDate,
+      );
       final lessons = (result['lessons'] as List? ?? const []);
       final conflicts = (result['conflicts'] as List? ?? const []);
       if (!context.mounted) return;
