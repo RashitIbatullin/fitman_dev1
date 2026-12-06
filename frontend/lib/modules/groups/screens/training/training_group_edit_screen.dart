@@ -440,7 +440,11 @@ class _TrainingGroupEditScreenState
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Группа успешно сохранена!')),
     );
-    Navigator.of(context).pop(true); // Pop with success
+    // После создания возвращаемся к списку. При редактировании остаёмся
+    // в карточке, чтобы можно было продолжить настройку (расписание и т. п.).
+    if (_groupId == null) {
+      Navigator.of(context).pop(true);
+    }
   }
 
   void _handleSaveError(dynamic e) {
@@ -511,6 +515,7 @@ class _TrainingGroupEditScreenState
 
 
       if (!mounted) return;
+      _initialGroup = groupToSave;
       _handleSaveSuccess();
     } catch (e) {
       if (!mounted) return;
