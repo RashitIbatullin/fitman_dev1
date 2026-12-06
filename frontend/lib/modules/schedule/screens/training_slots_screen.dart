@@ -1148,8 +1148,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                     widget.roomName ??
                     'помещение',
                 'center' => conflict['name']?.toString() ?? 'Центр',
-                'group' => conflict['name']?.toString() ??
-                    'Групповое занятие',
+                'group' => 'Группа: ${conflict['name']?.toString() ?? 'Групповое занятие'}',
                 'equipment' => conflict['name']?.toString() ?? 'Оборудование',
                 'service' => clientNames[conflict['client_id']?.toString()] ??
                     'клиент',
