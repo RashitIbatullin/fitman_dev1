@@ -14,12 +14,14 @@ class SlotLessonsScreen extends StatefulWidget {
     this.trainerName,
     this.roomName,
     this.seriesLabel,
+    this.title,
   });
 
   final Map<String, dynamic> slot;
   final String? trainerName;
   final String? roomName;
   final String? seriesLabel;
+  final String? title;
 
   @override
   State<SlotLessonsScreen> createState() => _SlotLessonsScreenState();
@@ -120,7 +122,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
     final format = widget.slot['format'] as int? ?? 1;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Занятия слота расписания'),
+        title: Text(widget.title ?? 'Занятия по расписанию'),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],

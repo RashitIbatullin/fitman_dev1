@@ -1251,6 +1251,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
                       trainerName: _trainerName,
                       roomName: view.roomName,
                       seriesLabel: GroupScheduleStep.label(rule.step),
+                      title: 'Занятия группы',
                     ),
                   ),
                 ),
