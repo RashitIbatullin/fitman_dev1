@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/group_providers.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
+import 'package:fitman_common/modules/groups/group_schedule.model.dart';
+import 'package:fitman_common/custom/time_of_day_custom.dart';
 import 'replacement_history_view.dart';
 import 'removal_history_view.dart';
 import '../../widgets/common/group_member_list.dart';
@@ -947,19 +949,14 @@ class _TrainingGroupEditScreenState
                         const Divider(),
                         Text('Расписание группы',
                             style: Theme.of(context).textTheme.titleMedium),
-                        if (_groupId != null) ...[
+                        if (_groupId != null)
+                          _GroupScheduleEditor(groupId: _groupId)
+                        else
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 16.0),
                             child: Text(
                                 'Расписание можно настроить после создания группы.'),
                           ),
-                        ] else ...[
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16.0),
-                            child: Text(
-                                'Расписание можно настроить после создания группы.'),
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -974,6 +971,274 @@ class _TrainingGroupEditScreenState
       ),
     );
   }
+}
+
+class _GroupScheduleEditor extends ConsumerWidget {
+  const _GroupScheduleEditor({required this.groupId});
+
+  final String groupId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final schedulesAsync = ref.watch(groupSchedulesProvider(groupId));
+    return schedulesAsync.when(
+      data: (slots) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (slots.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('Расписание ещё не задано'),
+            )
+          else
+            for (final slot in slots)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  '${_weekdayName(slot.dayOfWeek)}, '
+                  '${_timeText(slot.startTime)}–${_timeText(slot.endTime)}',
+                ),
+                subtitle: slot.isActive
+                    ? null
+                    : const Text(
+                        'Неактивно',
+                        style: TextStyle(color: Colors.orange),
+                      ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Изменить',
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => _openDialog(context, ref, slot),
+                    ),
+                    IconButton(
+                      tooltip: 'Удалить',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _delete(context, ref, slot),
+                    ),
+                  ],
+                ),
+              ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _openDialog(context, ref),
+              icon: const Icon(Icons.add),
+              label: const Text('Добавить окно расписания'),
+            ),
+          ),
+        ],
+      ),
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, stackTrace) => Text('Не удалось загрузить расписание: $error'),
+    );
+  }
+
+  Future<void> _openDialog(
+    BuildContext context,
+    WidgetRef ref, [
+    GroupSchedule? slot,
+  ]) async {
+    final result = await showDialog<GroupSchedule>(
+      context: context,
+      builder: (context) => _GroupScheduleDialog(
+        groupId: groupId,
+        initial: slot,
+      ),
+    );
+    if (result == null) return;
+    final notifier = ref.read(groupSchedulesProvider(groupId).notifier);
+    if (slot == null) {
+      await notifier.createGroupSchedule(result);
+    } else {
+      await notifier.updateGroupSchedule(result);
+    }
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    GroupSchedule slot,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Удалить окно расписания?'),
+        content: Text(
+          '${_weekdayName(slot.dayOfWeek)}, '
+          '${_timeText(slot.startTime)}–${_timeText(slot.endTime)}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || slot.id == null) return;
+    await ref
+        .read(groupSchedulesProvider(groupId).notifier)
+        .deleteGroupSchedule(slot.id!);
+  }
+}
+
+class _GroupScheduleDialog extends StatefulWidget {
+  const _GroupScheduleDialog({required this.groupId, this.initial});
+
+  final String groupId;
+  final GroupSchedule? initial;
+
+  @override
+  State<_GroupScheduleDialog> createState() => _GroupScheduleDialogState();
+}
+
+class _GroupScheduleDialogState extends State<_GroupScheduleDialog> {
+  late int _dayOfWeek = widget.initial?.dayOfWeek ?? 1;
+  late TimeOfDayCustom _start =
+      widget.initial?.startTime ?? const TimeOfDayCustom(hour: 10, minute: 0);
+  late TimeOfDayCustom _end =
+      widget.initial?.endTime ?? const TimeOfDayCustom(hour: 11, minute: 0);
+  late bool _isActive = widget.initial?.isActive ?? true;
+  String? _error;
+
+  Future<void> _pickTime({required bool isStart}) async {
+    final current = isStart ? _start : _end;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: current.hour, minute: current.minute),
+    );
+    if (picked == null) return;
+    setState(() {
+      final value = TimeOfDayCustom(hour: picked.hour, minute: picked.minute);
+      if (isStart) {
+        _start = value;
+      } else {
+        _end = value;
+      }
+      _error = null;
+    });
+  }
+
+  void _submit() {
+    final startMinutes = _start.hour * 60 + _start.minute;
+    final endMinutes = _end.hour * 60 + _end.minute;
+    if (endMinutes <= startMinutes) {
+      setState(() => _error = 'Окончание должно быть позже начала');
+      return;
+    }
+    Navigator.pop(
+      context,
+      GroupSchedule(
+        id: widget.initial?.id,
+        groupId: widget.groupId,
+        dayOfWeek: _dayOfWeek,
+        startTime: _start,
+        endTime: _end,
+        isActive: _isActive,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        widget.initial == null
+            ? 'Добавить окно расписания'
+            : 'Изменить окно расписания',
+      ),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<int>(
+              initialValue: _dayOfWeek,
+              decoration: const InputDecoration(
+                labelText: 'День недели',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (var day = 1; day <= 7; day++)
+                  DropdownMenuItem(
+                    value: day,
+                    child: Text(_weekdayName(day)),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _dayOfWeek = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _pickTime(isStart: true),
+                    child: Text('Начало: ${_timeText(_start)}'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _pickTime(isStart: false),
+                    child: Text('Окончание: ${_timeText(_end)}'),
+                  ),
+                ),
+              ],
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Активно'),
+              value: _isActive,
+              onChanged: (value) => setState(() => _isActive = value),
+            ),
+            if (_error != null)
+              Text(
+                _error!,
+                style: const TextStyle(color: Colors.red, fontSize: 12),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Сохранить')),
+      ],
+    );
+  }
+}
+
+String _weekdayName(int day) {
+  const names = [
+    '',
+    'Понедельник',
+    'Вторник',
+    'Среда',
+    'Четверг',
+    'Пятница',
+    'Суббота',
+    'Воскресенье',
+  ];
+  return day >= 1 && day <= 7 ? names[day] : '—';
+}
+
+String _timeText(TimeOfDayCustom time) {
+  return '${time.hour.toString().padLeft(2, '0')}:'
+      '${time.minute.toString().padLeft(2, '0')}';
 }
 
 class _MovementHistoryView extends ConsumerWidget {
