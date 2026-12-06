@@ -568,6 +568,88 @@ void main() {
       expect(cancelAudit.first['reason'], 'Болезнь клиента: Клиент заболел');
     });
 
+    test('завершение списывает услугу пришедшему', () async {
+      final slot = await createSlot();
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 15))],
+        participants: [
+          SlotParticipantInput(
+            clientId: clientOneId,
+            serviceId: purchaseNormalId,
+          ),
+        ],
+        audit: audit(),
+      );
+      final lesson = result.lessons.single;
+      final participantId =
+          (lesson['participants'] as List).single['id'].toString();
+
+      final completed = await service.completeLesson(
+        lesson['id'].toString(),
+        attendance: {participantId: 1},
+        audit: audit(),
+      );
+      expect(completed['status'], 'completed');
+
+      final usage = await connection.execute(
+        Sql.named('''
+          SELECT status FROM service_usages
+          WHERE lesson_id = CAST(@lessonId AS uuid)
+        '''),
+        parameters: {'lessonId': lesson['id']},
+      );
+      expect((usage.single[0] as num).toInt(), 1);
+
+      final purchase = await connection.execute(
+        Sql.named('SELECT used_uses FROM service_purchases WHERE id = @id'),
+        parameters: {'id': purchaseNormalId},
+      );
+      expect((purchase.single[0] as num).toInt(), 1);
+
+      final event = await connection.execute(
+        Sql.named('''
+          SELECT event_type FROM lesson_events
+          WHERE lesson_id = CAST(@lessonId AS uuid) AND event_type = 'complete'
+        '''),
+        parameters: {'lessonId': lesson['id']},
+      );
+      expect(event, hasLength(1));
+    });
+
+    test('завершение освобождает резерв отсутствовавшему', () async {
+      final slot = await createSlot();
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 16))],
+        participants: [
+          SlotParticipantInput(
+            clientId: clientOneId,
+            serviceId: purchaseNormalId,
+          ),
+        ],
+        audit: audit(),
+      );
+      final lesson = result.lessons.single;
+      final participantId =
+          (lesson['participants'] as List).single['id'].toString();
+
+      await service.completeLesson(
+        lesson['id'].toString(),
+        attendance: {participantId: 2},
+        audit: audit(),
+      );
+
+      final usage = await connection.execute(
+        Sql.named('''
+          SELECT status FROM service_usages
+          WHERE lesson_id = CAST(@lessonId AS uuid)
+        '''),
+        parameters: {'lessonId': lesson['id']},
+      );
+      expect((usage.single[0] as num).toInt(), 2);
+    });
+
     test('перенос на занятое время возвращает конфликт и не меняет занятие',
         () async {
       final slot = await createSlot();

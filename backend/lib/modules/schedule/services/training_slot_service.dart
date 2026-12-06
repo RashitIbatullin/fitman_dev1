@@ -545,6 +545,199 @@ class TrainingSlotService {
     });
   }
 
+  /// Отметки посещаемости без завершения занятия.
+  Future<Map<String, dynamic>> markAttendance(
+    String lessonId,
+    Map<String, int> statuses, {
+    required AuditContext audit,
+  }) async {
+    _validateAttendance(statuses);
+    final conn = await _db.connection;
+    final row = await _repository.getLesson(lessonId, session: conn);
+    if (row == null) {
+      throw const NotFoundException('Занятие не найдено');
+    }
+    final complete = (row['complete'] as num?)?.toInt() ?? 0;
+    if (complete != 0) {
+      throw const ConflictException(
+        'Отмечать посещаемость можно только у запланированного занятия',
+      );
+    }
+    final participants = await _repository.lessonParticipants(
+      lessonId,
+      session: conn,
+    );
+    final byId = {
+      for (final participant in participants)
+        participant['id'].toString(): participant,
+    };
+    for (final id in statuses.keys) {
+      if (!byId.containsKey(id)) {
+        throw const ValidationException('Участник не относится к занятию');
+      }
+    }
+    return _db.runTx((session) async {
+      for (final entry in statuses.entries) {
+        final oldStatus =
+            (byId[entry.key]!['status'] as num?)?.toInt() ?? 0;
+        await _repository.updateParticipantStatus(
+          lessonId: lessonId,
+          participantId: entry.key,
+          status: entry.value,
+          session: session,
+        );
+        await _auditService.record(
+          session: session,
+          tableName: 'lesson_participants',
+          rowPk: entry.key,
+          action: 'UPDATE',
+          context: audit,
+          oldValues: {'status': oldStatus},
+          newValues: {'status': entry.value},
+        );
+      }
+      final updated = await _repository.getLesson(lessonId, session: session);
+      final updatedParticipants = await _repository.lessonParticipants(
+        lessonId,
+        session: session,
+      );
+      return _lessonJson(updated!, updatedParticipants);
+    });
+  }
+
+  /// Завершает занятие: фиксирует посещаемость, списывает услуги пришедшим
+  /// и освобождает резервы отсутствовавшим.
+  Future<Map<String, dynamic>> completeLesson(
+    String lessonId, {
+    Map<String, int>? attendance,
+    String? note,
+    required AuditContext audit,
+  }) async {
+    if (attendance != null) _validateAttendance(attendance);
+    final conn = await _db.connection;
+    final row = await _repository.getLesson(lessonId, session: conn);
+    if (row == null) {
+      throw const NotFoundException('Занятие не найдено');
+    }
+    final complete = (row['complete'] as num?)?.toInt() ?? 0;
+    if (complete == 2) {
+      throw const ConflictException('Отменённое занятие нельзя завершить');
+    }
+    if (complete == 1) {
+      throw const ConflictException('Занятие уже завершено');
+    }
+
+    final participants = await _repository.lessonParticipants(
+      lessonId,
+      session: conn,
+    );
+    if (participants.isEmpty) {
+      throw const ValidationException('В занятии нет участников');
+    }
+    final byId = {
+      for (final participant in participants)
+        participant['id'].toString(): participant,
+    };
+    if (attendance != null) {
+      for (final id in attendance.keys) {
+        if (!byId.containsKey(id)) {
+          throw const ValidationException('Участник не относится к занятию');
+        }
+      }
+    }
+    final finalStatus = {
+      for (final participant in participants)
+        participant['id'].toString():
+            attendance?[participant['id'].toString()] ??
+                (participant['status'] as num?)?.toInt() ??
+                0,
+    };
+    if (finalStatus.values.any((status) => status == 0)) {
+      throw const ValidationException(
+        'Отметьте посещаемость всех участников',
+      );
+    }
+
+    final oldJson = _lessonJson(row, participants);
+    final userId = audit.actorId ?? '';
+    return _db.runTx((session) async {
+      if (attendance != null) {
+        for (final entry in attendance.entries) {
+          await _repository.updateParticipantStatus(
+            lessonId: lessonId,
+            participantId: entry.key,
+            status: entry.value,
+            session: session,
+          );
+        }
+      }
+      final updated = await _repository.completeLessonRow(
+        lessonId: lessonId,
+        userId: userId,
+        note: note,
+        session: session,
+      );
+      if (updated == null) {
+        throw const ConflictException('Занятие уже завершено');
+      }
+      for (final entry in finalStatus.entries) {
+        final participant = byId[entry.key]!;
+        final clientId = participant['client_id'].toString();
+        if (entry.value == 1 || entry.value == 4) {
+          await _repository.writeOffUsage(
+            lessonId: lessonId,
+            clientId: clientId,
+            userId: userId,
+            session: session,
+          );
+        } else {
+          await _repository.releaseUsageForClient(
+            lessonId: lessonId,
+            clientId: clientId,
+            session: session,
+          );
+        }
+      }
+      await _repository.completeBookings(lessonId, session: session);
+      await _repository.insertEvent(
+        lessonId: lessonId,
+        eventType: 'complete',
+        newStartAt: updated['start_plan_at'] as DateTime?,
+        newRoomId: updated['room_id']?.toString(),
+        reason: note,
+        changedBy: userId,
+        requestId: audit.requestId,
+        session: session,
+      );
+
+      final finalRow = await _repository.getLesson(lessonId, session: session);
+      final finalParticipants = await _repository.lessonParticipants(
+        lessonId,
+        session: session,
+      );
+      final newJson = _lessonJson(finalRow!, finalParticipants);
+      await _auditService.record(
+        session: session,
+        tableName: 'lessons',
+        rowPk: lessonId,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: oldJson,
+        newValues: newJson,
+      );
+      return newJson;
+    });
+  }
+
+  static void _validateAttendance(Map<String, int> statuses) {
+    if (statuses.isEmpty) {
+      throw const ValidationException('Передайте посещаемость участников');
+    }
+    if (statuses.values.any((status) => ![1, 2, 3, 4].contains(status))) {
+      throw const ValidationException('Недопустимый статус посещаемости');
+    }
+  }
+
   /// Перенос занятия. Возвращает занятие и список конфликтов, если новое
   /// время занято.
   Future<({Map<String, dynamic> lesson, List<Map<String, dynamic>> conflicts})>

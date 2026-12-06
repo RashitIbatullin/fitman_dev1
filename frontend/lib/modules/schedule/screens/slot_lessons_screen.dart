@@ -75,6 +75,8 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
           roomName: widget.roomName,
         ),
       );
+      if (!mounted) return;
+      await _load();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -455,9 +457,13 @@ class _LessonDetailsDialog extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.person_outline),
                     title: Text(participant['full_name']?.toString() ?? ''),
-                    subtitle: participant['service_purchase_id'] == null
-                        ? null
-                        : const Text('Услуга привязана'),
+                    subtitle: Text(
+                      [
+                        _attendanceLabel(participant['status']),
+                        if (participant['service_purchase_id'] != null)
+                          'Услуга привязана',
+                      ].join(' · '),
+                    ),
                   ),
               if (events.isNotEmpty) ...[
                 const Divider(height: 24),
@@ -496,6 +502,11 @@ class _LessonDetailsDialog extends StatelessWidget {
         ),
       ),
       actions: [
+        if (lesson['status'] == 'scheduled' && participants.isNotEmpty)
+          FilledButton(
+            onPressed: () => _complete(context, participants),
+            child: const Text('Завершить занятие'),
+          ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Закрыть'),
@@ -504,10 +515,51 @@ class _LessonDetailsDialog extends StatelessWidget {
     );
   }
 
+  Future<void> _complete(
+    BuildContext context,
+    List<Map> participants,
+  ) async {
+    final attendance = await showDialog<Map<String, int>>(
+      context: context,
+      builder: (context) => _CompleteLessonDialog(participants: participants),
+    );
+    if (attendance == null || !context.mounted) return;
+    try {
+      await ApiService.completeTrainingLesson(
+        lesson['id'].toString(),
+        attendance: attendance,
+      );
+      if (context.mounted) Navigator.pop(context);
+    } catch (error) {
+      if (!context.mounted) return;
+      final colors = Theme.of(context).colorScheme;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: colors.error,
+          content: Text(
+            'Не удалось завершить занятие: $error',
+            style: TextStyle(color: colors.onError),
+          ),
+        ),
+      );
+    }
+  }
+
+  static String _attendanceLabel(Object? value) {
+    return switch ((value as num?)?.toInt() ?? 0) {
+      1 => 'Пришёл',
+      2 => 'Не пришёл',
+      3 => 'Отменён',
+      4 => 'Пробный',
+      _ => 'Не отмечен',
+    };
+  }
+
   static String _eventLabel(Map event) {
     return switch (event['event_type']?.toString()) {
       'created' => 'Занятие создано',
       'cancel' => 'Занятие отменено',
+      'complete' => 'Занятие завершено',
       'reschedule' => 'Занятие перенесено',
       'room_change' => 'Изменено помещение',
       _ => event['event_type']?.toString() ?? 'Событие',
@@ -538,6 +590,72 @@ class _Field extends StatelessWidget {
           Expanded(child: Text(value)),
         ],
       ),
+    );
+  }
+}
+
+class _CompleteLessonDialog extends StatefulWidget {
+  const _CompleteLessonDialog({required this.participants});
+
+  final List<Map> participants;
+
+  @override
+  State<_CompleteLessonDialog> createState() => _CompleteLessonDialogState();
+}
+
+class _CompleteLessonDialogState extends State<_CompleteLessonDialog> {
+  late final Map<String, bool> _attended = {
+    for (final participant in widget.participants)
+      participant['id'].toString():
+          ((participant['status'] as num?)?.toInt() ?? 0) != 2,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Завершить занятие'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Отметьте, кто пришёл. Услуги пришедших будут списаны, '
+                'резервы отсутствовавших — освобождены.',
+              ),
+              const SizedBox(height: 8),
+              for (final participant in widget.participants)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(participant['full_name']?.toString() ?? ''),
+                  value: _attended[participant['id'].toString()] ?? true,
+                  onChanged: (value) => setState(() {
+                    _attended[participant['id'].toString()] = value ?? false;
+                  }),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(
+            context,
+            {
+              for (final entry in _attended.entries)
+                entry.key: entry.value ? 1 : 2,
+            },
+          ),
+          child: const Text('Завершить'),
+        ),
+      ],
     );
   }
 }

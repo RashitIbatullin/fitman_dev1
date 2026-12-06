@@ -576,6 +576,21 @@ class ApiService {
     comment: comment,
   );
 
+  static Future<Map<String, dynamic>> markTrainingAttendance(
+    String id,
+    Map<String, int> attendance,
+  ) => _trainingSlotApi.markAttendance(id, attendance);
+
+  static Future<Map<String, dynamic>> completeTrainingLesson(
+    String id, {
+    required Map<String, int> attendance,
+    String? note,
+  }) => _trainingSlotApi.completeLesson(
+    id,
+    attendance: attendance,
+    note: note,
+  );
+
   static Future<Map<String, dynamic>> rescheduleTrainingLesson(
     String id, {
     required String startAt,
