@@ -545,6 +545,33 @@ class TrainingSlotService {
     });
   }
 
+  /// Помечает созданное занятие как перенесённое с [from].
+  ///
+  /// Используется, когда занятие группы создаётся сразу на новой дате
+  /// после разрешения конфликта: фактического старого занятия нет, но
+  /// в расписании нужна отметка о переносе.
+  Future<void> markRescheduled(
+    String lessonId, {
+    required DateTime from,
+    String? reason,
+    required AuditContext audit,
+  }) async {
+    final conn = await _db.connection;
+    final row = await _repository.getLesson(lessonId, session: conn);
+    if (row == null) {
+      throw const NotFoundException('Занятие не найдено');
+    }
+    await _repository.insertEvent(
+      lessonId: lessonId,
+      eventType: 'reschedule',
+      oldStartAt: from,
+      newStartAt: row['start_plan_at'] as DateTime?,
+      reason: reason,
+      changedBy: audit.actorId,
+      requestId: audit.requestId,
+    );
+  }
+
   /// Отметки посещаемости без завершения занятия.
   Future<Map<String, dynamic>> markAttendance(
     String lessonId,

@@ -317,12 +317,14 @@ class ApiService {
     DateTime? from,
     DateTime? to,
     List<DateTime>? dates,
+    Map<DateTime, DateTime>? moves,
   }) =>
       _groupsApi.generateGroupLessons(
         groupId,
         from: from,
         to: to,
         dates: dates,
+        moves: moves,
       );
 
   static Future<List<String>> getTrainingGroupMembers(String groupId) => _groupsApi.getTrainingGroupMembers(groupId);

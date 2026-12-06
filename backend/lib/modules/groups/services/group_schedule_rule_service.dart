@@ -86,6 +86,7 @@ class GroupScheduleRuleService {
     DateTime? from,
     DateTime? to,
     List<DateTime>? dates,
+    Map<DateTime, DateTime>? moves,
     required AuditContext audit,
   }) async {
     final context = await _repository.getGroupScheduleContext(groupId);
@@ -180,15 +181,32 @@ class GroupScheduleRuleService {
         'Занятия на выбранный период уже созданы',
       );
     }
-    return _trainingSlotService.createLessons(
+    final result = await _trainingSlotService.createLessons(
       slotId,
       dates: pending,
       participants: const [],
       durationMinutes: rule.durationMinutes,
       audit: audit,
     );
+    if (moves != null && moves.isNotEmpty) {
+      for (final lesson in result.lessons) {
+        final start = DateTime.tryParse(
+          lesson['start_plan_at']?.toString() ?? '',
+        );
+        if (start == null) continue;
+        final source = moves[start.millisecondsSinceEpoch] ??
+            moves[start.toLocal().millisecondsSinceEpoch];
+        if (source == null) continue;
+        await _trainingSlotService.markRescheduled(
+          lesson['id'].toString(),
+          from: source,
+          reason: 'Перенесено из-за конфликта с занятием группы',
+          audit: audit,
+        );
+      }
+    }
+    return result;
   }
-
   void _validate(GroupScheduleRule rule) {
     if (!GroupScheduleStep.all.contains(rule.step)) {
       throw const ValidationException('Неизвестный шаг расписания');
