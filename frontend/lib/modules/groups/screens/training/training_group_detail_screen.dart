@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../../users/providers/users_provider.dart';
 import '../../providers/group_providers.dart';
+import '../../../schedule/screens/slot_lessons_screen.dart';
 import 'training_group_edit_screen.dart';
 
 /// Карточка просмотра тренировочной группы.
@@ -266,6 +267,28 @@ class _TrainingGroupDetailScreenState
                                     ),
                                   ),
                               ],
+                              if (view.slotId != null)
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton.icon(
+                                    onPressed: () => Navigator.push<void>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => SlotLessonsScreen(
+                                          slot: {
+                                            'id': view.slotId,
+                                            'format': 3,
+                                            'group_id': widget.groupId,
+                                            'duration_minutes':
+                                                rule.durationMinutes,
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                    icon: const Icon(Icons.list_alt),
+                                    label: const Text('Все занятия группы'),
+                                  ),
+                                ),
                             ],
                           );
                         },
