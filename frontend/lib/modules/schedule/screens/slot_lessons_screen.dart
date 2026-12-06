@@ -1,3 +1,4 @@
+import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -79,7 +80,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
   }
 
   Future<void> _cancel(Map<String, dynamic> lesson) async {
-    final reason = await showDialog<String>(
+    final reason = await showDialog<({String code, String? comment})>(
       context: context,
       builder: (context) => const _CancelLessonDialog(),
     );
@@ -87,7 +88,8 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
     try {
       await ApiService.cancelTrainingLesson(
         lesson['id'].toString(),
-        reason: reason,
+        reasonCode: reason.code,
+        comment: reason.comment,
       );
       await _load();
       if (!mounted) return;
@@ -116,7 +118,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
     final format = widget.slot['format'] as int? ?? 1;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Занятия слота'),
+        title: const Text('Занятия слота расписания'),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
@@ -275,6 +277,9 @@ class _LessonCard extends StatelessWidget {
         .where((name) => name.isNotEmpty)
         .toList();
     final canceled = status == 'canceled';
+    final rescheduledFrom = DateTime.tryParse(
+      lesson['rescheduled_from']?.toString() ?? '',
+    );
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -326,10 +331,38 @@ class _LessonCard extends StatelessWidget {
                 ].whereType<String>().join(' · '),
                 style: TextStyle(color: Colors.grey.shade700),
               ),
-              if (canceled && lesson['cancel_reason'] != null) ...[
+              if (rescheduledFrom != null) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.history,
+                      size: 14,
+                      color: Colors.orange.shade800,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Перенесено с '
+                      '${CenterTime.format(rescheduledFrom, 'dd.MM.yyyy HH:mm')}',
+                      style: TextStyle(
+                        color: Colors.orange.shade900,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (canceled &&
+                  (lesson['cancel_reason_title'] != null ||
+                      lesson['cancel_reason'] != null)) ...[
                 const SizedBox(height: 4),
                 Text(
-                  'Причина: ${lesson['cancel_reason']}',
+                  [
+                    if (lesson['cancel_reason_title'] != null)
+                      'Причина: ${lesson['cancel_reason_title']}',
+                    if (lesson['cancel_reason'] != null)
+                      lesson['cancel_reason'].toString(),
+                  ].join('. '),
                   style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
                 ),
               ],
@@ -399,10 +432,16 @@ class _LessonDetailsDialog extends StatelessWidget {
               ),
               _Field(label: 'Помещение', value: roomName ?? '—'),
               _Field(label: 'Тренер', value: trainerName ?? '—'),
-              if (lesson['cancel_reason'] != null)
+              if (lesson['cancel_reason_title'] != null ||
+                  lesson['cancel_reason'] != null)
                 _Field(
                   label: 'Причина отмены',
-                  value: lesson['cancel_reason'].toString(),
+                  value: [
+                    if (lesson['cancel_reason_title'] != null)
+                      lesson['cancel_reason_title'].toString(),
+                    if (lesson['cancel_reason'] != null)
+                      lesson['cancel_reason'].toString(),
+                  ].join('. '),
                 ),
               const Divider(height: 24),
               Text(
@@ -437,13 +476,21 @@ class _LessonDetailsDialog extends StatelessWidget {
                     leading: const Icon(Icons.history, size: 18),
                     title: Text(_eventLabel(event)),
                     subtitle: Text(
-                      CenterTime.format(
-                        DateTime.tryParse(
-                              event['changed_at']?.toString() ?? '',
-                            ) ??
-                            DateTime.now(),
-                        'dd.MM.yyyy HH:mm',
-                      ),
+                      [
+                        CenterTime.format(
+                          DateTime.tryParse(
+                                event['changed_at']?.toString() ?? '',
+                              ) ??
+                              DateTime.now(),
+                          'dd.MM.yyyy HH:mm',
+                        ),
+                        if (event['reason_title'] != null &&
+                            event['reason_title'].toString().isNotEmpty)
+                          event['reason_title'].toString(),
+                        if (event['reason'] != null &&
+                            event['reason'].toString().isNotEmpty)
+                          event['reason'].toString(),
+                      ].join(' · '),
                     ),
                   ),
               ],
@@ -506,22 +553,24 @@ class _CancelLessonDialog extends StatefulWidget {
 }
 
 class _CancelLessonDialogState extends State<_CancelLessonDialog> {
-  final _controller = TextEditingController();
-  String? _error;
+  String _reasonCode = LessonCancelReasons.clientRequest;
+  final _commentController = TextEditingController();
 
   @override
   void dispose() {
-    _controller.dispose();
+    _commentController.dispose();
     super.dispose();
   }
 
   void _submit() {
-    final reason = _controller.text.trim();
-    if (reason.isEmpty) {
-      setState(() => _error = 'Укажите причину отмены');
-      return;
-    }
-    Navigator.pop(context, reason);
+    final comment = _commentController.text.trim();
+    Navigator.pop(
+      context,
+      (
+        code: _reasonCode,
+        comment: comment.isEmpty ? null : comment,
+      ),
+    );
   }
 
   @override
@@ -534,13 +583,32 @@ class _CancelLessonDialogState extends State<_CancelLessonDialog> {
         children: [
           const Text('Отменяется только это занятие, серия не меняется.'),
           const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _reasonCode,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Причина отмены',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              for (final option in LessonCancelReasons.options)
+                DropdownMenuItem<String>(
+                  value: option.code,
+                  child: Text(option.label),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _reasonCode = value);
+            },
+          ),
+          const SizedBox(height: 12),
           TextField(
-            controller: _controller,
-            autofocus: true,
+            controller: _commentController,
             maxLines: 2,
-            decoration: InputDecoration(
-              labelText: 'Причина',
-              errorText: _error,
+            decoration: const InputDecoration(
+              labelText: 'Комментарий',
+              hintText: 'Необязательно',
+              border: OutlineInputBorder(),
             ),
           ),
         ],
@@ -576,6 +644,8 @@ class _RescheduleLessonDialogState extends State<_RescheduleLessonDialog> {
   bool _isSubmitting = false;
   String? _error;
   List<Map<String, dynamic>> _conflicts = [];
+  String _reasonCode = LessonRescheduleReasons.clientRequest;
+  final _commentController = TextEditingController();
 
   @override
   void initState() {
@@ -596,6 +666,7 @@ class _RescheduleLessonDialogState extends State<_RescheduleLessonDialog> {
   @override
   void dispose() {
     _durationController.dispose();
+    _commentController.dispose();
     super.dispose();
   }
 
@@ -640,6 +711,10 @@ class _RescheduleLessonDialogState extends State<_RescheduleLessonDialog> {
         widget.lesson['id'].toString(),
         startAt: start.toUtc().toIso8601String(),
         durationMinutes: duration,
+        reasonCode: _reasonCode,
+        comment: _commentController.text.trim().isEmpty
+            ? null
+            : _commentController.text.trim(),
       );
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -710,6 +785,35 @@ class _RescheduleLessonDialogState extends State<_RescheduleLessonDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Длительность',
                   suffixText: 'мин',
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _reasonCode,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Причина переноса',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final option in LessonRescheduleReasons.options)
+                    DropdownMenuItem<String>(
+                      value: option.code,
+                      child: Text(option.label),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _reasonCode = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _commentController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Комментарий',
+                  hintText: 'Необязательно',
+                  border: OutlineInputBorder(),
                 ),
               ),
               if (_conflicts.isNotEmpty) ...[

@@ -32,7 +32,7 @@ class MyServicesScreen extends ConsumerStatefulWidget {
 class _MyServicesScreenState extends ConsumerState<MyServicesScreen> {
   final TextEditingController _searchController = TextEditingController();
 
-  ServiceCategory? _selectedCategory = ServiceCategory.training;
+  ServiceCategory? _selectedCategory;
   bool _onlyArchived = false;
 
   @override

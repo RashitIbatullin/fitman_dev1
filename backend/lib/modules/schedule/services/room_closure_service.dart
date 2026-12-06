@@ -5,6 +5,7 @@ import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/schedule/models/room_closure_input.dart';
 import 'package:fitman_backend/modules/schedule/repositories/room_closure_repository.dart';
 import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
+import 'package:fitman_common/fitman_common.dart';
 
 /// Бизнес-правила разовых закрытий помещений.
 ///
@@ -90,6 +91,7 @@ class RoomClosureService {
         await _slotRepository.cancelLessonRow(
           id: lessonId,
           reason: reason,
+          cancelReasonCode: LessonCancelReasons.roomClosure,
           userId: userId,
           roomClosureId: closureId,
           session: session,
@@ -102,6 +104,7 @@ class RoomClosureService {
           oldStartAt: row['start_plan_at'] as DateTime?,
           oldRoomId: input.roomId,
           reason: reason,
+          reasonCode: LessonCancelReasons.roomClosure,
           changedBy: userId,
           requestId: audit.requestId,
           session: session,

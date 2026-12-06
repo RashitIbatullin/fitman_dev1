@@ -6,6 +6,7 @@ import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
 import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
 import 'package:fitman_backend/modules/schedule/services/training_slot_service.dart';
+import 'package:fitman_common/fitman_common.dart';
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
@@ -514,11 +515,15 @@ void main() {
       final cancelContext = audit();
       final canceled = await service.cancelLesson(
         lessonId,
-        'Клиент заболел',
-        cancelContext,
+        reasonCode: LessonCancelReasons.clientIllness,
+        comment: 'Клиент заболел',
+        audit: cancelContext,
       );
       expect(canceled['status'], 'canceled');
       expect(canceled['cancel_reason'], 'Клиент заболел');
+      expect(canceled['cancel_reason_code'],
+          LessonCancelReasons.clientIllness);
+      expect(canceled['cancel_reason_title'], 'Болезнь клиента');
 
       final released = await connection.execute(
         Sql.named('''
@@ -551,7 +556,7 @@ void main() {
       final cancelAudit = await _auditRows(connection, cancelContext.requestId!);
       expect(cancelAudit, hasLength(1));
       expect(cancelAudit.first['action'], 'UPDATE');
-      expect(cancelAudit.first['reason'], 'Клиент заболел');
+      expect(cancelAudit.first['reason'], 'Болезнь клиента: Клиент заболел');
     });
 
     test('перенос на занятое время возвращает конфликт и не меняет занятие',

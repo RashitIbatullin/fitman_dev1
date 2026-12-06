@@ -555,19 +555,28 @@ class ApiService {
 
   static Future<Map<String, dynamic>> cancelTrainingLesson(
     String id, {
-    required String reason,
-  }) => _trainingSlotApi.cancelLesson(id, reason: reason);
+    required String reasonCode,
+    String? comment,
+  }) => _trainingSlotApi.cancelLesson(
+    id,
+    reasonCode: reasonCode,
+    comment: comment,
+  );
 
   static Future<Map<String, dynamic>> rescheduleTrainingLesson(
     String id, {
     required String startAt,
     int? durationMinutes,
     String? roomId,
+    String reasonCode = 'admin',
+    String? comment,
   }) => _trainingSlotApi.rescheduleLesson(
     id,
     startAt: startAt,
     durationMinutes: durationMinutes,
     roomId: roomId,
+    reasonCode: reasonCode,
+    comment: comment,
   );
 
   static Future<List<dynamic>> createTrainingLessons(
