@@ -265,7 +265,10 @@ class _TrainingGroupDetailScreenState
                                             'duration_minutes':
                                                 rule.durationMinutes,
                                           },
-                                          trainerName: view.trainerName,
+                                          trainerName:
+                                              userById(group.primaryTrainerId)
+                                                      ?.fullName ??
+                                                  view.trainerName,
                                           roomName: view.roomName,
                                           seriesLabel:
                                               GroupScheduleStep.label(rule.step),

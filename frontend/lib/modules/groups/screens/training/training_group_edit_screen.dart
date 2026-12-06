@@ -50,6 +50,13 @@ class _TrainingGroupEditScreenState
   List<User> _instructors = [];
   List<User> _managers = [];
 
+  String? get _selectedTrainerName {
+    for (final user in _allUsers) {
+      if (user.id == _selectedPrimaryTrainerId) return user.fullName;
+    }
+    return null;
+  }
+
   // New state for managing members locally
   List<User> _members = [];
   final List<String> _membersToAdd = [];
@@ -1024,7 +1031,10 @@ class _TrainingGroupEditScreenState
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),
-                        _GroupScheduleEditor(groupId: _groupId),
+                        _GroupScheduleEditor(
+                          groupId: _groupId,
+                          trainerName: _selectedTrainerName,
+                        ),
                       ],
                     ),
                   ),
@@ -1085,9 +1095,13 @@ class _GroupHistoryTabState extends State<_GroupHistoryTab> {
 }
 
 class _GroupScheduleEditor extends ConsumerStatefulWidget {
-  const _GroupScheduleEditor({required this.groupId});
+  const _GroupScheduleEditor({
+    required this.groupId,
+    this.trainerName,
+  });
 
   final String groupId;
+  final String? trainerName;
 
   @override
   ConsumerState<_GroupScheduleEditor> createState() =>
@@ -1098,6 +1112,8 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
   bool _savingActive = false;
 
   String get groupId => widget.groupId;
+
+  String? get _trainerName => widget.trainerName;
 
   @override
   Widget build(BuildContext context) {
@@ -1232,7 +1248,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
                         'group_id': groupId,
                         'duration_minutes': rule.durationMinutes,
                       },
-                      trainerName: view.trainerName,
+                      trainerName: _trainerName,
                       roomName: view.roomName,
                       seriesLabel: GroupScheduleStep.label(rule.step),
                     ),
