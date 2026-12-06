@@ -29,6 +29,10 @@ class VeyonexLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     return SvgPicture.asset(
       _asset,
+      // Приложение — отдельная оболочка в корне репозитория, а логотипы
+      // лежат в пакете fitman_app. Для ассетов зависимости Flutter
+      // использует префикс packages/<имя пакета>/.
+      package: 'fitman_app',
       height: height,
       fit: BoxFit.contain,
       semanticsLabel: 'Veyonex',
