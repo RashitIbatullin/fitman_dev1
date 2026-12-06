@@ -1213,23 +1213,10 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
   }
 
   void _toggleDay(int day) {
-    final expected = GroupScheduleStep.weekdayCount(_step);
     setState(() {
       _error = null;
       if (_weekdays.contains(day)) {
-        if (expected != null && _weekdays.length <= expected) {
-          _error = expected == 1
-              ? 'Нужно выбрать ровно 1 день недели'
-              : 'Нужно выбрать ровно $expected дня недели';
-          return;
-        }
         _weekdays.remove(day);
-      } else if (expected == 1) {
-        _weekdays = {day};
-      } else if (expected != null && _weekdays.length >= expected) {
-        // Набор полный: меняем первый выбранный день на новый.
-        _weekdays.remove(_weekdays.first);
-        _weekdays.add(day);
       } else {
         _weekdays.add(day);
       }

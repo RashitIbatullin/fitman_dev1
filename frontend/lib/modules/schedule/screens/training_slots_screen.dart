@@ -991,17 +991,8 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   void _toggleWeekday(int weekday) {
     setState(() {
       if (_weekdays.contains(weekday)) {
-        if (_weekdays.length <= _step.weekdayCount) {
-          _error = 'Нужно выбрать ровно ${_step.weekdayCount} дня недели';
-          return;
-        }
         _weekdays.remove(weekday);
-      } else if (_weekdays.length < _step.weekdayCount) {
-        _weekdays.add(weekday);
       } else {
-        // Набор уже полный: новый день заменяет первый выбранный,
-        // чтобы можно было поменять день, не снимая его вручную.
-        _weekdays.remove(_weekdays.first);
         _weekdays.add(weekday);
       }
       _error = null;
