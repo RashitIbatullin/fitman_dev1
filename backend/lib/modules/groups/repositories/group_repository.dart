@@ -1,5 +1,7 @@
 import 'package:postgres/postgres.dart';
 import '../../../config/database.dart';
+import '../../../errors/app_exception.dart';
+import 'package:fitman_common/custom/time_of_day_custom.dart';
 import 'package:fitman_common/modules/groups/analytic_group.model.dart';
 import 'package:fitman_common/modules/groups/group_schedule.model.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
@@ -746,64 +748,217 @@ class GroupRepository {
   }
 
   // --- Group Schedule Slot Methods ---
+  //
+  // Групповые слоты живут в обобщённых training_slots (format 3) +
+  // schedule_slots. Один слот — одно недельное окно.
 
   Future<List<GroupSchedule>> getGroupSchedules(String groupId) async {
     final conn = await _db.connection;
     final results = await conn.execute(
-      Sql.named('SELECT * FROM group_schedule_slots WHERE group_id = @groupId AND is_active = TRUE'),
+      Sql.named('''
+        SELECT ts.id, ts.group_id, ss.day_of_week,
+               ss.start_time, ss.end_time,
+               (ts.is_active AND COALESCE(ss.is_active, TRUE)) AS is_active
+        FROM training_slots ts
+        JOIN schedule_slots ss ON ss.training_slot_id = ts.id
+        WHERE ts.group_id = CAST(@groupId AS uuid)
+          AND ts.format = 3
+          AND ts.archived_at IS NULL
+        ORDER BY ss.day_of_week, ss.start_time
+      '''),
       parameters: {'groupId': groupId},
     );
-    return results.map((row) => GroupSchedule.fromJson(row.toColumnMap())).toList();
+    return results.map((row) {
+      final map = row.toColumnMap();
+      return GroupSchedule(
+        id: map['id'].toString(),
+        groupId: (map['group_id'] ?? groupId).toString(),
+        dayOfWeek: (map['day_of_week'] as num).toInt(),
+        startTime: TimeOfDayCustom.parse(_timeText(map['start_time'])),
+        endTime: TimeOfDayCustom.parse(_timeText(map['end_time'])),
+        isActive: map['is_active'] == true,
+      );
+    }).toList();
   }
 
   Future<GroupSchedule> createGroupSchedule(GroupSchedule slot) async {
+    final group = await _loadGroupForSchedule(slot.groupId);
+    if (group == null) {
+      throw const ValidationException('Группа не найдена');
+    }
+    final typeName = group['type_name']?.toString();
+    if (typeName != 'group') {
+      throw const ValidationException(
+        'Расписание доступно только для групповых тренировок',
+      );
+    }
+    final duration =
+        _minutesBetween(slot.startTime, slot.endTime);
+    if (duration < 5 || duration > 480) {
+      throw const ValidationException(
+        'Длительность должна быть от 5 до 480 минут',
+      );
+    }
+    final maxParticipants = (group['max_participants'] as num?)?.toInt() ?? 2;
+
     final conn = await _db.connection;
-    final result = await conn.execute(
-      Sql.named('''
-        INSERT INTO group_schedule_slots (group_id, day_of_week, start_time, end_time, is_active)
-        VALUES (@groupId, @dayOfWeek, @startTime, @endTime, @isActive)
-        RETURNING *
-      '''),
-      parameters: {
-        'groupId': slot.groupId,
-        'dayOfWeek': slot.dayOfWeek,
-        'startTime': slot.startTime.toJson(),
-        'endTime': slot.endTime.toJson(),
-        'isActive': slot.isActive,
-      },
-    );
-    return GroupSchedule.fromJson(result.first.toColumnMap());
+    return conn.runTx((session) async {
+      final inserted = await session.execute(
+        Sql.named('''
+          INSERT INTO training_slots (
+            format, trainer_id, instructor_id, venue_type, room_id,
+            capacity_min, capacity_max, duration_minutes,
+            group_id, plan_id, is_active, created_by, updated_by
+          ) VALUES (
+            3,
+            CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
+            @venueType, CAST(@roomId AS uuid),
+            1, @capacityMax, @durationMinutes,
+            CAST(@groupId AS uuid), CAST(@planId AS uuid),
+            @isActive, CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
+          ) RETURNING id
+        '''),
+        parameters: {
+          'trainerId': group['primary_trainer_id'],
+          'instructorId': group['primary_instructor_id'],
+          'venueType': 1,
+          'roomId': null,
+          'capacityMax': maxParticipants < 2 ? 2 : maxParticipants,
+          'durationMinutes': duration,
+          'groupId': slot.groupId,
+          'planId': group['program_id'],
+          'isActive': slot.isActive,
+          'createdBy': group['created_by'],
+        },
+      );
+      final slotId = inserted.first.first.toString();
+      await session.execute(
+        Sql.named('''
+          INSERT INTO schedule_slots (
+            training_slot_id, day_of_week, start_time, end_time, is_active
+          ) VALUES (
+            CAST(@slotId AS uuid), @dayOfWeek,
+            CAST(@startTime AS time), CAST(@endTime AS time), @isActive
+          )
+        '''),
+        parameters: {
+          'slotId': slotId,
+          'dayOfWeek': slot.dayOfWeek,
+          'startTime': slot.startTime.toJson(),
+          'endTime': slot.endTime.toJson(),
+          'isActive': slot.isActive,
+        },
+      );
+      return GroupSchedule(
+        id: slotId,
+        groupId: slot.groupId,
+        dayOfWeek: slot.dayOfWeek,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        isActive: slot.isActive,
+      );
+    });
   }
 
   Future<GroupSchedule> updateGroupSchedule(GroupSchedule slot) async {
+    final id = slot.id;
+    if (id == null || id.isEmpty) {
+      throw const ValidationException('Не указан слот расписания');
+    }
+    final duration = _minutesBetween(slot.startTime, slot.endTime);
+    if (duration < 5 || duration > 480) {
+      throw const ValidationException(
+        'Длительность должна быть от 5 до 480 минут',
+      );
+    }
     final conn = await _db.connection;
-    final result = await conn.execute(
-      Sql.named('''
-        UPDATE group_schedule_slots
-        SET
-          day_of_week = @dayOfWeek,
-          start_time = @startTime,
-          end_time = @endTime,
-          is_active = @isActive
-        WHERE id = @id
-        RETURNING *
-      '''),
-      parameters: {
-        'id': slot.id,
-        'dayOfWeek': slot.dayOfWeek,
-        'startTime': slot.startTime.toJson(),
-        'endTime': slot.endTime.toJson(),
-        'isActive': slot.isActive,
-      },
-    );
-    return GroupSchedule.fromJson(result.first.toColumnMap());
+    return conn.runTx((session) async {
+      final updated = await session.execute(
+        Sql.named('''
+          UPDATE training_slots
+             SET duration_minutes = @durationMinutes,
+                 is_active = @isActive,
+                 updated_at = NOW()
+           WHERE id = CAST(@id AS uuid) AND format = 3
+             AND archived_at IS NULL
+           RETURNING group_id
+        '''),
+        parameters: {
+          'id': id,
+          'durationMinutes': duration,
+          'isActive': slot.isActive,
+        },
+      );
+      if (updated.isEmpty) {
+        throw const NotFoundException('Слот расписания не найден');
+      }
+      await session.execute(
+        Sql.named('''
+          UPDATE schedule_slots
+             SET day_of_week = @dayOfWeek,
+                 start_time = CAST(@startTime AS time),
+                 end_time = CAST(@endTime AS time),
+                 is_active = @isActive,
+                 updated_at = NOW()
+           WHERE training_slot_id = CAST(@slotId AS uuid)
+        '''),
+        parameters: {
+          'slotId': id,
+          'dayOfWeek': slot.dayOfWeek,
+          'startTime': slot.startTime.toJson(),
+          'endTime': slot.endTime.toJson(),
+          'isActive': slot.isActive,
+        },
+      );
+      return GroupSchedule(
+        id: id,
+        groupId: (updated.first[0] ?? slot.groupId).toString(),
+        dayOfWeek: slot.dayOfWeek,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        isActive: slot.isActive,
+      );
+    });
   }
 
   Future<void> deleteGroupSchedule(String id) async {
     final conn = await _db.connection;
     await conn.execute(
-      Sql.named('DELETE FROM group_schedule_slots WHERE id = @id'),
+      Sql.named('''
+        DELETE FROM training_slots
+        WHERE id = CAST(@id AS uuid) AND format = 3
+      '''),
       parameters: {'id': id},
     );
+  }
+
+  Future<Map<String, dynamic>?> _loadGroupForSchedule(String groupId) async {
+    final conn = await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT g.primary_trainer_id, g.primary_instructor_id,
+               g.max_participants, g.program_id,
+               g.created_by, t.name AS type_name
+        FROM training_groups g
+        JOIN training_group_types t ON t.id = g.training_group_type_id
+        WHERE g.id = CAST(@groupId AS uuid) AND g.archived_at IS NULL
+      '''),
+      parameters: {'groupId': groupId},
+    );
+    if (result.isEmpty) return null;
+    return result.first.toColumnMap();
+  }
+
+  static int _minutesBetween(TimeOfDayCustom start, TimeOfDayCustom end) {
+    return (end.hour * 60 + end.minute) - (start.hour * 60 + start.minute);
+  }
+
+  static String _timeText(Object? value) {
+    if (value is Time) {
+      return '${value.hour.toString().padLeft(2, '0')}:'
+          '${value.minute.toString().padLeft(2, '0')}';
+    }
+    final text = value?.toString() ?? '';
+    return text.length >= 5 ? text.substring(0, 5) : text;
   }
 }

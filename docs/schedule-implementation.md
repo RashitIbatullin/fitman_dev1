@@ -23,13 +23,17 @@
 - `room_closures` — разовые закрытия помещений (приостановка эксплуатации,
   техзакрытие, без праздников); `lessons.room_closure_id` — каким закрытием
   помещения отменено занятие;
+- групповые слоты — в `training_slots` (`format = 3`) + `schedule_slots`;
+  `legacy_group_schedule_slot_id` хранит связь с перенесённой записью
+  `group_schedule_slots`;
 - `group_announcements` — объявления группы (API пока нет);
 - `training_group_members.left_at` — задел под интервалы членства;
 - `center_settings.buffer_minutes` — настройка буфера (пока не применяется).
 
 Миграции: `0010_training_slots.sql`, `0011_migrate_legacy_groups.sql`,
 `0012_schedule_lessons.sql`, `0013_center_closures.sql`,
-`0014_room_closures.sql`.
+`0014_room_closures.sql`, `0016_lesson_reason_codes.sql`,
+`0017_group_slots_to_training_slots.sql`.
 
 ### Backend
 
@@ -209,7 +213,6 @@ TrainingSlotRepository`; транзакция принадлежит серви�
   вручную, автоматического выбора по сроку/остатку нет;
 - посещаемость: статусы «пришёл/не пришёл» и списание при завершении;
 - объявления группы: API и UI;
-- перевод групповых слотов с `group_schedule_slots` на `training_slots`;
 - идемпотентность серии и блокировка ресурсов на время проверки
   (проверка конфликтов пока до транзакции);
 - применение `center_settings.buffer_minutes` в проверках;
@@ -221,4 +224,5 @@ TrainingSlotRepository`; транзакция принадлежит серви�
 2. Восстановление занятий при отмене закрытия (или повторное создание серии).
 3. Посещаемость занятия: отметки участников и списание услуги.
 4. Объявления группы: API публикации и список в карточке группы.
-5. Перевод групповых слотов на `training_slots`.
+5. Перевод групповых слотов — выполнен миграцией `0017`; следующий шаг —
+   удалить старую `group_schedule_slots` после проверки на стенде.

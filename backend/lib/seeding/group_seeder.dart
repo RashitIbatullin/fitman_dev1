@@ -54,14 +54,78 @@ class GroupSeeder {
     required String startTime,
     required String endTime,
   }) async {
-    await _connection.execute(Sql.named(r'''
-      INSERT INTO group_schedule_slots (group_id, day_of_week, start_time, end_time)
-      VALUES (@group_id, @day_of_week, @start_time, @end_time);
-    '''), parameters: {
-      'group_id': groupId,
-      'day_of_week': dayOfWeek,
-      'start_time': startTime,
-      'end_time': endTime,
+    await _connection.runTx((tx) async {
+      final groupRows = await tx.execute(
+        Sql.named(r'''
+          SELECT g.primary_trainer_id, g.primary_instructor_id,
+                 g.max_participants, g.program_id,
+                 g.created_by, t.name AS type_name
+          FROM training_groups g
+          JOIN training_group_types t ON t.id = g.training_group_type_id
+          WHERE g.id = CAST(@groupId AS uuid)
+        '''),
+        parameters: {'groupId': groupId},
+      );
+      if (groupRows.isEmpty) return;
+      final group = groupRows.first.toColumnMap();
+      if (group['type_name'] != 'group') return;
+
+      final duration = _minutesBetween(startTime, endTime);
+      final inserted = await tx.execute(
+        Sql.named(r'''
+          INSERT INTO training_slots (
+            format, trainer_id, instructor_id, venue_type, room_id,
+            capacity_min, capacity_max, duration_minutes,
+            group_id, plan_id, is_active, created_by, updated_by
+          ) VALUES (
+            3, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
+            @venueType, CAST(@roomId AS uuid),
+            1, @capacityMax, @durationMinutes,
+            CAST(@groupId AS uuid), CAST(@planId AS uuid),
+            TRUE, CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
+          ) RETURNING id
+        '''),
+        parameters: {
+          'trainerId': group['primary_trainer_id'],
+          'instructorId': group['primary_instructor_id'],
+          'venueType': 1,
+          'roomId': null,
+          'capacityMax': ((group['max_participants'] as num?)?.toInt() ?? 2)
+                  .clamp(2, 100)
+              .toInt(),
+          'durationMinutes': duration,
+          'groupId': groupId,
+          'planId': group['program_id'],
+          'createdBy': group['created_by'],
+        },
+      );
+      final slotId = inserted.first.first.toString();
+      await tx.execute(
+        Sql.named(r'''
+          INSERT INTO schedule_slots (
+            training_slot_id, day_of_week, start_time, end_time
+          ) VALUES (
+            CAST(@slotId AS uuid), @dayOfWeek,
+            CAST(@startTime AS time), CAST(@endTime AS time)
+          )
+        '''),
+        parameters: {
+          'slotId': slotId,
+          'dayOfWeek': dayOfWeek,
+          'startTime': startTime,
+          'endTime': endTime,
+        },
+      );
     });
+  }
+
+  static int _minutesBetween(String start, String end) {
+    int minutes(String value) {
+      final parts = value.split(':');
+      return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+    }
+
+    final duration = minutes(end) - minutes(start);
+    return duration.clamp(5, 480).toInt();
   }
 }
