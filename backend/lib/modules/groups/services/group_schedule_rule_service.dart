@@ -55,6 +55,20 @@ class GroupScheduleRuleService {
     AuditContext audit,
   ) async {
     _validate(rule);
+    final group = await _repository.getGroupScheduleContext(groupId);
+    if (group == null) {
+      throw const NotFoundException('Группа не найдена');
+    }
+    if (group['primary_trainer_id'] == null) {
+      throw const ValidationException(
+        'Укажите основного тренера группы перед настройкой расписания',
+      );
+    }
+    if (rule.roomId == null || rule.roomId!.isEmpty) {
+      throw const ValidationException(
+        'Выберите помещение для расписания группы',
+      );
+    }
     final saved = await _repository.saveGroupScheduleRule(
       rule,
       actorId: audit.actorId,
@@ -79,6 +93,16 @@ class GroupScheduleRuleService {
     }
     if (!rule.isActive) {
       throw const ConflictException('Расписание группы отключено');
+    }
+    if (context['primary_trainer_id'] == null) {
+      throw const ValidationException(
+        'Укажите основного тренера группы перед созданием занятий',
+      );
+    }
+    if (rule.roomId == null || rule.roomId!.isEmpty) {
+      throw const ValidationException(
+        'Выберите помещение для расписания группы',
+      );
     }
     final slotId = await _repository.getGroupRuleSlotId(groupId);
     if (slotId == null) {

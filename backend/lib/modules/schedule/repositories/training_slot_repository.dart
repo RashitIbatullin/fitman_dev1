@@ -921,6 +921,8 @@ class TrainingSlotRepository {
           'g.primary_trainer_id = CAST(@trainerId AS uuid)',
         if (instructorId != null)
           'g.primary_instructor_id = CAST(@instructorId AS uuid)',
+        if (roomId != null)
+          'r.room_id = CAST(@roomId AS uuid)',
       ].join(' OR ');
       final ruleRows = await session.execute(
         Sql.named('''
@@ -957,6 +959,7 @@ class TrainingSlotRepository {
           'ruleId': slot['group_schedule_rule_id'],
           if (trainerId != null) 'trainerId': trainerId,
           if (instructorId != null) 'instructorId': instructorId,
+          if (roomId != null) 'roomId': roomId,
         },
       );
       for (final row in ruleRows) {

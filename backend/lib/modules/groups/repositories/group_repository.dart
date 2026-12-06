@@ -939,10 +939,12 @@ class GroupRepository {
     final conn = await _db.connection;
     final rows = await conn.execute(
       Sql.named('''
-        SELECT id, group_id, step, weekdays, start_time,
-               duration_minutes, is_active
-        FROM group_schedule_rules
-        WHERE group_id = CAST(@groupId AS uuid)
+        SELECT r.id, r.group_id, r.step, r.weekdays, r.start_time,
+               r.duration_minutes, r.room_id, r.is_active,
+               rm.name AS room_name
+        FROM group_schedule_rules r
+        LEFT JOIN rooms rm ON rm.id = r.room_id
+        WHERE r.group_id = CAST(@groupId AS uuid)
       '''),
       parameters: {'groupId': groupId},
     );
@@ -973,10 +975,11 @@ class GroupRepository {
         Sql.named('''
           INSERT INTO group_schedule_rules (
             group_id, step, weekdays, start_time, duration_minutes,
-            is_active, created_by, updated_by
+            room_id, is_active, created_by, updated_by
           ) VALUES (
             CAST(@groupId AS uuid), @step, CAST(@weekdays AS smallint[]),
-            CAST(@startTime AS time), @durationMinutes, @isActive,
+            CAST(@startTime AS time), @durationMinutes,
+            CAST(@roomId AS uuid), @isActive,
             CAST(@actorId AS uuid), CAST(@actorId AS uuid)
           )
           ON CONFLICT (group_id) DO UPDATE SET
@@ -984,6 +987,7 @@ class GroupRepository {
             weekdays = EXCLUDED.weekdays,
             start_time = EXCLUDED.start_time,
             duration_minutes = EXCLUDED.duration_minutes,
+            room_id = EXCLUDED.room_id,
             is_active = EXCLUDED.is_active,
             updated_at = NOW(),
             updated_by = EXCLUDED.updated_by
@@ -995,6 +999,7 @@ class GroupRepository {
           'weekdays': weekdays,
           'startTime': rule.startTime.toJson(),
           'durationMinutes': rule.durationMinutes,
+          'roomId': rule.roomId,
           'isActive': rule.isActive,
           'actorId': actorId,
         },
@@ -1021,7 +1026,7 @@ class GroupRepository {
               created_by, updated_by
             ) VALUES (
               3, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
-              1, NULL, 1, @capacityMax, @durationMinutes,
+              1, CAST(@roomId AS uuid), 1, @capacityMax, @durationMinutes,
               CAST(@groupId AS uuid), CAST(@planId AS uuid), @isActive,
               CAST(@ruleId AS uuid), CAST(@actorId AS uuid),
               CAST(@actorId AS uuid)
@@ -1030,6 +1035,7 @@ class GroupRepository {
           parameters: {
             'trainerId': group['primary_trainer_id'],
             'instructorId': group['primary_instructor_id'],
+            'roomId': rule.roomId,
             'capacityMax': capacityMax.toInt(),
             'durationMinutes': rule.durationMinutes,
             'groupId': rule.groupId,
@@ -1047,6 +1053,7 @@ class GroupRepository {
                    capacity_max = @capacityMax,
                    trainer_id = CAST(@trainerId AS uuid),
                    instructor_id = CAST(@instructorId AS uuid),
+                   room_id = CAST(@roomId AS uuid),
                    group_id = CAST(@groupId AS uuid),
                    plan_id = CAST(@planId AS uuid),
                    is_active = @isActive,
@@ -1060,6 +1067,7 @@ class GroupRepository {
             'capacityMax': capacityMax.toInt(),
             'trainerId': group['primary_trainer_id'],
             'instructorId': group['primary_instructor_id'],
+            'roomId': rule.roomId,
             'groupId': rule.groupId,
             'planId': group['program_id'],
             'isActive': rule.isActive,
@@ -1154,6 +1162,8 @@ class GroupRepository {
       weekdays: weekdays,
       startTime: TimeOfDayCustom.parse(_timeText(row['start_time'])),
       durationMinutes: (row['duration_minutes'] as num).toInt(),
+      roomId: row['room_id']?.toString(),
+      roomName: row['room_name']?.toString(),
       isActive: row['is_active'] == true,
     );
   }
