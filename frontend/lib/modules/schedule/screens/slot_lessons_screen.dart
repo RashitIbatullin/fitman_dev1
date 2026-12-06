@@ -13,11 +13,13 @@ class SlotLessonsScreen extends StatefulWidget {
     required this.slot,
     this.trainerName,
     this.roomName,
+    this.seriesLabel,
   });
 
   final Map<String, dynamic> slot;
   final String? trainerName;
   final String? roomName;
+  final String? seriesLabel;
 
   @override
   State<SlotLessonsScreen> createState() => _SlotLessonsScreenState();
@@ -130,6 +132,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
             trainerName: widget.trainerName,
             roomName: widget.roomName,
             format: format,
+            seriesLabel: widget.seriesLabel,
           ),
           Expanded(child: _buildBody()),
         ],
@@ -203,27 +206,30 @@ class _SlotSummary extends StatelessWidget {
     required this.trainerName,
     required this.roomName,
     required this.format,
+    required this.seriesLabel,
   });
 
   final Map<String, dynamic> slot;
   final String? trainerName;
   final String? roomName;
   final int format;
+  final String? seriesLabel;
 
   @override
   Widget build(BuildContext context) {
     final schedule = (slot['schedule'] as List? ?? const []).whereType<Map>();
     const days = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-    final scheduleText = schedule.isEmpty
-        ? 'Разовая серия'
-        : schedule
-            .map(
-              (item) =>
-                  '${days[item['day_of_week'] as int? ?? 0]} '
-                  '${item['start_time']?.toString().substring(0, 5)}–'
-                  '${item['end_time']?.toString().substring(0, 5)}',
-            )
-            .join(', ');
+    final scheduleText = seriesLabel ??
+        (schedule.isEmpty
+            ? 'Разовая серия'
+            : schedule
+                .map(
+                  (item) =>
+                      '${days[item['day_of_week'] as int? ?? 0]} '
+                      '${item['start_time']?.toString().substring(0, 5)}–'
+                      '${item['end_time']?.toString().substring(0, 5)}',
+                )
+                .join(', '));
     final formatLabel = switch (format) {
       2 => 'Полуперсональный',
       3 => 'Групповой',

@@ -1095,9 +1095,13 @@ class GroupRepository {
         SELECT g.id, g.name, g.start_date, g.end_date,
                g.max_participants, g.primary_trainer_id,
                g.primary_instructor_id, g.primary_room_id,
-               rm.name AS room_name, g.created_by
+               rm.name AS room_name,
+               NULLIF(TRIM(CONCAT_WS(' ', tr.last_name, tr.first_name,
+                                     tr.middle_name)), '') AS trainer_name,
+               g.created_by
         FROM training_groups g
         LEFT JOIN rooms rm ON rm.id = g.primary_room_id
+        LEFT JOIN users tr ON tr.id = g.primary_trainer_id
         WHERE g.id = CAST(@groupId AS uuid) AND g.archived_at IS NULL
       '''),
       parameters: {'groupId': groupId},

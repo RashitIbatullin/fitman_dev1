@@ -44,6 +44,7 @@ class GroupScheduleRuleService {
       'slot_id': slotId,
       'room_id': context['primary_room_id']?.toString(),
       'room_name': context['room_name']?.toString(),
+      'trainer_name': context['trainer_name']?.toString(),
       'period_start': start.toIso8601String(),
       'period_end': end?.toIso8601String(),
       'period_open': periodOpen,
