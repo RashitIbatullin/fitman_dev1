@@ -230,6 +230,18 @@ class TrainingSlotService {
   // Занятия
   // ---------------------------------------------------------------------------
 
+  Future<List<Map<String, dynamic>>> reschedules({
+    DateTime? from,
+    DateTime? to,
+    String? changedBy,
+  }) {
+    return _repository.listReschedules(
+      from: from,
+      to: to,
+      changedBy: changedBy,
+    );
+  }
+
   Future<List<Map<String, dynamic>>> lessons(
     String slotId, {
     DateTime? from,

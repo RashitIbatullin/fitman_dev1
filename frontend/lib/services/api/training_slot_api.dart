@@ -70,6 +70,17 @@ class TrainingSlotApi extends BaseApiService {
     return data['lessons'] as List<dynamic>;
   }
 
+  Future<List<dynamic>> reschedules({DateTime? from, DateTime? to}) async {
+    final data = await get(
+      '/api/lessons/reschedules',
+      queryParams: {
+        if (from != null) 'from': from.toIso8601String(),
+        if (to != null) 'to': to.toIso8601String(),
+      },
+    );
+    return data['items'] as List<dynamic>;
+  }
+
   Future<List<dynamic>> lessons(String slotId) async {
     final data = await get('/api/training-slots/$slotId/lessons');
     return data['lessons'] as List<dynamic>;

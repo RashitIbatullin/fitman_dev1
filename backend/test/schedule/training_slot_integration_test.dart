@@ -684,6 +684,8 @@ void main() {
         stored['start_plan_at'],
         second['start_plan_at'],
       );
+      final reschedules = await service.reschedules();
+      expect(reschedules, isNotNull);
     });
   });
 }

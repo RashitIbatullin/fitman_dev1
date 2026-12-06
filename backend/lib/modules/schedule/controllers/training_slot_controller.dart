@@ -16,6 +16,20 @@ class TrainingSlotController {
 
   final TrainingSlotService _service;
 
+  Future<Response> reschedules(Request request) async {
+    try {
+      final query = request.url.queryParameters;
+      final from = DateTime.tryParse(query['from'] ?? '');
+      final to = DateTime.tryParse(query['to'] ?? '');
+      final items = await _service.reschedules(from: from, to: to);
+      return _json({'items': items});
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   Future<Response> list(Request request) async {
     try {
       final includeArchived =

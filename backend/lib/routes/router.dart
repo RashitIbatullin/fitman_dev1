@@ -521,6 +521,12 @@ final Router router = Router()
     )(request),
   )
   ..get(
+    '/api/lessons/reschedules',
+    (Request request) => _guardByPath(
+      (Request req) => _trainingSlotController.reschedules(req),
+    )(request),
+  )
+  ..get(
     '/api/lessons/<id>',
     (Request request, String id) => _guardByPath(
       (Request req) => _trainingSlotController.lesson(req, id),

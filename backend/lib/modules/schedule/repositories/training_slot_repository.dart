@@ -335,6 +335,55 @@ class TrainingSlotRepository {
     return result.map((row) => row.toColumnMap()).toList();
   }
 
+  /// Последние переносы занятий: для списка уведомлений автору.
+  Future<List<Map<String, dynamic>>> listReschedules({
+    DateTime? from,
+    DateTime? to,
+    String? changedBy,
+  }) async {
+    final conn = await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT
+          e.id, e.changed_at, e.old_start_at, e.new_start_at, e.reason,
+          e.changed_by,
+          NULLIF(TRIM(CONCAT_WS(' ', cu.last_name, cu.first_name,
+                                cu.middle_name)), '') AS changed_by_name,
+          l.id AS lesson_id, l.group_id, l.format,
+          g.name AS group_name,
+          NULLIF(TRIM(CONCAT_WS(' ', cl.last_name, cl.first_name,
+                                cl.middle_name)), '') AS client_name,
+          r.name AS room_name,
+          (SELECT COUNT(*)::int FROM lesson_participants lp
+            WHERE lp.lesson_id = l.id) AS participants_count,
+          (SELECT STRING_AGG(
+                    TRIM(CONCAT_WS(' ', pu.last_name, pu.first_name,
+                                   pu.middle_name)), ', '
+                    ORDER BY pu.last_name, pu.first_name)
+             FROM lesson_participants lp
+             JOIN users pu ON pu.id = lp.client_id
+            WHERE lp.lesson_id = l.id) AS participants
+        FROM lesson_events e
+        JOIN lessons l ON l.id = e.lesson_id
+        LEFT JOIN training_groups g ON g.id = l.group_id
+        LEFT JOIN users cu ON cu.id = e.changed_by
+        LEFT JOIN users cl ON cl.id = l.client_id
+        LEFT JOIN rooms r ON r.id = l.room_id
+        WHERE e.event_type = 'reschedule'
+          AND (CAST(@from AS timestamptz) IS NULL
+               OR e.changed_at >= CAST(@from AS timestamptz))
+          AND (CAST(@to AS timestamptz) IS NULL
+               OR e.changed_at < CAST(@to AS timestamptz))
+          AND (CAST(@changedBy AS uuid) IS NULL
+               OR e.changed_by = CAST(@changedBy AS uuid))
+        ORDER BY e.changed_at DESC
+        LIMIT 200
+      '''),
+      parameters: {'from': from, 'to': to, 'changedBy': changedBy},
+    );
+    return result.map((row) => row.toColumnMap()).toList();
+  }
+
   Future<Map<String, dynamic>?> getLesson(
     String id, {
     Session? session,
