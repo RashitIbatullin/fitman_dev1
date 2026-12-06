@@ -4,6 +4,7 @@ import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
 import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
+import 'package:fitman_common/fitman_common.dart';
 import 'package:postgres/postgres.dart';
 
 /// Бизнес-правила расписания: слоты, серия занятий, отмена и перенос.
@@ -276,6 +277,12 @@ class TrainingSlotService {
           'old_start_at': _iso(event['old_start_at']),
           'new_start_at': _iso(event['new_start_at']),
           'reason': event['reason'],
+          'reason_code': event['reason_code'],
+          'reason_title': event['event_type'] == 'cancel'
+              ? LessonCancelReasons.label(event['reason_code']?.toString())
+              : LessonRescheduleReasons.label(
+                  event['reason_code']?.toString(),
+                ),
           'changed_by': event['changed_by']?.toString(),
           'changed_at': _iso(event['changed_at']),
         },
@@ -461,14 +468,19 @@ class TrainingSlotService {
   }
 
   Future<Map<String, dynamic>> cancelLesson(
-    String lessonId,
-    String? reason,
-    AuditContext audit,
-  ) async {
-    final normalizedReason = reason?.trim();
-    if (normalizedReason == null || normalizedReason.isEmpty) {
-      throw const ValidationException('Укажите причину отмены');
+    String lessonId, {
+    required String reasonCode,
+    String? comment,
+    required AuditContext audit,
+  }) async {
+    if (!LessonCancelReasons.codes.contains(reasonCode)) {
+      throw const ValidationException('Выберите причину отмены');
     }
+    final normalizedComment = _normalizedComment(comment);
+    final reasonLabel = LessonCancelReasons.label(reasonCode);
+    final auditReason = normalizedComment == null
+        ? reasonLabel
+        : '$reasonLabel: $normalizedComment';
     final conn = await _db.connection;
     final row = await _repository.getLesson(lessonId, session: conn);
     if (row == null) {
@@ -492,7 +504,8 @@ class TrainingSlotService {
     return _db.runTx((session) async {
       await _repository.cancelLessonRow(
         id: lessonId,
-        reason: normalizedReason,
+        reason: normalizedComment,
+        cancelReasonCode: reasonCode,
         userId: userId,
         session: session,
       );
@@ -503,7 +516,8 @@ class TrainingSlotService {
         eventType: 'cancel',
         oldStartAt: row['start_plan_at'] as DateTime?,
         oldRoomId: row['room_id']?.toString(),
-        reason: normalizedReason,
+        reason: normalizedComment,
+        reasonCode: reasonCode,
         changedBy: userId,
         requestId: audit.requestId,
         session: session,
@@ -519,7 +533,7 @@ class TrainingSlotService {
         context: audit,
         oldValues: oldJson,
         newValues: json,
-        reason: normalizedReason,
+        reason: auditReason,
       );
       return json;
     });
@@ -533,8 +547,18 @@ class TrainingSlotService {
     required DateTime startAt,
     int? durationMinutes,
     String? roomId,
+    String reasonCode = LessonRescheduleReasons.admin,
+    String? comment,
     required AuditContext audit,
   }) async {
+    if (!LessonRescheduleReasons.codes.contains(reasonCode)) {
+      throw const ValidationException('Выберите причину переноса');
+    }
+    final normalizedComment = _normalizedComment(comment);
+    final reasonLabel = LessonRescheduleReasons.label(reasonCode);
+    final auditReason = normalizedComment == null
+        ? reasonLabel
+        : '$reasonLabel: $normalizedComment';
     final conn = await _db.connection;
     final row = await _repository.getLesson(lessonId, session: conn);
     if (row == null) {
@@ -622,7 +646,8 @@ class TrainingSlotService {
         newStartAt: startAt,
         oldRoomId: row['room_id']?.toString(),
         newRoomId: newRoomId,
-        reason: 'Перенос занятия',
+        reason: normalizedComment,
+        reasonCode: reasonCode,
         changedBy: userId,
         requestId: audit.requestId,
         session: session,
@@ -638,7 +663,7 @@ class TrainingSlotService {
         context: audit,
         oldValues: oldJson,
         newValues: result,
-        reason: 'Перенос занятия',
+        reason: auditReason,
       );
       return result;
     });
@@ -977,6 +1002,12 @@ class TrainingSlotService {
     return const [];
   }
 
+  static String? _normalizedComment(String? value) {
+    final text = value?.trim();
+    if (text == null || text.isEmpty) return null;
+    return text;
+  }
+
   static void _ensureNoInternalOverlap(
     List<DateTime> dates,
     Duration duration,
@@ -1101,6 +1132,7 @@ class TrainingSlotService {
       'start_fact_at',
       'finish_fact_at',
       'cancelled_at',
+      'rescheduled_from',
       'created_at',
       'updated_at',
       'archived_at',
@@ -1119,6 +1151,9 @@ class TrainingSlotService {
       2 => 'Отменено',
       _ => 'Запланировано',
     };
+    result['cancel_reason_title'] = LessonCancelReasons.label(
+      result['cancel_reason_code']?.toString(),
+    );
     result['participants'] = [
       for (final participant in participants)
         {

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../services/api/services_api.dart';
-import '../utils/payment_source_options.dart';
 import '../utils/purchase_ui.dart';
 
 /// Карточка редактирования покупки для сотрудника.
@@ -23,14 +22,12 @@ class ServicePurchaseEditScreen extends ConsumerStatefulWidget {
 class _ServicePurchaseEditScreenState
     extends ConsumerState<ServicePurchaseEditScreen> {
   late int _paymentStatus;
-  int? _paymentSource;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     _paymentStatus = widget.purchase.paymentStatus;
-    _paymentSource = widget.purchase.paymentSource;
   }
 
   Future<void> _save() async {
@@ -39,7 +36,6 @@ class _ServicePurchaseEditScreenState
       await ServicesApiService().updatePurchase(
         widget.purchase.id,
         paymentStatus: _paymentStatus,
-        paymentSource: _paymentSource,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -134,27 +130,6 @@ class _ServicePurchaseEditScreenState
                         setState(() => _paymentStatus = value);
                       }
                     },
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<int?>(
-                    initialValue: _paymentSource,
-                    decoration: const InputDecoration(
-                      labelText: 'Источник оплаты',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [
-                      const DropdownMenuItem<int?>(
-                        value: null,
-                        child: Text('Не указан'),
-                      ),
-                      for (final option in paymentSourceOptions)
-                        DropdownMenuItem<int?>(
-                          value: option.value,
-                          child: Text(option.label),
-                        ),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => _paymentSource = value),
                   ),
                   const SizedBox(height: 8),
                   Text(

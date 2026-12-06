@@ -185,10 +185,16 @@ class TrainingSlotController {
     try {
       final user = _user(request);
       final data = await _readJsonOptional(request);
+      final reasonCode =
+          (data['reason_code'] ?? data['reasonCode'])?.toString();
+      if (reasonCode == null || reasonCode.isEmpty) {
+        throw const ValidationException('Выберите причину отмены');
+      }
       final lesson = await _service.cancelLesson(
         id,
-        data['reason']?.toString(),
-        AuditContext.fromRequest(request, user: user),
+        reasonCode: reasonCode,
+        comment: (data['comment'] ?? data['reason'])?.toString(),
+        audit: AuditContext.fromRequest(request, user: user),
       );
       return _json({'lesson': lesson});
     } on AppException {
@@ -213,6 +219,9 @@ class TrainingSlotController {
             ? null
             : _asInt(data['duration_minutes'], 'duration_minutes'),
         roomId: data['room_id']?.toString(),
+        reasonCode: (data['reason_code'] ?? data['reasonCode'])?.toString() ??
+            LessonRescheduleReasons.admin,
+        comment: (data['comment'] ?? data['reason'])?.toString(),
         audit: AuditContext.fromRequest(request, user: user),
       );
       if (result.conflicts.isNotEmpty) {

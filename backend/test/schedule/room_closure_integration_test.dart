@@ -44,7 +44,9 @@ void main() {
 
   // Уникальный год на запуск: тесты идут на общей БД, активные закрытия
   // прошлых прогонов не должны пересекаться с новыми.
-  final baseYear = 2100 + int.parse(suffix.substring(suffix.length - 3)) % 50;
+  // Даты раньше центральных закрытий из соседнего тестового файла: тесты
+  // идут параллельно, а бессрочное закрытие центра блокирует всё будущее.
+  final baseYear = 2027 + int.parse(suffix.substring(suffix.length - 3)) % 10;
   final base = DateTime.utc(baseYear, 6, 1, 5); // 10:00 в Екатеринбурге.
 
   AuditContext audit() => AuditContext(

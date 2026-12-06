@@ -82,9 +82,16 @@ class TrainingSlotApi extends BaseApiService {
 
   Future<Map<String, dynamic>> cancelLesson(
     String id, {
-    required String reason,
+    required String reasonCode,
+    String? comment,
   }) async {
-    final data = await post('/api/lessons/$id/cancel', body: {'reason': reason});
+    final data = await post(
+      '/api/lessons/$id/cancel',
+      body: {
+        'reason_code': reasonCode,
+        'comment': ?comment,
+      },
+    );
     return (data['lesson'] as Map).cast<String, dynamic>();
   }
 
@@ -93,6 +100,8 @@ class TrainingSlotApi extends BaseApiService {
     required String startAt,
     int? durationMinutes,
     String? roomId,
+    String reasonCode = 'admin',
+    String? comment,
   }) async {
     final data = await post(
       '/api/lessons/$id/reschedule',
@@ -100,6 +109,8 @@ class TrainingSlotApi extends BaseApiService {
         'start_at': startAt,
         'duration_minutes': durationMinutes,
         'room_id': roomId,
+        'reason_code': reasonCode,
+        'comment': ?comment,
       },
     );
     return (data['lesson'] as Map).cast<String, dynamic>();

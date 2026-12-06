@@ -307,7 +307,11 @@ class TrainingSlotRepository {
       Sql.named('''
         SELECT l.*, r.name AS room_name,
                (SELECT COUNT(*)::int FROM lesson_participants lp
-                 WHERE lp.lesson_id = l.id) AS participants_count
+                 WHERE lp.lesson_id = l.id) AS participants_count,
+               (SELECT e.old_start_at FROM lesson_events e
+                 WHERE e.lesson_id = l.id
+                   AND e.event_type IN ('reschedule', 'room_change')
+                 ORDER BY e.changed_at DESC LIMIT 1) AS rescheduled_from
         FROM lessons l
         LEFT JOIN rooms r ON r.id = l.room_id
         WHERE l.training_slot_id = CAST(@slotId AS uuid)
@@ -332,7 +336,11 @@ class TrainingSlotRepository {
       Sql.named('''
         SELECT l.*, r.name AS room_name,
                (SELECT COUNT(*)::int FROM lesson_participants lp
-                 WHERE lp.lesson_id = l.id) AS participants_count
+                 WHERE lp.lesson_id = l.id) AS participants_count,
+               (SELECT e.old_start_at FROM lesson_events e
+                 WHERE e.lesson_id = l.id
+                   AND e.event_type IN ('reschedule', 'room_change')
+                 ORDER BY e.changed_at DESC LIMIT 1) AS rescheduled_from
         FROM lessons l
         LEFT JOIN rooms r ON r.id = l.room_id
         WHERE l.id = CAST(@id AS uuid) AND l.archived_at IS NULL
@@ -454,6 +462,7 @@ class TrainingSlotRepository {
   Future<void> cancelLessonRow({
     required String id,
     required String? reason,
+    required String? cancelReasonCode,
     required String userId,
     String? closureId,
     String? roomClosureId,
@@ -465,6 +474,7 @@ class TrainingSlotRepository {
         UPDATE lessons SET
           complete = 2,
           cancel_reason = @reason,
+          cancel_reason_code = @cancelReasonCode,
           cancelled_at = NOW(),
           cancelled_by = CAST(@userId AS uuid),
           closure_id = CAST(@closureId AS uuid),
@@ -476,6 +486,7 @@ class TrainingSlotRepository {
       parameters: {
         'id': id,
         'reason': reason,
+        'cancelReasonCode': cancelReasonCode,
         'userId': _idOrNull(userId),
         'closureId': _idOrNull(closureId),
         'roomClosureId': _idOrNull(roomClosureId),
@@ -1178,6 +1189,7 @@ class TrainingSlotRepository {
     String? oldRoomId,
     String? newRoomId,
     String? reason,
+    String? reasonCode,
     String? changedBy,
     String? requestId,
     Session? session,
@@ -1187,12 +1199,14 @@ class TrainingSlotRepository {
       Sql.named('''
         INSERT INTO lesson_events (
           lesson_id, event_type, old_start_at, new_start_at,
-          old_room_id, new_room_id, reason, changed_by, request_id
+          old_room_id, new_room_id, reason, reason_code,
+          changed_by, request_id
         ) VALUES (
           CAST(@lessonId AS uuid), @eventType,
           CAST(@oldStartAt AS timestamptz), CAST(@newStartAt AS timestamptz),
           CAST(@oldRoomId AS uuid), CAST(@newRoomId AS uuid),
-          @reason, CAST(@changedBy AS uuid), CAST(@requestId AS uuid)
+          @reason, @reasonCode, CAST(@changedBy AS uuid),
+          CAST(@requestId AS uuid)
         )
       '''),
       parameters: {
@@ -1203,6 +1217,7 @@ class TrainingSlotRepository {
         'oldRoomId': oldRoomId,
         'newRoomId': newRoomId,
         'reason': reason,
+        'reasonCode': reasonCode,
         'changedBy': _idOrNull(changedBy),
         'requestId': requestId,
       },
@@ -1217,7 +1232,8 @@ class TrainingSlotRepository {
     final result = await conn.execute(
       Sql.named('''
         SELECT id, event_type, old_start_at, new_start_at,
-               old_room_id, new_room_id, reason, changed_by, changed_at
+               old_room_id, new_room_id, reason, reason_code,
+               changed_by, changed_at
         FROM lesson_events
         WHERE lesson_id = CAST(@lessonId AS uuid)
         ORDER BY changed_at DESC

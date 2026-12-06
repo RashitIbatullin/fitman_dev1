@@ -860,30 +860,26 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     }
   }
 
-  void _toggleClient(String clientId) {
-    var added = false;
+  Future<void> _pickClients() async {
+    final result = await showDialog<Set<String>>(
+      context: context,
+      builder: (context) => _ClientPickerDialog(
+        clients: widget.clients,
+        selected: _selectedClients,
+        single: _format == 1,
+        maxCount: _capacityMax,
+      ),
+    );
+    if (result == null || !mounted) return;
+    final added = result.difference(_selectedClients);
     setState(() {
-      if (_selectedClients.contains(clientId)) {
-        _selectedClients.remove(clientId);
-        _selectedService.remove(clientId);
-        return;
-      }
-      if (_format == 1) {
-        _selectedClients
-          ..clear()
-          ..add(clientId);
-        added = true;
-        return;
-      }
-      if (_selectedClients.length >= _capacityMax) {
-        _error = 'Можно выбрать не больше $_capacityMax клиентов';
-        return;
-      }
-      _selectedClients.add(clientId);
-      added = true;
+      _selectedClients
+        ..clear()
+        ..addAll(result);
+      _selectedService.removeWhere((clientId, _) => !result.contains(clientId));
       _error = null;
     });
-    if (added) {
+    for (final clientId in added) {
       _loadClientServices(clientId);
     }
   }
@@ -1434,20 +1430,36 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                 if (widget.clients.isEmpty)
                   const Text('Нет доступных клиентов')
                 else
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 220),
-                    child: SingleChildScrollView(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 2,
+                  InkWell(
+                    onTap: _pickClients,
+                    borderRadius: BorderRadius.circular(4),
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText:
+                            _format == 1 ? 'Клиент' : 'Клиенты',
+                        border: const OutlineInputBorder(),
+                      ),
+                      child: Row(
                         children: [
-                          for (final client in widget.clients)
-                            FilterChip(
-                              label: Text(client.fullName),
-                              selected:
-                                  _selectedClients.contains(client.id),
-                              onSelected: (_) => _toggleClient(client.id),
+                          Expanded(
+                            child: Text(
+                              _selectedClients.isEmpty
+                                  ? 'Выберите из списка'
+                                  : [
+                                      for (final client in widget.clients)
+                                        if (_selectedClients
+                                            .contains(client.id))
+                                          client.fullName,
+                                    ].join(', '),
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _selectedClients.isEmpty
+                                    ? Colors.grey.shade600
+                                    : null,
+                              ),
                             ),
+                          ),
+                          const Icon(Icons.arrow_drop_down),
                         ],
                       ),
                     ),
@@ -1505,6 +1517,158 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                     : 'Создать ${_count > 1 ? 'серию' : 'занятие'}',
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _ClientPickerDialog extends StatefulWidget {
+  const _ClientPickerDialog({
+    required this.clients,
+    required this.selected,
+    required this.single,
+    required this.maxCount,
+  });
+
+  final List<dynamic> clients;
+  final Set<String> selected;
+  final bool single;
+  final int maxCount;
+
+  @override
+  State<_ClientPickerDialog> createState() => _ClientPickerDialogState();
+}
+
+class _ClientPickerDialogState extends State<_ClientPickerDialog> {
+  final TextEditingController _searchController = TextEditingController();
+  late final Set<String> _selected = {...widget.selected};
+  bool _limitReached = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _toggle(String clientId) {
+    setState(() {
+      if (_selected.contains(clientId)) {
+        _selected.remove(clientId);
+        _limitReached = false;
+        return;
+      }
+      if (_selected.length >= widget.maxCount) {
+        _limitReached = true;
+        return;
+      }
+      _selected.add(clientId);
+      _limitReached = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _searchController.text.trim().toLowerCase();
+    final filtered = widget.clients.where((client) {
+      if (query.isEmpty) return true;
+      return client.fullName.toString().toLowerCase().contains(query);
+    }).toList();
+
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+      title: Text(widget.single ? 'Выбрать клиента' : 'Выбрать клиентов'),
+      content: SizedBox(
+        width: 460,
+        height: MediaQuery.sizeOf(context).height * 0.55,
+        child: Column(
+          children: [
+            TextField(
+              controller: _searchController,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Поиск по ФИО',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            if (!widget.single)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _limitReached
+                        ? 'Можно выбрать не больше ${widget.maxCount}'
+                        : 'Выбрано ${_selected.length} из ${widget.maxCount}',
+                    style: TextStyle(
+                      color: _limitReached
+                          ? Colors.red
+                          : Colors.grey.shade700,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: filtered.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Клиенты не найдены',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final client = filtered[index];
+                        final selected = _selected.contains(client.id);
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            child: Text(
+                              client.fullName.toString().isEmpty
+                                  ? '?'
+                                  : client.fullName
+                                      .toString()
+                                      .substring(0, 1)
+                                      .toUpperCase(),
+                            ),
+                          ),
+                          title: Text(client.fullName.toString()),
+                          trailing: widget.single
+                              ? (selected
+                                  ? const Icon(Icons.check_circle)
+                                  : null)
+                              : Checkbox(
+                                  value: selected,
+                                  onChanged: (_) => _toggle(client.id),
+                                ),
+                          onTap: () {
+                            if (widget.single) {
+                              Navigator.pop(context, {client.id});
+                            } else {
+                              _toggle(client.id);
+                            }
+                          },
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Отмена'),
+        ),
+        if (!widget.single)
+          FilledButton(
+            onPressed: () => Navigator.pop(context, _selected),
+            child: const Text('Готово'),
+          ),
       ],
     );
   }
