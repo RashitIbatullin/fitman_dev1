@@ -95,6 +95,32 @@ class TrainingSlotApi extends BaseApiService {
     return (data['lesson'] as Map).cast<String, dynamic>();
   }
 
+  Future<Map<String, dynamic>> markAttendance(
+    String id,
+    Map<String, int> attendance,
+  ) async {
+    final data = await post(
+      '/api/lessons/$id/attendance',
+      body: {'attendance': attendance},
+    );
+    return (data['lesson'] as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> completeLesson(
+    String id, {
+    required Map<String, int> attendance,
+    String? note,
+  }) async {
+    final data = await post(
+      '/api/lessons/$id/complete',
+      body: {
+        'attendance': attendance,
+        if (note != null && note.isNotEmpty) 'note': note,
+      },
+    );
+    return (data['lesson'] as Map).cast<String, dynamic>();
+  }
+
   Future<Map<String, dynamic>> rescheduleLesson(
     String id, {
     required String startAt,

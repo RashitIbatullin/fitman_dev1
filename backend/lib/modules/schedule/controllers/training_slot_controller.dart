@@ -204,6 +204,44 @@ class TrainingSlotController {
     }
   }
 
+  Future<Response> markAttendance(Request request, String id) async {
+    try {
+      final user = _user(request);
+      final data = await _readJson(request);
+      final attendance = _attendance(data['attendance'] ?? data['participants']);
+      final lesson = await _service.markAttendance(
+        id,
+        attendance,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return _json({'lesson': lesson});
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> completeLesson(Request request, String id) async {
+    try {
+      final user = _user(request);
+      final data = await _readJsonOptional(request);
+      final rawAttendance = data['attendance'] ?? data['participants'];
+      final lesson = await _service.completeLesson(
+        id,
+        attendance:
+            rawAttendance == null ? null : _attendance(rawAttendance),
+        note: data['note']?.toString(),
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return _json({'lesson': lesson});
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   Future<Response> rescheduleLesson(Request request, String id) async {
     try {
       final user = _user(request);
@@ -395,6 +433,37 @@ class TrainingSlotController {
       throw const UnauthorizedException('Требуется авторизация');
     }
     return user;
+  }
+
+  static Map<String, int> _attendance(Object? raw) {
+    if (raw is Map) {
+      final result = <String, int>{};
+      for (final entry in raw.entries) {
+        final value = entry.value;
+        if (value is num) {
+          result[entry.key.toString()] = value.toInt();
+        } else {
+          throw const ValidationException('Недопустимый статус посещаемости');
+        }
+      }
+      return result;
+    }
+    if (raw is List) {
+      final result = <String, int>{};
+      for (final item in raw) {
+        if (item is! Map) {
+          throw const ValidationException('Недопустимый статус посещаемости');
+        }
+        final id = item['participant_id'] ?? item['id'];
+        final status = item['status'];
+        if (id == null || status is! num) {
+          throw const ValidationException('Недопустимый статус посещаемости');
+        }
+        result[id.toString()] = status.toInt();
+      }
+      return result;
+    }
+    throw const ValidationException('Передайте посещаемость участников');
   }
 
   static int _asInt(Object? value, String field) {

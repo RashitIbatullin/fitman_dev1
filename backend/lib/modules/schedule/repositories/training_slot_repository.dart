@@ -1119,6 +1119,111 @@ class TrainingSlotRepository {
     );
   }
 
+  Future<void> updateParticipantStatus({
+    required String lessonId,
+    required String participantId,
+    required int status,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE lesson_participants
+           SET status = @status
+         WHERE id = CAST(@participantId AS uuid)
+           AND lesson_id = CAST(@lessonId AS uuid)
+      '''),
+      parameters: {
+        'lessonId': lessonId,
+        'participantId': participantId,
+        'status': status,
+      },
+    );
+  }
+
+  /// Списывает резерв услуги присутствовавшего участника.
+  Future<void> writeOffUsage({
+    required String lessonId,
+    required String clientId,
+    required String userId,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE service_usages
+           SET status = 1, consumed_at = NOW(), consumed_by = CAST(@userId AS uuid)
+         WHERE lesson_id = CAST(@lessonId AS uuid)
+           AND client_id = CAST(@clientId AS uuid)
+           AND status = 0
+      '''),
+      parameters: {
+        'lessonId': lessonId,
+        'clientId': clientId,
+        'userId': _idOrNull(userId),
+      },
+    );
+  }
+
+  /// Освобождает резерв услуги отсутствовавшего участника.
+  Future<void> releaseUsageForClient({
+    required String lessonId,
+    required String clientId,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE service_usages
+           SET status = 2
+         WHERE lesson_id = CAST(@lessonId AS uuid)
+           AND client_id = CAST(@clientId AS uuid)
+           AND status = 0
+      '''),
+      parameters: {'lessonId': lessonId, 'clientId': clientId},
+    );
+  }
+
+  Future<Map<String, dynamic>?> completeLessonRow({
+    required String lessonId,
+    required String userId,
+    String? note,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        UPDATE lessons
+           SET complete = 1,
+               start_fact_at = COALESCE(start_fact_at, start_plan_at, NOW()),
+               finish_fact_at = NOW(),
+               note = COALESCE(@note, note),
+               updated_at = NOW(),
+               updated_by = CAST(@userId AS uuid)
+         WHERE id = CAST(@lessonId AS uuid)
+           AND COALESCE(complete, 0) = 0
+         RETURNING *
+      '''),
+      parameters: {
+        'lessonId': lessonId,
+        'userId': _idOrNull(userId),
+        'note': note,
+      },
+    );
+    return result.isEmpty ? null : result.first.toColumnMap();
+  }
+
+  Future<void> completeBookings(String lessonId, {Session? session}) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE equipment_bookings SET status = 2
+        WHERE lesson_id = CAST(@lessonId AS uuid) AND status IN (0, 1)
+      '''),
+      parameters: {'lessonId': lessonId},
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // Оборудование
   // ---------------------------------------------------------------------------
