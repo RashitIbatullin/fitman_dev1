@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../services/api/audit_api.dart';
+import '../../../utils/audit_value_labels.dart';
 import '../../../utils/entity_labels.dart';
 
 import '../../../utils/center_time.dart';
@@ -440,7 +441,9 @@ class _AuditCard extends StatelessWidget {
               ),
             Text(dateFormat.format(record.changedAt.toCenter())),
             Text(
-              '$actor${record.actorRole == null ? '' : ' (${record.actorRole})'} · ${record.source}',
+              '$actor'
+              '${record.actorRole == null ? '' : ' (${_roleLabel(record.actorRole!)})'}'
+              ' · ${_sourceLabel(record.source)}',
               overflow: TextOverflow.ellipsis,
             ),
             if (record.reason != null && record.reason!.isNotEmpty)
@@ -520,9 +523,9 @@ class _AuditCard extends StatelessWidget {
       ..writeln('Дата: ${dateFormat.format(record.changedAt.toCenter())}')
       ..writeln(
         'Актор: ${record.changedByName ?? record.changedBy ?? 'система'}'
-        '${record.actorRole == null ? '' : ' (${record.actorRole})'}',
+        '${record.actorRole == null ? '' : ' (${_roleLabel(record.actorRole!)})'}',
       )
-      ..writeln('Источник: ${record.source}');
+      ..writeln('Источник: ${_sourceLabel(record.source)}');
     if (record.reason != null && record.reason!.isNotEmpty) {
       buffer.writeln('Причина: ${record.reason}');
     }
@@ -693,6 +696,26 @@ class _JsonBlock extends StatelessWidget {
   }
 }
 
+/// Источник изменения: код из `audit_log.source`.
+String _sourceLabel(String source) => switch (source) {
+      'api' => 'API',
+      'system' => 'Система',
+      'offline' => 'Офлайн',
+      'job' => 'Задача',
+      _ => source,
+    };
+
+/// Роль актора: код из `audit_log.actor_role`.
+String _roleLabel(String role) => switch (role) {
+      'admin' => 'Администратор',
+      'manager' => 'Менеджер',
+      'trainer' => 'Тренер',
+      'instructor' => 'Инструктор',
+      'executor' => 'Исполнитель услуг',
+      'client' => 'Клиент',
+      _ => role,
+    };
+
 /// Поля построчно без внешних фигурных скобок — для компактности.
 String _formatSnapshot(
   String tableName,
@@ -707,23 +730,33 @@ String _formatSnapshot(
     final key = label == entry.key
         ? jsonEncode(entry.key)
         : '${entry.key} ($label)';
-    final value = _displaySnapshotValue(
+    final value = _formatSnapshotValue(
+      tableName,
       entry.key,
       entry.value,
       userLabels,
     );
-    return '$key: ${jsonEncode(value)}';
+    return '$key: $value';
   }).join('\n');
 }
 
-Object? _displaySnapshotValue(
+/// Значение поля для журнала: числа перечислений расшифровываются,
+/// ссылки на пользователей заменяются ФИО.
+String _formatSnapshotValue(
+  String tableName,
   String fieldName,
   Object? value,
   Map<String, String> userLabels,
 ) {
-  if (value is! String || !EntityLabels.isUserReferenceField(fieldName)) {
-    return value;
+  final enumLabel = AuditValueLabels.label(tableName, fieldName, value);
+  if (enumLabel != null) {
+    return jsonEncode('$value ($enumLabel)');
   }
-  final label = userLabels[value];
-  return label == null || label.isEmpty ? value : label;
+  if (value is String && EntityLabels.isUserReferenceField(fieldName)) {
+    final label = userLabels[value];
+    if (label != null && label.isNotEmpty) {
+      return jsonEncode(label);
+    }
+  }
+  return jsonEncode(value);
 }
