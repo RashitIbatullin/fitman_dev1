@@ -476,6 +476,12 @@ class TrainingSlotService {
     if (!LessonCancelReasons.codes.contains(reasonCode)) {
       throw const ValidationException('Выберите причину отмены');
     }
+    if (LessonReasons.requiresComment(reasonCode) &&
+        (comment == null || comment.trim().isEmpty)) {
+      throw const ValidationException(
+        'Для причины «Другое» укажите комментарий',
+      );
+    }
     final normalizedComment = _normalizedComment(comment);
     final reasonLabel = LessonCancelReasons.label(reasonCode);
     final auditReason = normalizedComment == null
@@ -553,6 +559,12 @@ class TrainingSlotService {
   }) async {
     if (!LessonRescheduleReasons.codes.contains(reasonCode)) {
       throw const ValidationException('Выберите причину переноса');
+    }
+    if (LessonReasons.requiresComment(reasonCode) &&
+        (comment == null || comment.trim().isEmpty)) {
+      throw const ValidationException(
+        'Для причины «Другое» укажите комментарий',
+      );
     }
     final normalizedComment = _normalizedComment(comment);
     final reasonLabel = LessonRescheduleReasons.label(reasonCode);

@@ -512,6 +512,15 @@ void main() {
         hasLength(2),
       );
 
+      expect(
+        () => service.cancelLesson(
+          lessonId,
+          reasonCode: LessonCancelReasons.other,
+          audit: audit(),
+        ),
+        throwsA(isA<ValidationException>()),
+      );
+
       final cancelContext = audit();
       final canceled = await service.cancelLesson(
         lessonId,

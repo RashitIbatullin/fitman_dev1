@@ -432,17 +432,6 @@ class _LessonDetailsDialog extends StatelessWidget {
               ),
               _Field(label: 'Помещение', value: roomName ?? '—'),
               _Field(label: 'Тренер', value: trainerName ?? '—'),
-              if (lesson['cancel_reason_title'] != null ||
-                  lesson['cancel_reason'] != null)
-                _Field(
-                  label: 'Причина отмены',
-                  value: [
-                    if (lesson['cancel_reason_title'] != null)
-                      lesson['cancel_reason_title'].toString(),
-                    if (lesson['cancel_reason'] != null)
-                      lesson['cancel_reason'].toString(),
-                  ].join('. '),
-                ),
               const Divider(height: 24),
               Text(
                 'Участники (${participants.length})',
@@ -555,6 +544,7 @@ class _CancelLessonDialog extends StatefulWidget {
 class _CancelLessonDialogState extends State<_CancelLessonDialog> {
   String _reasonCode = LessonCancelReasons.clientRequest;
   final _commentController = TextEditingController();
+  String? _error;
 
   @override
   void dispose() {
@@ -564,6 +554,10 @@ class _CancelLessonDialogState extends State<_CancelLessonDialog> {
 
   void _submit() {
     final comment = _commentController.text.trim();
+    if (LessonReasons.requiresComment(_reasonCode) && comment.isEmpty) {
+      setState(() => _error = 'Для причины «Другое» укажите комментарий');
+      return;
+    }
     Navigator.pop(
       context,
       (
@@ -598,18 +592,29 @@ class _CancelLessonDialogState extends State<_CancelLessonDialog> {
                 ),
             ],
             onChanged: (value) {
-              if (value != null) setState(() => _reasonCode = value);
+              if (value != null) {
+                setState(() {
+                  _reasonCode = value;
+                  _error = null;
+                });
+              }
             },
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _commentController,
             maxLines: 2,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Комментарий',
-              hintText: 'Необязательно',
-              border: OutlineInputBorder(),
+              hintText: LessonReasons.requiresComment(_reasonCode)
+                  ? 'Обязательно для причины «Другое»'
+                  : 'Необязательно',
+              errorText: _error,
+              border: const OutlineInputBorder(),
             ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
           ),
         ],
       ),
@@ -688,6 +693,11 @@ class _RescheduleLessonDialogState extends State<_RescheduleLessonDialog> {
 
   Future<void> _submit() async {
     if (_isSubmitting) return;
+    if (LessonReasons.requiresComment(_reasonCode) &&
+        _commentController.text.trim().isEmpty) {
+      setState(() => _error = 'Для причины «Другое» укажите комментарий');
+      return;
+    }
     final duration = int.tryParse(_durationController.text.trim());
     if (duration == null || duration < 5 || duration > 480) {
       setState(() => _error = 'Длительность должна быть от 5 до 480 минут');
@@ -803,18 +813,28 @@ class _RescheduleLessonDialogState extends State<_RescheduleLessonDialog> {
                     ),
                 ],
                 onChanged: (value) {
-                  if (value != null) setState(() => _reasonCode = value);
+                  if (value != null) {
+                    setState(() {
+                      _reasonCode = value;
+                      _error = null;
+                    });
+                  }
                 },
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _commentController,
                 maxLines: 2,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Комментарий',
-                  hintText: 'Необязательно',
-                  border: OutlineInputBorder(),
+                  hintText: LessonReasons.requiresComment(_reasonCode)
+                      ? 'Обязательно для причины «Другое»'
+                      : 'Необязательно',
+                  border: const OutlineInputBorder(),
                 ),
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
               ),
               if (_conflicts.isNotEmpty) ...[
                 const Divider(height: 24),
