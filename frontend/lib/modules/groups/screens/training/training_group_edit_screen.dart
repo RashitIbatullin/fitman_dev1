@@ -7,6 +7,7 @@ import '../../providers/group_providers.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:fitman_common/custom/time_of_day_custom.dart';
 import '../../../schedule/screens/slot_lessons_screen.dart';
+import 'lesson_conflicts_screen.dart';
 import 'replacement_history_view.dart';
 import 'removal_history_view.dart';
 import '../../widgets/common/group_member_list.dart';
@@ -1355,22 +1356,66 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
       confirmText: 'Создать',
       locale: const Locale('ru'),
     );
-    if (endDate == null) return;
+    if (endDate == null || !context.mounted) return;
+
+    final rule = view.rule;
+    final slotId = view.slotId;
+    if (rule == null || slotId == null) {
+      _showError(context, 'Расписание группы ещё не настроено');
+      return;
+    }
+    final dates = rule
+        .occurrences(
+          anchor: view.periodStart,
+          from: firstDate,
+          to: endDate,
+          limit: 365,
+        )
+        .map(
+          (date) => DateTime(
+            date.year,
+            date.month,
+            date.day,
+            rule.startTime.hour,
+            rule.startTime.minute,
+          ),
+        )
+        .toList();
+    if (dates.isEmpty) {
+      _showError(context, 'В выбранном периоде нет дат по расписанию');
+      return;
+    }
 
     try {
       final result = await ApiService.generateGroupLessons(
         groupId,
-        to: endDate,
+        dates: dates,
       );
       final lessons = (result['lessons'] as List? ?? const []);
-      final conflicts = (result['conflicts'] as List? ?? const []);
+      final conflicts = (result['conflicts'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
       if (!context.mounted) return;
       if (conflicts.isNotEmpty) {
-        final names = conflicts
-            .take(3)
-            .map((item) => (item as Map)['name']?.toString() ?? 'конфликт')
-            .join(', ');
-        _showError(context, 'Не удалось создать занятия: $names');
+        final resolved = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+            builder: (context) => LessonConflictsScreen(
+              groupId: groupId,
+              slotId: slotId,
+              dates: dates,
+              conflicts: conflicts,
+              trainerName: _trainerName,
+              roomName: view.roomName,
+            ),
+          ),
+        );
+        if (resolved != true || !context.mounted) return;
+        ref.invalidate(groupScheduleRuleProvider(groupId));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Занятия созданы')),
+        );
         return;
       }
       ref.invalidate(groupScheduleRuleProvider(groupId));

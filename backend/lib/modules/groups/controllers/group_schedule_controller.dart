@@ -129,10 +129,19 @@ class GroupScheduleController {
       final to = body['to'] == null
           ? null
           : DateTime.tryParse(body['to'].toString());
+      final rawDates = body['dates'];
+      final dates = rawDates is List
+          ? [
+              for (final value in rawDates)
+                if (DateTime.tryParse(value.toString()) != null)
+                  DateTime.parse(value.toString()),
+            ]
+          : null;
       final result = await _ruleService!.generate(
         groupId,
         from: from,
         to: to,
+        dates: dates,
         audit: AuditContext.fromRequest(request, user: _user(request)),
       );
       return Response.ok(
