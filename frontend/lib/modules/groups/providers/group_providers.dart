@@ -266,6 +266,8 @@ class GroupScheduleRuleView {
   const GroupScheduleRuleView({
     required this.rule,
     required this.slotId,
+    required this.roomId,
+    required this.roomName,
     required this.periodStart,
     required this.periodEnd,
     required this.periodOpen,
@@ -274,6 +276,8 @@ class GroupScheduleRuleView {
 
   final GroupScheduleRule? rule;
   final String? slotId;
+  final String? roomId;
+  final String? roomName;
   final DateTime periodStart;
   final DateTime? periodEnd;
   final bool periodOpen;
@@ -286,6 +290,8 @@ class GroupScheduleRuleView {
           ? GroupScheduleRule.fromJson(Map<String, dynamic>.from(rawRule))
           : null,
       slotId: json['slot_id']?.toString(),
+      roomId: json['room_id']?.toString(),
+      roomName: json['room_name']?.toString(),
       periodStart: DateTime.parse(json['period_start'].toString()),
       periodEnd: json['period_end'] == null
           ? null

@@ -42,6 +42,8 @@ class GroupScheduleRuleService {
     return {
       if (rule != null) 'rule': rule.toJson(),
       'slot_id': slotId,
+      'room_id': context['primary_room_id']?.toString(),
+      'room_name': context['room_name']?.toString(),
       'period_start': start.toIso8601String(),
       'period_end': end?.toIso8601String(),
       'period_open': periodOpen,
@@ -64,9 +66,10 @@ class GroupScheduleRuleService {
         'Укажите основного тренера группы перед настройкой расписания',
       );
     }
-    if (rule.roomId == null || rule.roomId!.isEmpty) {
+    if (group['primary_room_id'] == null ||
+        group['primary_room_id'].toString().isEmpty) {
       throw const ValidationException(
-        'Выберите помещение для расписания группы',
+        'Выберите помещение группы для расписания',
       );
     }
     final saved = await _repository.saveGroupScheduleRule(
@@ -99,9 +102,10 @@ class GroupScheduleRuleService {
         'Укажите основного тренера группы перед созданием занятий',
       );
     }
-    if (rule.roomId == null || rule.roomId!.isEmpty) {
+    if (context['primary_room_id'] == null ||
+        context['primary_room_id'].toString().isEmpty) {
       throw const ValidationException(
-        'Выберите помещение для расписания группы',
+        'Выберите помещение группы для создания занятий',
       );
     }
     final slotId = await _repository.getGroupRuleSlotId(groupId);

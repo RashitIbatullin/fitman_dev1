@@ -922,7 +922,7 @@ class TrainingSlotRepository {
         if (instructorId != null)
           'g.primary_instructor_id = CAST(@instructorId AS uuid)',
         if (roomId != null)
-          'r.room_id = CAST(@roomId AS uuid)',
+          'g.primary_room_id = CAST(@roomId AS uuid)',
       ].join(' OR ');
       final ruleRows = await session.execute(
         Sql.named('''

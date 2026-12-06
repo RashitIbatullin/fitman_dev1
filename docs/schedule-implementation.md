@@ -27,8 +27,9 @@
   `legacy_group_schedule_slot_id` хранит связь с перенесённой записью
   `group_schedule_slots`;
 - `group_schedule_rules` — правило серии группы (шаг, дни недели, время,
-  длительность, помещение); технический слот правила хранится в
-  `training_slots` с `group_schedule_rule_id`;
+  длительность); помещение берётся из `training_groups.primary_room_id`;
+  технический слот правила хранится в `training_slots` с
+  `group_schedule_rule_id`;
 - `group_announcements` — объявления группы (API пока нет);
 - `training_group_members.left_at` — задел под интервалы членства;
 - `center_settings.buffer_minutes` — настройка буфера (пока не применяется).
@@ -37,7 +38,8 @@
 `0012_schedule_lessons.sql`, `0013_center_closures.sql`,
 `0014_room_closures.sql`, `0016_lesson_reason_codes.sql`,
 `0017_group_slots_to_training_slots.sql`,
-`0018_group_schedule_rules.sql`, `0019_group_schedule_room.sql`.
+`0018_group_schedule_rules.sql`, `0019_group_schedule_room.sql`,
+`0020_group_primary_room.sql`.
 
 ### Backend
 

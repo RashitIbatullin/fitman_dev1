@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
+import 'package:fitman_app/modules/rooms/providers/room/room_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/group_providers.dart';
@@ -33,6 +34,7 @@ class _TrainingGroupEditScreenState
   String? _selectedGroupTypeId;
   String? _selectedPrimaryTrainerId;
   String? _selectedPrimaryInstructorId;
+  String? _selectedPrimaryRoomId;
   String? _selectedResponsibleManagerId;
   late TextEditingController _maxParticipantsController;
 
@@ -111,6 +113,7 @@ class _TrainingGroupEditScreenState
       _selectedGroupTypeId = group.trainingGroupTypeId;
       _selectedPrimaryTrainerId = group.primaryTrainerId;
       _selectedPrimaryInstructorId = group.primaryInstructorId;
+      _selectedPrimaryRoomId = group.primaryRoomId;
       _selectedResponsibleManagerId = group.responsibleManagerId;
       _maxParticipantsController.text = group.maxParticipants.toString();
       _startDate = group.startDate;
@@ -465,6 +468,7 @@ class _TrainingGroupEditScreenState
           trainingGroupTypeId: _selectedGroupTypeId!,
           primaryTrainerId: _selectedPrimaryTrainerId,
           primaryInstructorId: _selectedPrimaryInstructorId,
+          primaryRoomId: _selectedPrimaryRoomId,
           responsibleManagerId: _selectedResponsibleManagerId,
           maxParticipants: int.parse(_maxParticipantsController.text),
           startDate: _startDate,
@@ -486,6 +490,7 @@ class _TrainingGroupEditScreenState
           trainingGroupTypeId: _selectedGroupTypeId!,
           primaryTrainerId: _selectedPrimaryTrainerId, // Pass null if it was cleared
           primaryInstructorId: _selectedPrimaryInstructorId, // Pass null if it was cleared
+          primaryRoomId: _selectedPrimaryRoomId,
           responsibleManagerId: _selectedResponsibleManagerId, // Pass null if it was cleared
           maxParticipants: int.parse(_maxParticipantsController.text),
           startDate: _startDate,
@@ -887,6 +892,54 @@ class _TrainingGroupEditScreenState
                                 ?.copyWith(responsibleManagerId: value);
                           }),
                         ),
+                        ref.watch(allRoomsProvider).when(
+                              data: (rooms) {
+                                final hasCurrent = _selectedPrimaryRoomId !=
+                                        null &&
+                                    !rooms.any(
+                                      (room) =>
+                                          room.id == _selectedPrimaryRoomId,
+                                    );
+                                return DropdownButtonFormField<String?>(
+                                  initialValue: _selectedPrimaryRoomId,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Основное помещение',
+                                    labelStyle: TextStyle(fontSize: 12),
+                                  ),
+                                  items: [
+                                    const DropdownMenuItem<String?>(
+                                      value: null,
+                                      child: Text('Не выбрано'),
+                                    ),
+                                    if (hasCurrent)
+                                      DropdownMenuItem<String?>(
+                                        value: _selectedPrimaryRoomId,
+                                        child: const Text(
+                                          'Текущее помещение',
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    for (final room in rooms)
+                                      DropdownMenuItem<String?>(
+                                        value: room.id,
+                                        child: Text(
+                                          room.name,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (value) => setState(() {
+                                    _selectedPrimaryRoomId = value;
+                                    _initialGroup = _initialGroup
+                                        ?.copyWith(primaryRoomId: value);
+                                  }),
+                                );
+                              },
+                              loading: () => const LinearProgressIndicator(),
+                              error: (error, stackTrace) => Text(
+                                'Не удалось загрузить помещения: $error',
+                              ),
+                            ),
                         TextFormField(
                           controller: _maxParticipantsController,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -1092,7 +1145,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
             [
               '${_timeText(rule.startTime)} · ${rule.durationMinutes} мин',
               ?weekdayText,
-              rule.roomName ?? 'Помещение не выбрано',
+              view.roomName ?? 'Помещение не выбрано',
               if (!rule.isActive) 'Неактивно',
             ].join('\n'),
           ),
@@ -1156,7 +1209,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
               label: const Text('Изменить'),
             ),
             FilledButton.tonalIcon(
-              onPressed: rule.isActive && rule.roomId != null
+              onPressed: rule.isActive && view.roomId != null
                   ? () => _generate(context, ref, view)
                   : null,
               icon: const Icon(Icons.event_available),
@@ -1332,38 +1385,11 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
   late int _duration = _durations.contains(widget.initial?.durationMinutes)
       ? widget.initial!.durationMinutes
       : 60;
-  late String? _roomId;
-  List<Room> _rooms = const [];
-  bool _roomsLoading = true;
-  String? _roomsError;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _roomId = widget.initial?.roomId;
-    _loadRooms();
-  }
-
-  Future<void> _loadRooms() async {
-    try {
-      final rooms = await ApiService.getAllRooms(
-        isActive: true,
-        isArchived: false,
-      );
-      rooms.sort((a, b) => a.name.compareTo(b.name));
-      if (!mounted) return;
-      setState(() {
-        _rooms = rooms;
-        _roomsLoading = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _roomsLoading = false;
-        _roomsError = '$error';
-      });
-    }
   }
 
   Future<void> _pickTime() async {
@@ -1396,10 +1422,6 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
           : 'Выберите $expected дня недели');
       return;
     }
-    if (_roomId == null || _roomId!.isEmpty) {
-      setState(() => _error = 'Выберите помещение для занятий');
-      return;
-    }
     Navigator.pop(
       context,
       GroupScheduleRule(
@@ -1411,25 +1433,14 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
             : const [],
         startTime: _start,
         durationMinutes: _duration,
-        roomId: _roomId,
-        roomName: _selectedRoomName,
         isActive: widget.initial?.isActive ?? true,
       ),
     );
   }
 
-  String? get _selectedRoomName {
-    for (final room in _rooms) {
-      if (room.id == _roomId) return room.name;
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     final usesWeekdays = GroupScheduleStep.usesWeekdays(_step);
-    final hasCurrentRoom = _roomId != null &&
-        !_rooms.any((room) => room.id == _roomId);
     return AlertDialog(
       title: Text(
         widget.initial == null
@@ -1492,40 +1503,6 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
                   ],
                 ),
               ],
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _roomId,
-                decoration: InputDecoration(
-                  labelText: 'Помещение *',
-                  border: const OutlineInputBorder(),
-                  helperText: _roomsError != null
-                      ? 'Не удалось загрузить помещения'
-                      : _roomsLoading
-                          ? 'Загрузка помещений…'
-                          : null,
-                ),
-                items: [
-                  if (hasCurrentRoom)
-                    DropdownMenuItem(
-                      value: _roomId,
-                      child: Text(
-                        widget.initial?.roomName ?? 'Текущее помещение',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  for (final room in _rooms)
-                    DropdownMenuItem(
-                      value: room.id,
-                      child: Text(
-                        room.name,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: _roomsLoading
-                    ? null
-                    : (value) => setState(() => _roomId = value),
-              ),
               const SizedBox(height: 12),
               Row(
                 children: [

@@ -91,10 +91,11 @@ void main() {
       Sql.named('''
         INSERT INTO training_groups (
           id, name, training_group_type_id, primary_trainer_id,
-          max_participants, start_date, created_by, updated_by
+          primary_room_id, max_participants, start_date, created_by, updated_by
         ) VALUES (
           @id, @name, CAST(@typeId AS uuid), CAST(@trainerId AS uuid),
-          10, NOW(), CAST(@trainerId AS uuid), CAST(@trainerId AS uuid)
+          CAST(@roomId AS uuid), 10, NOW(),
+          CAST(@trainerId AS uuid), CAST(@trainerId AS uuid)
         )
       '''),
       parameters: {
@@ -102,6 +103,7 @@ void main() {
         'name': 'Группа слотов $suffix',
         'typeId': typeId,
         'trainerId': trainerId,
+        'roomId': roomId,
       },
     );
     await connection.execute(
@@ -185,7 +187,6 @@ void main() {
           weekdays: const [],
           startTime: const TimeOfDayCustom(hour: 10, minute: 0),
           durationMinutes: 60,
-          roomId: roomId,
         ),
         audit,
       );
