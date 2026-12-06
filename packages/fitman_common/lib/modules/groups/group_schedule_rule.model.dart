@@ -52,6 +52,8 @@ class GroupScheduleRule {
     required this.weekdays,
     required this.startTime,
     required this.durationMinutes,
+    this.roomId,
+    this.roomName,
     this.isActive = true,
   });
 
@@ -63,6 +65,8 @@ class GroupScheduleRule {
   final List<int> weekdays;
   final TimeOfDayCustom startTime;
   final int durationMinutes;
+  final String? roomId;
+  final String? roomName;
   final bool isActive;
 
   /// Даты серии в диапазоне [from]..[to]; [anchor] — дата начала группы.
@@ -121,6 +125,8 @@ class GroupScheduleRule {
         'weekdays': weekdays,
         'start_time': startTime.toJson(),
         'duration_minutes': durationMinutes,
+        if (roomId != null) 'room_id': roomId,
+        if (roomName != null) 'room_name': roomName,
         'is_active': isActive,
       };
 
@@ -138,6 +144,8 @@ class GroupScheduleRule {
       ),
       durationMinutes:
           (json['duration_minutes'] as num?)?.toInt() ?? 60,
+      roomId: json['room_id']?.toString(),
+      roomName: json['room_name']?.toString(),
       isActive: json['is_active'] as bool? ?? true,
     );
   }

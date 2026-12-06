@@ -28,6 +28,7 @@ void main() {
   late String groupId;
   late String memberId;
   late String trainerId;
+  late String roomId;
   final suffix = DateTime.now().microsecondsSinceEpoch.toString();
 
   setUpAll(() async {
@@ -65,6 +66,18 @@ void main() {
       Sql.named("SELECT id FROM training_group_types WHERE name = 'group'"),
     );
     final typeId = typeRows.first.first.toString();
+    roomId = const Uuid().v4();
+    await connection.execute(
+      Sql.named('''
+        INSERT INTO rooms (id, name, type, created_by)
+        VALUES (@id, @name, 0, CAST(@trainerId AS uuid))
+      '''),
+      parameters: {
+        'id': roomId,
+        'name': 'Зал групповых $suffix',
+        'trainerId': trainerId,
+      },
+    );
     memberId = const Uuid().v4();
     await connection.execute(
       Sql.named('''
@@ -172,6 +185,7 @@ void main() {
           weekdays: const [],
           startTime: const TimeOfDayCustom(hour: 10, minute: 0),
           durationMinutes: 60,
+          roomId: roomId,
         ),
         audit,
       );
