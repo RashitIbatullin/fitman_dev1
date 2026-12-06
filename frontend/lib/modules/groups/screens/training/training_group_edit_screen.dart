@@ -772,7 +772,7 @@ class _TrainingGroupEditScreenState
      final isEditing = _groupId != null;
 
      return DefaultTabController(
-      length: isEditing ? 4 : 1,
+      length: isEditing ? 3 : 1,
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -790,9 +790,8 @@ class _TrainingGroupEditScreenState
               ? const TabBar(
                   tabs: [
                     Tab(text: 'Основное'),
-                    Tab(text: 'Перемещения'),
-                    Tab(text: 'Замены'),
-                    Tab(text: 'Удаления'),
+                    Tab(text: 'Расписание'),
+                    Tab(text: 'История'),
                   ],
                 )
               : null,
@@ -945,30 +944,77 @@ class _TrainingGroupEditScreenState
                           onRemove: (userId, reason) => _handleRemoveMember(userId, reason),
                           onMove: (userId) => _handleMoveMember(userId),
                         ),
-
-                        const Divider(),
-                        Text('Расписание группы',
-                            style: Theme.of(context).textTheme.titleMedium),
-                        if (_groupId != null)
-                          _GroupScheduleEditor(groupId: _groupId)
-                        else
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16.0),
-                            child: Text(
-                                'Расписание можно настроить после создания группы.'),
-                          ),
                       ],
                     ),
                   ),
                 ),
                 if (isEditing) ...[
-                  _MovementHistoryView(groupId: _groupId),
-                  ReplacementHistoryView(groupId: _groupId),
-                  RemovalHistoryView(groupId: _groupId),
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Расписание группы',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        _GroupScheduleEditor(groupId: _groupId),
+                      ],
+                    ),
+                  ),
+                  _GroupHistoryTab(groupId: _groupId),
                 ],
               ],
             ),
       ),
+    );
+  }
+}
+
+class _GroupHistoryTab extends StatefulWidget {
+  const _GroupHistoryTab({required this.groupId});
+
+  final String groupId;
+
+  @override
+  State<_GroupHistoryTab> createState() => _GroupHistoryTabState();
+}
+
+class _GroupHistoryTabState extends State<_GroupHistoryTab> {
+  int _index = 0;
+
+  static const _labels = ['Перемещения', 'Замены', 'Удаления'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 6,
+              children: [
+                for (var index = 0; index < _labels.length; index++)
+                  ChoiceChip(
+                    label: Text(_labels[index]),
+                    selected: _index == index,
+                    onSelected: (_) => setState(() => _index = index),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: switch (_index) {
+            0 => _MovementHistoryView(groupId: widget.groupId),
+            1 => ReplacementHistoryView(groupId: widget.groupId),
+            _ => RemovalHistoryView(groupId: widget.groupId),
+          },
+        ),
+      ],
     );
   }
 }
