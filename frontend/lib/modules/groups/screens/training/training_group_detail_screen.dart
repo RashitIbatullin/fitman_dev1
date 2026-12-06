@@ -191,30 +191,6 @@ class _TrainingGroupDetailScreenState
               ),
               const SizedBox(height: 12),
               _DetailCard(
-                title: 'Участники (${_members.length})',
-                children: [
-                  if (_members.isEmpty)
-                    const Text('В группе пока нет участников')
-                  else
-                    for (final memberId in _members)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.person_outline, size: 18),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                userById(memberId)?.fullName ?? memberId,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _DetailCard(
                 title: 'Расписание',
                 children: [
                   ref.watch(groupScheduleRuleProvider(widget.groupId)).when(
@@ -307,6 +283,30 @@ class _TrainingGroupDetailScreenState
                         ),
                         error: (error, stackTrace) =>
                             Text('Не удалось загрузить расписание: $error'),
+                      ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _DetailCard(
+                title: 'Участники (${_members.length})',
+                children: [
+                  if (_members.isEmpty)
+                    const Text('В группе пока нет участников')
+                  else
+                    for (final memberId in _members)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.person_outline, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                userById(memberId)?.fullName ?? memberId,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                 ],
               ),
