@@ -24,8 +24,8 @@
   техзакрытие, без праздников); `lessons.room_closure_id` — каким закрытием
   помещения отменено занятие;
 - групповые слоты — только правило `group_schedule_rules` + технический
-  `training_slots` с `group_schedule_rule_id`; старые слоты без правила
-  удалены/архивированы миграцией `0022`;
+  `training_slots` с `group_schedule_rule_id`; сид сразу создаёт правило,
+  старые слоты без правила не появляются;
 - `group_schedule_rules` — правило серии группы (шаг, дни недели, время,
   длительность); помещение берётся из `training_groups.primary_room_id`;
   технический слот правила хранится в `training_slots` с
@@ -39,8 +39,7 @@
 `0014_room_closures.sql`, `0016_lesson_reason_codes.sql`,
 `0017_group_slots_to_training_slots.sql`,
 `0018_group_schedule_rules.sql`, `0019_group_schedule_room.sql`,
-`0020_group_primary_room.sql`, `0021_lesson_complete_event.sql`,
-`0022_cleanup_legacy_group_slots.sql`.
+`0020_group_primary_room.sql`, `0021_lesson_complete_event.sql`.
 
 ### Backend
 
