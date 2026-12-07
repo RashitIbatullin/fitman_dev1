@@ -832,7 +832,7 @@ enum _SeriesStep {
   everyOtherDay('Через день', 2, 0),
   twiceWeek('2 раза в неделю', 0, 2),
   threeWeek('3 раза в неделю', 0, 3),
-  weekly('Раз в неделю', 7, 0),
+  weekly('Раз в неделю', 7, 1),
   biweekly('Раз в 2 недели', 14, 0);
 
   const _SeriesStep(this.label, this.intervalDays, this.weekdayCount);
@@ -889,7 +889,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     super.initState();
     final rule = widget.groupRule;
     _step = rule == null ? _SeriesStep.weekly : _stepFromRule(rule.step);
-    _weekdays = rule == null ? {} : rule.weekdays.toSet();
+    _weekdays = rule == null ? {1} : rule.weekdays.toSet();
     _time = rule == null
         ? const TimeOfDay(hour: 10, minute: 0)
         : TimeOfDay(hour: rule.startTime.hour, minute: rule.startTime.minute);
@@ -1093,6 +1093,8 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
         _weekdays = {1, 4};
       } else if (step == _SeriesStep.threeWeek) {
         _weekdays = {1, 3, 5};
+      } else if (step == _SeriesStep.weekly) {
+        _weekdays = {_weekdays.isNotEmpty ? _weekdays.first : 1};
       } else {
         _weekdays = {};
       }
