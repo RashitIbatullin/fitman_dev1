@@ -6,7 +6,10 @@
 param(
     [Parameter(Mandatory=$false)]
     [ValidateSet('demo', 'medium')]
-    [string]$Mode = 'medium'
+    [string]$Mode = 'medium',
+
+    # Пересоздать схему без демо-данных.
+    [switch]$SkipSeed
 )
 
 # --- Начало изменений ---
@@ -221,17 +224,22 @@ if ($migrationsExitCode -ne 0) {
 Write-Host "✓ Миграции применены" -ForegroundColor Green
 
 # 5. Выполнение Dart-сидера для наполнения данными
-Write-Host ""
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "Наполнение базы данными в режиме '$Mode'..." -ForegroundColor Green
-Push-Location (Join-Path $ProjectRoot "backend")
-& dart run bin/seed.dart --$Mode 2>&1 | ForEach-Object { Write-Host "  " $_ }
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "✗ Ошибка при выполнении seed.dart" -ForegroundColor Red
+if ($SkipSeed) {
+    Write-Host ""
+    Write-Host "Сидирование пропущено (-SkipSeed): база остаётся пустой." -ForegroundColor Yellow
+} else {
+    Write-Host ""
+    Write-Host "========================================" -ForegroundColor Cyan
+    Write-Host "Наполнение базы данными в режиме '$Mode'..." -ForegroundColor Green
+    Push-Location (Join-Path $ProjectRoot "backend")
+    & dart run bin/seed.dart --$Mode 2>&1 | ForEach-Object { Write-Host "  " $_ }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "✗ Ошибка при выполнении seed.dart" -ForegroundColor Red
+        Pop-Location
+        exit 1
+    }
     Pop-Location
-    exit 1
 }
-Pop-Location
 
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Cyan
