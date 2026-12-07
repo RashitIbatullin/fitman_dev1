@@ -10,13 +10,14 @@ class GroupSeeder {
     required String trainingGroupTypeId,
     required String primaryTrainerId,
     String? primaryInstructorId,
+    String? primaryRoomId,
     String? responsibleManagerId,
     int maxParticipants = 15,
     required String createdBy,
   }) async {
     final result = await _connection.execute(Sql.named(r'''
-      INSERT INTO training_groups (name, description, training_group_type_id, primary_trainer_id, primary_instructor_id, responsible_manager_id, max_participants, start_date, created_by, updated_by)
-      VALUES (@name, @description, @typeId, @primary_trainer_id, @primary_instructor_id, @responsible_manager_id, @max_participants, @start_date, @created_by, @created_by)
+      INSERT INTO training_groups (name, description, training_group_type_id, primary_trainer_id, primary_instructor_id, primary_room_id, responsible_manager_id, max_participants, start_date, created_by, updated_by)
+      VALUES (@name, @description, @typeId, @primary_trainer_id, @primary_instructor_id, CAST(@primary_room_id AS uuid), @responsible_manager_id, @max_participants, @start_date, @created_by, @created_by)
       RETURNING id;
     '''), parameters: {
       'name': name,
@@ -24,6 +25,7 @@ class GroupSeeder {
       'typeId': trainingGroupTypeId,
       'primary_trainer_id': primaryTrainerId,
       'primary_instructor_id': primaryInstructorId,
+      'primary_room_id': primaryRoomId,
       'responsible_manager_id': responsibleManagerId,
       'max_participants': maxParticipants,
       'start_date': DateTime.now(),
@@ -58,7 +60,7 @@ class GroupSeeder {
       final groupRows = await tx.execute(
         Sql.named(r'''
           SELECT g.primary_trainer_id, g.primary_instructor_id,
-                 g.max_participants, g.program_id,
+                 g.primary_room_id, g.max_participants, g.program_id,
                  g.created_by, t.name AS type_name
           FROM training_groups g
           JOIN training_group_types t ON t.id = g.training_group_type_id
@@ -88,8 +90,8 @@ class GroupSeeder {
         parameters: {
           'trainerId': group['primary_trainer_id'],
           'instructorId': group['primary_instructor_id'],
-          'venueType': 1,
-          'roomId': null,
+          'venueType': group['primary_room_id'] == null ? 2 : 1,
+          'roomId': group['primary_room_id'],
           'capacityMax': ((group['max_participants'] as num?)?.toInt() ?? 2)
                   .clamp(2, 100)
               .toInt(),

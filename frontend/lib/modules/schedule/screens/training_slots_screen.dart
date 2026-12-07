@@ -462,7 +462,15 @@ class _SlotCard extends StatelessWidget {
                       icon: const Icon(Icons.list_alt),
                       label: const Text('Занятия'),
                     ),
-                    if (canEdit)
+                    if (isGroup)
+                      Text(
+                        'Занятия группы создаются в карточке группы',
+                        style: TextStyle(
+                          color: Colors.grey.shade700,
+                          fontSize: 12,
+                        ),
+                      ),
+                    if (canEdit && !isGroup)
                       FilledButton.tonalIcon(
                         onPressed: onSchedule,
                         icon: const Icon(Icons.event_available),
