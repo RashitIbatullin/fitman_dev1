@@ -164,7 +164,6 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
       );
     }
     if (_lessons.isEmpty) {
-      final isGroup = (widget.slot['format'] as int? ?? 1) == 3;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -176,9 +175,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
               const Text('По слоту ещё нет занятий'),
               const SizedBox(height: 4),
               Text(
-                isGroup
-                    ? 'Занятия группы создаются в карточке группы'
-                    : 'Вернитесь к слоту и нажмите «Запланировать»',
+                'Вернитесь к слоту и нажмите «Запланировать»',
                 style: const TextStyle(color: Colors.grey),
                 textAlign: TextAlign.center,
               ),
