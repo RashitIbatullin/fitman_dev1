@@ -24,8 +24,9 @@ class TrainingSlotRepository {
   }) async {
     final conn = session ?? await _db.connection;
     final where = includeArchived
-        ? 'WHERE group_schedule_rule_id IS NULL'
-        : 'WHERE archived_at IS NULL AND group_schedule_rule_id IS NULL';
+        ? "WHERE (format <> 3 OR group_schedule_rule_id IS NOT NULL)"
+        : "WHERE archived_at IS NULL "
+            "AND (format <> 3 OR group_schedule_rule_id IS NOT NULL)";
     final result = await conn.execute(
       Sql.named(
         'SELECT * FROM training_slots $where ORDER BY created_at DESC',

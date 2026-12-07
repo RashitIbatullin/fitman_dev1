@@ -511,7 +511,7 @@ class _SlotCard extends StatelessWidget {
                         ? Icons.event_repeat_outlined
                         : Icons.event_repeat,
                     text: schedule.isEmpty
-                        ? 'Разовая серия'
+                        ? (isGroup ? 'Серия группы' : 'Разовая серия')
                         : _scheduleText(schedule),
                   ),
                   if (equipment.isNotEmpty)
