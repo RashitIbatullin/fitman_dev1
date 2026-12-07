@@ -73,51 +73,160 @@ class GroupSeeder {
       if (group['type_name'] != 'group') return;
 
       final duration = _minutesBetween(startTime, endTime);
-      final inserted = await tx.execute(
+      final existingRule = await tx.execute(
         Sql.named(r'''
-          INSERT INTO training_slots (
-            format, trainer_id, instructor_id, venue_type, room_id,
-            capacity_min, capacity_max, duration_minutes,
-            group_id, plan_id, is_active, created_by, updated_by
+          SELECT weekdays FROM group_schedule_rules
+          WHERE group_id = CAST(@groupId AS uuid)
+        '''),
+        parameters: {'groupId': groupId},
+      );
+      final weekdays = <int>{dayOfWeek};
+      if (existingRule.isNotEmpty) {
+        final raw = existingRule.first.first;
+        if (raw is List) {
+          for (final value in raw) {
+            if (value is num) weekdays.add(value.toInt());
+          }
+        } else if (raw is String) {
+          final text = raw.replaceAll('{', '').replaceAll('}', '');
+          for (final part in text.split(',')) {
+            final value = int.tryParse(part.trim());
+            if (value != null) weekdays.add(value);
+          }
+        }
+      }
+      final ordered = weekdays.toList()..sort();
+      final step = switch (ordered.length) {
+        1 => 5, // раз в неделю
+        2 => 3, // 2 раза в неделю
+        _ => 4, // 3 раза в неделю
+      };
+      final weekdaysSql = '{${ordered.join(',')}}';
+
+      final ruleIdRows = await tx.execute(
+        Sql.named(r'''
+          INSERT INTO group_schedule_rules (
+            group_id, step, weekdays, start_time, duration_minutes,
+            is_active, created_by, updated_by
           ) VALUES (
-            3, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
-            @venueType, CAST(@roomId AS uuid),
-            1, @capacityMax, @durationMinutes,
-            CAST(@groupId AS uuid), CAST(@planId AS uuid),
-            TRUE, CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
-          ) RETURNING id
+            CAST(@groupId AS uuid), @step, CAST(@weekdays AS smallint[]),
+            CAST(@startTime AS time), @durationMinutes, TRUE,
+            CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
+          )
+          ON CONFLICT (group_id) DO UPDATE SET
+            step = EXCLUDED.step,
+            weekdays = EXCLUDED.weekdays,
+            start_time = EXCLUDED.start_time,
+            duration_minutes = EXCLUDED.duration_minutes,
+            is_active = TRUE,
+            updated_at = NOW(),
+            updated_by = EXCLUDED.updated_by
+          RETURNING id
+        '''),
+        parameters: {
+          'groupId': groupId,
+          'step': step,
+          'weekdays': weekdaysSql,
+          'startTime': startTime,
+          'durationMinutes': duration,
+          'createdBy': group['created_by'],
+        },
+      );
+      final ruleId = ruleIdRows.first.first.toString();
+
+      final slotRows = await tx.execute(
+        Sql.named(r'''
+          SELECT id FROM training_slots
+          WHERE group_schedule_rule_id = CAST(@ruleId AS uuid)
+        '''),
+        parameters: {'ruleId': ruleId},
+      );
+      final capacityMax =
+          ((group['max_participants'] as num?)?.toInt() ?? 2)
+              .clamp(2, 100)
+              .toInt();
+      final slotId = slotRows.isEmpty
+          ? (await tx.execute(
+              Sql.named(r'''
+                INSERT INTO training_slots (
+                  format, trainer_id, instructor_id, venue_type, room_id,
+                  capacity_min, capacity_max, duration_minutes,
+                  group_id, plan_id, is_active, group_schedule_rule_id,
+                  created_by, updated_by
+                ) VALUES (
+                  3, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
+                  @venueType, CAST(@roomId AS uuid),
+                  1, @capacityMax, @durationMinutes,
+                  CAST(@groupId AS uuid), CAST(@planId AS uuid), TRUE,
+                  CAST(@ruleId AS uuid), CAST(@createdBy AS uuid),
+                  CAST(@createdBy AS uuid)
+                ) RETURNING id
+              '''),
+              parameters: {
+                'trainerId': group['primary_trainer_id'],
+                'instructorId': group['primary_instructor_id'],
+                'venueType': group['primary_room_id'] == null ? 2 : 1,
+                'roomId': group['primary_room_id'],
+                'capacityMax': capacityMax,
+                'durationMinutes': duration,
+                'groupId': groupId,
+                'planId': group['program_id'],
+                'ruleId': ruleId,
+                'createdBy': group['created_by'],
+              },
+            ))
+              .first
+              .first
+              .toString()
+          : slotRows.first.first.toString();
+
+      await tx.execute(
+        Sql.named(r'''
+          UPDATE training_slots
+             SET trainer_id = CAST(@trainerId AS uuid),
+                 instructor_id = CAST(@instructorId AS uuid),
+                 room_id = CAST(@roomId AS uuid),
+                 capacity_max = @capacityMax,
+                 duration_minutes = @durationMinutes,
+                 is_active = TRUE,
+                 updated_at = NOW()
+           WHERE id = CAST(@slotId AS uuid)
         '''),
         parameters: {
           'trainerId': group['primary_trainer_id'],
           'instructorId': group['primary_instructor_id'],
-          'venueType': group['primary_room_id'] == null ? 2 : 1,
           'roomId': group['primary_room_id'],
-          'capacityMax': ((group['max_participants'] as num?)?.toInt() ?? 2)
-                  .clamp(2, 100)
-              .toInt(),
+          'capacityMax': capacityMax,
           'durationMinutes': duration,
-          'groupId': groupId,
-          'planId': group['program_id'],
-          'createdBy': group['created_by'],
+          'slotId': slotId,
         },
       );
-      final slotId = inserted.first.first.toString();
+
       await tx.execute(
         Sql.named(r'''
-          INSERT INTO schedule_slots (
-            training_slot_id, day_of_week, start_time, end_time
-          ) VALUES (
-            CAST(@slotId AS uuid), @dayOfWeek,
-            CAST(@startTime AS time), CAST(@endTime AS time)
-          )
+          DELETE FROM schedule_slots
+          WHERE training_slot_id = CAST(@slotId AS uuid)
         '''),
-        parameters: {
-          'slotId': slotId,
-          'dayOfWeek': dayOfWeek,
-          'startTime': startTime,
-          'endTime': endTime,
-        },
+        parameters: {'slotId': slotId},
       );
+      for (final weekday in ordered) {
+        await tx.execute(
+          Sql.named(r'''
+            INSERT INTO schedule_slots (
+              training_slot_id, day_of_week, start_time, end_time
+            ) VALUES (
+              CAST(@slotId AS uuid), @dayOfWeek,
+              CAST(@startTime AS time), CAST(@endTime AS time)
+            )
+          '''),
+          parameters: {
+            'slotId': slotId,
+            'dayOfWeek': weekday,
+            'startTime': startTime,
+            'endTime': endTime,
+          },
+        );
+      }
     });
   }
 

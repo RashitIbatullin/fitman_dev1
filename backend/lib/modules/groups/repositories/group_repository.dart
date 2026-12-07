@@ -1016,9 +1016,9 @@ class GroupRepository {
         '''),
         parameters: {'ruleId': ruleId},
       );
+      late String slotId;
       if (existing.isEmpty) {
-        await session.execute(
-          Sql.named('''
+        final inserted = await session.execute(          Sql.named('''
             INSERT INTO training_slots (
               format, trainer_id, instructor_id, venue_type, room_id,
               capacity_min, capacity_max, duration_minutes,
@@ -1030,7 +1030,7 @@ class GroupRepository {
               CAST(@groupId AS uuid), CAST(@planId AS uuid), @isActive,
               CAST(@ruleId AS uuid), CAST(@actorId AS uuid),
               CAST(@actorId AS uuid)
-            )
+            ) RETURNING id
           '''),
           parameters: {
             'trainerId': group['primary_trainer_id'],
@@ -1045,7 +1045,9 @@ class GroupRepository {
             'actorId': actorId,
           },
         );
+        slotId = inserted.first.first.toString();
       } else {
+        slotId = existing.first.first.toString();
         await session.execute(
           Sql.named('''
             UPDATE training_slots
@@ -1076,6 +1078,36 @@ class GroupRepository {
           },
         );
       }
+
+      final scheduleDays = switch (rule.step) {
+        1 => const [1, 2, 3, 4, 5, 6, 7],
+        3 || 4 || 5 => rule.weekdays,
+        _ => const <int>[],
+      };
+      await session.execute(
+        Sql.named('DELETE FROM schedule_slots WHERE training_slot_id = CAST(@slotId AS uuid)'),
+        parameters: {'slotId': slotId},
+      );
+      for (final day in scheduleDays) {
+        await session.execute(
+          Sql.named('''
+            INSERT INTO schedule_slots (
+              training_slot_id, day_of_week, start_time, end_time
+            ) VALUES (
+              CAST(@slotId AS uuid), @dayOfWeek,
+              CAST(@startTime AS time),
+              CAST(@startTime AS time) + make_interval(mins => @duration)
+            )
+          '''),
+          parameters: {
+            'slotId': slotId,
+            'dayOfWeek': day,
+            'startTime': rule.startTime.toJson(),
+            'duration': rule.durationMinutes,
+          },
+        );
+      }
+
       return GroupScheduleRule(
         id: ruleId,
         groupId: rule.groupId,
