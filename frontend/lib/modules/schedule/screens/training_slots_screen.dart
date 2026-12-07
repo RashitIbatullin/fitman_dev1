@@ -173,6 +173,22 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
 
   Future<void> _openScheduleDialog(Map<String, dynamic> slot) async {
     final format = slot['format'] as int? ?? 1;
+    GroupScheduleRule? groupRule;
+    if (format == 3 && slot['group_id'] != null) {
+      try {
+        final data = await ApiService.getGroupScheduleRule(
+          slot['group_id'].toString(),
+        );
+        final raw = data['rule'];
+        if (raw is Map) {
+          groupRule = GroupScheduleRule.fromJson(
+            Map<String, dynamic>.from(raw),
+          );
+        }
+      } catch (_) {
+        // Старый групповой слот без правила: серия создаётся вручную.
+      }
+    }
     var clients = <dynamic>[];
     if (format != 3) {
       try {
@@ -194,6 +210,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         clients: clients,
         trainerName: _trainerNames[slot['trainer_id']?.toString()],
         roomName: _roomNames[slot['room_id']?.toString()],
+        groupRule: groupRule,
       ),
     );
     if (created == null || !mounted) return;
@@ -295,17 +312,6 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
             onChanged: (value) => setState(() => _formatFilter = value),
           ),
         ),
-        if (_formatFilter == 3)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Занятия группы создаются в карточке группы',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-            ),
-          ),
         Expanded(
           child: filtered.isEmpty
               ? const Center(child: Text('Нет слотов выбранного формата'))
@@ -536,7 +542,7 @@ class _SlotCard extends StatelessWidget {
                       icon: const Icon(Icons.list_alt),
                       label: const Text('Занятия'),
                     ),
-                    if (canEdit && !isGroup)
+                    if (canEdit)
                       FilledButton.tonalIcon(
                         onPressed: onSchedule,
                         icon: const Icon(Icons.event_available),
@@ -842,12 +848,14 @@ class _ScheduleSeriesDialog extends StatefulWidget {
     required this.clients,
     this.trainerName,
     this.roomName,
+    this.groupRule,
   });
 
   final Map<String, dynamic> slot;
   final List<dynamic> clients;
   final String? trainerName;
   final String? roomName;
+  final GroupScheduleRule? groupRule;
 
   @override
   State<_ScheduleSeriesDialog> createState() => _ScheduleSeriesDialogState();
@@ -855,12 +863,12 @@ class _ScheduleSeriesDialog extends StatefulWidget {
 
 class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   late DateTime _startDate;
-  TimeOfDay _time = const TimeOfDay(hour: 10, minute: 0);
+  late TimeOfDay _time;
   int _count = 4;
   late final TextEditingController _countController;
-  _SeriesStep _step = _SeriesStep.weekly;
-  Set<int> _weekdays = {};
-  int _duration = 60;
+  late _SeriesStep _step;
+  late Set<int> _weekdays;
+  late int _duration;
   late final TextEditingController _durationController;
   late final FocusNode _editDataFocusNode;
   final Set<String> _selectedClients = {};
@@ -879,13 +887,32 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   @override
   void initState() {
     super.initState();
-    _duration = widget.slot['duration_minutes'] as int? ?? 60;
+    final rule = widget.groupRule;
+    _step = rule == null ? _SeriesStep.weekly : _stepFromRule(rule.step);
+    _weekdays = rule == null ? {} : rule.weekdays.toSet();
+    _time = rule == null
+        ? const TimeOfDay(hour: 10, minute: 0)
+        : TimeOfDay(hour: rule.startTime.hour, minute: rule.startTime.minute);
+    _duration = rule?.durationMinutes ??
+        widget.slot['duration_minutes'] as int? ??
+        60;
     _durationController = TextEditingController(text: '$_duration');
     _countController = TextEditingController(text: '$_count');
     _editDataFocusNode = FocusNode(debugLabel: 'editSeriesData');
     final center = CenterTime.now();
     _startDate = DateTime(center.year, center.month, center.day)
         .add(const Duration(days: 1));
+  }
+
+  static _SeriesStep _stepFromRule(int step) {
+    return switch (step) {
+      1 => _SeriesStep.daily,
+      2 => _SeriesStep.everyOtherDay,
+      3 => _SeriesStep.twiceWeek,
+      4 => _SeriesStep.threeWeek,
+      6 => _SeriesStep.biweekly,
+      _ => _SeriesStep.weekly,
+    };
   }
 
   @override
