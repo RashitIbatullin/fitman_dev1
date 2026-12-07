@@ -379,15 +379,23 @@ class _SlotCard extends StatelessWidget {
                             ],
                           ],
                         ),
-                        Text(
-                          trainerName ?? 'Тренер не назначен',
-                          style: TextStyle(color: Colors.grey.shade700),
+                        Wrap(
+                          spacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              trainerName ?? 'Тренер не назначен',
+                              style: TextStyle(color: Colors.grey.shade700),
+                            ),
+                            if (isGroup)
+                              Text(
+                                '· Группа: ${groupName ?? 'Не указана'}',
+                                style: TextStyle(
+                                  color: Colors.grey.shade700,
+                                ),
+                              ),
+                          ],
                         ),
-                        if (isGroup)
-                          Text(
-                            'Группа: ${groupName ?? 'Не указана'}',
-                            style: TextStyle(color: Colors.grey.shade700),
-                          ),
                       ],
                     ),
                   ),
@@ -477,14 +485,6 @@ class _SlotCard extends StatelessWidget {
                       icon: const Icon(Icons.list_alt),
                       label: const Text('Занятия'),
                     ),
-                    if (isGroup)
-                      Text(
-                        'Занятия группы создаются в карточке группы',
-                        style: TextStyle(
-                          color: Colors.grey.shade700,
-                          fontSize: 12,
-                        ),
-                      ),
                     if (canEdit && !isGroup)
                       FilledButton.tonalIcon(
                         onPressed: onSchedule,
