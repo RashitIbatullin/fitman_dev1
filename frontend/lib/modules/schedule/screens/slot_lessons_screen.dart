@@ -164,19 +164,23 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
       );
     }
     if (_lessons.isEmpty) {
-      return const Center(
+      final isGroup = (widget.slot['format'] as int? ?? 1) == 3;
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.event_busy, size: 56, color: Colors.grey),
-              SizedBox(height: 12),
-              Text('По слоту ещё нет занятий'),
-              SizedBox(height: 4),
+              const Icon(Icons.event_busy, size: 56, color: Colors.grey),
+              const SizedBox(height: 12),
+              const Text('По слоту ещё нет занятий'),
+              const SizedBox(height: 4),
               Text(
-                'Вернитесь к слоту и нажмите «Запланировать»',
-                style: TextStyle(color: Colors.grey),
+                isGroup
+                    ? 'Занятия группы создаются в карточке группы'
+                    : 'Вернитесь к слоту и нажмите «Запланировать»',
+                style: const TextStyle(color: Colors.grey),
+                textAlign: TextAlign.center,
               ),
             ],
           ),
