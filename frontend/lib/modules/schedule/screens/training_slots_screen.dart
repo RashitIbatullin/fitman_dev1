@@ -25,6 +25,7 @@ class TrainingSlotsScreen extends ConsumerStatefulWidget {
 class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   List<Map<String, dynamic>> _slots = [];
   Map<String, String> _trainerNames = {};
+  Map<String, String> _groupNames = {};
   Map<String, String> _roomNames = {};
   Map<String, String> _equipmentNames = {};
   bool _isLoading = true;
@@ -47,6 +48,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         ApiService.getUsers(role: 'trainer'),
         ApiService.getTrainingSlotRooms(),
         ApiService.getTrainingSlotEquipmentTypes(),
+        ApiService.getAllTrainingGroups(isArchived: false),
       ]);
       final slots = results[0]
           .map((e) => (e as Map).cast<String, dynamic>())
@@ -54,11 +56,16 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       final trainers = results[1];
       final rooms = results[2];
       final equipment = results[3];
+      final groups = results[4];
       if (!mounted) return;
       setState(() {
         _slots = slots;
         _trainerNames = {
           for (final trainer in trainers) trainer.id: trainer.fullName,
+        };
+        _groupNames = {
+          for (final group in groups)
+            if (group.id != null) group.id!: group.name,
         };
         _roomNames = {
           for (final room in rooms)
@@ -264,6 +271,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         itemBuilder: (context, index) => _SlotCard(
           slot: _slots[index],
           trainerName: _trainerNames[_slots[index]['trainer_id']],
+          groupName: _groupNames[_slots[index]['group_id']],
           roomName: _roomNames[_slots[index]['room_id']],
           equipmentNames: _equipmentNames,
           canEdit: canEdit,
@@ -283,6 +291,7 @@ class _SlotCard extends StatelessWidget {
   const _SlotCard({
     required this.slot,
     required this.trainerName,
+    required this.groupName,
     required this.roomName,
     required this.equipmentNames,
     required this.canEdit,
@@ -296,6 +305,7 @@ class _SlotCard extends StatelessWidget {
 
   final Map<String, dynamic> slot;
   final String? trainerName;
+  final String? groupName;
   final String? roomName;
   final Map<String, String> equipmentNames;
   final bool canEdit;
@@ -373,6 +383,11 @@ class _SlotCard extends StatelessWidget {
                           trainerName ?? 'Тренер не назначен',
                           style: TextStyle(color: Colors.grey.shade700),
                         ),
+                        if (isGroup)
+                          Text(
+                            'Группа: ${groupName ?? 'Не указана'}',
+                            style: TextStyle(color: Colors.grey.shade700),
+                          ),
                       ],
                     ),
                   ),
