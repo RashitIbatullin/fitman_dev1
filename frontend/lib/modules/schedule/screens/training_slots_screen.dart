@@ -12,6 +12,7 @@ import '../../../utils/center_time.dart';
 import '../../services/utils/purchase_ui.dart';
 import 'slot_lessons_screen.dart';
 import 'lesson_reschedules_screen.dart';
+import '../../groups/screens/training/lesson_conflicts_screen.dart';
 
 /// Список обобщённых слотов расписания.
 class TrainingSlotsScreen extends ConsumerStatefulWidget {
@@ -215,7 +216,11 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
     );
     if (created == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Создано занятий: $created')),
+      SnackBar(
+        content: Text(
+          created < 0 ? 'Занятия группы созданы' : 'Создано занятий: $created',
+        ),
+      ),
     );
   }
 
@@ -1166,6 +1171,59 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     });
 
     final dates = _buildDates();
+    final groupId = widget.slot['group_id']?.toString();
+    final slotId = widget.slot['id']?.toString();
+    if (_format == 3 && groupId != null && slotId != null) {
+      final localDates = [
+        for (final date in dates)
+          DateTime(date.year, date.month, date.day, date.hour, date.minute),
+      ];
+      try {
+        final result = await ApiService.generateGroupLessons(
+          groupId,
+          dates: localDates,
+        );
+        if (!mounted) return;
+        final conflicts = (result['conflicts'] as List? ?? const [])
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+        if (conflicts.isEmpty) {
+          final count = (result['lessons'] as List? ?? const []).length;
+          Navigator.pop(context, count);
+          return;
+        }
+        final resolved = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+            builder: (context) => LessonConflictsScreen(
+              groupId: groupId,
+              slotId: slotId,
+              dates: localDates,
+              conflicts: conflicts,
+              trainerName: widget.trainerName,
+              roomName: widget.roomName,
+            ),
+          ),
+        );
+        if (!mounted) return;
+        if (resolved == true) {
+          Navigator.pop(context, -1);
+        } else {
+          setState(() {
+            _isSubmitting = false;
+            _error = 'Конфликты не разрешены';
+          });
+        }
+      } catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _isSubmitting = false;
+          _error = 'Не удалось создать занятия: $error';
+        });
+      }
+      return;
+    }
     try {
       final lessons = await ApiService.createTrainingLessons(
         widget.slot['id'].toString(),
