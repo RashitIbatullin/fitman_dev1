@@ -24,6 +24,7 @@ class TrainingSlotsScreen extends ConsumerStatefulWidget {
 
 class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   List<Map<String, dynamic>> _slots = [];
+  int? _formatFilter;
   Map<String, String> _trainerNames = {};
   Map<String, String> _groupNames = {};
   Map<String, String> _roomNames = {};
@@ -263,26 +264,76 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
     if (_slots.isEmpty) {
       return const _EmptyState();
     }
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-        itemCount: _slots.length,
-        itemBuilder: (context, index) => _SlotCard(
-          slot: _slots[index],
-          trainerName: _trainerNames[_slots[index]['trainer_id']],
-          groupName: _groupNames[_slots[index]['group_id']],
-          roomName: _roomNames[_slots[index]['room_id']],
-          equipmentNames: _equipmentNames,
-          canEdit: canEdit,
-          canArchive: canArchive,
-          onSchedule: () => _openScheduleDialog(_slots[index]),
-          onLessons: () => _openLessons(_slots[index]),
-          onEdit: () => _openSlotDialog(slot: _slots[index]),
-          onArchive: () => _archiveSlot(_slots[index]),
-          onRestore: () => _restoreSlot(_slots[index]),
+    final filtered = _formatFilter == null
+        ? _slots
+        : _slots
+            .where((slot) => (slot['format'] as int? ?? 1) == _formatFilter)
+            .toList();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: DropdownButtonFormField<int?>(
+            initialValue: _formatFilter,
+            decoration: const InputDecoration(
+              labelText: 'Формат занятий',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: const [
+              DropdownMenuItem<int?>(value: null, child: Text('Все')),
+              DropdownMenuItem<int?>(
+                value: 1,
+                child: Text('Индивидуальные'),
+              ),
+              DropdownMenuItem<int?>(
+                value: 2,
+                child: Text('Полуперсональные'),
+              ),
+              DropdownMenuItem<int?>(value: 3, child: Text('Групповые')),
+            ],
+            onChanged: (value) => setState(() => _formatFilter = value),
+          ),
         ),
-      ),
+        if (_formatFilter == 3)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Занятия группы создаются в карточке группы',
+                style: TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+            ),
+          ),
+        Expanded(
+          child: filtered.isEmpty
+              ? const Center(child: Text('Нет слотов выбранного формата'))
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) => _SlotCard(
+                      slot: filtered[index],
+                      trainerName:
+                          _trainerNames[filtered[index]['trainer_id']],
+                      groupName: _groupNames[filtered[index]['group_id']],
+                      roomName: _roomNames[filtered[index]['room_id']],
+                      equipmentNames: _equipmentNames,
+                      canEdit: canEdit,
+                      canArchive: canArchive,
+                      onSchedule: () =>
+                          _openScheduleDialog(filtered[index]),
+                      onLessons: () => _openLessons(filtered[index]),
+                      onEdit: () => _openSlotDialog(slot: filtered[index]),
+                      onArchive: () => _archiveSlot(filtered[index]),
+                      onRestore: () => _restoreSlot(filtered[index]),
+                    ),
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }
