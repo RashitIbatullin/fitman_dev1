@@ -1496,11 +1496,14 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
               const SizedBox(height: 12),
               TextField(
                 controller: _durationController,
+                enabled: widget.groupRule == null,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Длительность занятия',
                   suffixText: 'мин',
-                  helperText: 'От 5 до 480 минут',
+                  helperText: widget.groupRule == null
+                      ? 'От 5 до 480 минут'
+                      : 'Длительность задаётся в карточке группы',
                 ),
                 onChanged: (value) {
                   final parsed = int.tryParse(value.trim());
