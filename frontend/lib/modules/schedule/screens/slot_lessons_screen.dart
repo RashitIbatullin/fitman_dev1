@@ -73,6 +73,8 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
           lesson: full,
           trainerName: widget.trainerName,
           roomName: widget.roomName,
+          showParticipants:
+              (widget.slot['format'] as int? ?? 1) != 3,
         ),
       );
       if (!mounted) return;
@@ -192,13 +194,15 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
         itemBuilder: (context, index) {
           final lesson = _lessons[index];
           return _LessonCard(
-            lesson: lesson,
-            trainerName: widget.trainerName,
-            roomName: widget.roomName,
-            onOpen: () => _openDetails(lesson),
-            onCancel: () => _cancel(lesson),
-            onReschedule: () => _reschedule(lesson),
-          );
+          lesson: lesson,
+          trainerName: widget.trainerName,
+          roomName: widget.roomName,
+          showParticipants:
+              (widget.slot['format'] as int? ?? 1) != 3,
+          onOpen: () => _openDetails(lesson),
+          onCancel: () => _cancel(lesson),
+          onReschedule: () => _reschedule(lesson),
+        );
         },
       ),
     );
@@ -263,6 +267,7 @@ class _LessonCard extends StatelessWidget {
     required this.lesson,
     required this.trainerName,
     required this.roomName,
+    required this.showParticipants,
     required this.onOpen,
     required this.onCancel,
     required this.onReschedule,
@@ -271,6 +276,7 @@ class _LessonCard extends StatelessWidget {
   final Map<String, dynamic> lesson;
   final String? trainerName;
   final String? roomName;
+  final bool showParticipants;
   final VoidCallback onOpen;
   final VoidCallback onCancel;
   final VoidCallback onReschedule;
@@ -338,7 +344,8 @@ class _LessonCard extends StatelessWidget {
                 [
                   roomName,
                   trainerName,
-                  if (participants.isNotEmpty) participants.join(', '),
+                  if (showParticipants && participants.isNotEmpty)
+                    participants.join(', '),
                 ].whereType<String>().join(' · '),
                 style: TextStyle(color: Colors.grey.shade700),
               ),
@@ -408,11 +415,13 @@ class _LessonDetailsDialog extends StatelessWidget {
     required this.lesson,
     this.trainerName,
     this.roomName,
+    this.showParticipants = true,
   });
 
   final Map<String, dynamic> lesson;
   final String? trainerName;
   final String? roomName;
+  final bool showParticipants;
 
   @override
   Widget build(BuildContext context) {
@@ -444,29 +453,31 @@ class _LessonDetailsDialog extends StatelessWidget {
               ),
               _Field(label: 'Помещение', value: roomName ?? '—'),
               _Field(label: 'Тренер', value: trainerName ?? '—'),
-              const Divider(height: 24),
-              Text(
-                'Участники (${participants.length})',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 4),
-              if (participants.isEmpty)
-                const Text('Участников нет')
-              else
-                for (final participant in participants)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.person_outline),
-                    title: Text(participant['full_name']?.toString() ?? ''),
-                    subtitle: Text(
-                      [
-                        _attendanceLabel(participant['status']),
-                        if (participant['service_purchase_id'] != null)
-                          'Услуга привязана',
-                      ].join(' · '),
+              if (showParticipants) ...[
+                const Divider(height: 24),
+                Text(
+                  'Участники (${participants.length})',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                if (participants.isEmpty)
+                  const Text('Участников нет')
+                else
+                  for (final participant in participants)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.person_outline),
+                      title: Text(participant['full_name']?.toString() ?? ''),
+                      subtitle: Text(
+                        [
+                          _attendanceLabel(participant['status']),
+                          if (participant['service_purchase_id'] != null)
+                            'Услуга привязана',
+                        ].join(' · '),
+                      ),
                     ),
-                  ),
+              ],
               if (events.isNotEmpty) ...[
                 const Divider(height: 24),
                 Text(
