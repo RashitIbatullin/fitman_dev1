@@ -26,6 +26,7 @@ class TrainingSlotsScreen extends ConsumerStatefulWidget {
 class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   List<Map<String, dynamic>> _slots = [];
   int? _formatFilter;
+  bool _onlyEmpty = false;
   Map<String, String> _trainerNames = {};
   Map<String, String> _groupNames = {};
   Map<String, String> _roomNames = {};
@@ -286,40 +287,66 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
     if (_slots.isEmpty) {
       return const _EmptyState();
     }
-    final filtered = _formatFilter == null
-        ? _slots
-        : _slots
-            .where((slot) => (slot['format'] as int? ?? 1) == _formatFilter)
-            .toList();
+    final filtered = _slots
+        .where(
+          (slot) =>
+              _formatFilter == null ||
+              (slot['format'] as int? ?? 1) == _formatFilter,
+        )
+        .where(
+          (slot) =>
+              !_onlyEmpty || (slot['lessons_total'] as int? ?? 0) == 0,
+        )
+        .toList();
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: DropdownButtonFormField<int?>(
-            initialValue: _formatFilter,
-            decoration: const InputDecoration(
-              labelText: 'Формат занятий',
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
-            items: const [
-              DropdownMenuItem<int?>(value: null, child: Text('Все')),
-              DropdownMenuItem<int?>(
-                value: 1,
-                child: Text('Индивидуальные'),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<int?>(
+                  initialValue: _formatFilter,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Формат занятий',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: const [
+                    DropdownMenuItem<int?>(value: null, child: Text('Все')),
+                    DropdownMenuItem<int?>(
+                      value: 1,
+                      child: Text('Индивидуальные'),
+                    ),
+                    DropdownMenuItem<int?>(
+                      value: 2,
+                      child: Text('Полуперсональные'),
+                    ),
+                    DropdownMenuItem<int?>(value: 3, child: Text('Групповые')),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _formatFilter = value),
+                ),
               ),
-              DropdownMenuItem<int?>(
-                value: 2,
-                child: Text('Полуперсональные'),
+              const SizedBox(width: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Switch(
+                    value: _onlyEmpty,
+                    onChanged: (value) =>
+                        setState(() => _onlyEmpty = value),
+                  ),
+                  const Text('Без занятий'),
+                ],
               ),
-              DropdownMenuItem<int?>(value: 3, child: Text('Групповые')),
             ],
-            onChanged: (value) => setState(() => _formatFilter = value),
           ),
         ),
         Expanded(
           child: filtered.isEmpty
-              ? const Center(child: Text('Нет слотов выбранного формата'))
+              ? const Center(child: Text('Нет слотов по выбранным условиям'))
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView.builder(
@@ -447,29 +474,25 @@ class _SlotCard extends StatelessWidget {
                           children: [
                             Text(
                               trainerName ?? 'Тренер не назначен',
-                              style: TextStyle(color: Colors.grey.shade700),
+                              style: Theme.of(context).textTheme.bodyMedium,
                             ),
                             if (isGroup)
                               Text(
                                 '· Группа: ${groupName ?? 'Не указана'}',
-                                style: TextStyle(
-                                  color: Colors.grey.shade700,
-                                ),
+                                style: Theme.of(context).textTheme.bodyMedium,
                               ),
                           ],
                         ),
                       ],
                     ),
                   ),
-                  _CapacityBadge(
-                    min: slot['capacity_min'] as int? ?? 1,
-                    max: slot['capacity_max'] as int? ?? 1,
-                  ),
                   if (canEdit || canArchive)
                     PopupMenuButton<String>(
                       tooltip: 'Действия',
                       onSelected: (value) {
                         switch (value) {
+                          case 'schedule':
+                            onSchedule();
                           case 'lessons':
                             onLessons();
                           case 'edit':
@@ -481,6 +504,11 @@ class _SlotCard extends StatelessWidget {
                         }
                       },
                       itemBuilder: (context) => [
+                        if (canEdit)
+                          const PopupMenuItem(
+                            value: 'schedule',
+                            child: Text('Запланировать'),
+                          ),
                         const PopupMenuItem(
                           value: 'lessons',
                           child: Text('Занятия'),
@@ -517,14 +545,16 @@ class _SlotCard extends StatelessWidget {
                     icon: Icons.timer_outlined,
                     text: 'Длительность: ${slot['duration_minutes'] ?? 60} мин',
                   ),
-                  _Meta(
-                    icon: schedule.isEmpty
-                        ? Icons.event_repeat_outlined
-                        : Icons.event_repeat,
-                    text: schedule.isEmpty
-                        ? (isGroup ? 'Серия группы' : 'Разовая серия')
-                        : _scheduleText(schedule),
-                  ),
+                  if (schedule.isNotEmpty)
+                    _Meta(
+                      icon: Icons.event_repeat,
+                      text: _scheduleText(schedule),
+                    )
+                  else if (isGroup)
+                    const _Meta(
+                      icon: Icons.event_repeat_outlined,
+                      text: 'Серия группы',
+                    ),
                   if (equipment.isNotEmpty)
                     _Meta(
                       icon: Icons.fitness_center,
@@ -537,25 +567,6 @@ class _SlotCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    TextButton.icon(
-                      onPressed: onLessons,
-                      icon: const Icon(Icons.list_alt),
-                      label: const Text('Занятия'),
-                    ),
-                    if (canEdit)
-                      FilledButton.tonalIcon(
-                        onPressed: onSchedule,
-                        icon: const Icon(Icons.event_available),
-                        label: const Text('Запланировать'),
-                      ),
-                  ],
-                ),
-              ),
             ],
           ),
         ),
@@ -1853,28 +1864,6 @@ class _ClientPickerDialogState extends State<_ClientPickerDialog> {
   }
 }
 
-class _CapacityBadge extends StatelessWidget {
-  const _CapacityBadge({required this.min, required this.max});
-
-  final int min;
-  final int max;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.blueGrey.shade50,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        min == max ? '$max чел.' : '$min–$max чел.',
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
-}
-
 class _Meta extends StatelessWidget {
   const _Meta({required this.icon, required this.text});
 
@@ -1883,12 +1872,22 @@ class _Meta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: Colors.grey.shade600),
+        Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
         const SizedBox(width: 4),
-        Text(text, style: TextStyle(color: Colors.grey.shade700)),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+        ),
       ],
     );
   }
