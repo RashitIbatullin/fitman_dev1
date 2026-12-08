@@ -359,6 +359,12 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                       trainerName:
                           _trainerNames[filtered[index]['trainer_id']],
                       groupName: _groupNames[filtered[index]['group_id']],
+                      clientNames: [
+                        for (final name
+                            in (filtered[index]['client_names'] as List? ??
+                                const []))
+                          if (name is String && name.isNotEmpty) name,
+                      ],
                       roomName: _roomNames[filtered[index]['room_id']],
                       equipmentNames: _equipmentNames,
                       canEdit: canEdit,
@@ -383,6 +389,7 @@ class _SlotCard extends StatelessWidget {
     required this.slot,
     required this.trainerName,
     required this.groupName,
+    required this.clientNames,
     required this.roomName,
     required this.equipmentNames,
     required this.canEdit,
@@ -397,6 +404,7 @@ class _SlotCard extends StatelessWidget {
   final Map<String, dynamic> slot;
   final String? trainerName;
   final String? groupName;
+  final List<String> clientNames;
   final String? roomName;
   final Map<String, String> equipmentNames;
   final bool canEdit;
@@ -481,6 +489,12 @@ class _SlotCard extends StatelessWidget {
                             if (isGroup)
                               Text(
                                 '· Группа: ${groupName ?? 'Не указана'}',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              )
+                            else if (clientNames.isNotEmpty)
+                              Text(
+                                '· ${clientNames.take(2).join(', ')}'
+                                '${clientNames.length > 2 ? '…' : ''}',
                                 style: Theme.of(context).textTheme.bodyMedium,
                               ),
                           ],
@@ -882,7 +896,7 @@ class _ScheduleSeriesDialog extends StatefulWidget {
 class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   late DateTime _startDate;
   late TimeOfDay _time;
-  int _count = 4;
+  int _count = 8;
   late final TextEditingController _countController;
   late _SeriesStep _step;
   late Set<int> _weekdays;
