@@ -307,6 +307,7 @@ class TrainingSlotService {
     required List<DateTime> dates,
     required List<SlotParticipantInput> participants,
     int? durationMinutes,
+    List<SlotScheduleInput>? schedule,
     required AuditContext audit,
   }) async {
     if (dates.isEmpty) {
@@ -468,6 +469,13 @@ class TrainingSlotService {
           newValues: json,
         );
         created.add(json);
+      }
+      if (schedule != null && schedule.isNotEmpty) {
+        await _repository.replaceSchedule(
+          slotId,
+          schedule,
+          session: session,
+        );
       }
       return created;
     });

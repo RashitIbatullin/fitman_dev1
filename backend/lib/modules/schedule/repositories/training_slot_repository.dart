@@ -1166,8 +1166,7 @@ class TrainingSlotRepository {
     );
   }
 
-  Future<void> releaseUsages(String lessonId, {Session? session}) async {
-    final conn = session ?? await _db.connection;
+  Future<void> releaseUsages(String lessonId, {Session? session}) async {    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named('''
         UPDATE service_usages SET status = 2

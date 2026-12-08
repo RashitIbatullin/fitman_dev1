@@ -148,6 +148,9 @@ class TrainingSlotController {
         durationMinutes: data['duration_minutes'] == null
             ? null
             : _asInt(data['duration_minutes'], 'duration_minutes'),
+        schedule: data['schedule'] == null
+            ? null
+            : _parseSchedule(data['schedule']),
         audit: AuditContext.fromRequest(request, user: user),
       );
       if (result.hasConflicts) {
