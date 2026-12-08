@@ -36,10 +36,14 @@ class TrainingSlotService {
     final slots = <Map<String, dynamic>>[];
     for (final row in rows) {
       final id = row['id'].toString();
-      final schedule = await _repository.loadSchedule(id, session: conn);
+      var schedule = await _repository.loadSchedule(id, session: conn);
+      if (schedule.isEmpty) {
+        schedule = await _repository.slotLessonSchedule(id, session: conn);
+      }
       final usage = await _repository.slotUsage(id, session: conn);
+      final clients = await _repository.slotClientNames(id, session: conn);
       slots.add(
-        _slotJson(row, schedule, usage: usage),
+        _slotJson(row, schedule, usage: usage, clients: clients),
       );
     }
     return slots;
@@ -58,9 +62,13 @@ class TrainingSlotService {
     if (row == null) {
       throw const NotFoundException('Слот не найден');
     }
-    final schedule = await _repository.loadSchedule(id, session: conn);
+    var schedule = await _repository.loadSchedule(id, session: conn);
+    if (schedule.isEmpty) {
+      schedule = await _repository.slotLessonSchedule(id, session: conn);
+    }
     final usage = await _repository.slotUsage(id, session: conn);
-    return _slotJson(row, schedule, usage: usage);
+    final clients = await _repository.slotClientNames(id, session: conn);
+    return _slotJson(row, schedule, usage: usage, clients: clients);
   }
 
   Future<List<Map<String, dynamic>>> rooms() async {
@@ -1306,9 +1314,11 @@ class TrainingSlotService {
     Map<String, dynamic> row,
     List<Map<String, dynamic>> schedule, {
     ({int total, int future, int maxParticipants})? usage,
+    List<String> clients = const [],
   }) {
     final result = Map<String, dynamic>.from(row);
     result['id'] = result['id'].toString();
+    result['client_names'] = clients;
     for (final field in [
       'created_at',
       'updated_at',

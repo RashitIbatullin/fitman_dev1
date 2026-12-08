@@ -135,8 +135,77 @@ class TrainingSlotRepository {
     );
   }
 
-  Future<void> replaceSchedule(
-    String slotId,
+  /// Клиенты, которые уже были записаны в занятия этого слота.
+  Future<List<String>> slotClientNames(    String slotId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT DISTINCT u.last_name, u.first_name
+        FROM lesson_participants lp
+        JOIN lessons l ON l.id = lp.lesson_id
+        JOIN users u ON u.id = lp.client_id
+        WHERE l.training_slot_id = CAST(@slotId AS uuid)
+          AND l.archived_at IS NULL
+        ORDER BY u.last_name, u.first_name
+      '''),
+      parameters: {'slotId': slotId},
+    );
+    return [
+      for (final row in result)
+        [row[0], row[1]]
+            .whereType<String>()
+            .where((part) => part.isNotEmpty)
+            .join(' '),
+    ];
+  }
+
+  /// Дни/время, выведенные из уже созданных занятий. Нужны как fallback
+  /// для старых слотов, у которых schedule_slots ещё не сохранён.
+  Future<List<Map<String, dynamic>>> slotLessonSchedule(
+    String slotId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        WITH cfg AS (
+          SELECT COALESCE(
+            (SELECT timezone FROM center_settings LIMIT 1),
+            'Asia/Yekaterinburg'
+          ) AS zone
+        )
+        SELECT DISTINCT
+          EXTRACT(ISODOW FROM l.start_plan_at AT TIME ZONE cfg.zone)::int
+            AS day_of_week,
+          to_char(l.start_plan_at AT TIME ZONE cfg.zone, 'HH24:MI:SS')
+            AS start_time,
+          to_char(l.finish_plan_at AT TIME ZONE cfg.zone, 'HH24:MI:SS')
+            AS end_time
+        FROM lessons l
+        CROSS JOIN cfg
+        WHERE l.training_slot_id = CAST(@slotId AS uuid)
+          AND l.archived_at IS NULL
+          AND COALESCE(l.complete, 0) <> 2
+          AND l.start_plan_at IS NOT NULL
+          AND l.finish_plan_at IS NOT NULL
+        ORDER BY day_of_week, start_time
+      '''),
+      parameters: {'slotId': slotId},
+    );
+    return [
+      for (final row in result)
+        {
+          'day_of_week': (row[0] as num).toInt(),
+          'start_time': row[1].toString(),
+          'end_time': row[2].toString(),
+          'is_active': true,
+        },
+    ];
+  }
+
+  Future<void> replaceSchedule(    String slotId,
     List<SlotScheduleInput> schedule, {
     Session? session,
   }) async {
