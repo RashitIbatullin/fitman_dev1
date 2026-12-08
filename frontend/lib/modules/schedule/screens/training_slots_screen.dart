@@ -60,6 +60,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       final rooms = results[2];
       final equipment = results[3];
       final groups = results[4];
+      await _enrichMissingSlotData(slots);
       if (!mounted) return;
       setState(() {
         _slots = slots;
@@ -277,6 +278,70 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
           : null,
       body: _buildBody(canEdit: canEdit, canArchive: canArchive),
     );
+  }
+
+  /// Старый backend может не отдавать расписание и клиентов в карточке слота.
+  /// Достраиваем их из созданных занятий, чтобы UI не зависел от перезапуска.
+  Future<void> _enrichMissingSlotData(
+    List<Map<String, dynamic>> slots,
+  ) async {
+    for (final slot in slots) {
+      final format = slot['format'] as int? ?? 1;
+      if (format == 3) continue;
+      final lessonsTotal = slot['lessons_total'] as int? ?? 0;
+      final scheduleMissing =
+          (slot['schedule'] as List? ?? const []).isEmpty;
+      final clientsMissing =
+          (slot['client_names'] as List? ?? const []).isEmpty;
+      if (lessonsTotal == 0 || (!scheduleMissing && !clientsMissing)) {
+        continue;
+      }
+      try {
+        final rows = await ApiService.getTrainingSlotLessons(
+          slot['id'].toString(),
+        );
+        final schedule = <String, Map<String, dynamic>>{};
+        final clients = <String>{};
+        for (final raw in rows.whereType<Map>()) {
+          final start = DateTime.tryParse(
+            raw['start_plan_at']?.toString() ?? '',
+          );
+          final finish = DateTime.tryParse(
+            raw['finish_plan_at']?.toString() ?? '',
+          );
+          if (start != null && finish != null) {
+            final centerStart = CenterTime.from(start);
+            final centerFinish = CenterTime.from(finish);
+            final key = '${centerStart.weekday}|'
+                '${centerStart.hour}:${centerStart.minute}|'
+                '${centerFinish.hour}:${centerFinish.minute}';
+            schedule[key] = {
+              'day_of_week': centerStart.weekday,
+              'start_time':
+                  '${centerStart.hour.toString().padLeft(2, '0')}:'
+                      '${centerStart.minute.toString().padLeft(2, '0')}:00',
+              'end_time':
+                  '${centerFinish.hour.toString().padLeft(2, '0')}:'
+                      '${centerFinish.minute.toString().padLeft(2, '0')}:00',
+              'is_active': true,
+            };
+          }
+          final participants = (raw['participants'] as List? ?? const []);
+          for (final participant in participants.whereType<Map>()) {
+            final name = participant['full_name']?.toString();
+            if (name != null && name.isNotEmpty) clients.add(name);
+          }
+        }
+        if (scheduleMissing && schedule.isNotEmpty) {
+          slot['schedule'] = schedule.values.toList();
+        }
+        if (clientsMissing && clients.isNotEmpty) {
+          slot['client_names'] = clients.toList();
+        }
+      } catch (_) {
+        // Не критично: карточка покажется без дополнительных данных.
+      }
+    }
   }
 
   Widget _buildBody({required bool canEdit, required bool canArchive}) {
