@@ -58,6 +58,7 @@ class TrainingSlotApi extends BaseApiService {
     required List<String> dates,
     List<Map<String, dynamic>> participants = const [],
     int? durationMinutes,
+    List<Map<String, dynamic>> schedule = const [],
   }) async {
     final data = await post(
       '/api/training-slots/$slotId/lessons',
@@ -65,6 +66,7 @@ class TrainingSlotApi extends BaseApiService {
         'dates': dates,
         'participants': participants,
         'duration_minutes': durationMinutes,
+        if (schedule.isNotEmpty) 'schedule': schedule,
       },
     );
     return data['lessons'] as List<dynamic>;

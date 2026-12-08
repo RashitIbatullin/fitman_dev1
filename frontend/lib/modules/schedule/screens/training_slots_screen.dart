@@ -216,6 +216,8 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       ),
     );
     if (created == null || !mounted) return;
+    await _load();
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -939,8 +941,34 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     super.dispose();
   }
 
-  List<tz.TZDateTime> _buildDates() {
-    final location = CenterTime.location;
+  /// Сохраняет выбранную периодичность в слот, чтобы карточка показывала
+  /// дни и время последней созданной серии.
+  List<Map<String, dynamic>> _seriesSchedule() {
+    final days = _step == _SeriesStep.daily
+        ? const [1, 2, 3, 4, 5, 6, 7]
+        : (_step.weekdayCount > 0 ? _weekdays.toList() : const <int>[]);
+    if (days.isEmpty) return const [];
+    final startMinutes = _time.hour * 60 + _time.minute;
+    final endMinutes = startMinutes + _duration;
+    String text(int totalMinutes) {
+      final normalized = totalMinutes % (24 * 60);
+      final hour = normalized ~/ 60;
+      final minute = normalized % 60;
+      return '${hour.toString().padLeft(2, '0')}:'
+          '${minute.toString().padLeft(2, '0')}:00';
+    }
+
+    return [
+      for (final day in days)
+        {
+          'day_of_week': day,
+          'start_time': text(startMinutes),
+          'end_time': text(endMinutes),
+        },
+    ];
+  }
+
+  List<tz.TZDateTime> _buildDates() {    final location = CenterTime.location;
     final first = tz.TZDateTime(
       location,
       _startDate.year,
@@ -1248,6 +1276,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
             },
         ],
         durationMinutes: _duration,
+        schedule: _seriesSchedule(),
       );
       if (!mounted) return;
       Navigator.pop(context, lessons.length);
