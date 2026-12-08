@@ -548,7 +548,7 @@ class _SlotCard extends StatelessWidget {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              trainerName ?? 'Тренер не назначен',
+                              'Тренер: ${trainerName ?? 'не назначен'}',
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                             if (isGroup)
@@ -558,7 +558,7 @@ class _SlotCard extends StatelessWidget {
                               )
                             else if (clientNames.isNotEmpty)
                               Text(
-                                '· ${clientNames.take(2).join(', ')}'
+                                '· Клиент: ${clientNames.take(2).join(', ')}'
                                 '${clientNames.length > 2 ? '…' : ''}',
                                 style: Theme.of(context).textTheme.bodyMedium,
                               ),
