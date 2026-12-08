@@ -495,7 +495,8 @@ class TrainingSlotController {
 
   static String _time(Object? value, String field) {
     final text = value?.toString() ?? '';
-    if (!RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$').hasMatch(text)) {
+    if (!RegExp(r'^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$')
+        .hasMatch(text)) {
       throw ValidationException('Поле $field должно быть в формате ЧЧ:ММ');
     }
     return text;
