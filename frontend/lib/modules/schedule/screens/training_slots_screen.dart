@@ -26,6 +26,8 @@ class TrainingSlotsScreen extends ConsumerStatefulWidget {
 class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   List<Map<String, dynamic>> _slots = [];
   int? _formatFilter;
+  String? _trainerFilter;
+  String? _roomFilter;
   bool _onlyEmpty = false;
   Map<String, String> _trainerNames = {};
   Map<String, String> _groupNames = {};
@@ -362,6 +364,16 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         )
         .where(
           (slot) =>
+              _trainerFilter == null ||
+              slot['trainer_id']?.toString() == _trainerFilter,
+        )
+        .where(
+          (slot) =>
+              _roomFilter == null ||
+              slot['room_id']?.toString() == _roomFilter,
+        )
+        .where(
+          (slot) =>
               !_onlyEmpty || (slot['lessons_total'] as int? ?? 0) == 0,
         )
         .toList();
@@ -407,6 +419,70 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                   ),
                   const Text('Без занятий'),
                 ],
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String?>(
+                  initialValue: _trainerFilter,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Тренер',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Все тренеры'),
+                    ),
+                    for (final entry in _trainerNames.entries.toList()
+                      ..sort((a, b) => a.value.compareTo(b.value)))
+                      DropdownMenuItem<String?>(
+                        value: entry.key,
+                        child: Text(
+                          entry.value,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _trainerFilter = value),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButtonFormField<String?>(
+                  initialValue: _roomFilter,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Помещение',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Все помещения'),
+                    ),
+                    for (final entry in _roomNames.entries.toList()
+                      ..sort((a, b) => a.value.compareTo(b.value)))
+                      DropdownMenuItem<String?>(
+                        value: entry.key,
+                        child: Text(
+                          entry.value,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _roomFilter = value),
+                ),
               ),
             ],
           ),
