@@ -3,11 +3,15 @@ import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_common/modules/rooms/room_zone.model.dart';
 import 'package:flutter/material.dart';
 
+import 'room_zone_detail_screen.dart';
+import 'room_zone_edit_dialog.dart';
+
 /// Вкладка «Зоны» в карточке зала: список и управление зонами.
 class RoomZonesTab extends StatefulWidget {
-  const RoomZonesTab({super.key, required this.roomId});
+  const RoomZonesTab({super.key, required this.roomId, this.roomName});
 
   final String roomId;
+  final String? roomName;
 
   @override
   State<RoomZonesTab> createState() => _RoomZonesTabState();
@@ -45,10 +49,27 @@ class _RoomZonesTabState extends State<RoomZonesTab> {
     }
   }
 
+  Future<void> _openDetails(RoomZone zone) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => RoomZoneDetailScreen(
+          roomId: widget.roomId,
+          roomName: widget.roomName,
+          zone: zone,
+        ),
+      ),
+    );
+    await _load();
+  }
+
   Future<void> _openEditor([RoomZone? zone]) async {
     final result = await showDialog<RoomZone>(
       context: context,
-      builder: (context) => _ZoneDialog(roomId: widget.roomId, zone: zone),
+      builder: (context) => RoomZoneEditDialog(
+        roomId: widget.roomId,
+        zone: zone,
+      ),
     );
     if (result == null) return;
     try {
@@ -154,6 +175,7 @@ class _RoomZonesTabState extends State<RoomZonesTab> {
                     final zone = _zones[index];
                     return Card(
                       child: ListTile(
+                        onTap: () => _openDetails(zone),
                         leading: Icon(
                           zone.zoneType.icon,
                           color: Theme.of(context).colorScheme.primary,
@@ -195,167 +217,3 @@ class _RoomZonesTabState extends State<RoomZonesTab> {
   }
 }
 
-class _ZoneDialog extends StatefulWidget {
-  const _ZoneDialog({required this.roomId, this.zone});
-
-  final String roomId;
-  final RoomZone? zone;
-
-  @override
-  State<_ZoneDialog> createState() => _ZoneDialogState();
-}
-
-class _ZoneDialogState extends State<_ZoneDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name;
-  late final TextEditingController _capacity;
-  late final TextEditingController _area;
-  late RoomZoneType _type;
-  late int _noise;
-
-  @override
-  void initState() {
-    super.initState();
-    final zone = widget.zone;
-    _name = TextEditingController(text: zone?.name ?? '');
-    _capacity = TextEditingController(text: zone?.capacity?.toString() ?? '');
-    _area = TextEditingController(text: zone?.area?.toString() ?? '');
-    _type = zone?.zoneType ?? RoomZoneType.functional;
-    _noise = zone?.noiseLevel ?? 2;
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _capacity.dispose();
-    _area.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.zone == null ? 'Новая зона' : 'Изменить зону'),
-      content: Form(
-        key: _formKey,
-        child: SizedBox(
-          width: 420,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: _name,
-                  decoration: const InputDecoration(labelText: 'Название *'),
-                  validator: (value) => (value == null || value.trim().isEmpty)
-                      ? 'Укажите название'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<RoomZoneType>(
-                  initialValue: _type,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Тип зоны'),
-                  items: [
-                    for (final type in RoomZoneType.values)
-                      DropdownMenuItem(
-                        value: type,
-                        child: Row(
-                          children: [
-                            Icon(type.icon, size: 20),
-                            const SizedBox(width: 8),
-                            Text(type.displayName),
-                          ],
-                        ),
-                      ),
-                  ],
-                  onChanged: (value) =>
-                      setState(() => _type = value ?? _type),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _capacity,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Вместимость',
-                          suffixText: 'чел.',
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) return null;
-                          final parsed = int.tryParse(value);
-                          if (parsed == null || parsed < 1) {
-                            return 'Больше 0';
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _area,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Площадь',
-                          suffixText: 'м²',
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) return null;
-                          final parsed = double.tryParse(value);
-                          if (parsed == null || parsed <= 0) {
-                            return 'Больше 0';
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
-                  initialValue: _noise,
-                  decoration: const InputDecoration(labelText: 'Уровень шума'),
-                  items: const [
-                    DropdownMenuItem(value: 1, child: Text('Тихо')),
-                    DropdownMenuItem(value: 2, child: Text('Обычно')),
-                    DropdownMenuItem(value: 3, child: Text('Громко')),
-                  ],
-                  onChanged: (value) => setState(() => _noise = value ?? 2),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Отмена'),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            if (!_formKey.currentState!.validate()) return;
-            Navigator.pop(
-              context,
-              RoomZone(
-                id: widget.zone?.id ?? '',
-                roomId: widget.roomId,
-                name: _name.text.trim(),
-                zoneType: _type,
-                capacity: int.tryParse(_capacity.text.trim()),
-                area: double.tryParse(_area.text.trim()),
-                noiseLevel: _noise,
-              ),
-            );
-          },
-          child: const Text('Сохранить'),
-        ),
-      ],
-    );
-  }
-}

@@ -89,7 +89,7 @@ class RoomDetailScreen extends ConsumerWidget {
                 _buildMainInfoTab(context, room),
                 _buildPhotosTab(context, ref, room),
                 _buildScheduleTab(context, ref, room),
-                RoomZonesTab(roomId: room.id),
+                RoomZonesTab(roomId: room.id, roomName: room.name),
                 _buildEquipmentTab(context, ref, room.id),
                 const Center(child: Text('Информация о статистике')),
               ],
