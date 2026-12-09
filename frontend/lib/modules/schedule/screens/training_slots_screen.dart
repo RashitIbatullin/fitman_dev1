@@ -623,11 +623,14 @@ class _SlotCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Opacity(
-          opacity: archived ? 0.65 : 1,
-          child: Column(
+      child: InkWell(
+        onTap: onLessons,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Opacity(
+            opacity: archived ? 0.65 : 1,
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -786,6 +789,7 @@ class _SlotCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }
