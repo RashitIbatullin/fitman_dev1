@@ -10,6 +10,7 @@ import '../../../screens/shared/profile_screen.dart';
 import '../../../utils/center_time.dart';
 import '../../../widgets/logout_button.dart';
 import '../../users/access_policy.dart';
+import '../../notifications/widgets/notification_bell.dart';
 import '../../users/providers/auth_provider.dart';
 import '../providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
@@ -96,7 +97,7 @@ class ClientDashboard extends ConsumerWidget {
               tooltip: 'Оформить услугу',
               onPressed: openServiceSale,
             ),
-          IconButton(icon: const Icon(Icons.notifications), onPressed: () {}),
+          const NotificationBell(),
           if (client == null) const LogoutButton(),
           if (showBackButton)
             Builder(

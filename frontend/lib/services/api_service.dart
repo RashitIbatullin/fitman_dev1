@@ -22,6 +22,7 @@ import 'api/center_closure_api.dart';
 import 'api/room_closure_api.dart';
 import 'api/support_staff_api.dart';
 import 'api/employee_api.dart';
+import 'api/notifications_api.dart';
 import 'package:fitman_common/modules/support_staff/competency.model.dart';
 import 'package:fitman_common/modules/support_staff/support_staff.model.dart';
 import 'package:fitman_common/modules/groups/training_group_replacement_employee.model.dart';
@@ -53,6 +54,7 @@ class ApiService {
   static final CenterClosureApi _centerClosureApi = CenterClosureApi();
   static final RoomClosureApi _roomClosureApi = RoomClosureApi();
   static final CenterApiService _centerApi = CenterApiService();
+  static final NotificationsApi _notificationsApi = NotificationsApi();
 
 
   // --- Token and Session Management ---
@@ -135,6 +137,22 @@ class ApiService {
       _infrastructureApi.updateRoomZone(roomId, zoneId, zone);
   static Future<void> archiveRoomZone(String roomId, String zoneId) =>
       _infrastructureApi.archiveRoomZone(roomId, zoneId);
+
+  // --- Уведомления ---
+
+  static Future<List<AppNotification>> getNotifications({
+    bool unreadOnly = false,
+    int limit = 50,
+  }) => _notificationsApi.getAll(unreadOnly: unreadOnly, limit: limit);
+
+  static Future<int> getUnreadNotificationsCount() =>
+      _notificationsApi.unreadCount();
+
+  static Future<void> markNotificationRead(String id) =>
+      _notificationsApi.markRead(id);
+
+  static Future<int> markAllNotificationsRead() =>
+      _notificationsApi.markAllRead();
   static Future<void> deleteRoom(String id) => _infrastructureApi.deleteRoom(id);
 
   static Future<List<Building>> getAllBuildings({bool? isArchived}) =>

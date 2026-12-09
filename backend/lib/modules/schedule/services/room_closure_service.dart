@@ -2,6 +2,7 @@ import 'package:fitman_backend/audit/audit_context.dart';
 import 'package:fitman_backend/audit/audit_service.dart';
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_backend/modules/notifications/services/notification_service.dart';
 import 'package:fitman_backend/modules/schedule/models/room_closure_input.dart';
 import 'package:fitman_backend/modules/schedule/repositories/room_closure_repository.dart';
 import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
@@ -18,12 +19,15 @@ class RoomClosureService {
     this._slotRepository,
     this._db, {
     AuditService auditService = const AuditService(),
-  }) : _auditService = auditService;
+    NotificationService? notifications,
+  })  : _auditService = auditService,
+        _notifications = notifications;
 
   final RoomClosureRepository _repository;
   final TrainingSlotRepository _slotRepository;
   final Database _db;
   final AuditService _auditService;
+  final NotificationService? _notifications;
 
   Future<List<Map<String, dynamic>>> list() async {
     final conn = await _db.connection;
@@ -108,6 +112,16 @@ class RoomClosureService {
           changedBy: userId,
           requestId: audit.requestId,
           session: session,
+        );
+
+        await _notifications?.notifyLesson(
+          session,
+          lesson: oldLesson,
+          participants: participants,
+          type: NotificationType.closureCancelled,
+          title: 'Занятие отменено: помещение закрыто',
+          body: 'Занятие отменено. $reason',
+          excludeUserId: userId,
         );
 
         final updated = await _slotRepository.getLesson(

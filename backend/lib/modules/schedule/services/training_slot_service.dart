@@ -2,6 +2,7 @@ import 'package:fitman_backend/audit/audit_context.dart';
 import 'package:fitman_backend/audit/audit_service.dart';
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_backend/modules/notifications/services/notification_service.dart';
 import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
 import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
 import 'package:fitman_common/fitman_common.dart';
@@ -17,11 +18,14 @@ class TrainingSlotService {
     this._repository,
     this._db, {
     AuditService auditService = const AuditService(),
-  }) : _auditService = auditService;
+    NotificationService? notifications,
+  })  : _auditService = auditService,
+        _notifications = notifications;
 
   final TrainingSlotRepository _repository;
   final Database _db;
   final AuditService _auditService;
+  final NotificationService? _notifications;
 
   // ---------------------------------------------------------------------------
   // Слоты
@@ -589,6 +593,18 @@ class TrainingSlotService {
         session: session,
       );
 
+      await _notifications?.notifyLesson(
+        session,
+        lesson: row,
+        participants: participants,
+        type: NotificationType.lessonCancelled,
+        title: 'Занятие отменено',
+        body: normalizedComment == null
+            ? 'Занятие отменено. Причина: $reasonLabel.'
+            : 'Занятие отменено. Причина: $reasonLabel. $normalizedComment',
+        excludeUserId: userId,
+      );
+
       final updated = await _repository.getLesson(lessonId, session: session);
       final json = _lessonJson(updated!, participants);
       await _auditService.record(
@@ -1068,6 +1084,22 @@ class TrainingSlotService {
         changedBy: userId,
         requestId: audit.requestId,
         session: session,
+      );
+
+      await _notifications?.notifyLesson(
+        session,
+        lesson: {...row, 'start_plan_at': startAt},
+        participants: participants,
+        type: roomChanged
+            ? NotificationType.lessonRoomChanged
+            : NotificationType.lessonRescheduled,
+        title: roomChanged
+            ? 'Изменено помещение занятия'
+            : 'Занятие перенесено',
+        body: roomChanged
+            ? 'Занятие перенесено в другое помещение.'
+            : 'Занятие перенесено на новое время.',
+        excludeUserId: userId,
       );
 
       final updated = await _repository.getLesson(lessonId, session: session);

@@ -1,4 +1,5 @@
 import 'package:fitman_app/widgets/logout_button.dart';
+import 'package:fitman_app/modules/notifications/widgets/notification_bell.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -85,6 +86,7 @@ class ManagerDashboard extends ConsumerWidget {
         leading: showBackButton ? const BackButton() : null,
         title: const Text('Главное'),
          actions: [
+          const NotificationBell(),
           if (manager == null) const LogoutButton(),
         ],
       ),
