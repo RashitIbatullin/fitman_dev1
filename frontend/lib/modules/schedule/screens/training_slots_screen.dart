@@ -656,7 +656,7 @@ class _SlotCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (canEdit || canArchive)
+                  if (archived ? canArchive : (canEdit || canArchive))
                     PopupMenuButton<String>(
                       tooltip: 'Действия',
                       onSelected: (value) {
@@ -673,32 +673,34 @@ class _SlotCard extends StatelessWidget {
                             onRestore();
                         }
                       },
-                      itemBuilder: (context) => [
-                        if (canEdit)
-                          const PopupMenuItem(
-                            value: 'schedule',
-                            child: Text('Запланировать'),
-                          ),
-                        const PopupMenuItem(
-                          value: 'lessons',
-                          child: Text('Занятия'),
-                        ),
-                        if (canEdit && !isGroup)
-                          const PopupMenuItem(
-                            value: 'edit',
-                            child: Text('Изменить'),
-                          ),
-                        if (canArchive && !isGroup && !archived)
-                          const PopupMenuItem(
-                            value: 'archive',
-                            child: Text('Архивировать'),
-                          ),
-                        if (canArchive && !isGroup && archived)
-                          const PopupMenuItem(
-                            value: 'restore',
-                            child: Text('Вернуть из архива'),
-                          ),
-                      ],
+                      itemBuilder: (context) => archived
+                          ? [
+                              const PopupMenuItem(
+                                value: 'restore',
+                                child: Text('Вернуть из архива'),
+                              ),
+                            ]
+                          : [
+                              if (canEdit)
+                                const PopupMenuItem(
+                                  value: 'schedule',
+                                  child: Text('Запланировать'),
+                                ),
+                              const PopupMenuItem(
+                                value: 'lessons',
+                                child: Text('Занятия'),
+                              ),
+                              if (canEdit && !isGroup)
+                                const PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text('Изменить'),
+                                ),
+                              if (canArchive && !isGroup)
+                                const PopupMenuItem(
+                                  value: 'archive',
+                                  child: Text('Архивировать'),
+                                ),
+                            ],
                     ),
                 ],
               ),
