@@ -255,6 +255,7 @@ class _SlotSummary extends StatelessWidget {
           Text(formatLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
           Text(trainerName ?? 'Тренер не назначен'),
           Text(roomName ?? 'Место не указано'),
+          Text('Длительность: ${slot['duration_minutes'] ?? 60} мин'),
           Text(scheduleText),
         ],
       ),
