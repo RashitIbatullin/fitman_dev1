@@ -286,7 +286,15 @@ class TrainingSlotRepository {
   }
 
   /// Сколько занятий у слота всего и сколько ещё впереди.
-  Future<({int total, int future, int maxParticipants})> slotUsage(
+  Future<
+      ({
+        int total,
+        int future,
+        int active,
+        int cancelled,
+        int completed,
+        int maxParticipants,
+      })> slotUsage(
     String slotId, {
     Session? session,
   }) async {
@@ -297,7 +305,16 @@ class TrainingSlotRepository {
           COUNT(*)::int AS total,
           COUNT(*) FILTER (
             WHERE COALESCE(complete, 0) = 0 AND start_plan_at >= NOW()
-          )::int AS future
+          )::int AS future,
+          COUNT(*) FILTER (
+            WHERE COALESCE(complete, 0) = 0
+          )::int AS active,
+          COUNT(*) FILTER (
+            WHERE COALESCE(complete, 0) = 2
+          )::int AS cancelled,
+          COUNT(*) FILTER (
+            WHERE COALESCE(complete, 0) = 1
+          )::int AS completed
         FROM lessons
         WHERE training_slot_id = CAST(@slotId AS uuid) AND archived_at IS NULL
       '''),
@@ -305,6 +322,9 @@ class TrainingSlotRepository {
     );
     final total = (totals.first[0] as num).toInt();
     final future = (totals.first[1] as num).toInt();
+    final active = (totals.first[2] as num).toInt();
+    final cancelled = (totals.first[3] as num).toInt();
+    final completed = (totals.first[4] as num).toInt();
 
     final maxRows = await conn.execute(
       Sql.named('''
@@ -322,7 +342,14 @@ class TrainingSlotRepository {
       parameters: {'slotId': slotId},
     );
     final maxParticipants = (maxRows.first[0] as num).toInt();
-    return (total: total, future: future, maxParticipants: maxParticipants);
+    return (
+      total: total,
+      future: future,
+      active: active,
+      cancelled: cancelled,
+      completed: completed,
+      maxParticipants: maxParticipants,
+    );
   }
 
   Future<List<Map<String, dynamic>>> listRooms({Session? session}) async {

@@ -325,11 +325,14 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       final format = slot['format'] as int? ?? 1;
       if (format == 3) continue;
       final lessonsTotal = slot['lessons_total'] as int? ?? 0;
+      final countsMissing =
+          slot['lessons_active'] == null || slot['lessons_cancelled'] == null;
       final scheduleMissing =
           (slot['schedule'] as List? ?? const []).isEmpty;
       final clientsMissing =
           (slot['client_names'] as List? ?? const []).isEmpty;
-      if (lessonsTotal == 0 || (!scheduleMissing && !clientsMissing)) {
+      if (lessonsTotal == 0 ||
+          (!scheduleMissing && !clientsMissing && !countsMissing)) {
         continue;
       }
       try {
@@ -338,7 +341,15 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         );
         final schedule = <String, Map<String, dynamic>>{};
         final clients = <String>{};
+        var active = 0;
+        var cancelled = 0;
         for (final raw in rows.whereType<Map>()) {
+          final status = raw['status']?.toString() ?? 'scheduled';
+          if (status == 'canceled') {
+            cancelled++;
+          } else if (status != 'completed') {
+            active++;
+          }
           final start = DateTime.tryParse(
             raw['start_plan_at']?.toString() ?? '',
           );
@@ -373,6 +384,10 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         }
         if (clientsMissing && clients.isNotEmpty) {
           slot['client_names'] = clients.toList();
+        }
+        if (countsMissing) {
+          slot['lessons_active'] = active;
+          slot['lessons_cancelled'] = cancelled;
         }
       } catch (_) {
         // Не критично: карточка покажется без дополнительных данных.
@@ -620,6 +635,8 @@ class _SlotCard extends StatelessWidget {
         .whereType<String>()
         .toList();
     final lessonsTotal = slot['lessons_total'] as int? ?? 0;
+    final lessonsActive = slot['lessons_active'] as int? ?? lessonsTotal;
+    final lessonsCancelled = slot['lessons_cancelled'] as int? ?? 0;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -737,7 +754,7 @@ class _SlotCard extends StatelessWidget {
                                   value: 'edit',
                                   child: Text('Изменить'),
                                 ),
-                              if (canEdit && lessonsTotal > 0)
+                              if (canEdit && lessonsActive > 0)
                                 const PopupMenuItem(
                                   value: 'cancel_all',
                                   child: Text('Отменить все занятия'),
@@ -760,9 +777,27 @@ class _SlotCard extends StatelessWidget {
                     icon: Icons.place_outlined,
                     text: roomName ?? 'Место не указано',
                   ),
+                  if (equipment.isNotEmpty)
+                    _Meta(
+                      icon: Icons.fitness_center,
+                      text: equipment.join(', '),
+                    ),
+                  _Meta(
+                    icon: Icons.event_note_outlined,
+                    text: 'Активных: $lessonsActive · '
+                        'Отменено: $lessonsCancelled',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 16,
+                runSpacing: 4,
+                children: [
                   _Meta(
                     icon: Icons.timer_outlined,
-                    text: 'Длительность: ${slot['duration_minutes'] ?? 60} мин',
+                    text:
+                        'Длительность: ${slot['duration_minutes'] ?? 60} мин',
                   ),
                   if (schedule.isNotEmpty)
                     _Meta(
@@ -774,15 +809,6 @@ class _SlotCard extends StatelessWidget {
                       icon: Icons.event_repeat_outlined,
                       text: 'Серия группы',
                     ),
-                  if (equipment.isNotEmpty)
-                    _Meta(
-                      icon: Icons.fitness_center,
-                      text: equipment.join(', '),
-                    ),
-                  _Meta(
-                    icon: Icons.event_note_outlined,
-                    text: 'Занятий: $lessonsTotal',
-                  ),
                 ],
               ),
               const SizedBox(height: 8),

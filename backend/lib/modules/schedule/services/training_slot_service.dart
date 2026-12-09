@@ -1340,7 +1340,14 @@ class TrainingSlotService {
   Map<String, dynamic> _slotJson(
     Map<String, dynamic> row,
     List<Map<String, dynamic>> schedule, {
-    ({int total, int future, int maxParticipants})? usage,
+    ({
+      int total,
+      int future,
+      int active,
+      int cancelled,
+      int completed,
+      int maxParticipants,
+    })? usage,
     List<String> clients = const [],
   }) {
     final result = Map<String, dynamic>.from(row);
@@ -1382,6 +1389,9 @@ class TrainingSlotService {
     ];
     if (usage != null) {
       result['lessons_total'] = usage.total;
+    result['lessons_active'] = usage.active;
+    result['lessons_cancelled'] = usage.cancelled;
+    result['lessons_completed'] = usage.completed;
       result['lessons_future'] = usage.future;
       result['max_participants_scheduled'] = usage.maxParticipants;
     }
