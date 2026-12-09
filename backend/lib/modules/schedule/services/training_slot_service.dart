@@ -96,6 +96,16 @@ class TrainingSlotService {
     return _db.runTx((session) async {
       final id = await _repository.insertSlot(input, audit.actorId ?? '', session: session);
       await _repository.replaceSchedule(id, input.schedule, session: session);
+      if (input.format == 3 && input.groupId != null) {
+        await _repository.attachGroupRule(
+          id,
+          input.groupId!,
+          input.schedule,
+          input.durationMinutes,
+          audit.actorId ?? '',
+          session: session,
+        );
+      }
       final row = await _repository.getSlot(id, session: session);
       final schedule = await _repository.loadSchedule(id, session: session);
       final json = _slotJson(row!, schedule);

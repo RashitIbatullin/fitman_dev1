@@ -1,4 +1,5 @@
 import 'package:fitman_backend/config/database.dart';
+import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:fitman_common/custom/time_of_day_custom.dart';
@@ -247,6 +248,70 @@ class TrainingSlotRepository {
           'finish_plan_at': row[2],
         },
     ];
+  }
+
+  /// Привязывает групповой слот к правилу серии группы.
+  ///
+  /// Если правило уже есть, создавать второй технический слот нельзя.
+  Future<void> attachGroupRule(
+    String slotId,
+    String groupId,
+    List<SlotScheduleInput> schedule,
+    int durationMinutes,
+    String userId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final existing = await conn.execute(
+      Sql.named(
+        'SELECT 1 FROM group_schedule_rules WHERE group_id = CAST(@groupId AS uuid)',
+      ),
+      parameters: {'groupId': groupId},
+    );
+    if (existing.isNotEmpty) {
+      throw const ConflictException('У группы уже есть расписание');
+    }
+    if (schedule.isEmpty) {
+      throw const ValidationException('Задайте дни недели для группы');
+    }
+    final days = schedule.map((item) => item.dayOfWeek).toSet().toList()
+      ..sort();
+    final step = switch (days.length) {
+      7 => 1,
+      3 => 4,
+      2 => 3,
+      1 => 5,
+      _ => 5,
+    };
+    final first = schedule.first;
+    final rule = await conn.execute(
+      Sql.named('''
+        INSERT INTO group_schedule_rules (
+          group_id, step, weekdays, start_time, duration_minutes, created_by
+        ) VALUES (
+          CAST(@groupId AS uuid), @step, CAST(@weekdays AS smallint[]),
+          CAST(@startTime AS time), @durationMinutes, CAST(@userId AS uuid)
+        )
+        RETURNING id
+      '''),
+      parameters: {
+        'groupId': groupId,
+        'step': step,
+        'weekdays': days,
+        'startTime': first.startTime,
+        'durationMinutes': durationMinutes,
+        'userId': userId,
+      },
+    );
+    final ruleId = rule.first.first.toString();
+    await conn.execute(
+      Sql.named('''
+        UPDATE training_slots
+        SET group_schedule_rule_id = CAST(@ruleId AS uuid)
+        WHERE id = CAST(@slotId AS uuid)
+      '''),
+      parameters: {'ruleId': ruleId, 'slotId': slotId},
+    );
   }
 
   Future<void> replaceSchedule(
