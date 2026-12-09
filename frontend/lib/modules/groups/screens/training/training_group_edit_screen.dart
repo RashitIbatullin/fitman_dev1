@@ -789,6 +789,18 @@ class _TrainingGroupEditScreenState
   Widget build(BuildContext context) {
      final isEditing = _groupId != null;
 
+     // В карточке тренировочной группы остался один формат — «Группа».
+     // Подставляем его сразу, чтобы не заставлять выбирать из одного пункта.
+     ref.listen(trainingGroupTypesProvider, (_, next) {
+       final types = next.valueOrNull;
+       if (!isEditing &&
+           _selectedGroupTypeId == null &&
+           types != null &&
+           types.isNotEmpty) {
+         setState(() => _selectedGroupTypeId = types.first.id);
+       }
+     });
+
      return DefaultTabController(
       length: isEditing ? 3 : 1,
       child: Scaffold(
