@@ -61,6 +61,9 @@ void main() {
     List<String> equipment = const [],
     int format = 1,
     String? zoneId,
+    int? capacityMax,
+    int programMode = 1,
+    int subgroupCount = 1,
   }) {
     return service.create(
       TrainingSlotInput(
@@ -73,10 +76,12 @@ void main() {
         meetingPoint: null,
         locationNote: null,
         capacityMin: format == 1 ? 1 : 2,
-        capacityMax: format == 1 ? 1 : 4,
+        capacityMax: capacityMax ?? (format == 1 ? 1 : 4),
         durationMinutes: 60,
         groupId: null,
         planId: null,
+        programMode: programMode,
+        subgroupCount: subgroupCount,
         equipmentTypeIds: equipment,
         schedule: const [],
       ),
@@ -889,6 +894,54 @@ void main() {
         audit: audit(),
       );
       expect(result.conflicts.any((c) => c['kind'] == 'room'), isTrue);
+    });
+  });
+
+  group('Мини-группа', skip: skipReason, () {
+    test('до 6 человек и подгруппы распределяются по кругу', () async {
+      final slot = await createSlot(
+        format: 2,
+        capacityMax: 6,
+        subgroupCount: 2,
+      );
+      expect(slot['program_mode'], 1);
+      expect(slot['subgroup_count'], 2);
+
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 40))],
+        participants: [
+          SlotParticipantInput(clientId: clientOneId),
+          SlotParticipantInput(clientId: clientTwoId),
+          SlotParticipantInput(clientId: actorId),
+        ],
+        audit: audit(),
+      );
+      expect(result.hasConflicts, isFalse);
+      final participants =
+          (result.lessons.first['participants'] as List).cast<Map>();
+      expect(participants, hasLength(3));
+      final subgroups = [
+        for (final participant in participants) participant['subgroup'],
+      ]..sort();
+      expect(subgroups, [1, 1, 2]);
+      expect(result.lessons.first['subgroup_count'], 2);
+    });
+
+    test('больше 6 человек — ошибка', () async {
+      await expectLater(
+        createSlot(format: 2, capacityMax: 7),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+
+    test('общая программа сохраняется без шаблона плана', () async {
+      final slot = await createSlot(
+        format: 2,
+        capacityMax: 4,
+        programMode: 2,
+      );
+      expect(slot['program_mode'], 2);
     });
   });
 }

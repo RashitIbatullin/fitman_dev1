@@ -408,13 +408,33 @@ class TrainingSlotService {
     }
 
     final userId = audit.actorId ?? '';
+    final programMode = (slot['program_mode'] as num?)?.toInt() ?? 1;
+    final subgroupCount = (slot['subgroup_count'] as num?)?.toInt() ?? 1;
+    final commonPlanId = programMode == 2
+        ? (slot['plan_id']?.toString() ??
+            (effectiveParticipants.isNotEmpty
+                ? effectiveParticipants.first.planId
+                : null))
+        : null;
+    final participantsForLesson = [
+      for (var index = 0; index < effectiveParticipants.length; index++)
+        SlotParticipantInput(
+          clientId: effectiveParticipants[index].clientId,
+          planId: commonPlanId ?? effectiveParticipants[index].planId,
+          serviceId: effectiveParticipants[index].serviceId,
+          subgroup: subgroupCount > 1 ? (index % subgroupCount) + 1 : null,
+        ),
+    ];
     final lessons = await _db.runTx((session) async {
       final created = <Map<String, dynamic>>[];
       for (final start in dates) {
         final end = start.add(Duration(minutes: duration));
-        final firstPlan =
-            effectiveParticipants.isNotEmpty ? effectiveParticipants.first.planId : null;
-        final legacyClient = format == 3 ? null : effectiveParticipants.first.clientId;
+        final firstPlan = commonPlanId ??
+            (participantsForLesson.isNotEmpty
+                ? participantsForLesson.first.planId
+                : null);
+        final legacyClient =
+            format == 3 ? null : participantsForLesson.first.clientId;
 
         final lessonId = await _repository.insertLesson(
           {
@@ -432,12 +452,13 @@ class TrainingSlotService {
             'meetingPoint': slot['meeting_point'],
             'locationNote': slot['location_note'],
             'groupId': slot['group_id']?.toString(),
+            'subgroupCount': subgroupCount > 1 ? subgroupCount : null,
             'createdBy': userId,
           },
           session: session,
         );
 
-        for (final participant in effectiveParticipants) {
+        for (final participant in participantsForLesson) {
           await _repository.insertParticipant(
             lessonId: lessonId,
             participant: participant,
@@ -1100,15 +1121,31 @@ class TrainingSlotService {
         'Для индивидуального занятия capacity_max = 1',
       );
     }
-    if (input.format == 2 && (input.capacityMax < 2 || input.capacityMax > 4)) {
+    if (input.format == 2 && (input.capacityMax < 2 || input.capacityMax > 6)) {
       throw const ValidationException(
-        'Для полуперсонального занятия capacity_max от 2 до 4',
+        'Для мини-группы capacity_max от 2 до 6',
       );
     }
     if (input.format == 3 && input.capacityMax < 2) {
       throw const ValidationException(
         'Для группового занятия capacity_max не меньше 2',
       );
+    }
+    if (![1, 2].contains(input.programMode)) {
+      throw const ValidationException('Неверный режим программы');
+    }
+    if (input.format != 2 && input.programMode != 1) {
+      throw const ValidationException(
+        'Общая программа доступна только для мини-группы',
+      );
+    }
+    if (input.format != 2 && input.subgroupCount != 1) {
+      throw const ValidationException(
+        'Подгруппы доступны только для мини-группы',
+      );
+    }
+    if (input.subgroupCount < 1 || input.subgroupCount > 3) {
+      throw const ValidationException('Число подгрупп — от 1 до 3');
     }
     if (input.durationMinutes < 5 || input.durationMinutes > 480) {
       throw const ValidationException(
@@ -1589,6 +1626,7 @@ class TrainingSlotService {
           'service_purchase_id':
               participant['service_purchase_id']?.toString(),
           'status': (participant['status'] as num?)?.toInt() ?? 0,
+          'subgroup': (participant['subgroup'] as num?)?.toInt(),
           'note': participant['note'],
           'full_name': [
             participant['last_name'],

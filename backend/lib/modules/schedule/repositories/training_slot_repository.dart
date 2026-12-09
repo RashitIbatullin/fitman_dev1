@@ -87,7 +87,8 @@ class TrainingSlotRepository {
         INSERT INTO training_slots (
           format, trainer_id, instructor_id, venue_type, room_id,
           room_zone_id, meeting_point, location_note, capacity_min, capacity_max,
-          duration_minutes, group_id, plan_id, equipment_type_ids,
+          duration_minutes, group_id, plan_id, program_mode, subgroup_count,
+          equipment_type_ids,
           created_by, updated_by
         ) VALUES (
           @format, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
@@ -95,6 +96,7 @@ class TrainingSlotRepository {
           @meetingPoint, @locationNote,
           @capacityMin, @capacityMax, @durationMinutes,
           CAST(@groupId AS uuid), CAST(@planId AS uuid),
+          @programMode, @subgroupCount,
           CASE WHEN @equipmentTypeIds = '' THEN '{}'::uuid[]
                ELSE string_to_array(@equipmentTypeIds, ',')::uuid[] END,
           CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
@@ -132,6 +134,8 @@ class TrainingSlotRepository {
           duration_minutes = @durationMinutes,
           group_id = CAST(@groupId AS uuid),
           plan_id = CAST(@planId AS uuid),
+          program_mode = @programMode,
+          subgroup_count = @subgroupCount,
           equipment_type_ids =
             CASE WHEN @equipmentTypeIds = '' THEN '{}'::uuid[]
                  ELSE string_to_array(@equipmentTypeIds, ',')::uuid[] END,
@@ -672,7 +676,7 @@ class TrainingSlotRepository {
     final result = await conn.execute(
       Sql.named('''
         SELECT lp.id, lp.client_id, lp.client_training_plan_id,
-               lp.service_purchase_id, lp.status, lp.note,
+               lp.service_purchase_id, lp.status, lp.note, lp.subgroup,
                u.first_name, u.last_name
         FROM lesson_participants lp
         JOIN users u ON u.id = lp.client_id
@@ -704,14 +708,15 @@ class TrainingSlotRepository {
           training_slot_id, client_training_plan_id, client_id,
           instructor_id, trainer_id, start_plan_at, finish_plan_at,
           complete, format, venue_type, room_id, room_zone_id, meeting_point,
-          location_note, group_id, created_by
+          location_note, group_id, subgroup_count, created_by
         ) VALUES (
           CAST(@slotId AS uuid), CAST(@planId AS uuid),
           CAST(@clientId AS uuid), CAST(@instructorId AS uuid),
           CAST(@trainerId AS uuid), CAST(@startAt AS timestamptz),
           CAST(@finishAt AS timestamptz), 0, @format, @venueType,
           CAST(@roomId AS uuid), CAST(@roomZoneId AS uuid), @meetingPoint,
-          @locationNote, CAST(@groupId AS uuid), CAST(@createdBy AS uuid)
+          @locationNote, CAST(@groupId AS uuid), @subgroupCount,
+          CAST(@createdBy AS uuid)
         ) RETURNING id
       '''),
       parameters: values,
@@ -729,10 +734,10 @@ class TrainingSlotRepository {
       Sql.named('''
         INSERT INTO lesson_participants (
           lesson_id, client_id, client_training_plan_id,
-          service_purchase_id, status
+          service_purchase_id, status, subgroup
         ) VALUES (
           CAST(@lessonId AS uuid), CAST(@clientId AS uuid),
-          CAST(@planId AS uuid), CAST(@serviceId AS uuid), 0
+          CAST(@planId AS uuid), CAST(@serviceId AS uuid), 0, @subgroup
         )
       '''),
       parameters: {
@@ -740,6 +745,7 @@ class TrainingSlotRepository {
         'clientId': participant.clientId,
         'planId': participant.planId,
         'serviceId': participant.serviceId,
+        'subgroup': participant.subgroup,
       },
     );
   }
@@ -1922,6 +1928,8 @@ class TrainingSlotRepository {
       'durationMinutes': input.durationMinutes,
       'groupId': input.groupId,
       'planId': input.planId,
+      'programMode': input.programMode,
+      'subgroupCount': input.subgroupCount,
       'equipmentTypeIds': input.equipmentTypeIds.join(','),
       'createdBy': _idOrNull(userId),
     };

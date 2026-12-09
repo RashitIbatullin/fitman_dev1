@@ -30,11 +30,13 @@ class SlotParticipantInput {
     required this.clientId,
     this.planId,
     this.serviceId,
+    this.subgroup,
   });
 
   final String clientId;
   final String? planId;
   final String? serviceId;
+  final int? subgroup;
 }
 
 /// Проверенный слот: формат, тренер, место, вместимость и требуемое
@@ -54,6 +56,8 @@ class TrainingSlotInput {
     required this.durationMinutes,
     required this.groupId,
     required this.planId,
+    this.programMode = 1,
+    this.subgroupCount = 1,
     required this.equipmentTypeIds,
     required this.schedule,
   });
@@ -71,6 +75,8 @@ class TrainingSlotInput {
   final int durationMinutes;
   final String? groupId;
   final String? planId;
+  final int programMode;
+  final int subgroupCount;
   final List<String> equipmentTypeIds;
   final List<SlotScheduleInput> schedule;
 
@@ -89,6 +95,8 @@ class TrainingSlotInput {
         'duration_minutes': durationMinutes,
         'group_id': groupId,
         'plan_id': planId,
+        'program_mode': programMode,
+        'subgroup_count': subgroupCount,
         'equipment_type_ids': equipmentTypeIds,
         'schedule': [for (final item in schedule) item.toJson()],
       };

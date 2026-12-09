@@ -28,7 +28,7 @@ abstract final class AuditValueLabels {
     },
     'format': {
       1: 'Индивидуальное',
-      2: 'Полуперсональное',
+      2: 'Мини-группа',
       3: 'Групповое',
     },
     'venue_type': {
@@ -91,6 +91,10 @@ abstract final class AuditValueLabels {
     'training_slots': {
       'format': _commonFields['format']!,
       'venue_type': _commonFields['venue_type']!,
+      'program_mode': {
+        1: 'У каждого своя',
+        2: 'Общая для мини-группы',
+      },
     },
     'service_purchases': {
       'status': {
@@ -336,3 +340,4 @@ abstract final class AuditValueLabels {
     },
   };
 }
+

@@ -240,7 +240,7 @@ class _SlotSummary extends StatelessWidget {
                 )
                 .join(', '));
     final formatLabel = switch (format) {
-      2 => 'Полуперсональный',
+      2 => 'Мини-группа',
       3 => 'Групповой',
       _ => 'Индивидуальный',
     };
@@ -473,6 +473,8 @@ class _LessonDetailsDialog extends StatelessWidget {
                       subtitle: Text(
                         [
                           _attendanceLabel(participant['status']),
+                          if (participant['subgroup'] != null)
+                            'Подгруппа ${participant['subgroup']}',
                           if (participant['service_purchase_id'] != null)
                             'Услуга привязана',
                         ].join(' · '),
@@ -1070,3 +1072,4 @@ _StatusStyle _statusStyle(String status) {
       ),
   };
 }
+
