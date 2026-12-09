@@ -81,12 +81,13 @@ class TrainingSlotRepository {
       Sql.named('''
         INSERT INTO training_slots (
           format, trainer_id, instructor_id, venue_type, room_id,
-          meeting_point, location_note, capacity_min, capacity_max,
+          room_zone_id, meeting_point, location_note, capacity_min, capacity_max,
           duration_minutes, group_id, plan_id, equipment_type_ids,
           created_by, updated_by
         ) VALUES (
           @format, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
-          @venueType, CAST(@roomId AS uuid), @meetingPoint, @locationNote,
+          @venueType, CAST(@roomId AS uuid), CAST(@roomZoneId AS uuid),
+          @meetingPoint, @locationNote,
           @capacityMin, @capacityMax, @durationMinutes,
           CAST(@groupId AS uuid), CAST(@planId AS uuid),
           CASE WHEN @equipmentTypeIds = '' THEN '{}'::uuid[]
@@ -118,6 +119,7 @@ class TrainingSlotRepository {
           instructor_id = CAST(@instructorId AS uuid),
           venue_type = @venueType,
           room_id = CAST(@roomId AS uuid),
+          room_zone_id = CAST(@roomZoneId AS uuid),
           meeting_point = @meetingPoint,
           location_note = @locationNote,
           capacity_min = @capacityMin,
@@ -503,6 +505,44 @@ class TrainingSlotRepository {
     return result.isNotEmpty;
   }
 
+  /// Зона активна и принадлежит указанному помещению.
+  Future<bool> zoneBelongsToRoom(
+    String zoneId,
+    String roomId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT 1 FROM room_zones
+        WHERE id = CAST(@zoneId AS uuid)
+          AND room_id = CAST(@roomId AS uuid)
+          AND archived_at IS NULL
+      '''),
+      parameters: {'zoneId': zoneId, 'roomId': roomId},
+    );
+    return result.isNotEmpty;
+  }
+
+  /// Политика совместного использования зала.
+  Future<Map<String, dynamic>?> roomPolicy(
+    String roomId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT max_capacity, area, max_parallel_lessons,
+               max_occupancy_percent, area_per_person
+        FROM rooms
+        WHERE id = CAST(@roomId AS uuid)
+      '''),
+      parameters: {'roomId': roomId},
+    );
+    if (result.isEmpty) return null;
+    return result.first.toColumnMap();
+  }
+
   // ---------------------------------------------------------------------------
   // Занятия и участники
   // ---------------------------------------------------------------------------
@@ -651,21 +691,22 @@ class TrainingSlotRepository {
     params['instructorId'] = _idOrNull(values['instructorId'] as String?);
     params['trainerId'] = _idOrNull(values['trainerId'] as String?);
     params['roomId'] = _idOrNull(values['roomId'] as String?);
+    params['roomZoneId'] = _idOrNull(values['roomZoneId'] as String?);
     params['groupId'] = _idOrNull(values['groupId'] as String?);
     final result = await conn.execute(
       Sql.named('''
         INSERT INTO lessons (
           training_slot_id, client_training_plan_id, client_id,
           instructor_id, trainer_id, start_plan_at, finish_plan_at,
-          complete, format, venue_type, room_id, meeting_point,
+          complete, format, venue_type, room_id, room_zone_id, meeting_point,
           location_note, group_id, created_by
         ) VALUES (
           CAST(@slotId AS uuid), CAST(@planId AS uuid),
           CAST(@clientId AS uuid), CAST(@instructorId AS uuid),
           CAST(@trainerId AS uuid), CAST(@startAt AS timestamptz),
           CAST(@finishAt AS timestamptz), 0, @format, @venueType,
-          CAST(@roomId AS uuid), @meetingPoint, @locationNote,
-          CAST(@groupId AS uuid), CAST(@createdBy AS uuid)
+          CAST(@roomId AS uuid), CAST(@roomZoneId AS uuid), @meetingPoint,
+          @locationNote, CAST(@groupId AS uuid), CAST(@createdBy AS uuid)
         ) RETURNING id
       '''),
       parameters: values,
@@ -703,6 +744,7 @@ class TrainingSlotRepository {
     required DateTime startAt,
     required DateTime finishAt,
     required String? roomId,
+    required String? roomZoneId,
     required String userId,
     Session? session,
   }) async {
@@ -713,6 +755,7 @@ class TrainingSlotRepository {
           start_plan_at = CAST(@startAt AS timestamptz),
           finish_plan_at = CAST(@finishAt AS timestamptz),
           room_id = CAST(@roomId AS uuid),
+          room_zone_id = CAST(@roomZoneId AS uuid),
           updated_at = NOW(),
           updated_by = CAST(@userId AS uuid)
         WHERE id = CAST(@id AS uuid)
@@ -722,6 +765,7 @@ class TrainingSlotRepository {
         'startAt': startAt,
         'finishAt': finishAt,
         'roomId': roomId,
+        'roomZoneId': roomZoneId,
         'userId': _idOrNull(userId),
       },
     );
@@ -843,21 +887,17 @@ class TrainingSlotRepository {
     }
 
     if (roomId != null) {
-      final rows = await session.execute(
-        Sql.named('''
-          SELECT id, start_plan_at, finish_plan_at
-          FROM lessons
-          WHERE archived_at IS NULL AND COALESCE(complete, 0) <> 2
-            $exclude
-            AND room_id = CAST(@roomId AS uuid)
-            AND tstzrange(start_plan_at, finish_plan_at, '[)')
-                && tstzrange(
-                     CAST(@startAt AS timestamptz),
-                     CAST(@finishAt AS timestamptz), '[)')
-        '''),
-        parameters: {...base, 'roomId': roomId},
+      conflicts.addAll(
+        await _roomOccupancyConflicts(
+          session,
+          roomId: roomId,
+          zoneId: slot['room_zone_id']?.toString(),
+          start: start,
+          end: end,
+          plannedParticipants: clientIds.length,
+          excludeLessonId: excludeLessonId,
+        ),
       );
-      _addLessonConflicts(conflicts, rows, kind: 'room');
     }
 
     for (final clientId in clientIds) {
@@ -916,6 +956,150 @@ class TrainingSlotRepository {
         'finish_at': (row[2] as DateTime).toIso8601String(),
       });
     }
+  }
+
+  /// Занятость зала и зоны: параллельность, вместимость и правило
+  /// «занятие без зоны занимает весь зал».
+  Future<List<Map<String, dynamic>>> _roomOccupancyConflicts(
+    Session session, {
+    required String roomId,
+    required String? zoneId,
+    required DateTime start,
+    required DateTime end,
+    required int plannedParticipants,
+    String? excludeLessonId,
+  }) async {
+    final policy = await roomPolicy(roomId, session: session);
+    final maxParallel = _intOr(policy?['max_parallel_lessons'], 1) ?? 1;
+    final capacity = _roomCapacity(policy);
+    final exclude = excludeLessonId == null
+        ? ''
+        : 'AND l.id <> CAST(@excludeLessonId AS uuid)';
+
+    final rows = await session.execute(
+      Sql.named('''
+        SELECT l.id, l.start_plan_at, l.finish_plan_at, l.room_zone_id,
+               GREATEST(
+                 COALESCE(
+                   (SELECT COUNT(*) FROM lesson_participants lp
+                     WHERE lp.lesson_id = l.id AND lp.status <> 3), 0),
+                 CASE WHEN l.client_id IS NOT NULL THEN 1 ELSE 0 END
+               )::int AS participants
+        FROM lessons l
+        WHERE l.archived_at IS NULL AND COALESCE(l.complete, 0) <> 2
+          $exclude
+          AND l.room_id = CAST(@roomId AS uuid)
+          AND tstzrange(l.start_plan_at, l.finish_plan_at, '[)')
+              && tstzrange(
+                   CAST(@startAt AS timestamptz),
+                   CAST(@finishAt AS timestamptz), '[)')
+      '''),
+      parameters: {
+        'roomId': roomId,
+        'startAt': start,
+        'finishAt': end,
+        if (excludeLessonId != null) 'excludeLessonId': excludeLessonId,
+      },
+    );
+
+    final conflicts = <Map<String, dynamic>>[];
+    final wholeRoom = <Map<String, dynamic>>[];
+    var total = plannedParticipants;
+    var zoneTotal = plannedParticipants;
+    var sameZoneCount = 0;
+
+    for (final row in rows) {
+      final map = row.toColumnMap();
+      final existingZone = map['room_zone_id']?.toString();
+      final participants = _intOr(map['participants'], 0) ?? 0;
+      total += participants;
+      final entry = {
+        'lesson_id': map['id'].toString(),
+        'start_at': (map['start_plan_at'] as DateTime).toIso8601String(),
+        'finish_at': (map['finish_plan_at'] as DateTime).toIso8601String(),
+        'participants': participants,
+        if (existingZone != null) 'room_zone_id': existingZone,
+      };
+
+      if (zoneId == null || existingZone == null) {
+        wholeRoom.add({'kind': 'room', 'reason': 'whole_room', ...entry});
+      } else if (existingZone == zoneId) {
+        sameZoneCount += 1;
+        zoneTotal += participants;
+        conflicts.add({'kind': 'zone', ...entry});
+      }
+    }
+
+    if (wholeRoom.isNotEmpty) {
+      return wholeRoom;
+    }
+    if (rows.length + 1 > maxParallel) {
+      conflicts.add({
+        'kind': 'room_limit',
+        'limit': maxParallel,
+        'occupied': rows.length,
+        'start_at': start.toUtc().toIso8601String(),
+        'finish_at': end.toUtc().toIso8601String(),
+      });
+    }
+    if (capacity != null && total > capacity) {
+      conflicts.add({
+        'kind': 'room_capacity',
+        'capacity': capacity,
+        'planned': total,
+        'start_at': start.toUtc().toIso8601String(),
+        'finish_at': end.toUtc().toIso8601String(),
+      });
+    }
+    if (zoneId != null && sameZoneCount > 0) {
+      final zoneCapacity = await _zoneCapacity(session, zoneId);
+      if (zoneCapacity != null && zoneTotal > zoneCapacity) {
+        conflicts.add({
+          'kind': 'zone_capacity',
+          'capacity': zoneCapacity,
+          'planned': zoneTotal,
+          'start_at': start.toUtc().toIso8601String(),
+          'finish_at': end.toUtc().toIso8601String(),
+        });
+      }
+    }
+    return conflicts;
+  }
+
+  Future<int?> _zoneCapacity(Session session, String zoneId) async {
+    final result = await session.execute(
+      Sql.named(
+        'SELECT capacity FROM room_zones WHERE id = CAST(@id AS uuid)',
+      ),
+      parameters: {'id': zoneId},
+    );
+    if (result.isEmpty) return null;
+    return _intOr(result.first.first, null);
+  }
+
+  int? _roomCapacity(Map<String, dynamic>? policy) {
+    if (policy == null) return null;
+    final maxCapacity = _intOr(policy['max_capacity'], 0) ?? 0;
+    if (maxCapacity <= 0) return null;
+    final percent = _intOr(policy['max_occupancy_percent'], 100) ?? 100;
+    var capacity = (maxCapacity * percent / 100).floor();
+    final area = _doubleOr(policy['area']);
+    final norm = _doubleOr(policy['area_per_person']);
+    if (area != null && norm != null && norm > 0) {
+      final byArea = (area / norm).floor();
+      if (byArea < capacity) capacity = byArea;
+    }
+    return capacity;
+  }
+
+  static int? _intOr(Object? value, int? fallback) {
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? fallback;
+  }
+
+  static double? _doubleOr(Object? value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '');
   }
 
   Future<List<Map<String, dynamic>>> _availabilityConflicts(
@@ -1177,7 +1361,9 @@ class TrainingSlotRepository {
           'finish_at': end.toUtc().toIso8601String(),
         });
       }
+    }
 
+    if (trainerId != null || instructorId != null || roomId != null) {
       // Серии групп, у которых ещё нет материализованных занятий:
       // проверяем правило по календарной дате, а не по дням недели.
       final ruleCondition = [
@@ -1723,6 +1909,7 @@ class TrainingSlotRepository {
       'instructorId': input.instructorId,
       'venueType': input.venueType,
       'roomId': input.roomId,
+      'roomZoneId': input.roomZoneId,
       'meetingPoint': input.meetingPoint,
       'locationNote': input.locationNote,
       'capacityMin': input.capacityMin,

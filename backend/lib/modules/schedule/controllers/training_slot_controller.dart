@@ -349,6 +349,7 @@ class TrainingSlotController {
       instructorId: _stringOrNull(data['instructor_id']),
       venueType: venueType,
       roomId: _stringOrNull(data['room_id']),
+      roomZoneId: _stringOrNull(data['room_zone_id']),
       meetingPoint: _stringOrNull(data['meeting_point']),
       locationNote: _stringOrNull(data['location_note']),
       capacityMin: capacityMin,

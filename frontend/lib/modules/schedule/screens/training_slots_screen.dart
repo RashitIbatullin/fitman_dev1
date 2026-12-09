@@ -911,6 +911,9 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   late String _trainerId;
   late String _roomId;
   String? _groupId;
+  String? _zoneId;
+  List<RoomZone> _zones = const [];
+  bool _zonesLoading = false;
   late final TextEditingController _durationController;
   late final TextEditingController _capacityController;
   late Set<int> _weekdays;
@@ -940,6 +943,8 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
     _roomId = widget.roomNames.containsKey(roomId)
         ? roomId!
         : widget.roomNames.keys.first;
+    _zoneId = slot?['room_zone_id']?.toString();
+    _loadZones();
     _durationController = TextEditingController(
       text: '${slot?['duration_minutes'] ?? 60}',
     );
@@ -971,8 +976,28 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
     }
   }
 
-  _SeriesStep? _stepForDays(Set<int> days) {
-    if (days.length == 7) return _SeriesStep.daily;
+  Future<void> _loadZones() async {
+    setState(() => _zonesLoading = true);
+    try {
+      final zones = await ApiService.getRoomZones(_roomId);
+      if (!mounted) return;
+      setState(() {
+        _zones = zones;
+        if (!_zones.any((zone) => zone.id == _zoneId)) {
+          _zoneId = null;
+        }
+        _zonesLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _zones = const [];
+        _zonesLoading = false;
+      });
+    }
+  }
+
+  _SeriesStep? _stepForDays(Set<int> days) {    if (days.length == 7) return _SeriesStep.daily;
     if (days.length == 3 && days.containsAll(const [1, 3, 5])) {
       return _SeriesStep.threeWeek;
     }
@@ -1104,6 +1129,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       'trainer_id': _trainerId,
       'venue_type': 1,
       'room_id': _roomId,
+      'room_zone_id': _zoneId,
       'group_id': _format == 3 ? _groupId : null,
       'capacity_min': _format == 2 ? 2 : 1,
       'capacity_max': capacityMax,
@@ -1189,9 +1215,48 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                       child: Text(entry.value, overflow: TextOverflow.ellipsis),
                     ),
                 ],
-                onChanged: (value) =>
-                    setState(() => _roomId = value ?? _roomId),
+                onChanged: (value) {
+                  if (value == null || value == _roomId) return;
+                  setState(() {
+                    _roomId = value;
+                    _zoneId = null;
+                  });
+                  _loadZones();
+                },
               ),
+              if (_zonesLoading)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: LinearProgressIndicator(),
+                )
+              else if (_zones.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _zoneId ?? '',
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Зона',
+                    helperText: '«Весь зал» — занятие занимает помещение целиком',
+                  ),
+                  items: [
+                    const DropdownMenuItem<String>(
+                      value: '',
+                      child: Text('Весь зал'),
+                    ),
+                    for (final zone in _zones)
+                      DropdownMenuItem<String>(
+                        value: zone.id,
+                        child: Text(
+                          zone.name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _zoneId = (value == null || value.isEmpty) ? null : value;
+                  }),
+                ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: _durationController,
@@ -1874,6 +1939,10 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                 'room' => conflict['name']?.toString() ??
                     widget.roomName ??
                     'помещение',
+                'zone' => 'Зона занята',
+                'room_limit' => 'Лимит одновременных занятий',
+                'room_capacity' => 'Вместимость зала',
+                'zone_capacity' => 'Вместимость зоны',
                 'center' => conflict['name']?.toString() ?? 'Центр',
                 'group' => 'Группа: ${conflict['name']?.toString() ?? 'Групповое занятие'}',
                 'equipment' => conflict['name']?.toString() ?? 'Оборудование',
@@ -1900,6 +1969,10 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                   switch (kind) {
                     'client' => Icons.person_outline,
                     'room' => Icons.meeting_room_outlined,
+                    'zone' => Icons.crop_free,
+                    'room_limit' => Icons.pause_circle_outline,
+                    'room_capacity' => Icons.groups_2_outlined,
+                    'zone_capacity' => Icons.groups_2_outlined,
                     'center' => Icons.storefront_outlined,
                     'group' => Icons.groups_outlined,
                     'equipment' => Icons.fitness_center,
@@ -1928,6 +2001,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       'day_off' => 'Выходной день',
       'outside_hours' => 'Вне часов работы',
       'group_slot' => 'Пересечение с групповым занятием',
+      'whole_room' => 'Занятие занимает весь зал',
       'holiday' => 'Праздничный выходной центра',
       'suspension' => 'Деятельность центра приостановлена',
       'technical' => 'Центр закрыт по техническим причинам',

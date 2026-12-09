@@ -60,6 +60,7 @@ void main() {
     String? trainer,
     List<String> equipment = const [],
     int format = 1,
+    String? zoneId,
   }) {
     return service.create(
       TrainingSlotInput(
@@ -68,6 +69,7 @@ void main() {
         instructorId: null,
         venueType: 1,
         roomId: roomId,
+        roomZoneId: zoneId,
         meetingPoint: null,
         locationNote: null,
         capacityMin: format == 1 ? 1 : 2,
@@ -290,6 +292,7 @@ void main() {
           instructorId: null,
           venueType: 1,
           roomId: roomId,
+          roomZoneId: null,
           meetingPoint: null,
           locationNote: null,
           capacityMin: 1,
@@ -328,6 +331,7 @@ void main() {
           instructorId: null,
           venueType: 1,
           roomId: roomId,
+          roomZoneId: null,
           meetingPoint: null,
           locationNote: null,
           capacityMin: 1,
@@ -719,6 +723,172 @@ void main() {
       );
       final reschedules = await service.reschedules();
       expect(reschedules, isNotNull);
+    });
+  });
+
+  group('Зал: зоны, параллельность и вместимость', skip: skipReason, () {
+    Future<String> createZone(String name) async {
+      final id = const Uuid().v4();
+      await connection.execute(
+        Sql.named('''
+          INSERT INTO room_zones (id, room_id, name, zone_type, capacity)
+          VALUES (CAST(@id AS uuid), CAST(@roomId AS uuid), @name, 4, 10)
+        '''),
+        parameters: {'id': id, 'roomId': roomId, 'name': name},
+      );
+      return id;
+    }
+
+    Future<void> setRoomPolicy({
+      required int parallel,
+      required int capacity,
+    }) async {
+      await connection.execute(
+        Sql.named('''
+          UPDATE rooms
+             SET max_parallel_lessons = @parallel,
+                 max_capacity = @capacity,
+                 max_occupancy_percent = 100,
+                 area_per_person = NULL
+           WHERE id = CAST(@roomId AS uuid)
+        '''),
+        parameters: {
+          'parallel': parallel,
+          'capacity': capacity,
+          'roomId': roomId,
+        },
+      );
+    }
+
+    test('занятия в разных зонах не конфликтуют', () async {
+      final zoneA = await createZone('Зона А $suffix');
+      final zoneB = await createZone('Зона Б $suffix');
+      await setRoomPolicy(parallel: 2, capacity: 20);
+
+      final slotA = await createSlot(zoneId: zoneA);
+      final slotB = await createSlot(trainer: actorId, zoneId: zoneB);
+      final date = baseDate.add(const Duration(days: 30));
+
+      final first = await service.createLessons(
+        slotA['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      expect(first.hasConflicts, isFalse);
+
+      final second = await service.createLessons(
+        slotB['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientTwoId)],
+        audit: audit(),
+      );
+      expect(second.hasConflicts, isFalse);
+    });
+
+    test('занятие в той же зоне — конфликт zone', () async {
+      final zoneA = await createZone('Зона В $suffix');
+      await setRoomPolicy(parallel: 2, capacity: 20);
+
+      final slotA = await createSlot(zoneId: zoneA);
+      final slotB = await createSlot(trainer: actorId, zoneId: zoneA);
+      final date = baseDate.add(const Duration(days: 31));
+
+      await service.createLessons(
+        slotA['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      final result = await service.createLessons(
+        slotB['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientTwoId)],
+        audit: audit(),
+      );
+      expect(result.conflicts.any((c) => c['kind'] == 'zone'), isTrue);
+    });
+
+    test('превышение лимита занятий — конфликт room_limit', () async {
+      final zoneA = await createZone('Зона Г $suffix');
+      final zoneB = await createZone('Зона Д $suffix');
+      await setRoomPolicy(parallel: 1, capacity: 20);
+
+      final slotA = await createSlot(zoneId: zoneA);
+      final slotB = await createSlot(trainer: actorId, zoneId: zoneB);
+      final date = baseDate.add(const Duration(days: 32));
+
+      await service.createLessons(
+        slotA['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      final result = await service.createLessons(
+        slotB['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientTwoId)],
+        audit: audit(),
+      );
+      expect(result.conflicts.any((c) => c['kind'] == 'room_limit'), isTrue);
+    });
+
+    test('превышение вместимости — конфликт room_capacity', () async {
+      final zoneA = await createZone('Зона Е $suffix');
+      final zoneB = await createZone('Зона Ж $suffix');
+      final zoneC = await createZone('Зона З $suffix');
+      await setRoomPolicy(parallel: 3, capacity: 2);
+
+      final slotA = await createSlot(zoneId: zoneA);
+      final slotB = await createSlot(trainer: actorId, zoneId: zoneB);
+      final slotC = await createSlot(trainer: clientOneId, zoneId: zoneC);
+      final date = baseDate.add(const Duration(days: 33));
+
+      await service.createLessons(
+        slotA['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      await service.createLessons(
+        slotB['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientTwoId)],
+        audit: audit(),
+      );
+      final result = await service.createLessons(
+        slotC['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: actorId)],
+        audit: audit(),
+      );
+      expect(
+        result.conflicts.any((c) => c['kind'] == 'room_capacity'),
+        isTrue,
+      );
+    });
+
+    test('занятие без зоны блокирует весь зал', () async {
+      final zoneA = await createZone('Зона И $suffix');
+      await setRoomPolicy(parallel: 3, capacity: 20);
+
+      final zoneless = await createSlot();
+      final zoned = await createSlot(trainer: actorId, zoneId: zoneA);
+      final date = baseDate.add(const Duration(days: 34));
+
+      await service.createLessons(
+        zoneless['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      final result = await service.createLessons(
+        zoned['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientTwoId)],
+        audit: audit(),
+      );
+      expect(result.conflicts.any((c) => c['kind'] == 'room'), isTrue);
     });
   });
 }

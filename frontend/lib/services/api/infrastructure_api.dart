@@ -41,6 +41,43 @@ class InfrastructureApiService extends BaseApiService {
     await delete('/api/rooms/$id');
   }
 
+  // --- Room Zones ---
+
+  Future<List<RoomZone>> getRoomZones(
+    String roomId, {
+    bool includeArchived = false,
+  }) async {
+    final data = await get(
+      '/api/rooms/$roomId/zones',
+      queryParams: includeArchived ? {'includeArchived': 'true'} : null,
+    );
+    return (data as List).map((json) => RoomZone.fromJson(json)).toList();
+  }
+
+  Future<RoomZone> createRoomZone(String roomId, RoomZone zone) async {
+    final data = await post(
+      '/api/rooms/$roomId/zones',
+      body: zone.toJson(),
+    );
+    return RoomZone.fromJson(data);
+  }
+
+  Future<RoomZone> updateRoomZone(
+    String roomId,
+    String zoneId,
+    RoomZone zone,
+  ) async {
+    final data = await put(
+      '/api/rooms/$roomId/zones/$zoneId',
+      body: zone.toJson(),
+    );
+    return RoomZone.fromJson(data);
+  }
+
+  Future<void> archiveRoomZone(String roomId, String zoneId) async {
+    await delete('/api/rooms/$roomId/zones/$zoneId');
+  }
+
   // --- Building Methods ---
 
   Future<List<Building>> getAllBuildings({bool? isArchived}) async {

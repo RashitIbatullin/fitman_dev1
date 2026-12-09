@@ -162,6 +162,10 @@ class _LessonConflictsScreenState extends State<LessonConflictsScreen> {
 
   static String _kindLabel(String? kind) => switch (kind) {
         'room' => 'Помещение занято',
+        'zone' => 'Зона занята',
+        'room_limit' => 'Лимит одновременных занятий',
+        'room_capacity' => 'Вместимость зала превышена',
+        'zone_capacity' => 'Вместимость зоны превышена',
         'trainer' => 'Тренер занят',
         'instructor' => 'Инструктор занят',
         'client' => 'Клиент занят',
