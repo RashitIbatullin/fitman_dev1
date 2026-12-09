@@ -859,6 +859,8 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   late String _roomId;
   late final TextEditingController _durationController;
   late final Set<String> _equipmentTypeIds;
+  late Set<int> _weekdays;
+  late TimeOfDay _startTime;
   String? _error;
 
   bool get _isEditing => widget.initialSlot != null;
@@ -883,6 +885,24 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       for (final id in (slot?['equipment_type_ids'] as List? ?? const []))
         id.toString(),
     };
+    _weekdays = {};
+    _startTime = const TimeOfDay(hour: 10, minute: 0);
+    final schedule = (slot?['schedule'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+    for (final item in schedule) {
+      final day = (item['day_of_week'] as num?)?.toInt();
+      if (day != null) _weekdays.add(day);
+    }
+    if (schedule.isNotEmpty) {
+      final parts = schedule.first['start_time']?.toString().split(':');
+      if (parts != null && parts.length >= 2) {
+        _startTime = TimeOfDay(
+          hour: int.tryParse(parts[0]) ?? 10,
+          minute: int.tryParse(parts[1]) ?? 0,
+        );
+      }
+    }
   }
 
   @override
@@ -897,6 +917,41 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
         _equipmentTypeIds.remove(id);
       }
     });
+  }
+
+  void _toggleWeekday(int day) {
+    setState(() {
+      if (!_weekdays.add(day)) _weekdays.remove(day);
+    });
+  }
+
+  Future<void> _pickStartTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _startTime,
+    );
+    if (picked != null) setState(() => _startTime = picked);
+  }
+
+  List<Map<String, dynamic>> _buildSchedule(int duration) {
+    if (_weekdays.isEmpty) return const [];
+    final startMinutes = _startTime.hour * 60 + _startTime.minute;
+    final endMinutes = startMinutes + duration;
+    String text(int total) {
+      final normalized = total % (24 * 60);
+      return '${(normalized ~/ 60).toString().padLeft(2, '0')}:'
+          '${(normalized % 60).toString().padLeft(2, '0')}:00';
+    }
+
+    final days = _weekdays.toList()..sort();
+    return [
+      for (final day in days)
+        {
+          'day_of_week': day,
+          'start_time': text(startMinutes),
+          'end_time': text(endMinutes),
+        },
+    ];
   }
 
   void _submit() {
@@ -916,7 +971,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       'capacity_max': _format == 2 ? 4 : 1,
       'duration_minutes': duration,
       'equipment_type_ids': _equipmentTypeIds.toList(),
-      'schedule': widget.initialSlot?['schedule'] ?? const [],
+      'schedule': _buildSchedule(duration),
     });
   }
 
@@ -983,6 +1038,32 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                   suffixText: 'мин',
                   helperText: 'От 5 до 480 минут',
                 ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Дни недели',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 2,
+                children: [
+                  for (var day = 1; day <= 7; day++)
+                    FilterChip(
+                      label: Text(
+                        const ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][day],
+                      ),
+                      selected: _weekdays.contains(day),
+                      onSelected: (_) => _toggleWeekday(day),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _pickStartTime,
+                icon: const Icon(Icons.schedule),
+                label: Text('Начало: ${_startTime.format(context)}'),
               ),
               const SizedBox(height: 12),
               Align(
