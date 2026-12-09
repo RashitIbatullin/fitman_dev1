@@ -110,15 +110,17 @@ class CenterClosureService {
           session: session,
         );
 
-        await _notifications?.notifyLesson(
-          session,
-          lesson: oldLesson,
-          participants: participants,
-          type: NotificationType.closureCancelled,
-          title: 'Занятие отменено: центр закрыт',
-          body: 'Занятие отменено. $reason',
-          excludeUserId: userId,
-        );
+        if (oldLesson['published_at'] != null) {
+          await _notifications?.notifyLesson(
+            session,
+            lesson: oldLesson,
+            participants: participants,
+            type: NotificationType.closureCancelled,
+            title: 'Занятие отменено: центр закрыт',
+            body: 'Занятие отменено. $reason',
+            excludeUserId: userId,
+          );
+        }
 
         final updated = await _slotRepository.getLesson(
           lessonId,

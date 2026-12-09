@@ -33,6 +33,8 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
           return [];
       }
 
+      final publishedFilter =
+          role == 'client' ? 'AND l.published_at IS NOT NULL' : '';
       final results = await conn.execute(
         Sql.named('''
           SELECT 
@@ -46,6 +48,7 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
           LEFT JOIN client_training_plans ctp ON l.client_training_plan_id = ctp.id
           LEFT JOIN training_plan_templates tpt ON ctp.training_plan_template_id = tpt.id
           WHERE $userColumn = @userId
+            $publishedFilter
           ORDER BY l.start_plan_at ASC
         '''),
         parameters: {'userId': userId},

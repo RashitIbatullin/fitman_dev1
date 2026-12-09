@@ -991,9 +991,71 @@ void main() {
     });
   });
 
+  group('Статус слота', skip: skipReason, () {
+    test('публикация проставляет published_at будущим занятиям', () async {
+      final slot = await createSlot();
+      final date = baseDate.add(const Duration(days: 62));
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      expect(result.lessons.first['published_at'], isNull);
+
+      final published = await service.publish(slot['id'].toString(), audit());
+      expect(published['status'], 2);
+      final lessons = await service.lessons(slot['id'].toString());
+      expect(lessons.first['published_at'], isNotNull);
+    });
+
+    test('снять с публикации с будущими занятиями нельзя', () async {
+      final slot = await createSlot();
+      await service.publish(slot['id'].toString(), audit());
+      await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 63))],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+
+      await expectLater(
+        service.unpublish(slot['id'].toString(), audit()),
+        throwsA(isA<ConflictException>()),
+      );
+    });
+  });
+
   group('Уведомления', skip: skipReason, () {
+    test('черновик не уведомляет об отмене', () async {
+      final slot = await createSlot();
+      final date = baseDate.add(const Duration(days: 59));
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      final lessonId = result.lessons.first['id'].toString();
+      expect(result.lessons.first['published_at'], isNull);
+
+      await service.cancelLesson(
+        lessonId,
+        reasonCode: LessonCancelReasons.clientRequest,
+        audit: audit(),
+      );
+
+      final rows = await _notificationRows(
+        connection,
+        clientOneId,
+        lessonId: lessonId,
+      );
+      expect(rows, isEmpty);
+    });
+
     test('отмена занятия уведомляет клиента и тренера', () async {
       final slot = await createSlot();
+      await service.publish(slot['id'].toString(), audit());
       final date = baseDate.add(const Duration(days: 60));
       final result = await service.createLessons(
         slot['id'].toString(),
@@ -1028,6 +1090,7 @@ void main() {
 
     test('перенос занятия уведомляет с новым временем', () async {
       final slot = await createSlot();
+      await service.publish(slot['id'].toString(), audit());
       final date = baseDate.add(const Duration(days: 61));
       final result = await service.createLessons(
         slot['id'].toString(),

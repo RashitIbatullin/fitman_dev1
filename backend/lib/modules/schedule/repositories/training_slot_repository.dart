@@ -261,9 +261,64 @@ class TrainingSlotRepository {
     ];
   }
 
-  /// Переносит тренера и инструктора слота на будущие занятия.
-  Future<void> updateFutureLessonsStaff(
+  Future<void> setSlotStatus(
+    String slotId,
+    int status, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE training_slots
+           SET status = @status,
+               updated_at = NOW()
+         WHERE id = CAST(@slotId AS uuid)
+      '''),
+      parameters: {'slotId': slotId, 'status': status},
+    );
+  }
+
+  Future<void> publishFutureLessons(
     String slotId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE lessons
+           SET published_at = COALESCE(published_at, NOW()),
+               updated_at = NOW()
+         WHERE training_slot_id = CAST(@slotId AS uuid)
+           AND archived_at IS NULL
+           AND COALESCE(complete, 0) = 0
+           AND start_plan_at >= NOW()
+      '''),
+      parameters: {'slotId': slotId},
+    );
+  }
+
+  Future<int> countFuturePublishedLessons(
+    String slotId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT COUNT(*)::int
+        FROM lessons
+        WHERE training_slot_id = CAST(@slotId AS uuid)
+          AND archived_at IS NULL
+          AND COALESCE(complete, 0) = 0
+          AND published_at IS NOT NULL
+          AND start_plan_at >= NOW()
+      '''),
+      parameters: {'slotId': slotId},
+    );
+    return (result.first.first as num).toInt();
+  }
+
+  /// Переносит тренера и инструктора слота на будущие занятия.
+  Future<void> updateFutureLessonsStaff(    String slotId, {
     required String trainerId,
     required String? instructorId,
     required String userId,
@@ -750,7 +805,7 @@ class TrainingSlotRepository {
           training_slot_id, client_training_plan_id, client_id,
           instructor_id, trainer_id, start_plan_at, finish_plan_at,
           complete, format, venue_type, room_id, room_zone_id, meeting_point,
-          location_note, group_id, subgroup_count, created_by
+          location_note, group_id, subgroup_count, published_at, created_by
         ) VALUES (
           CAST(@slotId AS uuid), CAST(@planId AS uuid),
           CAST(@clientId AS uuid), CAST(@instructorId AS uuid),
@@ -758,7 +813,7 @@ class TrainingSlotRepository {
           CAST(@finishAt AS timestamptz), 0, @format, @venueType,
           CAST(@roomId AS uuid), CAST(@roomZoneId AS uuid), @meetingPoint,
           @locationNote, CAST(@groupId AS uuid), @subgroupCount,
-          CAST(@createdBy AS uuid)
+          CAST(@publishedAt AS timestamptz), CAST(@createdBy AS uuid)
         ) RETURNING id
       '''),
       parameters: values,

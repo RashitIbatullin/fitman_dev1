@@ -557,6 +557,12 @@ class ApiService {
   static Future<Map<String, dynamic>> restoreTrainingSlot(String id) =>
       _trainingSlotApi.restore(id);
 
+  static Future<Map<String, dynamic>> publishTrainingSlot(String id) =>
+      _trainingSlotApi.publish(id);
+
+  static Future<Map<String, dynamic>> unpublishTrainingSlot(String id) =>
+      _trainingSlotApi.unpublish(id);
+
   static Future<int> cancelAllTrainingSlotLessons(
     String slotId, {
     required String comment,

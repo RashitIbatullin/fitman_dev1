@@ -513,6 +513,18 @@ final Router router = Router()
     )(request),
   )
   ..post(
+    '/api/training-slots/<id>/publish',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.publish(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/training-slots/<id>/unpublish',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.unpublish(req, id),
+    )(request),
+  )
+  ..post(
     '/api/training-slots/<id>/archive',
     (Request request, String id) => _guardByPath(
       (Request req) => _trainingSlotController.archive(req, id),
