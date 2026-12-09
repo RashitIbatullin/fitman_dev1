@@ -137,6 +137,39 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
     }
   }
 
+  Future<void> _cancelAllLessons(Map<String, dynamic> slot) async {
+    final comment = await showDialog<String>(
+      context: context,
+      builder: (context) => _CancelAllLessonsDialog(
+        lessonsTotal: slot['lessons_total'] as int? ?? 0,
+      ),
+    );
+    if (comment == null || !mounted) return;
+    try {
+      final count = await ApiService.cancelAllTrainingSlotLessons(
+        slot['id'].toString(),
+        comment: comment,
+      );
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Отменено занятий: $count')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final colors = Theme.of(context).colorScheme;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: colors.error,
+          content: Text(
+            'Не удалось отменить занятия: $error',
+            style: TextStyle(color: colors.onError),
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _archiveSlot(Map<String, dynamic> slot) async {
     final reason = await showDialog<String>(
       context: context,
@@ -529,6 +562,8 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                       onEdit: () => _openSlotDialog(slot: filtered[index]),
                       onArchive: () => _archiveSlot(filtered[index]),
                       onRestore: () => _restoreSlot(filtered[index]),
+                      onCancelAll: () =>
+                          _cancelAllLessons(filtered[index]),
                     ),
                   ),
                 ),
@@ -553,6 +588,7 @@ class _SlotCard extends StatelessWidget {
     required this.onEdit,
     required this.onArchive,
     required this.onRestore,
+    required this.onCancelAll,
   });
 
   final Map<String, dynamic> slot;
@@ -568,6 +604,7 @@ class _SlotCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onArchive;
   final VoidCallback onRestore;
+  final VoidCallback onCancelAll;
 
   @override
   Widget build(BuildContext context) {
@@ -671,6 +708,8 @@ class _SlotCard extends StatelessWidget {
                             onArchive();
                           case 'restore':
                             onRestore();
+                          case 'cancel_all':
+                            onCancelAll();
                         }
                       },
                       itemBuilder: (context) => archived
@@ -694,6 +733,11 @@ class _SlotCard extends StatelessWidget {
                                 const PopupMenuItem(
                                   value: 'edit',
                                   child: Text('Изменить'),
+                                ),
+                              if (canEdit && lessonsTotal > 0)
+                                const PopupMenuItem(
+                                  value: 'cancel_all',
+                                  child: Text('Отменить все занятия'),
                                 ),
                               if (canArchive && !isGroup)
                                 const PopupMenuItem(
@@ -2137,6 +2181,84 @@ class _ErrorState extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CancelAllLessonsDialog extends StatefulWidget {
+  const _CancelAllLessonsDialog({required this.lessonsTotal});
+
+  final int lessonsTotal;
+
+  @override
+  State<_CancelAllLessonsDialog> createState() =>
+      _CancelAllLessonsDialogState();
+}
+
+class _CancelAllLessonsDialogState extends State<_CancelAllLessonsDialog> {
+  final TextEditingController _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) {
+      setState(() => _error = 'Укажите комментарий к отмене');
+      return;
+    }
+    Navigator.pop(context, text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Отменить все занятия?'),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Будут отменены все незавершённые занятия слота '
+              '(${widget.lessonsTotal}). Резервы услуг и брони будут '
+              'освобождены. Действие нельзя отменить.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Комментарий *',
+                hintText: 'Причина отмены',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                _error!,
+                style: const TextStyle(color: Colors.red, fontSize: 12),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Отменить все'),
+        ),
+      ],
     );
   }
 }

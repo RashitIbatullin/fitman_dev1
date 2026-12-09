@@ -650,6 +650,39 @@ void main() {
       expect((usage.single[0] as num).toInt(), 2);
     });
 
+    test('отмена всех занятий слота', () async {
+      final slot = await createSlot();
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [
+          baseDate.add(const Duration(days: 30)),
+          baseDate.add(const Duration(days: 31)),
+        ],
+        participants: [
+          SlotParticipantInput(clientId: clientOneId),
+        ],
+        audit: audit(),
+      );
+      expect(result.lessons, hasLength(2));
+
+      final count = await service.cancelAllLessons(
+        slot['id'].toString(),
+        comment: 'Зал закрыт на ремонт',
+        audit: audit(),
+      );
+      expect(count, 2);
+
+      final rows = await connection.execute(
+        Sql.named('''
+          SELECT complete FROM lessons
+          WHERE training_slot_id = CAST(@slotId AS uuid)
+        '''),
+        parameters: {'slotId': slot['id']},
+      );
+      expect(rows, hasLength(2));
+      expect(rows.every((row) => (row[0] as num).toInt() == 2), isTrue);
+    });
+
     test('перенос на занятое время возвращает конфликт и не меняет занятие',
         () async {
       final slot = await createSlot();
