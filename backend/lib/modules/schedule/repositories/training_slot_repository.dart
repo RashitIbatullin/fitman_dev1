@@ -25,12 +25,15 @@ class TrainingSlotRepository {
   }) async {
     final conn = session ?? await _db.connection;
     final where = includeArchived
-        ? "WHERE (format <> 3 OR group_schedule_rule_id IS NOT NULL)"
-        : "WHERE archived_at IS NULL "
-            "AND (format <> 3 OR group_schedule_rule_id IS NOT NULL)";
+        ? "WHERE (ts.format <> 3 OR ts.group_schedule_rule_id IS NOT NULL)"
+        : "WHERE ts.archived_at IS NULL "
+            "AND (ts.format <> 3 OR ts.group_schedule_rule_id IS NOT NULL)";
     final result = await conn.execute(
       Sql.named(
-        'SELECT * FROM training_slots $where ORDER BY created_at DESC',
+        'SELECT ts.*, rz.name AS room_zone_name '
+        'FROM training_slots ts '
+        'LEFT JOIN room_zones rz ON rz.id = ts.room_zone_id '
+        '$where ORDER BY ts.created_at DESC',
       ),
     );
     return result.map((row) => row.toColumnMap()).toList();
@@ -44,9 +47,11 @@ class TrainingSlotRepository {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
-        SELECT * FROM training_slots
-        WHERE id = CAST(@id AS uuid)
-          AND (@includeArchived OR archived_at IS NULL)
+        SELECT ts.*, rz.name AS room_zone_name
+        FROM training_slots ts
+        LEFT JOIN room_zones rz ON rz.id = ts.room_zone_id
+        WHERE ts.id = CAST(@id AS uuid)
+          AND (@includeArchived OR ts.archived_at IS NULL)
       '''),
       parameters: {'id': id, 'includeArchived': includeArchived},
     );

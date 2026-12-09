@@ -623,6 +623,8 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                           if (name is String && name.isNotEmpty) name,
                       ],
                       roomName: _roomNames[filtered[index]['room_id']],
+                      zoneName:
+                          filtered[index]['room_zone_name']?.toString(),
                       equipmentNames: _equipmentNames,
                       canEdit: canEdit,
                       canArchive: canArchive,
@@ -650,6 +652,7 @@ class _SlotCard extends StatelessWidget {
     required this.groupName,
     required this.clientNames,
     required this.roomName,
+    required this.zoneName,
     required this.equipmentNames,
     required this.canEdit,
     required this.canArchive,
@@ -666,6 +669,7 @@ class _SlotCard extends StatelessWidget {
   final String? groupName;
   final List<String> clientNames;
   final String? roomName;
+  final String? zoneName;
   final Map<String, String> equipmentNames;
   final bool canEdit;
   final bool canArchive;
@@ -832,6 +836,11 @@ class _SlotCard extends StatelessWidget {
                     icon: Icons.place_outlined,
                     text: roomName ?? 'Место не указано',
                   ),
+                  if (zoneName != null && zoneName!.isNotEmpty)
+                    _Meta(
+                      icon: Icons.crop_free,
+                      text: zoneName!,
+                    ),
                   if (equipment.isNotEmpty)
                     _Meta(
                       icon: Icons.fitness_center,
