@@ -261,6 +261,36 @@ class TrainingSlotRepository {
     ];
   }
 
+  /// Переносит тренера и инструктора слота на будущие занятия.
+  Future<void> updateFutureLessonsStaff(
+    String slotId, {
+    required String trainerId,
+    required String? instructorId,
+    required String userId,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE lessons
+           SET trainer_id = CAST(@trainerId AS uuid),
+               instructor_id = CAST(@instructorId AS uuid),
+               updated_at = NOW(),
+               updated_by = CAST(@userId AS uuid)
+         WHERE training_slot_id = CAST(@slotId AS uuid)
+           AND archived_at IS NULL
+           AND COALESCE(complete, 0) = 0
+           AND start_plan_at >= NOW()
+      '''),
+      parameters: {
+        'slotId': slotId,
+        'trainerId': trainerId,
+        'instructorId': instructorId,
+        'userId': _idOrNull(userId),
+      },
+    );
+  }
+
   /// Привязывает групповой слот к правилу серии группы.
   ///
   /// Если правило уже есть, создавать второй технический слот нельзя.
@@ -566,6 +596,10 @@ class TrainingSlotRepository {
     final result = await conn.execute(
       Sql.named('''
         SELECT l.*, r.name AS room_name,
+               NULLIF(TRIM(COALESCE(tr.first_name, '') || ' ' ||
+                           COALESCE(tr.last_name, '')), '') AS trainer_name,
+               NULLIF(TRIM(COALESCE(ins.first_name, '') || ' ' ||
+                           COALESCE(ins.last_name, '')), '') AS instructor_name,
                (SELECT COUNT(*)::int FROM lesson_participants lp
                  WHERE lp.lesson_id = l.id) AS participants_count,
                (SELECT e.old_start_at FROM lesson_events e
@@ -578,6 +612,8 @@ class TrainingSlotRepository {
                  ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason
         FROM lessons l
         LEFT JOIN rooms r ON r.id = l.room_id
+        LEFT JOIN users tr ON tr.id = l.trainer_id
+        LEFT JOIN users ins ON ins.id = l.instructor_id
         WHERE l.training_slot_id = CAST(@slotId AS uuid)
           AND l.archived_at IS NULL
           AND (CAST(@from AS timestamptz) IS NULL
@@ -648,6 +684,10 @@ class TrainingSlotRepository {
     final result = await conn.execute(
       Sql.named('''
         SELECT l.*, r.name AS room_name,
+               NULLIF(TRIM(COALESCE(tr.first_name, '') || ' ' ||
+                           COALESCE(tr.last_name, '')), '') AS trainer_name,
+               NULLIF(TRIM(COALESCE(ins.first_name, '') || ' ' ||
+                           COALESCE(ins.last_name, '')), '') AS instructor_name,
                (SELECT COUNT(*)::int FROM lesson_participants lp
                  WHERE lp.lesson_id = l.id) AS participants_count,
                (SELECT e.old_start_at FROM lesson_events e
@@ -660,6 +700,8 @@ class TrainingSlotRepository {
                  ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason
         FROM lessons l
         LEFT JOIN rooms r ON r.id = l.room_id
+        LEFT JOIN users tr ON tr.id = l.trainer_id
+        LEFT JOIN users ins ON ins.id = l.instructor_id
         WHERE l.id = CAST(@id AS uuid) AND l.archived_at IS NULL
       '''),
       parameters: {'id': id},
@@ -758,8 +800,7 @@ class TrainingSlotRepository {
     required String? roomZoneId,
     required String userId,
     Session? session,
-  }) async {
-    final conn = session ?? await _db.connection;
+  }) async {    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named('''
         UPDATE lessons SET

@@ -154,12 +154,64 @@ class TrainingSlotService {
       }
     }
 
+    final oldTrainerId = oldRow['trainer_id']?.toString();
+    final oldInstructorId = oldRow['instructor_id']?.toString();
+    final staffChanged = input.trainerId != oldTrainerId ||
+        (input.instructorId ?? '') != (oldInstructorId ?? '');
+    final futureLessons =
+        staffChanged && usage.future > 0
+            ? await _repository.futureLessons(id, session: conn)
+            : const <Map<String, dynamic>>[];
+    if (staffChanged) {
+      final slotForCheck = {
+        ...oldRow,
+        'trainer_id': input.trainerId,
+        'instructor_id': input.instructorId,
+      };
+      for (final lesson in futureLessons) {
+        final participants = await _repository.lessonParticipants(
+          lesson['id'].toString(),
+          session: conn,
+        );
+        final conflicts = await _repository.findConflicts(
+          conn,
+          slot: slotForCheck,
+          start: lesson['start_plan_at'] as DateTime,
+          end: lesson['finish_plan_at'] as DateTime,
+          clientIds: [
+            for (final participant in participants)
+              participant['client_id'].toString(),
+          ],
+          excludeLessonId: lesson['id'].toString(),
+        );
+        final staffConflict = conflicts.any(
+          (conflict) =>
+              conflict['kind'] == 'trainer' ||
+              conflict['kind'] == 'instructor',
+        );
+        if (staffConflict) {
+          throw const ConflictException(
+            'Новый тренер или инструктор занят в одной из будущих дат',
+          );
+        }
+      }
+    }
+
     final oldSchedule = await _repository.loadSchedule(id, session: conn);
     final oldJson = _slotJson(oldRow, oldSchedule);
 
     return _db.runTx((session) async {
       await _repository.updateSlot(id, input, audit.actorId ?? '', session: session);
       await _repository.replaceSchedule(id, input.schedule, session: session);
+      if (staffChanged && usage.future > 0) {
+        await _repository.updateFutureLessonsStaff(
+          id,
+          trainerId: input.trainerId,
+          instructorId: input.instructorId,
+          userId: audit.actorId ?? '',
+          session: session,
+        );
+      }
       final row = await _repository.getSlot(id, session: session);
       final schedule = await _repository.loadSchedule(id, session: session);
       final json = _slotJson(row!, schedule);

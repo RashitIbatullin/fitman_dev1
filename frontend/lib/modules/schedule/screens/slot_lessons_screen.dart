@@ -298,6 +298,8 @@ class _LessonCard extends StatelessWidget {
     final rescheduledFrom = DateTime.tryParse(
       lesson['rescheduled_from']?.toString() ?? '',
     );
+    final lessonTrainer =
+        lesson['trainer_name']?.toString() ?? trainerName;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -344,7 +346,7 @@ class _LessonCard extends StatelessWidget {
               Text(
                 [
                   roomName,
-                  trainerName,
+                  lessonTrainer,
                   if (showParticipants && participants.isNotEmpty)
                     participants.join(', '),
                 ].whereType<String>().join(' · '),
@@ -453,7 +455,11 @@ class _LessonDetailsDialog extends StatelessWidget {
                         '${finish == null ? '' : '–${CenterTime.format(finish, 'HH:mm')}'}',
               ),
               _Field(label: 'Помещение', value: roomName ?? '—'),
-              _Field(label: 'Тренер', value: trainerName ?? '—'),
+              _Field(
+                label: 'Тренер',
+                value:
+                    lesson['trainer_name']?.toString() ?? trainerName ?? '—',
+              ),
               if (showParticipants) ...[
                 const Divider(height: 24),
                 Text(

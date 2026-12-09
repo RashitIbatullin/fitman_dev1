@@ -953,6 +953,44 @@ void main() {
     });
   });
 
+  group('Смена тренера слота', skip: skipReason, () {
+    test('будущие занятия получают нового тренера', () async {
+      final slot = await createSlot();
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 70))],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      final lessonId = result.lessons.first['id'].toString();
+
+      await service.update(
+        slot['id'].toString(),
+        TrainingSlotInput(
+          format: 1,
+          trainerId: actorId,
+          instructorId: null,
+          venueType: 1,
+          roomId: roomId,
+          roomZoneId: null,
+          meetingPoint: null,
+          locationNote: null,
+          capacityMin: 1,
+          capacityMax: 1,
+          durationMinutes: 60,
+          groupId: null,
+          planId: null,
+          equipmentTypeIds: const [],
+          schedule: const [],
+        ),
+        audit(),
+      );
+
+      final lesson = await service.lesson(lessonId);
+      expect(lesson['trainer_id'], actorId);
+    });
+  });
+
   group('Уведомления', skip: skipReason, () {
     test('отмена занятия уведомляет клиента и тренера', () async {
       final slot = await createSlot();
