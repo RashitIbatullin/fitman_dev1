@@ -16,7 +16,11 @@ import '../../groups/screens/training/lesson_conflicts_screen.dart';
 
 /// Список обобщённых слотов расписания.
 class TrainingSlotsScreen extends ConsumerStatefulWidget {
-  const TrainingSlotsScreen({super.key});
+  const TrainingSlotsScreen({super.key, this.initialFormat});
+
+  /// Начальный фильтр по формату: 1 — индивидуальные, 2 — мини-группы,
+  /// 3 — групповые. `null` — все форматы.
+  final int? initialFormat;
 
   @override
   ConsumerState<TrainingSlotsScreen> createState() =>
@@ -41,6 +45,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   @override
   void initState() {
     super.initState();
+    _formatFilter = widget.initialFormat;
     _load();
   }
 
