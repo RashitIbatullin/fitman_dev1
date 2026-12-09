@@ -32,6 +32,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   bool _showArchived = false;
   Map<String, String> _trainerNames = {};
   Map<String, String> _groupNames = {};
+  Map<String, int> _groupCapacities = {};
   Map<String, String> _roomNames = {};
   Map<String, String> _equipmentNames = {};
   bool _isLoading = true;
@@ -74,6 +75,10 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
           for (final group in groups)
             if (group.id != null) group.id!: group.name,
         };
+        _groupCapacities = {
+          for (final group in groups)
+            if (group.id != null) group.id!: group.maxParticipants,
+        };
         _roomNames = {
           for (final room in rooms)
             room['id'].toString(): room['name'].toString(),
@@ -112,7 +117,8 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       builder: (context) => _TrainingSlotDialog(
         trainerNames: _trainerNames,
         roomNames: _roomNames,
-        equipmentNames: _equipmentNames,
+        groupNames: _groupNames,
+        groupCapacities: _groupCapacities,
         initialSlot: slot,
       ),
     );
@@ -885,13 +891,15 @@ class _TrainingSlotDialog extends StatefulWidget {
   const _TrainingSlotDialog({
     required this.trainerNames,
     required this.roomNames,
-    required this.equipmentNames,
+    required this.groupNames,
+    required this.groupCapacities,
     this.initialSlot,
   });
 
   final Map<String, String> trainerNames;
   final Map<String, String> roomNames;
-  final Map<String, String> equipmentNames;
+  final Map<String, String> groupNames;
+  final Map<String, int> groupCapacities;
   final Map<String, dynamic>? initialSlot;
 
   @override
@@ -902,10 +910,12 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   late int _format;
   late String _trainerId;
   late String _roomId;
+  String? _groupId;
   late final TextEditingController _durationController;
-  late final Set<String> _equipmentTypeIds;
+  late final TextEditingController _capacityController;
   late Set<int> _weekdays;
   late TimeOfDay _startTime;
+  _SeriesStep? _step;
   String? _error;
 
   bool get _isEditing => widget.initialSlot != null;
@@ -915,6 +925,13 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
     super.initState();
     final slot = widget.initialSlot;
     _format = slot?['format'] as int? ?? 1;
+    _groupId = slot?['group_id']?.toString();
+    if (_format == 3 &&
+        !widget.groupNames.containsKey(_groupId)) {
+      _groupId = widget.groupNames.isEmpty
+          ? null
+          : widget.groupNames.keys.first;
+    }
     final trainerId = slot?['trainer_id']?.toString();
     _trainerId = widget.trainerNames.containsKey(trainerId)
         ? trainerId!
@@ -926,10 +943,9 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
     _durationController = TextEditingController(
       text: '${slot?['duration_minutes'] ?? 60}',
     );
-    _equipmentTypeIds = {
-      for (final id in (slot?['equipment_type_ids'] as List? ?? const []))
-        id.toString(),
-    };
+    _capacityController = TextEditingController(
+      text: '${slot?['capacity_max'] ?? (_format == 2 ? 4 : 1)}',
+    );
     _weekdays = {};
     _startTime = const TimeOfDay(hour: 10, minute: 0);
     final schedule = (slot?['schedule'] as List? ?? const [])
@@ -948,25 +964,76 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
         );
       }
     }
+    _step = _stepForDays(_weekdays);
+    if (_format == 3 && _groupId != null) {
+      _capacityController.text =
+          '${widget.groupCapacities[_groupId] ?? 1}';
+    }
+  }
+
+  _SeriesStep? _stepForDays(Set<int> days) {
+    if (days.length == 7) return _SeriesStep.daily;
+    if (days.length == 3 && days.containsAll(const [1, 3, 5])) {
+      return _SeriesStep.threeWeek;
+    }
+    if (days.length == 2 && days.containsAll(const [1, 4])) {
+      return _SeriesStep.twiceWeek;
+    }
+    if (days.length == 1) return _SeriesStep.weekly;
+    return null;
+  }
+
+  void _selectStep(_SeriesStep? step) {
+    setState(() {
+      _step = step;
+      switch (step) {
+        case _SeriesStep.daily:
+          _weekdays = {1, 2, 3, 4, 5, 6, 7};
+        case _SeriesStep.twiceWeek:
+          _weekdays = {1, 4};
+        case _SeriesStep.threeWeek:
+          _weekdays = {1, 3, 5};
+        case _SeriesStep.weekly:
+          _weekdays = {_weekdays.isNotEmpty ? _weekdays.first : 1};
+        case _SeriesStep.everyOtherDay:
+        case _SeriesStep.biweekly:
+        case null:
+          break;
+      }
+    });
+  }
+
+  void _setFormat(int? value) {
+    final format = value ?? 1;
+    setState(() {
+      _format = format;
+      if (format == 1) {
+        _capacityController.text = '1';
+      } else if (format == 2) {
+        final current = int.tryParse(_capacityController.text) ?? 0;
+        _capacityController.text = '${current < 2 ? 4 : current}';
+      } else {
+        _groupId ??= widget.groupNames.isEmpty
+            ? null
+            : widget.groupNames.keys.first;
+        _capacityController.text =
+            '${widget.groupCapacities[_groupId] ?? 1}';
+      }
+      _error = null;
+    });
   }
 
   @override
   void dispose() {
     _durationController.dispose();
+    _capacityController.dispose();
     super.dispose();
-  }
-
-  void _toggleEquipment(String id) {
-    setState(() {
-      if (!_equipmentTypeIds.add(id)) {
-        _equipmentTypeIds.remove(id);
-      }
-    });
   }
 
   void _toggleWeekday(int day) {
     setState(() {
       if (!_weekdays.add(day)) _weekdays.remove(day);
+      _step = null;
     });
   }
 
@@ -1007,24 +1074,49 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       });
       return;
     }
+    var capacityMax = 1;
+    if (_format == 2) {
+      final parsed = int.tryParse(_capacityController.text.trim());
+      if (parsed == null || parsed < 2 || parsed > 50) {
+        setState(() {
+          _error = 'Вместимость должна быть от 2 до 50 человек';
+        });
+        return;
+      }
+      capacityMax = parsed;
+    } else if (_format == 3) {
+      if (_groupId == null || !widget.groupNames.containsKey(_groupId)) {
+        setState(() {
+          _error = 'Выберите группу для группового слота';
+        });
+        return;
+      }
+      if (_weekdays.isEmpty) {
+        setState(() {
+          _error = 'Задайте дни недели для группового слота';
+        });
+        return;
+      }
+      capacityMax = widget.groupCapacities[_groupId] ?? 1;
+    }
     Navigator.pop(context, {
       'format': _format,
       'trainer_id': _trainerId,
       'venue_type': 1,
       'room_id': _roomId,
+      'group_id': _format == 3 ? _groupId : null,
       'capacity_min': _format == 2 ? 2 : 1,
-      'capacity_max': _format == 2 ? 4 : 1,
+      'capacity_max': capacityMax,
       'duration_minutes': duration,
-      'equipment_type_ids': _equipmentTypeIds.toList(),
+      'equipment_type_ids': const <String>[],
       'schedule': _buildSchedule(duration),
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final isSemi = _format == 2;
     return AlertDialog(
-      title: Text(_isEditing ? 'Изменить слот' : 'Новый слот'),
+      title: Text(_isEditing ? 'Изменить занятия' : 'Новый слот'),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -1034,15 +1126,42 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
             children: [
               DropdownButtonFormField<int>(
                 initialValue: _format,
-                decoration: const InputDecoration(labelText: 'Формат'),
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Формат тренировок',
+                ),
                 items: const [
                   DropdownMenuItem(value: 1, child: Text('Индивидуальный')),
                   DropdownMenuItem(value: 2, child: Text('Полуперсональный')),
+                  DropdownMenuItem(value: 3, child: Text('Групповой')),
                 ],
-                onChanged: _isEditing
-                    ? null
-                    : (value) => setState(() => _format = value ?? 1),
+                onChanged: _isEditing ? null : _setFormat,
               ),
+              if (_format == 3) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _groupId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Группа'),
+                  items: [
+                    for (final entry in widget.groupNames.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(
+                          entry.value,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _groupId = value;
+                    if (value != null) {
+                      _capacityController.text =
+                          '${widget.groupCapacities[value] ?? 1}';
+                    }
+                  }),
+                ),
+              ],
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _trainerId,
@@ -1085,6 +1204,34 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                 ),
               ),
               const SizedBox(height: 12),
+              DropdownButtonFormField<_SeriesStep?>(
+                initialValue: _step,
+                decoration: const InputDecoration(labelText: 'Шаг дней'),
+                items: const [
+                  DropdownMenuItem<_SeriesStep?>(
+                    value: null,
+                    child: Text('Свой набор'),
+                  ),
+                  DropdownMenuItem(
+                    value: _SeriesStep.daily,
+                    child: Text('Каждый день'),
+                  ),
+                  DropdownMenuItem(
+                    value: _SeriesStep.weekly,
+                    child: Text('Раз в неделю'),
+                  ),
+                  DropdownMenuItem(
+                    value: _SeriesStep.twiceWeek,
+                    child: Text('2 раза в неделю'),
+                  ),
+                  DropdownMenuItem(
+                    value: _SeriesStep.threeWeek,
+                    child: Text('3 раза в неделю'),
+                  ),
+                ],
+                onChanged: _selectStep,
+              ),
+              const SizedBox(height: 12),
               Text(
                 'Дни недели',
                 style: Theme.of(context).textTheme.titleSmall,
@@ -1111,40 +1258,28 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                 label: Text('Начало: ${_startTime.format(context)}'),
               ),
               const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  isSemi
-                      ? 'Вместимость: 2–4 клиента, у каждого свой план'
-                      : 'Вместимость: 1 клиент',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-              if (widget.equipmentNames.isNotEmpty) ...[
-                const Divider(height: 24),
-                Text(
-                  'Требуемое оборудование',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 6),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 160),
-                  child: SingleChildScrollView(
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 2,
-                      children: [
-                        for (final entry in widget.equipmentNames.entries)
-                          FilterChip(
-                            label: Text(entry.value),
-                            selected: _equipmentTypeIds.contains(entry.key),
-                            onSelected: (_) => _toggleEquipment(entry.key),
-                          ),
-                      ],
-                    ),
+              if (_format == 2)
+                TextField(
+                  controller: _capacityController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Вместимость',
+                    suffixText: 'чел.',
+                    helperText: 'От 2 до 50 человек',
+                  ),
+                )
+              else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _format == 3
+                        ? 'Вместимость: ${_capacityController.text} '
+                            'чел. (из настроек группы)'
+                        : 'Вместимость: 1 клиент',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
-              ],
               if (_error != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -1819,7 +1954,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     final contentWidth = screenWidth > 720 ? 640.0 : screenWidth - 48;
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
-      title: const Text('Серия занятий'),
+      title: const Text('Запланировать занятия'),
       content: SizedBox(
         width: contentWidth,
         child: SingleChildScrollView(
