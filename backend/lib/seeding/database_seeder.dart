@@ -66,16 +66,8 @@ class DatabaseSeeder {
     final building1Id = await _infrastructureSeeder.createBuilding(name: 'Главный корпус', address: 'ул. Спортивная, д. 1');
     final building2Id = await _infrastructureSeeder.createBuilding(name: 'Водный комплекс', address: 'ул. Спортивная, д. 1, стр. 2');
 
-    final rooms = {
-      'reception': await _infrastructureSeeder.createRoom(name: 'Ресепшен', buildingId: building1Id, type: 9, floor: 1),
-      'cardio': await _infrastructureSeeder.createRoom(name: 'Кардио-зона', buildingId: building1Id, type: 1, floor: 2),
-      'strength': await _infrastructureSeeder.createRoom(name: 'Силовая зона', buildingId: building1Id, type: 2, floor: 2),
-      'group': await _infrastructureSeeder.createRoom(name: 'Зал групповых программ', buildingId: building1Id, type: 0, floor: 3),
-      'yoga': await _infrastructureSeeder.createRoom(name: 'Студия йоги', buildingId: building1Id, type: 4, floor: 3),
-      'pool': await _infrastructureSeeder.createRoom(name: 'Бассейн 25м', buildingId: building2Id, type: 6, floor: 1),
-    };
+    final rooms = await _seedRooms(building1Id, building2Id);
     appLog.info('🏡 Created ${rooms.length} rooms in 2 buildings.');
-    await _seedRoomSchedules(rooms);
 
     appLog.info('👥 Seeding users and profiles...');
     final roles = await getIdsForTable('roles', keyColumn: 'name');
@@ -138,16 +130,8 @@ class DatabaseSeeder {
     final building1Id = await _infrastructureSeeder.createBuilding(name: 'Главный корпус', address: 'ул. Спортивная, д. 1');
     final building2Id = await _infrastructureSeeder.createBuilding(name: 'Водный комплекс', address: 'ул. Спортивная, д. 1, стр. 2');
 
-    final rooms = {
-      'reception': await _infrastructureSeeder.createRoom(name: 'Ресепшен', buildingId: building1Id, type: 9, floor: 1),
-      'cardio': await _infrastructureSeeder.createRoom(name: 'Кардио-зона', buildingId: building1Id, type: 1, floor: 2),
-      'strength': await _infrastructureSeeder.createRoom(name: 'Силовая зона', buildingId: building1Id, type: 2, floor: 2),
-      'group': await _infrastructureSeeder.createRoom(name: 'Зал групповых программ', buildingId: building1Id, type: 0, floor: 3),
-      'yoga': await _infrastructureSeeder.createRoom(name: 'Студия йоги', buildingId: building1Id, type: 4, floor: 3),
-      'pool': await _infrastructureSeeder.createRoom(name: 'Бассейн 25м', buildingId: building2Id, type: 6, floor: 1),
-    };
+    final rooms = await _seedRooms(building1Id, building2Id);
     appLog.info('🏡 Created ${rooms.length} rooms in 2 buildings.');
-    await _seedRoomSchedules(rooms);
     
     appLog.info('🔩 Seeding equipment...');
     final equipmentTypes = await _infrastructureSeeder.seedEquipmentTypes();
@@ -437,6 +421,105 @@ class DatabaseSeeder {
     }
   }
 
+
+  /// Помещения демо-клуба: разная вместимость, метраж и политика
+  /// совместного использования. В зале групповых — три зоны.
+  Future<Map<String, String>> _seedRooms(
+    String building1Id,
+    String building2Id,
+  ) async {
+    final rooms = {
+      'reception': await _infrastructureSeeder.createRoom(
+        name: 'Ресепшен',
+        buildingId: building1Id,
+        type: 9,
+        floor: 1,
+        maxCapacity: 10,
+        area: 50,
+      ),
+      'cardio': await _infrastructureSeeder.createRoom(
+        name: 'Кардио-зал',
+        buildingId: building1Id,
+        type: 1,
+        floor: 2,
+        maxCapacity: 25,
+        area: 180,
+        maxParallelLessons: 2,
+        maxOccupancyPercent: 80,
+        areaPerPerson: 5,
+      ),
+      'strength': await _infrastructureSeeder.createRoom(
+        name: 'Силовой зал',
+        buildingId: building1Id,
+        type: 2,
+        floor: 2,
+        maxCapacity: 30,
+        area: 260,
+        maxParallelLessons: 2,
+        maxOccupancyPercent: 80,
+        areaPerPerson: 6,
+      ),
+      'group': await _infrastructureSeeder.createRoom(
+        name: 'Зал групповых программ',
+        buildingId: building1Id,
+        type: 0,
+        floor: 3,
+        maxCapacity: 40,
+        area: 300,
+        maxParallelLessons: 3,
+        maxOccupancyPercent: 80,
+        areaPerPerson: 4,
+      ),
+      'yoga': await _infrastructureSeeder.createRoom(
+        name: 'Студия йоги',
+        buildingId: building1Id,
+        type: 4,
+        floor: 3,
+        maxCapacity: 15,
+        area: 80,
+        maxOccupancyPercent: 80,
+        areaPerPerson: 4,
+      ),
+      'pool': await _infrastructureSeeder.createRoom(
+        name: 'Бассейн 25м',
+        buildingId: building2Id,
+        type: 6,
+        floor: 1,
+        maxCapacity: 20,
+        area: 300,
+        maxOccupancyPercent: 80,
+        areaPerPerson: 5,
+      ),
+    };
+    await _seedRoomSchedules(rooms);
+
+    await _infrastructureSeeder.createRoomZone(
+      roomId: rooms['group']!,
+      name: 'Функциональная зона',
+      zoneType: 4,
+      capacity: 12,
+      area: 90,
+      noiseLevel: 3,
+    );
+    await _infrastructureSeeder.createRoomZone(
+      roomId: rooms['group']!,
+      name: 'Зона растяжки',
+      zoneType: 5,
+      capacity: 10,
+      area: 70,
+      noiseLevel: 1,
+    );
+    await _infrastructureSeeder.createRoomZone(
+      roomId: rooms['group']!,
+      name: 'Зона единоборств',
+      zoneType: 9,
+      capacity: 10,
+      area: 80,
+      noiseLevel: 3,
+    );
+
+    return rooms;
+  }
 
   /// Графики помещений с небольшими вариациями по дням недели.
   Future<void> _seedRoomSchedules(Map<String, String> rooms) async {
