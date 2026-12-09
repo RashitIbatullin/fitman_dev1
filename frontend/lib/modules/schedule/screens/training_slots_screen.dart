@@ -915,7 +915,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   late final TextEditingController _capacityController;
   late Set<int> _weekdays;
   late TimeOfDay _startTime;
-  _SeriesStep? _step;
+  late _SeriesStep _step;
   String? _error;
 
   bool get _isEditing => widget.initialSlot != null;
@@ -964,7 +964,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
         );
       }
     }
-    _step = _stepForDays(_weekdays);
+    _step = _stepForDays(_weekdays) ?? _SeriesStep.weekly;
     if (_format == 3 && _groupId != null) {
       _capacityController.text =
           '${widget.groupCapacities[_groupId] ?? 1}';
@@ -983,22 +983,22 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
     return null;
   }
 
-  void _selectStep(_SeriesStep? step) {
+  void _selectStep(_SeriesStep step) {
     setState(() {
       _step = step;
       switch (step) {
         case _SeriesStep.daily:
           _weekdays = {1, 2, 3, 4, 5, 6, 7};
+        case _SeriesStep.everyOtherDay:
+          _weekdays = {1};
         case _SeriesStep.twiceWeek:
           _weekdays = {1, 4};
         case _SeriesStep.threeWeek:
           _weekdays = {1, 3, 5};
         case _SeriesStep.weekly:
           _weekdays = {_weekdays.isNotEmpty ? _weekdays.first : 1};
-        case _SeriesStep.everyOtherDay:
         case _SeriesStep.biweekly:
-        case null:
-          break;
+          _weekdays = {_weekdays.isNotEmpty ? _weekdays.first : 1};
       }
     });
   }
@@ -1033,7 +1033,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   void _toggleWeekday(int day) {
     setState(() {
       if (!_weekdays.add(day)) _weekdays.remove(day);
-      _step = null;
+      _step = _stepForDays(_weekdays) ?? _SeriesStep.weekly;
     });
   }
 
@@ -1204,17 +1204,17 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                 ),
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<_SeriesStep?>(
+              DropdownButtonFormField<_SeriesStep>(
                 initialValue: _step,
                 decoration: const InputDecoration(labelText: 'Шаг дней'),
                 items: const [
-                  DropdownMenuItem<_SeriesStep?>(
-                    value: null,
-                    child: Text('Свой набор'),
-                  ),
                   DropdownMenuItem(
                     value: _SeriesStep.daily,
                     child: Text('Каждый день'),
+                  ),
+                  DropdownMenuItem(
+                    value: _SeriesStep.everyOtherDay,
+                    child: Text('Через день'),
                   ),
                   DropdownMenuItem(
                     value: _SeriesStep.weekly,
@@ -1228,8 +1228,14 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                     value: _SeriesStep.threeWeek,
                     child: Text('3 раза в неделю'),
                   ),
+                  DropdownMenuItem(
+                    value: _SeriesStep.biweekly,
+                    child: Text('Раз в 2 недели'),
+                  ),
                 ],
-                onChanged: _selectStep,
+                onChanged: (value) {
+                  if (value != null) _selectStep(value);
+                },
               ),
               const SizedBox(height: 12),
               Text(
