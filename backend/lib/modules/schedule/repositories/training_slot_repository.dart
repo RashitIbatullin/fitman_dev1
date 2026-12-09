@@ -205,7 +205,24 @@ class TrainingSlotRepository {
     ];
   }
 
-  Future<void> replaceSchedule(    String slotId,
+  /// Незавершённые занятия слота — для массовой отмены.
+  Future<List<String>> openLessonIds(String slotId, {Session? session}) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT id FROM lessons
+        WHERE training_slot_id = CAST(@slotId AS uuid)
+          AND archived_at IS NULL
+          AND COALESCE(complete, 0) = 0
+        ORDER BY start_plan_at
+      '''),
+      parameters: {'slotId': slotId},
+    );
+    return [for (final row in result) row.first.toString()];
+  }
+
+  Future<void> replaceSchedule(
+    String slotId,
     List<SlotScheduleInput> schedule, {
     Session? session,
   }) async {

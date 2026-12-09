@@ -259,6 +259,23 @@ class TrainingSlotController {
     }
   }
 
+  Future<Response> cancelAllLessons(Request request, String id) async {
+    try {
+      final user = _user(request);
+      final data = await _readJson(request);
+      final count = await _service.cancelAllLessons(
+        id,
+        comment: data['comment']?.toString() ?? '',
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return _json({'cancelled': count});
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   Future<Response> rescheduleLesson(Request request, String id) async {
     try {
       final user = _user(request);

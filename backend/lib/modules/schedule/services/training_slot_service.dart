@@ -600,6 +600,33 @@ class TrainingSlotService {
     );
   }
 
+  /// Отменяет все незавершённые занятия слота.
+  Future<int> cancelAllLessons(
+    String slotId, {
+    required String comment,
+    required AuditContext audit,
+  }) async {
+    final normalized = comment.trim();
+    if (normalized.isEmpty) {
+      throw const ValidationException('Укажите комментарий к отмене занятий');
+    }
+    final conn = await _db.connection;
+    final slot = await _repository.getSlot(slotId, session: conn);
+    if (slot == null) {
+      throw const NotFoundException('Слот не найден');
+    }
+    final ids = await _repository.openLessonIds(slotId, session: conn);
+    for (final id in ids) {
+      await cancelLesson(
+        id,
+        reasonCode: LessonCancelReasons.admin,
+        comment: 'Отмена всех занятий слота: $normalized',
+        audit: audit,
+      );
+    }
+    return ids.length;
+  }
+
   /// Отметки посещаемости без завершения занятия.
   Future<Map<String, dynamic>> markAttendance(
     String lessonId,

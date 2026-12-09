@@ -53,6 +53,14 @@ class TrainingSlotApi extends BaseApiService {
     return (data['slot'] as Map).cast<String, dynamic>();
   }
 
+  Future<int> cancelAllLessons(String slotId, {required String comment}) async {
+    final data = await post(
+      '/api/training-slots/$slotId/cancel-lessons',
+      body: {'comment': comment},
+    );
+    return (data['cancelled'] as num?)?.toInt() ?? 0;
+  }
+
   Future<List<dynamic>> createLessons(
     String slotId, {
     required List<String> dates,
