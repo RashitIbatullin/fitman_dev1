@@ -125,6 +125,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         groupNames: _groupNames,
         groupCapacities: _groupCapacities,
         initialSlot: slot,
+        initialFormat: slot == null ? _formatFilter : null,
       ),
     );
     if (result == null || !mounted) return;
@@ -908,6 +909,7 @@ class _TrainingSlotDialog extends StatefulWidget {
     required this.groupNames,
     required this.groupCapacities,
     this.initialSlot,
+    this.initialFormat,
   });
 
   final Map<String, String> trainerNames;
@@ -915,6 +917,7 @@ class _TrainingSlotDialog extends StatefulWidget {
   final Map<String, String> groupNames;
   final Map<String, int> groupCapacities;
   final Map<String, dynamic>? initialSlot;
+  final int? initialFormat;
 
   @override
   State<_TrainingSlotDialog> createState() => _TrainingSlotDialogState();
@@ -943,7 +946,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   void initState() {
     super.initState();
     final slot = widget.initialSlot;
-    _format = slot?['format'] as int? ?? 1;
+    _format = slot?['format'] as int? ?? widget.initialFormat ?? 1;
     _groupId = slot?['group_id']?.toString();
     if (_format == 3 &&
         !widget.groupNames.containsKey(_groupId)) {
