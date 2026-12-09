@@ -29,6 +29,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   String? _trainerFilter;
   String? _roomFilter;
   bool _onlyEmpty = false;
+  bool _showArchived = false;
   Map<String, String> _trainerNames = {};
   Map<String, String> _groupNames = {};
   Map<String, String> _roomNames = {};
@@ -376,6 +377,11 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
           (slot) =>
               !_onlyEmpty || (slot['lessons_total'] as int? ?? 0) == 0,
         )
+        .where(
+          (slot) => _showArchived
+              ? slot['archived'] == true
+              : slot['archived'] != true,
+        )
         .toList();
     return Column(
       children: [
@@ -418,6 +424,13 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                         setState(() => _onlyEmpty = value),
                   ),
                   const Text('Без занятий'),
+                  const SizedBox(width: 4),
+                  Switch(
+                    value: _showArchived,
+                    onChanged: (value) =>
+                        setState(() => _showArchived = value),
+                  ),
+                  const Text('Архив'),
                 ],
               ),
             ],
