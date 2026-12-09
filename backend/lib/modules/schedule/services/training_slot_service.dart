@@ -428,6 +428,7 @@ class TrainingSlotService {
             'format': format,
             'venueType': slot['venue_type'],
             'roomId': slot['room_id']?.toString(),
+            'roomZoneId': slot['room_zone_id']?.toString(),
             'meetingPoint': slot['meeting_point'],
             'locationNote': slot['location_note'],
             'groupId': slot['group_id']?.toString(),
@@ -985,11 +986,19 @@ class TrainingSlotService {
     final clientIds = [
       for (final participant in participants) participant['client_id'].toString(),
     ];
+    final newRoomId = roomId ?? row['room_id']?.toString();
+    final newZoneId = newRoomId == row['room_id']?.toString()
+        ? row['room_zone_id']?.toString()
+        : null;
 
     final conflicts = <Map<String, dynamic>>[
       ...await _repository.findConflicts(
         conn,
-        slot: slot,
+        slot: {
+          ...slot,
+          'room_id': newRoomId,
+          'room_zone_id': newZoneId,
+        },
         start: startAt,
         end: end,
         clientIds: clientIds,
@@ -1007,7 +1016,6 @@ class TrainingSlotService {
     }
 
     final oldJson = _lessonJson(row, participants);
-    final newRoomId = roomId ?? row['room_id']?.toString();
     final userId = audit.actorId ?? '';
 
     final json = await _db.runTx((session) async {
@@ -1016,6 +1024,7 @@ class TrainingSlotService {
         startAt: startAt,
         finishAt: end,
         roomId: newRoomId,
+        roomZoneId: newZoneId,
         userId: userId,
         session: session,
       );
@@ -1120,6 +1129,23 @@ class TrainingSlotService {
         input.roomId!.isNotEmpty &&
         !await _repository.roomExists(input.roomId!, session: conn)) {
       throw const ValidationException('Помещение не найдено');
+    }
+    if (input.roomZoneId != null && input.roomZoneId!.isNotEmpty) {
+      if (input.roomId == null || input.roomId!.isEmpty) {
+        throw const ValidationException(
+          'Зона указывается только вместе с помещением',
+        );
+      }
+      final belongs = await _repository.zoneBelongsToRoom(
+        input.roomZoneId!,
+        input.roomId!,
+        session: conn,
+      );
+      if (!belongs) {
+        throw const ValidationException(
+          'Зона не найдена в выбранном помещении',
+        );
+      }
     }
     if (input.groupId != null &&
         input.groupId!.isNotEmpty &&

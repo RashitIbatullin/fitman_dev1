@@ -30,6 +30,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
   late TextEditingController _floorController;
   late TextEditingController _maxCapacityController;
   late TextEditingController _areaController;
+  late TextEditingController _maxParallelController;
+  late TextEditingController _occupancyPercentController;
+  late TextEditingController _areaPerPersonController;
   late TextEditingController _deactivationReasonController;
   List<RoomSchedule> _editedSchedules = [];
   bool _schedulesLoading = true;
@@ -47,6 +50,15 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
     _floorController = TextEditingController(text: widget.room.floor?.toString());
     _maxCapacityController = TextEditingController(text: widget.room.maxCapacity.toString());
     _areaController = TextEditingController(text: widget.room.area?.toString());
+    _maxParallelController = TextEditingController(
+      text: widget.room.maxParallelLessons.toString(),
+    );
+    _occupancyPercentController = TextEditingController(
+      text: widget.room.maxOccupancyPercent.toString(),
+    );
+    _areaPerPersonController = TextEditingController(
+      text: widget.room.areaPerPerson?.toString() ?? '',
+    );
     _deactivationReasonController = TextEditingController(text: widget.room.deactivateReason);
 
     _selectedBuildingId = widget.room.buildingId;
@@ -98,6 +110,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
     _floorController.dispose();
     _maxCapacityController.dispose();
     _areaController.dispose();
+    _maxParallelController.dispose();
+    _occupancyPercentController.dispose();
+    _areaPerPersonController.dispose();
     _deactivationReasonController.dispose();
     super.dispose();
   }
@@ -281,6 +296,74 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
                   value.isNotEmpty &&
                   double.tryParse(value) == null) {
                 return 'Введите корректное число';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16.0),
+          Text(
+            'Совместное использование',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'По умолчанию зал занимает одно занятие. '
+            'Для больших залов с зонами можно разрешить несколько.',
+            style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _maxParallelController,
+                  decoration: const InputDecoration(
+                    labelText: 'Одновременных занятий',
+                    helperText: '1 — как раньше',
+                  ),
+                  keyboardType: TextInputType.number,
+                  validator: (value) {
+                    final parsed = int.tryParse(value ?? '');
+                    if (parsed == null || parsed < 1 || parsed > 20) {
+                      return 'От 1 до 20';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  controller: _occupancyPercentController,
+                  decoration: const InputDecoration(
+                    labelText: 'Заполнение, %',
+                    helperText: 'Доля от вместимости',
+                  ),
+                  keyboardType: TextInputType.number,
+                  validator: (value) {
+                    final parsed = int.tryParse(value ?? '');
+                    if (parsed == null || parsed < 1 || parsed > 100) {
+                      return 'От 1 до 100';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _areaPerPersonController,
+            decoration: const InputDecoration(
+              labelText: 'Площадь на человека, м²',
+              helperText: 'Необязательно; например 4 для группового зала',
+            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) return null;
+              final parsed = double.tryParse(value);
+              if (parsed == null || parsed <= 0) {
+                return 'Введите число больше 0';
               }
               return null;
             },
@@ -500,6 +583,10 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
         buildingId: _selectedBuildingId!,
         maxCapacity: int.tryParse(_maxCapacityController.text) ?? 0,
         area: double.tryParse(_areaController.text),
+        maxParallelLessons: int.tryParse(_maxParallelController.text) ?? 1,
+        maxOccupancyPercent:
+            int.tryParse(_occupancyPercentController.text) ?? 100,
+        areaPerPerson: double.tryParse(_areaPerPersonController.text),
         isActive: _isActive,
         deactivateReason: !_isActive ? _deactivationReasonController.text : null,
         deactivateAt: !_isActive ? DateTime.now() : null,

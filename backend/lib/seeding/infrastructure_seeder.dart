@@ -43,10 +43,69 @@ class InfrastructureSeeder {
     );
   }
 
-  Future<String> createRoom({required String name, required String buildingId, required int type, required int floor}) async {
+  Future<String> createRoom({
+    required String name,
+    required String buildingId,
+    required int type,
+    required int floor,
+    int maxCapacity = 30,
+    double? area,
+    int maxParallelLessons = 1,
+    int maxOccupancyPercent = 100,
+    double? areaPerPerson,
+  }) async {
     final result = await _connection.execute(Sql.named('''
-      INSERT INTO rooms (name, building_id, type, floor) VALUES (@name, @buildingId, @type, @floor) RETURNING id;
-    '''), parameters: {'name': name, 'buildingId': buildingId, 'type': type, 'floor': floor});
+      INSERT INTO rooms (
+        name, building_id, type, floor, max_capacity, area,
+        max_parallel_lessons, max_occupancy_percent, area_per_person
+      ) VALUES (
+        @name, CAST(@buildingId AS uuid), @type, @floor, @maxCapacity, @area,
+        @maxParallelLessons, @maxOccupancyPercent, @areaPerPerson
+      ) RETURNING id;
+    '''), parameters: {
+      'name': name,
+      'buildingId': buildingId,
+      'type': type,
+      'floor': floor,
+      'maxCapacity': maxCapacity,
+      'area': area,
+      'maxParallelLessons': maxParallelLessons,
+      'maxOccupancyPercent': maxOccupancyPercent,
+      'areaPerPerson': areaPerPerson,
+    });
+    return result.first[0].toString();
+  }
+
+  /// Зона внутри зала. Повторный сид обновляет параметры, а не падает.
+  Future<String> createRoomZone({
+    required String roomId,
+    required String name,
+    required int zoneType,
+    int? capacity,
+    double? area,
+    int noiseLevel = 2,
+  }) async {
+    final result = await _connection.execute(Sql.named('''
+      INSERT INTO room_zones (room_id, name, zone_type, capacity, area, noise_level)
+      VALUES (
+        CAST(@roomId AS uuid), @name, @zoneType, @capacity, @area, @noiseLevel
+      )
+      ON CONFLICT (room_id, name) DO UPDATE SET
+        zone_type = EXCLUDED.zone_type,
+        capacity = EXCLUDED.capacity,
+        area = EXCLUDED.area,
+        noise_level = EXCLUDED.noise_level,
+        archived_at = NULL,
+        updated_at = NOW()
+      RETURNING id;
+    '''), parameters: {
+      'roomId': roomId,
+      'name': name,
+      'zoneType': zoneType,
+      'capacity': capacity,
+      'area': area,
+      'noiseLevel': noiseLevel,
+    });
     return result.first[0].toString();
   }
 

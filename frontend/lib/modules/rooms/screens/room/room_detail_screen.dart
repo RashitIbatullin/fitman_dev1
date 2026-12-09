@@ -15,6 +15,7 @@ import 'package:fitman_common/fitman_common.dart';
 
 import 'package:fitman_app/extensions/equipment_ui_extensions.dart';
 import 'room_edit_screen.dart'; // Import the edit screen
+import 'room_zones_tab.dart';
 import 'package:fitman_app/providers/room_schedule_provider.dart';
 
 import '../../../../utils/center_time.dart';
@@ -68,7 +69,7 @@ class RoomDetailScreen extends ConsumerWidget {
 
   Widget _buildRoomDetails(BuildContext context, WidgetRef ref, Room room) {
     return DefaultTabController(
-      length: 5, // Number of tabs
+      length: 6, // Number of tabs
       child: Column(
         children: [
           const TabBar(
@@ -77,6 +78,7 @@ class RoomDetailScreen extends ConsumerWidget {
               Tab(text: 'Основное'),
               Tab(text: 'Фото'),
               Tab(text: 'Расписание'),
+              Tab(text: 'Зоны'),
               Tab(text: 'Оборудование'),
               Tab(text: 'Статистика'),
             ],
@@ -87,6 +89,7 @@ class RoomDetailScreen extends ConsumerWidget {
                 _buildMainInfoTab(context, room),
                 _buildPhotosTab(context, ref, room),
                 _buildScheduleTab(context, ref, room),
+                RoomZonesTab(roomId: room.id, roomName: room.name),
                 _buildEquipmentTab(context, ref, room.id),
                 const Center(child: Text('Информация о статистике')),
               ],
@@ -482,6 +485,22 @@ class RoomDetailScreen extends ConsumerWidget {
           if (room.roomNumber?.isNotEmpty == true)
             _buildInfoRow(context, 'Номер комнаты:', room.roomNumber!),
           _buildInfoRow(context, 'Площадь:', '${room.area ?? 'N/A'} м²'),
+          _buildInfoRow(
+            context,
+            'Одновременных занятий:',
+            '${room.maxParallelLessons}',
+          ),
+          _buildInfoRow(
+            context,
+            'Допустимое заполнение:',
+            '${room.maxOccupancyPercent}%',
+          ),
+          if (room.areaPerPerson != null)
+            _buildInfoRow(
+              context,
+              'Площадь на человека:',
+              '${room.areaPerPerson} м²',
+            ),
           const SizedBox(height: 16.0),
           _buildInfoRow(context, 'Статус:', room.isActive ? 'Активно' : 'Неактивно'),
           

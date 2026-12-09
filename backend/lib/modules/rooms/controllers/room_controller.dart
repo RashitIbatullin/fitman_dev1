@@ -23,6 +23,10 @@ class RoomController {
       ..get('/<id>', _getRoomById)
       ..put('/<id>', _updateRoom)
       ..delete('/<id>', _archiveRoom)
+      ..get('/<id>/zones', _getZones)
+      ..post('/<id>/zones', _createZone)
+      ..put('/<id>/zones/<zoneId>', _updateZone)
+      ..delete('/<id>/zones/<zoneId>', _archiveZone)
       ..post('/<id>/photos', _uploadPhoto)
       ..delete('/<id>/photos', _deletePhoto); // ADDED ROUTE
     return router;
@@ -176,6 +180,123 @@ class RoomController {
     } on Exception catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
+  }
+
+  Future<shelf.Response> _getZones(shelf.Request request, String id) async {
+    try {
+      final includeArchived =
+          request.url.queryParameters['includeArchived'] == 'true';
+      final zones = await _roomService.getZones(
+        id,
+        includeArchived: includeArchived,
+      );
+      return shelf.Response.ok(jsonEncode(zones.map((z) => z.toJson()).toList()));
+    } on AppException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<shelf.Response> _createZone(shelf.Request request, String id) async {
+    try {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        throw const ForbiddenException('Требуется авторизация');
+      }
+      final body = await request.readAsString();
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      final zone = await _roomService.createZone(
+        id,
+        _zoneInput(data, id),
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return shelf.Response(
+        201,
+        body: jsonEncode(zone.toJson()),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<shelf.Response> _updateZone(
+    shelf.Request request,
+    String id,
+    String zoneId,
+  ) async {
+    try {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        throw const ForbiddenException('Требуется авторизация');
+      }
+      final body = await request.readAsString();
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      final zone = await _roomService.updateZone(
+        id,
+        zoneId,
+        _zoneInput(data, id),
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return shelf.Response.ok(
+        jsonEncode(zone.toJson()),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<shelf.Response> _archiveZone(
+    shelf.Request request,
+    String id,
+    String zoneId,
+  ) async {
+    try {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        throw const ForbiddenException('Требуется авторизация');
+      }
+      await _roomService.archiveZone(
+        id,
+        zoneId,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return shelf.Response(204);
+    } on AppException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  RoomZone _zoneInput(Map<String, dynamic> data, String roomId) {
+    final zoneTypeValue = data['zone_type'] is num
+        ? (data['zone_type'] as num).toInt()
+        : 10;
+    return RoomZone(
+      id: data['id']?.toString() ?? '',
+      roomId: roomId,
+      name: data['name']?.toString().trim() ?? '',
+      zoneType: RoomZoneType.values.firstWhere(
+        (type) => type.value == zoneTypeValue,
+        orElse: () => RoomZoneType.other,
+      ),
+      capacity: data['capacity'] == null
+          ? null
+          : (data['capacity'] as num).toInt(),
+      area: data['area'] == null
+          ? null
+          : (data['area'] as num).toDouble(),
+      noiseLevel: data['noise_level'] == null
+          ? 2
+          : (data['noise_level'] as num).toInt(),
+    );
   }
 
   // ADDED METHOD

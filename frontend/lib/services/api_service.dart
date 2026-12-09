@@ -127,6 +127,14 @@ class ApiService {
   static Future<Room> getRoomById(String id) => _infrastructureApi.getRoomById(id);
   static Future<Room> createRoom(Room room) => _infrastructureApi.createRoom(room);
   static Future<Room> updateRoom(String id, Room room) => _infrastructureApi.updateRoom(id, room);
+  static Future<List<RoomZone>> getRoomZones(String roomId, {bool includeArchived = false}) =>
+      _infrastructureApi.getRoomZones(roomId, includeArchived: includeArchived);
+  static Future<RoomZone> createRoomZone(String roomId, RoomZone zone) =>
+      _infrastructureApi.createRoomZone(roomId, zone);
+  static Future<RoomZone> updateRoomZone(String roomId, String zoneId, RoomZone zone) =>
+      _infrastructureApi.updateRoomZone(roomId, zoneId, zone);
+  static Future<void> archiveRoomZone(String roomId, String zoneId) =>
+      _infrastructureApi.archiveRoomZone(roomId, zoneId);
   static Future<void> deleteRoom(String id) => _infrastructureApi.deleteRoom(id);
 
   static Future<List<Building>> getAllBuildings({bool? isArchived}) =>

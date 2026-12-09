@@ -46,6 +46,7 @@ class TrainingSlotInput {
     required this.instructorId,
     required this.venueType,
     required this.roomId,
+    required this.roomZoneId,
     required this.meetingPoint,
     required this.locationNote,
     required this.capacityMin,
@@ -62,6 +63,7 @@ class TrainingSlotInput {
   final String? instructorId;
   final int venueType;
   final String? roomId;
+  final String? roomZoneId;
   final String? meetingPoint;
   final String? locationNote;
   final int capacityMin;
@@ -79,6 +81,7 @@ class TrainingSlotInput {
         'instructor_id': instructorId,
         'venue_type': venueType,
         'room_id': roomId,
+        'room_zone_id': roomZoneId,
         'meeting_point': meetingPoint,
         'location_note': locationNote,
         'capacity_min': capacityMin,

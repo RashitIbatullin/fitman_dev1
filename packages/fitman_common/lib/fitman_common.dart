@@ -5,6 +5,7 @@ export 'modules/users/user_api_models.dart';
 export 'modules/rooms/building_model.dart';
 export 'modules/rooms/room_model.dart';
 export 'modules/rooms/room_type.enum.dart';
+export 'modules/rooms/room_zone.model.dart';
 export 'modules/rooms/nullable_date_time_converter.dart';
 export 'functional/training/training_plan.model.dart';
 export 'modules/clients/anthropometry/anthropometry_data.model.dart';
