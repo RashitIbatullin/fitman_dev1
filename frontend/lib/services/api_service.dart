@@ -536,6 +536,10 @@ class ApiService {
     required String comment,
   }) => _trainingSlotApi.cancelAllLessons(slotId, comment: comment);
 
+  static Future<Map<String, dynamic>> applyTrainingSlotSchedule(
+    String slotId,
+  ) => _trainingSlotApi.applySchedule(slotId);
+
   static Future<List<dynamic>> getLessonReschedules({
     DateTime? from,
     DateTime? to,

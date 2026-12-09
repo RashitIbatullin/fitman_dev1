@@ -259,6 +259,24 @@ class TrainingSlotController {
     }
   }
 
+  Future<Response> applySchedule(Request request, String id) async {
+    try {
+      final user = _user(request);
+      final result = await _service.applySchedule(
+        id,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return _json({
+        'moved': result.moved,
+        'conflicts': result.conflicts,
+      });
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   Future<Response> cancelAllLessons(Request request, String id) async {
     try {
       final user = _user(request);

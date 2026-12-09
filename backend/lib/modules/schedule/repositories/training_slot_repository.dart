@@ -221,6 +221,34 @@ class TrainingSlotRepository {
     return [for (final row in result) row.first.toString()];
   }
 
+  /// Будущие незавершённые занятия слота.
+  Future<List<Map<String, dynamic>>> futureLessons(
+    String slotId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT id, start_plan_at, finish_plan_at
+        FROM lessons
+        WHERE training_slot_id = CAST(@slotId AS uuid)
+          AND archived_at IS NULL
+          AND COALESCE(complete, 0) = 0
+          AND start_plan_at >= NOW()
+        ORDER BY start_plan_at
+      '''),
+      parameters: {'slotId': slotId},
+    );
+    return [
+      for (final row in result)
+        {
+          'id': row[0].toString(),
+          'start_plan_at': row[1],
+          'finish_plan_at': row[2],
+        },
+    ];
+  }
+
   Future<void> replaceSchedule(
     String slotId,
     List<SlotScheduleInput> schedule, {
