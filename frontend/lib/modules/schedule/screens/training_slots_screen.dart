@@ -788,7 +788,7 @@ class _SlotCard extends StatelessWidget {
                     ),
                   _Meta(
                     icon: Icons.event_note_outlined,
-                    text: 'Активных: $lessonsActive · '
+                    text: 'Активных занятий: $lessonsActive · '
                         'Отменено: $lessonsCancelled',
                   ),
                 ],
