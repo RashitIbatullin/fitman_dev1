@@ -924,7 +924,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   Widget build(BuildContext context) {
     final isSemi = _format == 2;
     return AlertDialog(
-      title: Text(_isEditing ? 'Слот' : 'Новый слот'),
+      title: Text(_isEditing ? 'Изменить слот' : 'Новый слот'),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
