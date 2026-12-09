@@ -423,7 +423,11 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         )
         .where(
           (slot) =>
-              !_onlyEmpty || (slot['lessons_total'] as int? ?? 0) == 0,
+              !_onlyEmpty ||
+              (slot['lessons_active'] as int? ??
+                      slot['lessons_total'] as int? ??
+                      0) ==
+                  0,
         )
         .where(
           (slot) => _showArchived
