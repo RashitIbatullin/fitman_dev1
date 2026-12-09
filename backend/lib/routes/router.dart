@@ -539,6 +539,12 @@ final Router router = Router()
     )(request),
   )
   ..post(
+    '/api/training-slots/<id>/apply-schedule',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.applySchedule(req, id),
+    )(request),
+  )
+  ..post(
     '/api/training-slots/<id>/cancel-lessons',
     (Request request, String id) => _guardByPath(
       (Request req) => _trainingSlotController.cancelAllLessons(req, id),

@@ -600,6 +600,96 @@ class TrainingSlotService {
     );
   }
 
+  /// Переносит будущие занятия слота на актуальное недельное расписание.
+  Future<({int moved, List<Map<String, dynamic>> conflicts})> applySchedule(
+    String slotId, {
+    required AuditContext audit,
+  }) async {
+    final conn = await _db.connection;
+    final schedule = await _repository.loadSchedule(slotId, session: conn);
+    if (schedule.isEmpty) {
+      throw const ValidationException('Сначала задайте дни недели в слоте');
+    }
+    final slot = await _repository.getSlot(slotId, session: conn);
+    if (slot == null) {
+      throw const NotFoundException('Слот не найден');
+    }
+    final duration = (slot['duration_minutes'] as num?)?.toInt() ?? 60;
+    final lessons = await _repository.futureLessons(slotId, session: conn);
+    final windows = [
+      for (final item in schedule)
+        (
+          day: (item['day_of_week'] as num).toInt(),
+          minutes: _minutesOf(item['start_time'].toString()),
+        ),
+    ]..sort((a, b) {
+        final day = a.day.compareTo(b.day);
+        return day != 0 ? day : a.minutes.compareTo(b.minutes);
+      });
+
+    var cursor = DateTime.now();
+    var moved = 0;
+    final conflicts = <Map<String, dynamic>>[];
+    for (final lesson in lessons) {
+      DateTime? target;
+      for (var offset = 0; offset <= 14 && target == null; offset++) {
+        final day = DateTime(
+          cursor.year,
+          cursor.month,
+          cursor.day + offset,
+        );
+        for (final window in windows) {
+          if (day.weekday != window.day) continue;
+          final candidate = DateTime(
+            day.year,
+            day.month,
+            day.day,
+            window.minutes ~/ 60,
+            window.minutes % 60,
+          );
+          if (candidate.isAfter(cursor)) {
+            target = candidate;
+            break;
+          }
+        }
+      }
+      if (target == null) break;
+      try {
+        final result = await rescheduleLesson(
+          lesson['id'].toString(),
+          startAt: target,
+          durationMinutes: duration,
+          reasonCode: LessonRescheduleReasons.admin,
+          comment: 'Применено новое расписание слота',
+          audit: audit,
+        );
+        if (result.conflicts.isNotEmpty) {
+          conflicts.add({
+            'lesson_id': lesson['id'].toString(),
+            'start_at': target.toIso8601String(),
+            'conflicts': result.conflicts,
+          });
+          continue;
+        }
+        moved++;
+        cursor = target;
+      } on AppException catch (error) {
+        conflicts.add({
+          'lesson_id': lesson['id'].toString(),
+          'start_at': target.toIso8601String(),
+          'error': error.message,
+        });
+      }
+    }
+    return (moved: moved, conflicts: conflicts);
+  }
+
+  int _minutesOf(String time) {
+    final parts = time.split(':');
+    return (int.tryParse(parts[0]) ?? 0) * 60 +
+        (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
+  }
+
   /// Отменяет все незавершённые занятия слота.
   Future<int> cancelAllLessons(
     String slotId, {
