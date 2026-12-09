@@ -16,7 +16,11 @@ import '../../groups/screens/training/lesson_conflicts_screen.dart';
 
 /// Список обобщённых слотов расписания.
 class TrainingSlotsScreen extends ConsumerStatefulWidget {
-  const TrainingSlotsScreen({super.key});
+  const TrainingSlotsScreen({super.key, this.initialFormat});
+
+  /// Начальный фильтр по формату: 1 — индивидуальные, 2 — мини-группы,
+  /// 3 — групповые. `null` — все форматы.
+  final int? initialFormat;
 
   @override
   ConsumerState<TrainingSlotsScreen> createState() =>
@@ -41,6 +45,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   @override
   void initState() {
     super.initState();
+    _formatFilter = widget.initialFormat;
     _load();
   }
 
@@ -120,6 +125,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         groupNames: _groupNames,
         groupCapacities: _groupCapacities,
         initialSlot: slot,
+        initialFormat: slot == null ? _formatFilter : null,
       ),
     );
     if (result == null || !mounted) return;
@@ -488,6 +494,8 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         .toList();
     return Column(
       children: [
+        if (_formatFilter == null || _formatFilter == 2)
+          const _MiniGroupHint(),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
           child: Row(
@@ -509,7 +517,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                     ),
                     DropdownMenuItem<int?>(
                       value: 2,
-                      child: Text('Полуперсональные'),
+                      child: Text('Мини-группы'),
                     ),
                     DropdownMenuItem<int?>(value: 3, child: Text('Групповые')),
                   ],
@@ -903,6 +911,7 @@ class _TrainingSlotDialog extends StatefulWidget {
     required this.groupNames,
     required this.groupCapacities,
     this.initialSlot,
+    this.initialFormat,
   });
 
   final Map<String, String> trainerNames;
@@ -910,6 +919,7 @@ class _TrainingSlotDialog extends StatefulWidget {
   final Map<String, String> groupNames;
   final Map<String, int> groupCapacities;
   final Map<String, dynamic>? initialSlot;
+  final int? initialFormat;
 
   @override
   State<_TrainingSlotDialog> createState() => _TrainingSlotDialogState();
@@ -921,6 +931,8 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   late String _roomId;
   String? _groupId;
   String? _zoneId;
+  int _programMode = 1;
+  int _subgroupCount = 1;
   List<RoomZone> _zones = const [];
   bool _zonesLoading = false;
   late final TextEditingController _durationController;
@@ -936,7 +948,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   void initState() {
     super.initState();
     final slot = widget.initialSlot;
-    _format = slot?['format'] as int? ?? 1;
+    _format = slot?['format'] as int? ?? widget.initialFormat ?? 1;
     _groupId = slot?['group_id']?.toString();
     if (_format == 3 &&
         !widget.groupNames.containsKey(_groupId)) {
@@ -953,6 +965,8 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
         ? roomId!
         : widget.roomNames.keys.first;
     _zoneId = slot?['room_zone_id']?.toString();
+    _programMode = (slot?['program_mode'] as num?)?.toInt() ?? 1;
+    _subgroupCount = (slot?['subgroup_count'] as num?)?.toInt() ?? 1;
     _loadZones();
     _durationController = TextEditingController(
       text: '${slot?['duration_minutes'] ?? 60}',
@@ -1006,7 +1020,8 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
     }
   }
 
-  _SeriesStep? _stepForDays(Set<int> days) {    if (days.length == 7) return _SeriesStep.daily;
+  _SeriesStep? _stepForDays(Set<int> days) {
+    if (days.length == 7) return _SeriesStep.daily;
     if (days.length == 3 && days.containsAll(const [1, 3, 5])) {
       return _SeriesStep.threeWeek;
     }
@@ -1041,6 +1056,10 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
     final format = value ?? 1;
     setState(() {
       _format = format;
+      if (format != 2) {
+        _programMode = 1;
+        _subgroupCount = 1;
+      }
       if (format == 1) {
         _capacityController.text = '1';
       } else if (format == 2) {
@@ -1111,9 +1130,9 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
     var capacityMax = 1;
     if (_format == 2) {
       final parsed = int.tryParse(_capacityController.text.trim());
-      if (parsed == null || parsed < 2 || parsed > 50) {
+      if (parsed == null || parsed < 2 || parsed > 6) {
         setState(() {
-          _error = 'Вместимость должна быть от 2 до 50 человек';
+          _error = 'Вместимость мини-группы — от 2 до 6 человек';
         });
         return;
       }
@@ -1140,6 +1159,8 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       'room_id': _roomId,
       'room_zone_id': _zoneId,
       'group_id': _format == 3 ? _groupId : null,
+      'program_mode': _format == 2 ? _programMode : 1,
+      'subgroup_count': _format == 2 ? _subgroupCount : 1,
       'capacity_min': _format == 2 ? 2 : 1,
       'capacity_max': capacityMax,
       'duration_minutes': duration,
@@ -1167,7 +1188,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                 ),
                 items: const [
                   DropdownMenuItem(value: 1, child: Text('Индивидуальный')),
-                  DropdownMenuItem(value: 2, child: Text('Полуперсональный')),
+                  DropdownMenuItem(value: 2, child: Text('Мини-группа')),
                   DropdownMenuItem(value: 3, child: Text('Групповой')),
                 ],
                 onChanged: _isEditing ? null : _setFormat,
@@ -1346,7 +1367,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                   decoration: const InputDecoration(
                     labelText: 'Вместимость',
                     suffixText: 'чел.',
-                    helperText: 'От 2 до 50 человек',
+                    helperText: 'От 2 до 6 человек',
                   ),
                 )
               else
@@ -1360,6 +1381,44 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
+              if (_format == 2) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  initialValue: _programMode,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Программа',
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 1,
+                      child: Text('У каждого своя'),
+                    ),
+                    DropdownMenuItem(
+                      value: 2,
+                      child: Text('Общая для мини-группы'),
+                    ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _programMode = value ?? 1;
+                  }),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  initialValue: _subgroupCount,
+                  decoration: const InputDecoration(
+                    labelText: 'Подгруппы (станции)',
+                    helperText: 'Участники распределятся по кругу',
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 1, child: Text('Без деления')),
+                    DropdownMenuItem(value: 2, child: Text('2 подгруппы')),
+                    DropdownMenuItem(value: 3, child: Text('3 подгруппы')),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _subgroupCount = value ?? 1),
+                ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -2520,6 +2579,48 @@ class _Meta extends StatelessWidget {
   }
 }
 
+/// Пояснение, чем мини-группа отличается от тренировочной группы.
+class _MiniGroupHint extends StatelessWidget {
+  const _MiniGroupHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.secondaryContainer.withAlpha(120),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.info_outline,
+              size: 20,
+              color: theme.colorScheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Мини-группа — не тренировочная группа. Она создаётся здесь, '
+                'в слотах: 2–6 человек, состав и услуги выбираются на каждое '
+                'занятие, карточка группы не нужна. Постоянные группы с общим '
+                'расписанием ведутся в разделе «Тренировочные группы».',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
@@ -2534,7 +2635,7 @@ class _EmptyState extends StatelessWidget {
           Text('Слотов пока нет'),
           SizedBox(height: 4),
           Text(
-            'Создайте индивидуальный или полуперсональный слот',
+            'Создайте индивидуальный слот или мини-группу',
             style: TextStyle(color: Colors.grey),
           ),
         ],
@@ -2659,7 +2760,7 @@ _FormatStyle _formatStyle(int format) {
   switch (format) {
     case 2:
       return const _FormatStyle(
-        'Полуперсональный',
+        'Мини-группа',
         Icons.people_outline,
         Colors.orange,
       );
@@ -2673,3 +2774,4 @@ _FormatStyle _formatStyle(int format) {
       );
   }
 }
+

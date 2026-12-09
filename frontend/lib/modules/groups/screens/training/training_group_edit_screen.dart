@@ -789,6 +789,17 @@ class _TrainingGroupEditScreenState
   Widget build(BuildContext context) {
      final isEditing = _groupId != null;
 
+     // В карточке тренировочной группы остался один формат — «Группа».
+     // Подставляем его сразу, чтобы не заставлять выбирать из одного пункта.
+     ref.listen(trainingGroupTypesProvider, (_, next) {
+       final types = next.valueOrNull;
+       if (_selectedGroupTypeId == null &&
+           types != null &&
+           types.isNotEmpty) {
+         setState(() => _selectedGroupTypeId = types.first.id);
+       }
+     });
+
      return DefaultTabController(
       length: isEditing ? 3 : 1,
       child: Scaffold(
@@ -850,30 +861,55 @@ class _TrainingGroupEditScreenState
                           maxLines: 1,
                         ),
                         ref.watch(trainingGroupTypesProvider).when(
-                          data: (types) => DropdownButtonFormField<String>(
-                            initialValue: _selectedGroupTypeId,
-                            style: Theme.of(context).textTheme.bodySmall,
-                            decoration: InputDecoration(labelText: 'Тип группы', labelStyle: Theme.of(context).textTheme.labelMedium),
-                            items: types.map((type) {
-                              return DropdownMenuItem(
-                                value: type.id,
-                                child: Text(type.title, style: Theme.of(context).textTheme.bodySmall),
+                          data: (types) {
+                            if (types.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            if (types.length == 1) {
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                child: Text(
+                                  'Тип группы: ${types.first.title}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                               );
-                            }).toList(),
-                            onChanged: (value) {
-                              setState(() {
-                                _selectedGroupTypeId = value;
-                              });
-                            },
-                            validator: (value) {
-                              if (value == null) {
-                                return 'Пожалуйста, выберите тип группы';
-                              }
-                              return null;
-                            },
-                          ),
+                            }
+                            return DropdownButtonFormField<String>(
+                              initialValue: _selectedGroupTypeId,
+                              style: Theme.of(context).textTheme.bodySmall,
+                              decoration: InputDecoration(
+                                labelText: 'Тип группы',
+                                labelStyle:
+                                    Theme.of(context).textTheme.labelMedium,
+                              ),
+                              items: types.map((type) {
+                                return DropdownMenuItem(
+                                  value: type.id,
+                                  child: Text(
+                                    type.title,
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (value) {
+                                setState(() {
+                                  _selectedGroupTypeId = value;
+                                });
+                              },
+                              validator: (value) {
+                                if (value == null) {
+                                  return 'Пожалуйста, выберите тип группы';
+                                }
+                                return null;
+                              },
+                            );
+                          },
                           loading: () => const SizedBox.shrink(),
-                          error: (err, stack) => Center(child: Text('Ошибка: $err')),
+                          error: (err, stack) =>
+                              Center(child: Text('Ошибка: $err')),
                         ),
                         _buildUserSelectionTile(
                           title: 'Основной тренер',

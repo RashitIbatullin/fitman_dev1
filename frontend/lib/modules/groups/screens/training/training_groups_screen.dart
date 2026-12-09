@@ -9,6 +9,7 @@ import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:collection/collection.dart'; // Import for firstWhereOrNull
+import '../../../schedule/screens/training_slots_screen.dart';
 
 enum GroupStatusFilter { active, inactive, archived }
 
@@ -114,6 +115,21 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
   AppBar _buildAppBar() {
     return AppBar(
       title: const Text('Тренировочные группы'),
+      actions: [
+        TextButton.icon(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (context) =>
+                    const TrainingSlotsScreen(initialFormat: 2),
+              ),
+            );
+          },
+          icon: const Icon(Icons.people_outline),
+          label: const Text('Мини-группы'),
+        ),
+        const SizedBox(width: 8),
+      ],
     );
   }
 

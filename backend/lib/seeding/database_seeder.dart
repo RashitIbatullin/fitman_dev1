@@ -332,7 +332,7 @@ class DatabaseSeeder {
       await _groupSeeder.addMemberToTrainingGroup(groupId: pilatesGroup, userId: clientIds[i], addedBy: adminId);
     }
 
-    // Полуперсональные и индивидуальные занятия — обобщённые слоты,
+    // Мини-группы и индивидуальные занятия — обобщённые слоты,
     // а не training_groups. Участники добавляются к конкретным занятиям.
     await _createTrainingSlot(
       format: 2,

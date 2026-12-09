@@ -160,7 +160,10 @@ class TrainingGroups extends _$TrainingGroups {
 
 @Riverpod(keepAlive: true)
 Future<List<TrainingGroupType>> trainingGroupTypes(Ref ref) async {
-  return ApiService.getAllTrainingGroupTypes();
+  final types = await ApiService.getAllTrainingGroupTypes();
+  // Индивидуальные и мини-группы ведутся через training_slots,
+  // в карточке тренировочной группы остаётся только формат «группа».
+  return types.where((type) => type.name == 'group').toList();
 }
 
 // --- Group Schedule ---

@@ -48,13 +48,23 @@ class StaticDataSeeder {
     ON CONFLICT (name) DO NOTHING;
   ''');
 
-  Future<void> _seedTrainingGroupTypes() => _connection.execute('''
-    INSERT INTO training_group_types (name, title, min_participants, max_participants) VALUES
-      ('individual', 'Индивид.', 1, 1),
-      ('semi_personal', 'Полуперсон.', 2, 2),
-      ('group', 'Группа', 4, 50)
-    ON CONFLICT (name) DO NOTHING;
-  ''');
+  Future<void> _seedTrainingGroupTypes() async {
+    await _connection.execute('''
+      INSERT INTO training_group_types (name, title, min_participants, max_participants) VALUES
+        ('group', 'Группа', 4, 50)
+      ON CONFLICT (name) DO NOTHING;
+    ''');
+    // Индивидуальные и мини-группы ведутся через слоты; старые типы
+    // удаляем, если на них не ссылается ни одна группа.
+    await _connection.execute('''
+      DELETE FROM training_group_types t
+      WHERE t.name IN ('individual', 'semi_personal')
+        AND NOT EXISTS (
+          SELECT 1 FROM training_groups g
+          WHERE g.training_group_type_id = t.id
+        );
+    ''');
+  }
 
   /// Расписание работы центра. Седьмой день (воскресенье) — рабочий,
   /// по времени как суббота. `ON CONFLICT DO UPDATE` нужен, чтобы
