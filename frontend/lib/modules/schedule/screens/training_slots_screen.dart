@@ -93,21 +93,8 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
     }
   }
 
-  bool _scheduleChanged(Object? oldValue, Object? newValue) {
-    String key(Iterable items) => (items
-            .whereType<Map>()
-            .map(
-              (item) => '${item['day_of_week']}|'
-                  '${item['start_time']}|${item['end_time']}',
-            )
-            .toList()
-          ..sort())
-        .join(',');
-    return key((oldValue as List? ?? const [])) !=
-        key((newValue as List? ?? const []));
-  }
-
-  Future<void> _openSlotDialog({Map<String, dynamic>? slot}) async {    if (_trainerNames.isEmpty) {
+  Future<void> _openSlotDialog({Map<String, dynamic>? slot}) async {
+    if (_trainerNames.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Сначала добавьте тренеров')),
       );
@@ -136,15 +123,20 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         await ApiService.createTrainingSlot(result);
       } else {
         await ApiService.updateTrainingSlot(slot['id'].toString(), result);
-        if (_scheduleChanged(slot['schedule'], result['schedule'])) {
+        final hasActive =
+            (slot['lessons_active'] as int? ??
+                    slot['lessons_total'] as int? ??
+                    0) >
+                0;
+        if (hasActive) {
           if (!mounted) return;
           final apply = await showDialog<bool>(
             context: context,
             builder: (context) => AlertDialog(
               title: const Text('Применить расписание?'),
               content: const Text(
-                'Дни и время слота изменены. Перенести будущие занятия '
-                'на новое расписание?',
+                'Перенести будущие занятия на новое расписание слота? '
+                'Отменённые и завершённые занятия не изменятся.',
               ),
               actions: [
                 TextButton(
@@ -186,59 +178,6 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Не удалось сохранить слот: $error')),
-      );
-    }
-  }
-
-  Future<void> _applySlotSchedule(Map<String, dynamic> slot) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Применить расписание?'),
-        content: const Text(
-          'Будущие занятия слота будут перенесены на текущие дни '
-          'и время из расписания слота.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Перенести'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    try {
-      final data = await ApiService.applyTrainingSlotSchedule(
-        slot['id'].toString(),
-      );
-      final moved = (data['moved'] as num?)?.toInt() ?? 0;
-      final conflicts = (data['conflicts'] as List? ?? const []).length;
-      await _load();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Перенесено занятий: $moved'
-            '${conflicts > 0 ? ', конфликтов: $conflicts' : ''}',
-          ),
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      final colors = Theme.of(context).colorScheme;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: colors.error,
-          content: Text(
-            'Не удалось применить расписание: $error',
-            style: TextStyle(color: colors.onError),
-          ),
-        ),
       );
     }
   }
@@ -689,8 +628,6 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                       onRestore: () => _restoreSlot(filtered[index]),
                       onCancelAll: () =>
                           _cancelAllLessons(filtered[index]),
-                      onApplySchedule: () =>
-                          _applySlotSchedule(filtered[index]),
                     ),
                   ),
                 ),
@@ -716,7 +653,6 @@ class _SlotCard extends StatelessWidget {
     required this.onArchive,
     required this.onRestore,
     required this.onCancelAll,
-    required this.onApplySchedule,
   });
 
   final Map<String, dynamic> slot;
@@ -733,7 +669,6 @@ class _SlotCard extends StatelessWidget {
   final VoidCallback onArchive;
   final VoidCallback onRestore;
   final VoidCallback onCancelAll;
-  final VoidCallback onApplySchedule;
 
   @override
   Widget build(BuildContext context) {
@@ -844,8 +779,6 @@ class _SlotCard extends StatelessWidget {
                             onRestore();
                           case 'cancel_all':
                             onCancelAll();
-                          case 'apply_schedule':
-                            onApplySchedule();
                         }
                       },
                       itemBuilder: (context) => archived
@@ -874,11 +807,6 @@ class _SlotCard extends StatelessWidget {
                                 const PopupMenuItem(
                                   value: 'cancel_all',
                                   child: Text('Отменить все занятия'),
-                                ),
-                              if (canEdit && lessonsActive > 0)
-                                const PopupMenuItem(
-                                  value: 'apply_schedule',
-                                  child: Text('Применить расписание'),
                                 ),
                               if (canArchive && !isGroup)
                                 const PopupMenuItem(
