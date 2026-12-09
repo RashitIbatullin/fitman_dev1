@@ -28,7 +28,6 @@ CREATE TABLE IF NOT EXISTS room_zones (
   capacity SMALLINT,
   area NUMERIC(6,2),
   noise_level SMALLINT NOT NULL DEFAULT 2,
-  is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   created_by UUID REFERENCES users(id),

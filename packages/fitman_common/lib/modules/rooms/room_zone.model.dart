@@ -49,7 +49,6 @@ class RoomZone with _$RoomZone {
     int? capacity,
     double? area,
     @Default(2) int noiseLevel,
-    @Default(true) bool isActive,
     DateTime? archivedAt,
     DateTime? createdAt,
     DateTime? updatedAt,

@@ -58,7 +58,7 @@ class RoomZoneRepositoryImpl implements RoomZoneRepository {
     final result = await conn.execute(
       Sql.named('''
         SELECT id, room_id, name, zone_type, capacity, area, noise_level,
-               is_active, created_at, updated_at, archived_at
+               created_at, updated_at, archived_at
         FROM room_zones
         WHERE room_id = CAST(@roomId AS uuid)
           ${includeArchived ? '' : 'AND archived_at IS NULL'}
@@ -77,7 +77,7 @@ class RoomZoneRepositoryImpl implements RoomZoneRepository {
     final result = await conn.execute(
       Sql.named('''
         SELECT id, room_id, name, zone_type, capacity, area, noise_level,
-               is_active, created_at, updated_at, archived_at
+               created_at, updated_at, archived_at
         FROM room_zones
         WHERE id = CAST(@id AS uuid)
       '''),
@@ -97,14 +97,14 @@ class RoomZoneRepositoryImpl implements RoomZoneRepository {
     final result = await conn.execute(
       Sql.named('''
         INSERT INTO room_zones (
-          room_id, name, zone_type, capacity, area, noise_level, is_active,
+          room_id, name, zone_type, capacity, area, noise_level,
           created_by, updated_by
         ) VALUES (
           CAST(@roomId AS uuid), @name, @zoneType, @capacity, @area,
-          @noiseLevel, @isActive, CAST(@user AS uuid), CAST(@user AS uuid)
+          @noiseLevel, CAST(@user AS uuid), CAST(@user AS uuid)
         )
         RETURNING id, room_id, name, zone_type, capacity, area, noise_level,
-                  is_active, created_at, updated_at, archived_at
+                  created_at, updated_at, archived_at
       '''),
       parameters: {
         'roomId': zone.roomId,
@@ -113,7 +113,6 @@ class RoomZoneRepositoryImpl implements RoomZoneRepository {
         'capacity': zone.capacity,
         'area': zone.area,
         'noiseLevel': zone.noiseLevel,
-        'isActive': zone.isActive,
         'user': createdBy,
       },
     );
@@ -136,7 +135,6 @@ class RoomZoneRepositoryImpl implements RoomZoneRepository {
                capacity = @capacity,
                area = @area,
                noise_level = @noiseLevel,
-               is_active = @isActive,
                updated_at = NOW(),
                updated_by = CAST(@userId AS uuid)
          WHERE id = CAST(@id AS uuid)
@@ -148,7 +146,6 @@ class RoomZoneRepositoryImpl implements RoomZoneRepository {
         'capacity': zone.capacity,
         'area': zone.area,
         'noiseLevel': zone.noiseLevel,
-        'isActive': zone.isActive,
         'userId': updatedBy,
       },
     );
@@ -171,7 +168,6 @@ class RoomZoneRepositoryImpl implements RoomZoneRepository {
         UPDATE room_zones
            SET archived_at = NOW(),
                archived_by = CAST(@userId AS uuid),
-               is_active = FALSE,
                updated_at = NOW()
          WHERE id = CAST(@id AS uuid)
       '''),

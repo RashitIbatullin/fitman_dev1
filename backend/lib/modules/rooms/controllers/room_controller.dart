@@ -296,7 +296,6 @@ class RoomController {
       noiseLevel: data['noise_level'] == null
           ? 2
           : (data['noise_level'] as num).toInt(),
-      isActive: data['is_active'] as bool? ?? true,
     );
   }
 

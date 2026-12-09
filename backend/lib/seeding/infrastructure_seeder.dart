@@ -95,7 +95,6 @@ class InfrastructureSeeder {
         capacity = EXCLUDED.capacity,
         area = EXCLUDED.area,
         noise_level = EXCLUDED.noise_level,
-        is_active = TRUE,
         archived_at = NULL,
         updated_at = NOW()
       RETURNING id;

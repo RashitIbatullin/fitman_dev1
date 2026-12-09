@@ -29,7 +29,6 @@ mixin _$RoomZone {
   int? get capacity => throw _privateConstructorUsedError;
   double? get area => throw _privateConstructorUsedError;
   int get noiseLevel => throw _privateConstructorUsedError;
-  bool get isActive => throw _privateConstructorUsedError;
   DateTime? get archivedAt => throw _privateConstructorUsedError;
   DateTime? get createdAt => throw _privateConstructorUsedError;
   DateTime? get updatedAt => throw _privateConstructorUsedError;
@@ -57,7 +56,6 @@ abstract class $RoomZoneCopyWith<$Res> {
     int? capacity,
     double? area,
     int noiseLevel,
-    bool isActive,
     DateTime? archivedAt,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -86,7 +84,6 @@ class _$RoomZoneCopyWithImpl<$Res, $Val extends RoomZone>
     Object? capacity = freezed,
     Object? area = freezed,
     Object? noiseLevel = null,
-    Object? isActive = null,
     Object? archivedAt = freezed,
     Object? createdAt = freezed,
     Object? updatedAt = freezed,
@@ -121,10 +118,6 @@ class _$RoomZoneCopyWithImpl<$Res, $Val extends RoomZone>
                 ? _value.noiseLevel
                 : noiseLevel // ignore: cast_nullable_to_non_nullable
                       as int,
-            isActive: null == isActive
-                ? _value.isActive
-                : isActive // ignore: cast_nullable_to_non_nullable
-                      as bool,
             archivedAt: freezed == archivedAt
                 ? _value.archivedAt
                 : archivedAt // ignore: cast_nullable_to_non_nullable
@@ -160,7 +153,6 @@ abstract class _$$RoomZoneImplCopyWith<$Res>
     int? capacity,
     double? area,
     int noiseLevel,
-    bool isActive,
     DateTime? archivedAt,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -188,7 +180,6 @@ class __$$RoomZoneImplCopyWithImpl<$Res>
     Object? capacity = freezed,
     Object? area = freezed,
     Object? noiseLevel = null,
-    Object? isActive = null,
     Object? archivedAt = freezed,
     Object? createdAt = freezed,
     Object? updatedAt = freezed,
@@ -223,10 +214,6 @@ class __$$RoomZoneImplCopyWithImpl<$Res>
             ? _value.noiseLevel
             : noiseLevel // ignore: cast_nullable_to_non_nullable
                   as int,
-        isActive: null == isActive
-            ? _value.isActive
-            : isActive // ignore: cast_nullable_to_non_nullable
-                  as bool,
         archivedAt: freezed == archivedAt
             ? _value.archivedAt
             : archivedAt // ignore: cast_nullable_to_non_nullable
@@ -255,7 +242,6 @@ class _$RoomZoneImpl implements _RoomZone {
     this.capacity,
     this.area,
     this.noiseLevel = 2,
-    this.isActive = true,
     this.archivedAt,
     this.createdAt,
     this.updatedAt,
@@ -282,9 +268,6 @@ class _$RoomZoneImpl implements _RoomZone {
   @JsonKey()
   final int noiseLevel;
   @override
-  @JsonKey()
-  final bool isActive;
-  @override
   final DateTime? archivedAt;
   @override
   final DateTime? createdAt;
@@ -293,7 +276,7 @@ class _$RoomZoneImpl implements _RoomZone {
 
   @override
   String toString() {
-    return 'RoomZone(id: $id, roomId: $roomId, name: $name, zoneType: $zoneType, capacity: $capacity, area: $area, noiseLevel: $noiseLevel, isActive: $isActive, archivedAt: $archivedAt, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'RoomZone(id: $id, roomId: $roomId, name: $name, zoneType: $zoneType, capacity: $capacity, area: $area, noiseLevel: $noiseLevel, archivedAt: $archivedAt, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -311,8 +294,6 @@ class _$RoomZoneImpl implements _RoomZone {
             (identical(other.area, area) || other.area == area) &&
             (identical(other.noiseLevel, noiseLevel) ||
                 other.noiseLevel == noiseLevel) &&
-            (identical(other.isActive, isActive) ||
-                other.isActive == isActive) &&
             (identical(other.archivedAt, archivedAt) ||
                 other.archivedAt == archivedAt) &&
             (identical(other.createdAt, createdAt) ||
@@ -332,7 +313,6 @@ class _$RoomZoneImpl implements _RoomZone {
     capacity,
     area,
     noiseLevel,
-    isActive,
     archivedAt,
     createdAt,
     updatedAt,
@@ -361,7 +341,6 @@ abstract class _RoomZone implements RoomZone {
     final int? capacity,
     final double? area,
     final int noiseLevel,
-    final bool isActive,
     final DateTime? archivedAt,
     final DateTime? createdAt,
     final DateTime? updatedAt,
@@ -385,8 +364,6 @@ abstract class _RoomZone implements RoomZone {
   double? get area;
   @override
   int get noiseLevel;
-  @override
-  bool get isActive;
   @override
   DateTime? get archivedAt;
   @override

@@ -70,7 +70,6 @@ CREATE TABLE room_zones (
   capacity SMALLINT,
   area NUMERIC(6,2),
   noise_level SMALLINT NOT NULL DEFAULT 2,
-  is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at timestamptz NOT NULL DEFAULT NOW(),
   updated_at timestamptz NOT NULL DEFAULT NOW(),
   UNIQUE (room_id, name)
@@ -82,6 +81,9 @@ CREATE TABLE room_zones (
 `noise_level`: 1 тихо, 2 обычно, 3 громко — пока только предупреждение.
 
 Зона — единица бронирования. Занятие без зоны занимает весь зал.
+У зоны нет отдельного флага «активна»: она либо существует, либо
+архивирована. Временная недоступность одной зоны — будущие
+`zone_closures` с интервалом и причиной, как у закрытий помещения.
 
 ### 3.3. Занятие
 

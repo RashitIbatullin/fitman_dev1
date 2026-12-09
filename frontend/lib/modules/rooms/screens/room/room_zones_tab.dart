@@ -212,7 +212,6 @@ class _ZoneDialogState extends State<_ZoneDialog> {
   late final TextEditingController _area;
   late RoomZoneType _type;
   late int _noise;
-  late bool _isActive;
 
   @override
   void initState() {
@@ -223,7 +222,6 @@ class _ZoneDialogState extends State<_ZoneDialog> {
     _area = TextEditingController(text: zone?.area?.toString() ?? '');
     _type = zone?.zoneType ?? RoomZoneType.functional;
     _noise = zone?.noiseLevel ?? 2;
-    _isActive = zone?.isActive ?? true;
   }
 
   @override
@@ -329,12 +327,6 @@ class _ZoneDialogState extends State<_ZoneDialog> {
                   ],
                   onChanged: (value) => setState(() => _noise = value ?? 2),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Активна'),
-                  value: _isActive,
-                  onChanged: (value) => setState(() => _isActive = value),
-                ),
               ],
             ),
           ),
@@ -358,7 +350,6 @@ class _ZoneDialogState extends State<_ZoneDialog> {
                 capacity: int.tryParse(_capacity.text.trim()),
                 area: double.tryParse(_area.text.trim()),
                 noiseLevel: _noise,
-                isActive: _isActive,
               ),
             );
           },

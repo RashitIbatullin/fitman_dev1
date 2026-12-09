@@ -128,7 +128,6 @@ abstract final class EntityLabels {
       'capacity': 'Вместимость',
       'area': 'Площадь',
       'noise_level': 'Уровень шума',
-      'is_active': 'Активна',
     },
     'equipment_items': {
       'inventory_number': 'Инвентарный номер',
