@@ -494,6 +494,8 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         .toList();
     return Column(
       children: [
+        if (_formatFilter == null || _formatFilter == 2)
+          const _MiniGroupHint(),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
           child: Row(
@@ -2573,6 +2575,48 @@ class _Meta extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Пояснение, чем мини-группа отличается от тренировочной группы.
+class _MiniGroupHint extends StatelessWidget {
+  const _MiniGroupHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.secondaryContainer.withAlpha(120),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.info_outline,
+              size: 20,
+              color: theme.colorScheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Мини-группа — не тренировочная группа. Она создаётся здесь, '
+                'в слотах: 2–6 человек, состав и услуги выбираются на каждое '
+                'занятие, карточка группы не нужна. Постоянные группы с общим '
+                'расписанием ведутся в разделе «Тренировочные группы».',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
