@@ -1024,6 +1024,26 @@ void main() {
         throwsA(isA<ConflictException>()),
       );
     });
+
+    test('отменить все занятия можно только в черновике', () async {
+      final slot = await createSlot();
+      await service.publish(slot['id'].toString(), audit());
+      await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 64))],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+
+      await expectLater(
+        service.cancelAllLessons(
+          slot['id'].toString(),
+          comment: 'Тест',
+          audit: audit(),
+        ),
+        throwsA(isA<ConflictException>()),
+      );
+    });
   });
 
   group('Уведомления', skip: skipReason, () {

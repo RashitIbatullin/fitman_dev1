@@ -900,9 +900,11 @@ class _SlotCard extends StatelessWidget {
                                   ),
                                 ),
                               if (canEdit && lessonsActive > 0)
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'cancel_all',
-                                  child: Text('Отменить все занятия'),
+                                  enabled:
+                                      slotStatus == TrainingSlotStatus.draft,
+                                  child: const Text('Отменить все занятия'),
                                 ),
                               if (canArchive && !isGroup)
                                 const PopupMenuItem(

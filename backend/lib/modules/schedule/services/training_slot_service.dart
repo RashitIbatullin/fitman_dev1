@@ -894,6 +894,13 @@ class TrainingSlotService {
     if (slot == null) {
       throw const NotFoundException('Слот не найден');
     }
+    if ((slot['status'] as num?)?.toInt() !=
+        TrainingSlotStatus.draft.value) {
+      throw const ConflictException(
+        'Отменить все занятия можно только в черновике. '
+        'Сначала снимите слот с публикации',
+      );
+    }
     final ids = await _repository.openLessonIds(slotId, session: conn);
     for (final id in ids) {
       await cancelLesson(
