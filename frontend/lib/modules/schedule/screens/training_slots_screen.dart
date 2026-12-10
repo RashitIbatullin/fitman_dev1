@@ -337,6 +337,33 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   }
 
   Future<void> _openScheduleDialog(Map<String, dynamic> slot) async {
+    final status = TrainingSlotStatus.fromValue(
+      (slot['status'] as num?)?.toInt() ?? 1,
+    );
+    if (status == TrainingSlotStatus.published) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Слот опубликован'),
+          content: const Text(
+            'Новые занятия сразу будут опубликованы: клиенты увидят их, '
+            'а отмены и переносы начнут приходить в уведомлениях.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Продолжить'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
     final format = slot['format'] as int? ?? 1;
     GroupScheduleRule? groupRule;
     if (format == 3 && slot['group_id'] != null) {
