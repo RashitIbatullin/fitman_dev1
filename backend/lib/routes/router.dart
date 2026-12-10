@@ -14,6 +14,9 @@ import '../modules/schedule/repositories/room_closure_repository.dart';
 import '../modules/schedule/services/training_slot_service.dart';
 import '../modules/schedule/services/center_closure_service.dart';
 import '../modules/schedule/services/room_closure_service.dart';
+import '../modules/notifications/controllers/notification_controller.dart';
+import '../modules/notifications/repositories/notification_repository.dart';
+import '../modules/notifications/services/notification_service.dart';
 import '../middleware/auth_middleware.dart';
 import '../middleware/permission_middleware.dart';
 import '../security/access_policy.dart';
@@ -129,13 +132,21 @@ final _repairTimeStandardService = RepairTimeStandardService(
 );
 
 final _trainingSlotRepository = TrainingSlotRepository(_db);
-final _trainingSlotService = TrainingSlotService(_trainingSlotRepository, _db);
+final _notificationRepository = NotificationRepositoryImpl(_db);
+final _notificationService = NotificationService(_notificationRepository);
+final _notificationController = NotificationController(_notificationService);
+final _trainingSlotService = TrainingSlotService(
+  _trainingSlotRepository,
+  _db,
+  notifications: _notificationService,
+);
 final _trainingSlotController = TrainingSlotController(_trainingSlotService);
 final _centerClosureRepository = CenterClosureRepository(_db);
 final _centerClosureService = CenterClosureService(
   _centerClosureRepository,
   _trainingSlotRepository,
   _db,
+  notifications: _notificationService,
 );
 final _centerClosureController = CenterClosureController(_centerClosureService);
 final _roomClosureRepository = RoomClosureRepository(_db);
@@ -143,6 +154,7 @@ final _roomClosureService = RoomClosureService(
   _roomClosureRepository,
   _trainingSlotRepository,
   _db,
+  notifications: _notificationService,
 );
 final _roomClosureController = RoomClosureController(_roomClosureService);
 final _supportStaffService = SupportStaffService(
@@ -259,6 +271,10 @@ final Router router = Router()
     '/api/profile/settings',
     (Request request) =>
         _protectedHandler(_usersController.updateMySettings)(request),
+  )
+  ..mount(
+    '/api/notifications',
+    _protectedHandler(_notificationController.router.call),
   )
   ..get(
     '/api/settings/center',
@@ -494,6 +510,18 @@ final Router router = Router()
     '/api/training-slots/<id>',
     (Request request, String id) => _guardByPath(
       (Request req) => _trainingSlotController.update(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/training-slots/<id>/publish',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.publish(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/training-slots/<id>/unpublish',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _trainingSlotController.unpublish(req, id),
     )(request),
   )
   ..post(

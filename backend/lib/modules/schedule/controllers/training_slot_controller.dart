@@ -105,6 +105,36 @@ class TrainingSlotController {
     }
   }
 
+  Future<Response> publish(Request request, String id) async {
+    try {
+      final user = _user(request);
+      final slot = await _service.publish(
+        id,
+        AuditContext.fromRequest(request, user: user),
+      );
+      return _json({'slot': slot});
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> unpublish(Request request, String id) async {
+    try {
+      final user = _user(request);
+      final slot = await _service.unpublish(
+        id,
+        AuditContext.fromRequest(request, user: user),
+      );
+      return _json({'slot': slot});
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   Future<Response> archive(Request request, String id) async {
     try {
       final user = _user(request);

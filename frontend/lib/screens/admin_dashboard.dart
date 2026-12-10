@@ -1,4 +1,5 @@
 import '../widgets/logout_button.dart';
+import '../modules/notifications/widgets/notification_bell.dart';
 import '../modules/groups/screens/analytic/analytic_groups_screen.dart';
 import '../modules/groups/screens/training/training_groups_screen.dart';
 import 'package:fitman_app/screens/shared/profile_screen.dart';
@@ -233,6 +234,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
         appBar: AppBar(
           title: Text(_titles[_selectedIndex]),
           actions: const [
+            NotificationBell(),
             LogoutButton(),
           ],
         ),

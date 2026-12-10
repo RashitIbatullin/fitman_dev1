@@ -13,6 +13,7 @@ import '../../services/utils/purchase_ui.dart';
 import 'slot_lessons_screen.dart';
 import 'lesson_reschedules_screen.dart';
 import '../../groups/screens/training/lesson_conflicts_screen.dart';
+import '../utils/training_slot_status_ui.dart';
 
 /// Список обобщённых слотов расписания.
 class TrainingSlotsScreen extends ConsumerStatefulWidget {
@@ -49,9 +50,23 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
     _load();
   }
 
+  int _compareSlots(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final aCreated = DateTime.tryParse(a['created_at']?.toString() ?? '');
+    final bCreated = DateTime.tryParse(b['created_at']?.toString() ?? '');
+    if (aCreated != null && bCreated != null) {
+      final byDate = bCreated.compareTo(aCreated);
+      if (byDate != 0) return byDate;
+    }
+    final aId = a['id']?.toString() ?? '';
+    final bId = b['id']?.toString() ?? '';
+    return bId.compareTo(aId);
+  }
+
   Future<void> _load() async {
     setState(() {
-      _isLoading = true;
+      // При обновлении не прячем уже загруженный список: иначе экран
+      // мигает и теряет позицию прокрутки после каждого действия.
+      if (_slots.isEmpty) _isLoading = true;
       _error = null;
     });
     try {
@@ -64,7 +79,8 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       ]);
       final slots = results[0]
           .map((e) => (e as Map).cast<String, dynamic>())
-          .toList();
+          .toList()
+        ..sort(_compareSlots);
       final trainers = results[1];
       final rooms = results[2];
       final equipment = results[3];
@@ -210,7 +226,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Отменено занятий: $count')),
+        SnackBar(content: Text('Удалено занятий: $count')),
       );
     } catch (error) {
       if (!mounted) return;
@@ -219,10 +235,63 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         SnackBar(
           backgroundColor: colors.error,
           content: Text(
-            'Не удалось отменить занятия: $error',
+            'Не удалось удалить занятия: $error',
             style: TextStyle(color: colors.onError),
           ),
         ),
+      );
+    }
+  }
+
+  Future<void> _publishSlot(Map<String, dynamic> slot) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Опубликовать слот?'),
+        content: const Text(
+          'После публикации клиенты увидят занятия, '
+          'а отмены и переносы начнут приходить в уведомлениях.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Опубликовать'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ApiService.publishTrainingSlot(slot['id'].toString());
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Слот опубликован')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось опубликовать слот: $error')),
+      );
+    }
+  }
+
+  Future<void> _unpublishSlot(Map<String, dynamic> slot) async {
+    try {
+      await ApiService.unpublishTrainingSlot(slot['id'].toString());
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Слот снят с публикации')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось снять с публикации: $error')),
       );
     }
   }
@@ -268,6 +337,33 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   }
 
   Future<void> _openScheduleDialog(Map<String, dynamic> slot) async {
+    final status = TrainingSlotStatus.fromValue(
+      (slot['status'] as num?)?.toInt() ?? 1,
+    );
+    if (status == TrainingSlotStatus.published) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Слот опубликован'),
+          content: const Text(
+            'Новые занятия сразу будут опубликованы: клиенты увидят их, '
+            'а отмены и переносы начнут приходить в уведомлениях.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Продолжить'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
     final format = slot['format'] as int? ?? 1;
     GroupScheduleRule? groupRule;
     if (format == 3 && slot['group_id'] != null) {
@@ -642,6 +738,8 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                       onEdit: () => _openSlotDialog(slot: filtered[index]),
                       onArchive: () => _archiveSlot(filtered[index]),
                       onRestore: () => _restoreSlot(filtered[index]),
+                      onPublish: () => _publishSlot(filtered[index]),
+                      onUnpublish: () => _unpublishSlot(filtered[index]),
                       onCancelAll: () =>
                           _cancelAllLessons(filtered[index]),
                     ),
@@ -669,6 +767,8 @@ class _SlotCard extends StatelessWidget {
     required this.onEdit,
     required this.onArchive,
     required this.onRestore,
+    required this.onPublish,
+    required this.onUnpublish,
     required this.onCancelAll,
   });
 
@@ -686,6 +786,8 @@ class _SlotCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onArchive;
   final VoidCallback onRestore;
+  final VoidCallback onPublish;
+  final VoidCallback onUnpublish;
   final VoidCallback onCancelAll;
 
   @override
@@ -697,6 +799,9 @@ class _SlotCard extends StatelessWidget {
         .whereType<Map>()
         .toList();
     final archived = slot['archived'] == true;
+    final slotStatus = TrainingSlotStatus.fromValue(
+      (slot['status'] as num?)?.toInt() ?? 1,
+    );
     final equipment = (slot['equipment_type_ids'] as List? ?? const [])
         .map((id) => equipmentNames[id.toString()])
         .whereType<String>()
@@ -797,6 +902,10 @@ class _SlotCard extends StatelessWidget {
                             onRestore();
                           case 'cancel_all':
                             onCancelAll();
+                          case 'publish':
+                            onPublish();
+                          case 'unpublish':
+                            onUnpublish();
                         }
                       },
                       itemBuilder: (context) => archived
@@ -821,10 +930,23 @@ class _SlotCard extends StatelessWidget {
                                   value: 'edit',
                                   child: Text('Изменить'),
                                 ),
+                              if (canEdit)
+                                PopupMenuItem(
+                                  value: slotStatus == TrainingSlotStatus.draft
+                                      ? 'publish'
+                                      : 'unpublish',
+                                  child: Text(
+                                    slotStatus == TrainingSlotStatus.draft
+                                        ? 'Опубликовать'
+                                        : 'Снять с публикации',
+                                  ),
+                                ),
                               if (canEdit && lessonsActive > 0)
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'cancel_all',
-                                  child: Text('Отменить все занятия'),
+                                  enabled:
+                                      slotStatus == TrainingSlotStatus.draft,
+                                  child: const Text('Удалить все занятия'),
                                 ),
                               if (canArchive && !isGroup)
                                 const PopupMenuItem(
@@ -840,6 +962,10 @@ class _SlotCard extends StatelessWidget {
                 spacing: 16,
                 runSpacing: 6,
                 children: [
+                  _Meta(
+                    icon: slotStatus.icon,
+                    text: slotStatus.displayName,
+                  ),
                   _Meta(
                     icon: Icons.place_outlined,
                     text: roomName ?? 'Место не указано',
@@ -2702,7 +2828,7 @@ class _CancelAllLessonsDialogState extends State<_CancelAllLessonsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Отменить все занятия?'),
+      title: const Text('Удалить все занятия из черновика?'),
       content: SizedBox(
         width: 460,
         child: Column(
@@ -2710,9 +2836,9 @@ class _CancelAllLessonsDialogState extends State<_CancelAllLessonsDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Будут отменены все незавершённые занятия слота '
+              'Будут удалены все незавершённые занятия черновика '
               '(${widget.lessonsTotal}). Резервы услуг и брони будут '
-              'освобождены. Действие нельзя отменить.',
+              'освобождены, уведомлений не будет. Действие нельзя отменить.',
             ),
             const SizedBox(height: 12),
             TextField(
@@ -2741,7 +2867,7 @@ class _CancelAllLessonsDialogState extends State<_CancelAllLessonsDialog> {
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Отменить все'),
+          child: const Text('Удалить все'),
         ),
       ],
     );

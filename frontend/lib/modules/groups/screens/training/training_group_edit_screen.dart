@@ -1422,6 +1422,38 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
       return;
     }
 
+    var slotPublished = true;
+    try {
+      final slot = await ApiService.getTrainingSlot(slotId);
+      slotPublished = (slot['status'] as num?)?.toInt() ==
+          TrainingSlotStatus.published.value;
+    } catch (_) {
+      // Если статус не загрузился, предупреждаем как для опубликованного.
+    }
+    if (slotPublished && context.mounted) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Слот опубликован'),
+          content: const Text(
+            'Новые занятия группы сразу будут опубликованы: клиенты увидят '
+            'их, а отмены и переносы начнут приходить в уведомлениях.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Продолжить'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+    }
+
     try {
       final result = await ApiService.generateGroupLessons(
         groupId,

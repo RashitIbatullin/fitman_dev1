@@ -2,6 +2,7 @@ import 'package:fitman_backend/audit/audit_context.dart';
 import 'package:fitman_backend/audit/audit_service.dart';
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_backend/modules/notifications/services/notification_service.dart';
 import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
 import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
 import 'package:fitman_common/fitman_common.dart';
@@ -17,11 +18,14 @@ class TrainingSlotService {
     this._repository,
     this._db, {
     AuditService auditService = const AuditService(),
-  }) : _auditService = auditService;
+    NotificationService? notifications,
+  })  : _auditService = auditService,
+        _notifications = notifications;
 
   final TrainingSlotRepository _repository;
   final Database _db;
   final AuditService _auditService;
+  final NotificationService? _notifications;
 
   // ---------------------------------------------------------------------------
   // Слоты
@@ -150,12 +154,64 @@ class TrainingSlotService {
       }
     }
 
+    final oldTrainerId = oldRow['trainer_id']?.toString();
+    final oldInstructorId = oldRow['instructor_id']?.toString();
+    final staffChanged = input.trainerId != oldTrainerId ||
+        (input.instructorId ?? '') != (oldInstructorId ?? '');
+    final futureLessons =
+        staffChanged && usage.future > 0
+            ? await _repository.futureLessons(id, session: conn)
+            : const <Map<String, dynamic>>[];
+    if (staffChanged) {
+      final slotForCheck = {
+        ...oldRow,
+        'trainer_id': input.trainerId,
+        'instructor_id': input.instructorId,
+      };
+      for (final lesson in futureLessons) {
+        final participants = await _repository.lessonParticipants(
+          lesson['id'].toString(),
+          session: conn,
+        );
+        final conflicts = await _repository.findConflicts(
+          conn,
+          slot: slotForCheck,
+          start: lesson['start_plan_at'] as DateTime,
+          end: lesson['finish_plan_at'] as DateTime,
+          clientIds: [
+            for (final participant in participants)
+              participant['client_id'].toString(),
+          ],
+          excludeLessonId: lesson['id'].toString(),
+        );
+        final staffConflict = conflicts.any(
+          (conflict) =>
+              conflict['kind'] == 'trainer' ||
+              conflict['kind'] == 'instructor',
+        );
+        if (staffConflict) {
+          throw const ConflictException(
+            'Новый тренер или инструктор занят в одной из будущих дат',
+          );
+        }
+      }
+    }
+
     final oldSchedule = await _repository.loadSchedule(id, session: conn);
     final oldJson = _slotJson(oldRow, oldSchedule);
 
     return _db.runTx((session) async {
       await _repository.updateSlot(id, input, audit.actorId ?? '', session: session);
       await _repository.replaceSchedule(id, input.schedule, session: session);
+      if (staffChanged && usage.future > 0) {
+        await _repository.updateFutureLessonsStaff(
+          id,
+          trainerId: input.trainerId,
+          instructorId: input.instructorId,
+          userId: audit.actorId ?? '',
+          session: session,
+        );
+      }
       final row = await _repository.getSlot(id, session: session);
       final schedule = await _repository.loadSchedule(id, session: session);
       final json = _slotJson(row!, schedule);
@@ -168,6 +224,89 @@ class TrainingSlotService {
         context: audit,
         oldValues: oldJson,
         newValues: json,
+      );
+      return json;
+    });
+  }
+
+  Future<Map<String, dynamic>> publish(
+    String id,
+    AuditContext audit,
+  ) async {
+    final conn = await _db.connection;
+    final oldRow = await _repository.getSlot(id, session: conn);
+    if (oldRow == null) {
+      throw const NotFoundException('Слот не найден');
+    }
+    final oldSchedule = await _repository.loadSchedule(id, session: conn);
+    final oldJson = _slotJson(oldRow, oldSchedule);
+    if ((oldRow['status'] as num?)?.toInt() ==
+        TrainingSlotStatus.published.value) {
+      return oldJson;
+    }
+
+    return _db.runTx((session) async {
+      await _repository.setSlotStatus(
+        id,
+        TrainingSlotStatus.published.value,
+        session: session,
+      );
+      await _repository.publishFutureLessons(id, session: session);
+      final row = await _repository.getSlot(id, session: session);
+      final schedule = await _repository.loadSchedule(id, session: session);
+      final json = _slotJson(row!, schedule);
+      await _auditService.record(
+        session: session,
+        tableName: 'training_slots',
+        rowPk: id,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: oldJson,
+        newValues: json,
+        reason: 'Слот опубликован',
+      );
+      return json;
+    });
+  }
+
+  Future<Map<String, dynamic>> unpublish(
+    String id,
+    AuditContext audit,
+  ) async {
+    final conn = await _db.connection;
+    final oldRow = await _repository.getSlot(id, session: conn);
+    if (oldRow == null) {
+      throw const NotFoundException('Слот не найден');
+    }
+    final futurePublished =
+        await _repository.countFuturePublishedLessons(id, session: conn);
+    if (futurePublished > 0) {
+      throw ConflictException(
+        'В слоте есть опубликованные будущие занятия ($futurePublished). '
+        'Сначала отмените или перенесите их',
+      );
+    }
+    final oldSchedule = await _repository.loadSchedule(id, session: conn);
+    final oldJson = _slotJson(oldRow, oldSchedule);
+
+    return _db.runTx((session) async {
+      await _repository.setSlotStatus(
+        id,
+        TrainingSlotStatus.draft.value,
+        session: session,
+      );
+      final row = await _repository.getSlot(id, session: session);
+      final schedule = await _repository.loadSchedule(id, session: session);
+      final json = _slotJson(row!, schedule);
+      await _auditService.record(
+        session: session,
+        tableName: 'training_slots',
+        rowPk: id,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: oldJson,
+        newValues: json,
+        reason: 'Слот снят с публикации',
       );
       return json;
     });
@@ -408,6 +547,9 @@ class TrainingSlotService {
     }
 
     final userId = audit.actorId ?? '';
+    final slotPublished =
+        (slot['status'] as num?)?.toInt() ==
+            TrainingSlotStatus.published.value;
     final programMode = (slot['program_mode'] as num?)?.toInt() ?? 1;
     final subgroupCount = (slot['subgroup_count'] as num?)?.toInt() ?? 1;
     final commonPlanId = programMode == 2
@@ -453,6 +595,7 @@ class TrainingSlotService {
             'locationNote': slot['location_note'],
             'groupId': slot['group_id']?.toString(),
             'subgroupCount': subgroupCount > 1 ? subgroupCount : null,
+            'publishedAt': slotPublished ? DateTime.now() : null,
             'createdBy': userId,
           },
           session: session,
@@ -567,6 +710,30 @@ class TrainingSlotService {
     final oldJson = _lessonJson(row, participants);
     final userId = audit.actorId ?? '';
 
+    // Черновик — не обязательство: удаляем занятие, а не помечаем отменённым.
+    if (row['published_at'] == null) {
+      return _db.runTx((session) async {
+        await _repository.deleteReservedUsages(lessonId, session: session);
+        await _repository.releaseBookings(lessonId, session: session);
+        await _repository.deleteLesson(lessonId, session: session);
+        await _auditService.record(
+          session: session,
+          tableName: 'lessons',
+          rowPk: lessonId,
+          action: 'DELETE',
+          context: audit,
+          oldValues: oldJson,
+          reason: auditReason,
+        );
+        return {
+          ...oldJson,
+          'deleted': true,
+          'status': 'deleted',
+          'status_title': 'Удалено из черновика',
+        };
+      });
+    }
+
     return _db.runTx((session) async {
       await _repository.cancelLessonRow(
         id: lessonId,
@@ -588,6 +755,20 @@ class TrainingSlotService {
         requestId: audit.requestId,
         session: session,
       );
+
+      if (row['published_at'] != null) {
+        await _notifications?.notifyLesson(
+          session,
+          lesson: row,
+          participants: participants,
+          type: NotificationType.lessonCancelled,
+          title: 'Занятие отменено',
+          body: normalizedComment == null
+              ? 'Занятие отменено. Причина: $reasonLabel.'
+              : 'Занятие отменено. Причина: $reasonLabel. $normalizedComment',
+          excludeUserId: userId,
+        );
+      }
 
       final updated = await _repository.getLesson(lessonId, session: session);
       final json = _lessonJson(updated!, participants);
@@ -737,12 +918,19 @@ class TrainingSlotService {
     if (slot == null) {
       throw const NotFoundException('Слот не найден');
     }
+    if ((slot['status'] as num?)?.toInt() !=
+        TrainingSlotStatus.draft.value) {
+      throw const ConflictException(
+        'Отменить все занятия можно только в черновике. '
+        'Сначала снимите слот с публикации',
+      );
+    }
     final ids = await _repository.openLessonIds(slotId, session: conn);
     for (final id in ids) {
       await cancelLesson(
         id,
         reasonCode: LessonCancelReasons.admin,
-        comment: 'Отмена всех занятий слота: $normalized',
+        comment: 'Удаление занятий черновика: $normalized',
         audit: audit,
       );
     }
@@ -1069,6 +1257,24 @@ class TrainingSlotService {
         requestId: audit.requestId,
         session: session,
       );
+
+      if (row['published_at'] != null) {
+        await _notifications?.notifyLesson(
+          session,
+          lesson: {...row, 'start_plan_at': startAt},
+          participants: participants,
+          type: roomChanged
+              ? NotificationType.lessonRoomChanged
+              : NotificationType.lessonRescheduled,
+          title: roomChanged
+              ? 'Изменено помещение занятия'
+              : 'Занятие перенесено',
+          body: roomChanged
+              ? 'Занятие перенесено в другое помещение.'
+              : 'Занятие перенесено на новое время.',
+          excludeUserId: userId,
+        );
+      }
 
       final updated = await _repository.getLesson(lessonId, session: session);
       final result = _lessonJson(updated!, participants);
@@ -1595,6 +1801,7 @@ class TrainingSlotService {
       'finish_fact_at',
       'cancelled_at',
       'rescheduled_from',
+      'published_at',
       'created_at',
       'updated_at',
       'archived_at',
