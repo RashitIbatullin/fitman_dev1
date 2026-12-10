@@ -33,7 +33,7 @@ class TrainingSlotRepository {
         'SELECT ts.*, rz.name AS room_zone_name '
         'FROM training_slots ts '
         'LEFT JOIN room_zones rz ON rz.id = ts.room_zone_id '
-        '$where ORDER BY ts.created_at DESC',
+        '$where ORDER BY ts.created_at DESC, ts.id DESC',
       ),
     );
     return result.map((row) => row.toColumnMap()).toList();

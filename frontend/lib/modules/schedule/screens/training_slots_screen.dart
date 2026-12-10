@@ -50,9 +50,23 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
     _load();
   }
 
+  int _compareSlots(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final aCreated = DateTime.tryParse(a['created_at']?.toString() ?? '');
+    final bCreated = DateTime.tryParse(b['created_at']?.toString() ?? '');
+    if (aCreated != null && bCreated != null) {
+      final byDate = bCreated.compareTo(aCreated);
+      if (byDate != 0) return byDate;
+    }
+    final aId = a['id']?.toString() ?? '';
+    final bId = b['id']?.toString() ?? '';
+    return bId.compareTo(aId);
+  }
+
   Future<void> _load() async {
     setState(() {
-      _isLoading = true;
+      // При обновлении не прячем уже загруженный список: иначе экран
+      // мигает и теряет позицию прокрутки после каждого действия.
+      if (_slots.isEmpty) _isLoading = true;
       _error = null;
     });
     try {
@@ -65,7 +79,8 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       ]);
       final slots = results[0]
           .map((e) => (e as Map).cast<String, dynamic>())
-          .toList();
+          .toList()
+        ..sort(_compareSlots);
       final trainers = results[1];
       final rooms = results[2];
       final equipment = results[3];
