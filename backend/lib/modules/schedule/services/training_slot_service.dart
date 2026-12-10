@@ -710,6 +710,30 @@ class TrainingSlotService {
     final oldJson = _lessonJson(row, participants);
     final userId = audit.actorId ?? '';
 
+    // Черновик — не обязательство: удаляем занятие, а не помечаем отменённым.
+    if (row['published_at'] == null) {
+      return _db.runTx((session) async {
+        await _repository.deleteReservedUsages(lessonId, session: session);
+        await _repository.releaseBookings(lessonId, session: session);
+        await _repository.deleteLesson(lessonId, session: session);
+        await _auditService.record(
+          session: session,
+          tableName: 'lessons',
+          rowPk: lessonId,
+          action: 'DELETE',
+          context: audit,
+          oldValues: oldJson,
+          reason: auditReason,
+        );
+        return {
+          ...oldJson,
+          'deleted': true,
+          'status': 'deleted',
+          'status_title': 'Удалено из черновика',
+        };
+      });
+    }
+
     return _db.runTx((session) async {
       await _repository.cancelLessonRow(
         id: lessonId,
@@ -906,7 +930,7 @@ class TrainingSlotService {
       await cancelLesson(
         id,
         reasonCode: LessonCancelReasons.admin,
-        comment: 'Отмена всех занятий слота: $normalized',
+        comment: 'Удаление занятий черновика: $normalized',
         audit: audit,
       );
     }

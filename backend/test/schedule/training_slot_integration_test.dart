@@ -539,6 +539,7 @@ void main() {
       );
 
       final cancelContext = audit();
+      await service.publish(slot['id'].toString(), audit());
       final canceled = await service.cancelLesson(
         lessonId,
         reasonCode: LessonCancelReasons.clientIllness,
@@ -667,7 +668,7 @@ void main() {
       expect((usage.single[0] as num).toInt(), 2);
     });
 
-    test('отмена всех занятий слота', () async {
+    test('удаление всех занятий черновика', () async {
       final slot = await createSlot();
       final result = await service.createLessons(
         slot['id'].toString(),
@@ -684,7 +685,7 @@ void main() {
 
       final count = await service.cancelAllLessons(
         slot['id'].toString(),
-        comment: 'Зал закрыт на ремонт',
+        comment: 'Перекраиваем черновик',
         audit: audit(),
       );
       expect(count, 2);
@@ -696,8 +697,7 @@ void main() {
         '''),
         parameters: {'slotId': slot['id']},
       );
-      expect(rows, hasLength(2));
-      expect(rows.every((row) => (row[0] as num).toInt() == 2), isTrue);
+      expect(rows, isEmpty);
     });
 
     test('перенос на занятое время возвращает конфликт и не меняет занятие',
@@ -1071,6 +1071,49 @@ void main() {
         lessonId: lessonId,
       );
       expect(rows, isEmpty);
+
+      final stillExists = await connection.execute(
+        Sql.named(
+          'SELECT 1 FROM lessons WHERE id = CAST(@id AS uuid)',
+        ),
+        parameters: {'id': lessonId},
+      );
+      expect(stillExists, isEmpty);
+    });
+
+    test('черновик мини-группы удаляется без уведомлений', () async {
+      final slot = await createSlot(format: 2, capacityMax: 4);
+      final date = baseDate.add(const Duration(days: 65));
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [
+          SlotParticipantInput(clientId: clientOneId),
+          SlotParticipantInput(clientId: clientTwoId),
+        ],
+        audit: audit(),
+      );
+      final lessonId = result.lessons.first['id'].toString();
+
+      await service.cancelLesson(
+        lessonId,
+        reasonCode: LessonCancelReasons.admin,
+        audit: audit(),
+      );
+
+      final rows = await connection.execute(
+        Sql.named(
+          'SELECT 1 FROM lessons WHERE id = CAST(@id AS uuid)',
+        ),
+        parameters: {'id': lessonId},
+      );
+      expect(rows, isEmpty);
+      final notifications = await _notificationRows(
+        connection,
+        clientOneId,
+        lessonId: lessonId,
+      );
+      expect(notifications, isEmpty);
     });
 
     test('отмена занятия уведомляет клиента и тренера', () async {

@@ -1665,12 +1665,33 @@ class TrainingSlotRepository {
     );
   }
 
-  Future<void> releaseUsages(String lessonId, {Session? session}) async {    final conn = session ?? await _db.connection;
+  Future<void> releaseUsages(String lessonId, {Session? session}) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named('''
         UPDATE service_usages SET status = 2
         WHERE lesson_id = CAST(@lessonId AS uuid) AND status = 0
       '''),
+      parameters: {'lessonId': lessonId},
+    );
+  }
+
+  /// Удаляет резервы услуги черновика (занятие ещё не было обязательством).
+  Future<void> deleteReservedUsages(String lessonId, {Session? session}) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        DELETE FROM service_usages
+        WHERE lesson_id = CAST(@lessonId AS uuid) AND status = 0
+      '''),
+      parameters: {'lessonId': lessonId},
+    );
+  }
+
+  Future<void> deleteLesson(String lessonId, {Session? session}) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('DELETE FROM lessons WHERE id = CAST(@lessonId AS uuid)'),
       parameters: {'lessonId': lessonId},
     );
   }

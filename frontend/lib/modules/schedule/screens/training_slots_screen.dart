@@ -211,7 +211,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Отменено занятий: $count')),
+        SnackBar(content: Text('Удалено занятий: $count')),
       );
     } catch (error) {
       if (!mounted) return;
@@ -220,7 +220,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         SnackBar(
           backgroundColor: colors.error,
           content: Text(
-            'Не удалось отменить занятия: $error',
+            'Не удалось удалить занятия: $error',
             style: TextStyle(color: colors.onError),
           ),
         ),
@@ -904,7 +904,7 @@ class _SlotCard extends StatelessWidget {
                                   value: 'cancel_all',
                                   enabled:
                                       slotStatus == TrainingSlotStatus.draft,
-                                  child: const Text('Отменить все занятия'),
+                                  child: const Text('Удалить все занятия'),
                                 ),
                               if (canArchive && !isGroup)
                                 const PopupMenuItem(
@@ -2786,7 +2786,7 @@ class _CancelAllLessonsDialogState extends State<_CancelAllLessonsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Отменить все занятия?'),
+      title: const Text('Удалить все занятия из черновика?'),
       content: SizedBox(
         width: 460,
         child: Column(
@@ -2794,9 +2794,9 @@ class _CancelAllLessonsDialogState extends State<_CancelAllLessonsDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Будут отменены все незавершённые занятия слота '
+              'Будут удалены все незавершённые занятия черновика '
               '(${widget.lessonsTotal}). Резервы услуг и брони будут '
-              'освобождены. Действие нельзя отменить.',
+              'освобождены, уведомлений не будет. Действие нельзя отменить.',
             ),
             const SizedBox(height: 12),
             TextField(
@@ -2825,7 +2825,7 @@ class _CancelAllLessonsDialogState extends State<_CancelAllLessonsDialog> {
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Отменить все'),
+          child: const Text('Удалить все'),
         ),
       ],
     );

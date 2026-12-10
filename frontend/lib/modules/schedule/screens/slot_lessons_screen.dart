@@ -88,9 +88,10 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
   }
 
   Future<void> _cancel(Map<String, dynamic> lesson) async {
+    final isDraft = lesson['published_at'] == null;
     final reason = await showDialog<({String code, String? comment})>(
       context: context,
-      builder: (context) => const _CancelLessonDialog(),
+      builder: (context) => _CancelLessonDialog(isDraft: isDraft),
     );
     if (reason == null || !mounted) return;
     try {
@@ -102,12 +103,22 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Занятие отменено')),
+        SnackBar(
+          content: Text(
+            isDraft ? 'Занятие удалено из черновика' : 'Занятие отменено',
+          ),
+        ),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось отменить занятие: $error')),
+        SnackBar(
+          content: Text(
+            isDraft
+                ? 'Не удалось удалить занятие: $error'
+                : 'Не удалось отменить занятие: $error',
+          ),
+        ),
       );
     }
   }
@@ -700,7 +711,9 @@ class _CompleteLessonDialogState extends State<_CompleteLessonDialog> {
 }
 
 class _CancelLessonDialog extends StatefulWidget {
-  const _CancelLessonDialog();
+  const _CancelLessonDialog({required this.isDraft});
+
+  final bool isDraft;
 
   @override
   State<_CancelLessonDialog> createState() => _CancelLessonDialogState();
@@ -735,52 +748,63 @@ class _CancelLessonDialogState extends State<_CancelLessonDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Отменить занятие?'),
+      title: Text(
+        widget.isDraft
+            ? 'Удалить занятие из черновика?'
+            : 'Отменить занятие?',
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Отменяется только это занятие, серия не меняется.'),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: _reasonCode,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Причина отмены',
-              border: OutlineInputBorder(),
-            ),
-            items: [
-              for (final option in LessonCancelReasons.options)
-                DropdownMenuItem<String>(
-                  value: option.code,
-                  child: Text(option.label),
-                ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                setState(() {
-                  _reasonCode = value;
-                  _error = null;
-                });
-              }
-            },
+          Text(
+            widget.isDraft
+                ? 'Занятие будет удалено. Резерв услуги и брони оборудования '
+                    'освободятся, уведомлений не будет.'
+                : 'Отменяется только это занятие, серия не меняется.',
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _commentController,
-            maxLines: 2,
-            decoration: InputDecoration(
-              labelText: 'Комментарий',
-              hintText: LessonReasons.requiresComment(_reasonCode)
-                  ? 'Обязательно для причины «Другое»'
-                  : 'Необязательно',
-              errorText: _error,
-              border: const OutlineInputBorder(),
+          if (!widget.isDraft) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _reasonCode,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Причина отмены',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final option in LessonCancelReasons.options)
+                  DropdownMenuItem<String>(
+                    value: option.code,
+                    child: Text(option.label),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    _reasonCode = value;
+                    _error = null;
+                  });
+                }
+              },
             ),
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
-          ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _commentController,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: 'Комментарий',
+                hintText: LessonReasons.requiresComment(_reasonCode)
+                    ? 'Обязательно для причины «Другое»'
+                    : 'Необязательно',
+                errorText: _error,
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+            ),
+          ],
         ],
       ),
       actions: [
@@ -789,8 +813,15 @@ class _CancelLessonDialogState extends State<_CancelLessonDialog> {
           child: const Text('Назад'),
         ),
         FilledButton(
-          onPressed: _submit,
-          child: const Text('Отменить занятие'),
+          onPressed: widget.isDraft
+              ? () => Navigator.pop(
+                    context,
+                    (code: LessonCancelReasons.admin, comment: null),
+                  )
+              : _submit,
+          child: Text(
+            widget.isDraft ? 'Удалить' : 'Отменить занятие',
+          ),
         ),
       ],
     );
