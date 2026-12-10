@@ -263,7 +263,7 @@ class TrainingSlotService {
         context: audit,
         oldValues: oldJson,
         newValues: json,
-        reason: 'Слот переведён в «К исполнению»',
+        reason: 'Слот опубликован',
       );
       return json;
     });
@@ -306,7 +306,7 @@ class TrainingSlotService {
         context: audit,
         oldValues: oldJson,
         newValues: json,
-        reason: 'Слот переведён в «Оформление»',
+        reason: 'Слот снят с публикации',
       );
       return json;
     });

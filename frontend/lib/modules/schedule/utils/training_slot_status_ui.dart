@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 /// Подписи и цвета статусов слота.
 extension TrainingSlotStatusUi on TrainingSlotStatus {
   String get displayName => switch (this) {
-        TrainingSlotStatus.draft => 'Оформление',
-        TrainingSlotStatus.published => 'К исполнению',
+        TrainingSlotStatus.draft => 'Черновик',
+        TrainingSlotStatus.published => 'Опубликовано',
       };
 
   Color get color => switch (this) {

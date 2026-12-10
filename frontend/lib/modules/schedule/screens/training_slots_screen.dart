@@ -232,9 +232,9 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Перевести в «К исполнению»?'),
+        title: const Text('Опубликовать слот?'),
         content: const Text(
-          'Будущие занятия станут опубликованными: клиенты увидят их, '
+          'После публикации клиенты увидят занятия, '
           'а отмены и переносы начнут приходить в уведомлениях.',
         ),
         actions: [
@@ -255,7 +255,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Слот переведён в «К исполнению»')),
+        const SnackBar(content: Text('Слот опубликован')),
       );
     } catch (error) {
       if (!mounted) return;
@@ -271,7 +271,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Слот переведён в «Оформление»')),
+        const SnackBar(content: Text('Слот снят с публикации')),
       );
     } catch (error) {
       if (!mounted) return;
