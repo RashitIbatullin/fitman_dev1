@@ -511,7 +511,10 @@ class ApiService {
   static Future<List<dynamic>> getTrainingPlans() => _catalogsApi.getTrainingPlans();
   static Future<List<GoalTraining>> getTrainingGoals() => _catalogsApi.getTrainingGoals();
   static Future<List<LevelTraining>> getTrainingLevels() => _catalogsApi.getTrainingLevels();
-  static Future<List<ScheduleItem>> getSchedule() => _scheduleApi.getSchedule();
+  static Future<List<ScheduleItem>> getSchedule({
+    DateTime? from,
+    DateTime? to,
+  }) => _scheduleApi.getSchedule(from: from, to: to);
   static Future<List<dynamic>> getWorkSchedules() => _scheduleApi.getWorkSchedules();
   static Future<void> updateWorkSchedule(Map<String, dynamic> schedule) =>
       _scheduleApi.updateWorkSchedule(schedule);

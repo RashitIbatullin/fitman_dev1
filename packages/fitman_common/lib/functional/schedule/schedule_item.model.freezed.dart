@@ -27,6 +27,16 @@ mixin _$ScheduleItem {
   DateTime get endTime => throw _privateConstructorUsedError;
   String get status => throw _privateConstructorUsedError;
   String get trainerName => throw _privateConstructorUsedError;
+  int get format => throw _privateConstructorUsedError;
+  String get formatTitle => throw _privateConstructorUsedError;
+  String get statusTitle => throw _privateConstructorUsedError;
+  String? get roomName => throw _privateConstructorUsedError;
+  String? get zoneName => throw _privateConstructorUsedError;
+  String? get groupName => throw _privateConstructorUsedError;
+  String? get instructorName => throw _privateConstructorUsedError;
+  int get participantsCount => throw _privateConstructorUsedError;
+  bool get isDraft => throw _privateConstructorUsedError;
+  String? get cancelReasonTitle => throw _privateConstructorUsedError;
 
   /// Serializes this ScheduleItem to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -52,6 +62,16 @@ abstract class $ScheduleItemCopyWith<$Res> {
     DateTime endTime,
     String status,
     String trainerName,
+    int format,
+    String formatTitle,
+    String statusTitle,
+    String? roomName,
+    String? zoneName,
+    String? groupName,
+    String? instructorName,
+    int participantsCount,
+    bool isDraft,
+    String? cancelReasonTitle,
   });
 }
 
@@ -76,6 +96,16 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
     Object? endTime = null,
     Object? status = null,
     Object? trainerName = null,
+    Object? format = null,
+    Object? formatTitle = null,
+    Object? statusTitle = null,
+    Object? roomName = freezed,
+    Object? zoneName = freezed,
+    Object? groupName = freezed,
+    Object? instructorName = freezed,
+    Object? participantsCount = null,
+    Object? isDraft = null,
+    Object? cancelReasonTitle = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -103,6 +133,46 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
                 ? _value.trainerName
                 : trainerName // ignore: cast_nullable_to_non_nullable
                       as String,
+            format: null == format
+                ? _value.format
+                : format // ignore: cast_nullable_to_non_nullable
+                      as int,
+            formatTitle: null == formatTitle
+                ? _value.formatTitle
+                : formatTitle // ignore: cast_nullable_to_non_nullable
+                      as String,
+            statusTitle: null == statusTitle
+                ? _value.statusTitle
+                : statusTitle // ignore: cast_nullable_to_non_nullable
+                      as String,
+            roomName: freezed == roomName
+                ? _value.roomName
+                : roomName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            zoneName: freezed == zoneName
+                ? _value.zoneName
+                : zoneName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            groupName: freezed == groupName
+                ? _value.groupName
+                : groupName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            instructorName: freezed == instructorName
+                ? _value.instructorName
+                : instructorName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            participantsCount: null == participantsCount
+                ? _value.participantsCount
+                : participantsCount // ignore: cast_nullable_to_non_nullable
+                      as int,
+            isDraft: null == isDraft
+                ? _value.isDraft
+                : isDraft // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            cancelReasonTitle: freezed == cancelReasonTitle
+                ? _value.cancelReasonTitle
+                : cancelReasonTitle // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -125,6 +195,16 @@ abstract class _$$ScheduleItemImplCopyWith<$Res>
     DateTime endTime,
     String status,
     String trainerName,
+    int format,
+    String formatTitle,
+    String statusTitle,
+    String? roomName,
+    String? zoneName,
+    String? groupName,
+    String? instructorName,
+    int participantsCount,
+    bool isDraft,
+    String? cancelReasonTitle,
   });
 }
 
@@ -148,6 +228,16 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
     Object? endTime = null,
     Object? status = null,
     Object? trainerName = null,
+    Object? format = null,
+    Object? formatTitle = null,
+    Object? statusTitle = null,
+    Object? roomName = freezed,
+    Object? zoneName = freezed,
+    Object? groupName = freezed,
+    Object? instructorName = freezed,
+    Object? participantsCount = null,
+    Object? isDraft = null,
+    Object? cancelReasonTitle = freezed,
   }) {
     return _then(
       _$ScheduleItemImpl(
@@ -175,6 +265,46 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
             ? _value.trainerName
             : trainerName // ignore: cast_nullable_to_non_nullable
                   as String,
+        format: null == format
+            ? _value.format
+            : format // ignore: cast_nullable_to_non_nullable
+                  as int,
+        formatTitle: null == formatTitle
+            ? _value.formatTitle
+            : formatTitle // ignore: cast_nullable_to_non_nullable
+                  as String,
+        statusTitle: null == statusTitle
+            ? _value.statusTitle
+            : statusTitle // ignore: cast_nullable_to_non_nullable
+                  as String,
+        roomName: freezed == roomName
+            ? _value.roomName
+            : roomName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        zoneName: freezed == zoneName
+            ? _value.zoneName
+            : zoneName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        groupName: freezed == groupName
+            ? _value.groupName
+            : groupName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        instructorName: freezed == instructorName
+            ? _value.instructorName
+            : instructorName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        participantsCount: null == participantsCount
+            ? _value.participantsCount
+            : participantsCount // ignore: cast_nullable_to_non_nullable
+                  as int,
+        isDraft: null == isDraft
+            ? _value.isDraft
+            : isDraft // ignore: cast_nullable_to_non_nullable
+                  as bool,
+        cancelReasonTitle: freezed == cancelReasonTitle
+            ? _value.cancelReasonTitle
+            : cancelReasonTitle // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -190,6 +320,16 @@ class _$ScheduleItemImpl implements _ScheduleItem {
     required this.endTime,
     required this.status,
     required this.trainerName,
+    this.format = 1,
+    this.formatTitle = 'Индивидуальное',
+    this.statusTitle = 'Запланировано',
+    this.roomName,
+    this.zoneName,
+    this.groupName,
+    this.instructorName,
+    this.participantsCount = 0,
+    this.isDraft = false,
+    this.cancelReasonTitle,
   });
 
   factory _$ScheduleItemImpl.fromJson(Map<String, dynamic> json) =>
@@ -207,10 +347,35 @@ class _$ScheduleItemImpl implements _ScheduleItem {
   final String status;
   @override
   final String trainerName;
+  @override
+  @JsonKey()
+  final int format;
+  @override
+  @JsonKey()
+  final String formatTitle;
+  @override
+  @JsonKey()
+  final String statusTitle;
+  @override
+  final String? roomName;
+  @override
+  final String? zoneName;
+  @override
+  final String? groupName;
+  @override
+  final String? instructorName;
+  @override
+  @JsonKey()
+  final int participantsCount;
+  @override
+  @JsonKey()
+  final bool isDraft;
+  @override
+  final String? cancelReasonTitle;
 
   @override
   String toString() {
-    return 'ScheduleItem(id: $id, trainingPlanName: $trainingPlanName, startTime: $startTime, endTime: $endTime, status: $status, trainerName: $trainerName)';
+    return 'ScheduleItem(id: $id, trainingPlanName: $trainingPlanName, startTime: $startTime, endTime: $endTime, status: $status, trainerName: $trainerName, format: $format, formatTitle: $formatTitle, statusTitle: $statusTitle, roomName: $roomName, zoneName: $zoneName, groupName: $groupName, instructorName: $instructorName, participantsCount: $participantsCount, isDraft: $isDraft, cancelReasonTitle: $cancelReasonTitle)';
   }
 
   @override
@@ -226,7 +391,25 @@ class _$ScheduleItemImpl implements _ScheduleItem {
             (identical(other.endTime, endTime) || other.endTime == endTime) &&
             (identical(other.status, status) || other.status == status) &&
             (identical(other.trainerName, trainerName) ||
-                other.trainerName == trainerName));
+                other.trainerName == trainerName) &&
+            (identical(other.format, format) || other.format == format) &&
+            (identical(other.formatTitle, formatTitle) ||
+                other.formatTitle == formatTitle) &&
+            (identical(other.statusTitle, statusTitle) ||
+                other.statusTitle == statusTitle) &&
+            (identical(other.roomName, roomName) ||
+                other.roomName == roomName) &&
+            (identical(other.zoneName, zoneName) ||
+                other.zoneName == zoneName) &&
+            (identical(other.groupName, groupName) ||
+                other.groupName == groupName) &&
+            (identical(other.instructorName, instructorName) ||
+                other.instructorName == instructorName) &&
+            (identical(other.participantsCount, participantsCount) ||
+                other.participantsCount == participantsCount) &&
+            (identical(other.isDraft, isDraft) || other.isDraft == isDraft) &&
+            (identical(other.cancelReasonTitle, cancelReasonTitle) ||
+                other.cancelReasonTitle == cancelReasonTitle));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -239,6 +422,16 @@ class _$ScheduleItemImpl implements _ScheduleItem {
     endTime,
     status,
     trainerName,
+    format,
+    formatTitle,
+    statusTitle,
+    roomName,
+    zoneName,
+    groupName,
+    instructorName,
+    participantsCount,
+    isDraft,
+    cancelReasonTitle,
   );
 
   /// Create a copy of ScheduleItem
@@ -263,6 +456,16 @@ abstract class _ScheduleItem implements ScheduleItem {
     required final DateTime endTime,
     required final String status,
     required final String trainerName,
+    final int format,
+    final String formatTitle,
+    final String statusTitle,
+    final String? roomName,
+    final String? zoneName,
+    final String? groupName,
+    final String? instructorName,
+    final int participantsCount,
+    final bool isDraft,
+    final String? cancelReasonTitle,
   }) = _$ScheduleItemImpl;
 
   factory _ScheduleItem.fromJson(Map<String, dynamic> json) =
@@ -280,6 +483,26 @@ abstract class _ScheduleItem implements ScheduleItem {
   String get status;
   @override
   String get trainerName;
+  @override
+  int get format;
+  @override
+  String get formatTitle;
+  @override
+  String get statusTitle;
+  @override
+  String? get roomName;
+  @override
+  String? get zoneName;
+  @override
+  String? get groupName;
+  @override
+  String? get instructorName;
+  @override
+  int get participantsCount;
+  @override
+  bool get isDraft;
+  @override
+  String? get cancelReasonTitle;
 
   /// Create a copy of ScheduleItem
   /// with the given fields replaced by the non-null parameter values.

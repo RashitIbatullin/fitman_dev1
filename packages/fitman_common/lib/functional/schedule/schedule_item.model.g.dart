@@ -14,6 +14,16 @@ _$ScheduleItemImpl _$$ScheduleItemImplFromJson(Map<String, dynamic> json) =>
       endTime: DateTime.parse(json['end_time'] as String),
       status: json['status'] as String,
       trainerName: json['trainer_name'] as String,
+      format: (json['format'] as num?)?.toInt() ?? 1,
+      formatTitle: json['format_title'] as String? ?? 'Индивидуальное',
+      statusTitle: json['status_title'] as String? ?? 'Запланировано',
+      roomName: json['room_name'] as String?,
+      zoneName: json['zone_name'] as String?,
+      groupName: json['group_name'] as String?,
+      instructorName: json['instructor_name'] as String?,
+      participantsCount: (json['participants_count'] as num?)?.toInt() ?? 0,
+      isDraft: json['is_draft'] as bool? ?? false,
+      cancelReasonTitle: json['cancel_reason_title'] as String?,
     );
 
 Map<String, dynamic> _$$ScheduleItemImplToJson(_$ScheduleItemImpl instance) =>
@@ -24,4 +34,14 @@ Map<String, dynamic> _$$ScheduleItemImplToJson(_$ScheduleItemImpl instance) =>
       'end_time': instance.endTime.toIso8601String(),
       'status': instance.status,
       'trainer_name': instance.trainerName,
+      'format': instance.format,
+      'format_title': instance.formatTitle,
+      'status_title': instance.statusTitle,
+      'room_name': instance.roomName,
+      'zone_name': instance.zoneName,
+      'group_name': instance.groupName,
+      'instructor_name': instance.instructorName,
+      'participants_count': instance.participantsCount,
+      'is_draft': instance.isDraft,
+      'cancel_reason_title': instance.cancelReasonTitle,
     };

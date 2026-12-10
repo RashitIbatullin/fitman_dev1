@@ -79,25 +79,62 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
     return RefreshIndicator(
       onRefresh: () => ref.read(scheduleProvider.notifier).fetchSchedule(),
       child: ListView.builder(
+        padding: const EdgeInsets.symmetric(vertical: 8),
         itemCount: schedule.length,
         itemBuilder: (context, index) {
           final item = schedule[index];
-
-          return ListTile(
-            title: Text(item.trainingPlanName),
-            subtitle: Text(
-              CenterTime.format(item.startTime, 'd MMM y, HH:mm',
-                  locale: 'ru'),
-            ),
-            trailing: Chip(
-              label: Text(item.status),
-              backgroundColor: _getStatusColor(item.status),
+          final canceled = item.status == 'canceled';
+          return Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: ListTile(
+              leading: Icon(
+                _formatIcon(item.format),
+                color: canceled ? Colors.red : Colors.blueGrey,
+              ),
+              title: Text(
+                '${CenterTime.format(item.startTime, 'd MMM, HH:mm', locale: 'ru')}–'
+                '${CenterTime.format(item.endTime, 'HH:mm')} · ${item.formatTitle}',
+                style: TextStyle(
+                  decoration: canceled ? TextDecoration.lineThrough : null,
+                ),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  [
+                    item.trainingPlanName,
+                    if (item.roomName != null) item.roomName!,
+                    if (item.zoneName != null) item.zoneName!,
+                    'Тренер: ${item.trainerName}',
+                    if (item.groupName != null) item.groupName!,
+                    if (item.participantsCount > 1)
+                      'участников: ${item.participantsCount}',
+                    if (canceled && item.cancelReasonTitle != null)
+                      'Причина: ${item.cancelReasonTitle}',
+                  ].join(' · '),
+                ),
+              ),
+              isThreeLine: true,
+              trailing: Chip(
+                label: Text(item.statusTitle),
+                backgroundColor: _getStatusColor(item.status).withAlpha(28),
+                labelStyle: TextStyle(
+                  color: _getStatusColor(item.status),
+                  fontSize: 11,
+                ),
+              ),
             ),
           );
         },
       ),
     );
   }
+
+  IconData _formatIcon(int format) => switch (format) {
+        2 => Icons.people_outline,
+        3 => Icons.groups,
+        _ => Icons.person_outline,
+      };
 
   Widget _buildEmptyState(BuildContext context) {
     return Center(

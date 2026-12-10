@@ -13,21 +13,27 @@ class ScheduleController {
         return Response.unauthorized('{"error": "Not authenticated"}');
       }
 
-      final userId = user.id;
-      final userRoles = user.roles.map((r) => r.name).toList();
-      final userRole = userRoles.isNotEmpty ? userRoles.first : null;
-
-      if (userRole == null) {
-        return Response.badRequest(body: '{"error": "Invalid token payload"}');
-      }
+      final query = request.url.queryParameters;
+      final now = DateTime.now().toUtc();
+      final from = DateTime.tryParse(query['from'] ?? '') ??
+          now.subtract(const Duration(days: 7));
+      final to = DateTime.tryParse(query['to'] ?? '') ??
+          now.add(const Duration(days: 90));
+      final roles = user.roles.map((role) => role.name).toSet();
+      final isStaff = roles.any(
+        (role) => const {'trainer', 'instructor', 'admin', 'manager'}
+            .contains(role),
+      );
 
       final db = Database();
-      final schedule = await db.schedules.getScheduleForUser(userId, userRole);
+      final schedule = await db.schedules.getScheduleForUser(
+        user.id,
+        onlyPublished: !isStaff,
+        from: from,
+        to: to,
+      );
 
-      // TODO: We need a way to serialize the schedule items to JSON.
-      // For now, let's assume the schedule is a list of maps.
       return Response.ok(jsonEncode({'schedule': schedule}));
-
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }

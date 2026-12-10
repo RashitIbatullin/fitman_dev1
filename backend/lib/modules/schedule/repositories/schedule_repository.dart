@@ -1,12 +1,20 @@
+import 'package:fitman_common/fitman_common.dart';
 import 'package:postgres/postgres.dart';
 
 import '../../../config/database.dart';
 import 'package:fitman_backend/logging/app_logger.dart';
 
 abstract class ScheduleRepository {
-  Future<List<Map<String, dynamic>>> getScheduleForUser(String userId, String role);
+  Future<List<Map<String, dynamic>>> getScheduleForUser(
+    String userId, {
+    required bool onlyPublished,
+    required DateTime from,
+    required DateTime to,
+  });
 }
 
+/// Единое расписание пользователя: клиент видит занятия, где он участник,
+/// тренер и инструктор — свои занятия.
 class ScheduleRepositoryImpl implements ScheduleRepository {
   ScheduleRepositoryImpl(this._db);
 
@@ -15,54 +23,101 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
   Future<Connection> get _connection => _db.connection;
 
   @override
-  Future<List<Map<String, dynamic>>> getScheduleForUser(String userId, String role) async {
+  Future<List<Map<String, dynamic>>> getScheduleForUser(
+    String userId, {
+    required bool onlyPublished,
+    required DateTime from,
+    required DateTime to,
+  }) async {
     try {
       final conn = await _connection;
-      String userColumn;
-      switch (role) {
-        case 'instructor':
-          userColumn = 'l.instructor_id';
-          break;
-        case 'trainer':
-          userColumn = 'l.trainer_id';
-          break;
-        case 'client':
-          userColumn = 'l.client_id';
-          break;
-        default:
-          return [];
-      }
-
-      final publishedFilter =
-          role == 'client' ? 'AND l.published_at IS NOT NULL' : '';
-      final results = await conn.execute(
+      final result = await conn.execute(
         Sql.named('''
-          SELECT 
+          SELECT
             l.id,
-            tpt.name as training_plan_name,
-            l.start_plan_at as start_time,
-            l.finish_plan_at as end_time,
-            l.complete as status,
-            (SELECT u.first_name || ' ' || u.last_name FROM users u WHERE u.id = l.trainer_id) as trainer_name
+            l.start_plan_at,
+            l.finish_plan_at,
+            l.complete,
+            l.format,
+            l.published_at,
+            l.cancel_reason_code,
+            COALESCE(tpt.name, g.name, 'Занятие') AS training_plan_name,
+            r.name AS room_name,
+            rz.name AS zone_name,
+            g.name AS group_name,
+            NULLIF(TRIM(COALESCE(tr.first_name, '') || ' ' ||
+                        COALESCE(tr.last_name, '')), '') AS trainer_name,
+            NULLIF(TRIM(COALESCE(ins.first_name, '') || ' ' ||
+                        COALESCE(ins.last_name, '')), '') AS instructor_name,
+            (SELECT COUNT(*)::int FROM lesson_participants lp
+              WHERE lp.lesson_id = l.id) AS participants_count
           FROM lessons l
-          LEFT JOIN client_training_plans ctp ON l.client_training_plan_id = ctp.id
-          LEFT JOIN training_plan_templates tpt ON ctp.training_plan_template_id = tpt.id
-          WHERE $userColumn = @userId
-            $publishedFilter
-          ORDER BY l.start_plan_at ASC
+          LEFT JOIN client_training_plans ctp
+            ON ctp.id = l.client_training_plan_id
+          LEFT JOIN training_plan_templates tpt
+            ON tpt.id = ctp.training_plan_template_id
+          LEFT JOIN training_groups g ON g.id = l.group_id
+          LEFT JOIN rooms r ON r.id = l.room_id
+          LEFT JOIN room_zones rz ON rz.id = l.room_zone_id
+          LEFT JOIN users tr ON tr.id = l.trainer_id
+          LEFT JOIN users ins ON ins.id = l.instructor_id
+          WHERE l.archived_at IS NULL
+            AND l.start_plan_at >= CAST(@from AS timestamptz)
+            AND l.start_plan_at < CAST(@to AS timestamptz)
+            AND (NOT @onlyPublished OR l.published_at IS NOT NULL)
+            AND (
+              l.trainer_id = CAST(@userId AS uuid)
+              OR l.instructor_id = CAST(@userId AS uuid)
+              OR l.client_id = CAST(@userId AS uuid)
+              OR EXISTS (
+                SELECT 1 FROM lesson_participants lp
+                WHERE lp.lesson_id = l.id
+                  AND lp.client_id = CAST(@userId AS uuid)
+              )
+            )
+          ORDER BY l.start_plan_at, l.id
         '''),
-        parameters: {'userId': userId},
+        parameters: {
+          'userId': userId,
+          'onlyPublished': onlyPublished,
+          'from': from,
+          'to': to,
+        },
       );
 
-      return results.map((row) {
-        final rowMap = row.toColumnMap();
+      return result.map((row) {
+        final map = row.toColumnMap();
+        final complete = (map['complete'] as num?)?.toInt() ?? 0;
+        final format = (map['format'] as num?)?.toInt() ?? 1;
         return {
-          'id': rowMap['id'],
-          'training_plan_name': rowMap['training_plan_name'] ?? 'Без названия',
-          'start_time': (rowMap['start_time'] as DateTime).toIso8601String(),
-          'end_time': (rowMap['end_time'] as DateTime).toIso8601String(),
-          'status': _statusToString(rowMap['status']),
-          'trainer_name': rowMap['trainer_name'] ?? 'Не назначен',
+          'id': map['id'].toString(),
+          'training_plan_name': map['training_plan_name'] ?? 'Занятие',
+          'start_time': (map['start_plan_at'] as DateTime).toIso8601String(),
+          'end_time': (map['finish_plan_at'] as DateTime).toIso8601String(),
+          'status': _statusToString(complete),
+          'status_title': switch (complete) {
+            1 => 'Завершено',
+            2 => 'Отменено',
+            _ => 'Запланировано',
+          },
+          'format': format,
+          'format_title': switch (format) {
+            2 => 'Мини-группа',
+            3 => 'Групповое',
+            _ => 'Индивидуальное',
+          },
+          'room_name': map['room_name'],
+          'zone_name': map['zone_name'],
+          'group_name': map['group_name'],
+          'trainer_name': map['trainer_name'] ?? 'Не назначен',
+          'instructor_name': map['instructor_name'],
+          'participants_count': (map['participants_count'] as num?)?.toInt() ?? 0,
+          'is_draft': map['published_at'] == null,
+          'cancel_reason_title': map['cancel_reason_code'] == null
+              ? null
+              : LessonCancelReasons.label(
+                  map['cancel_reason_code'].toString(),
+                ),
         };
       }).toList();
     } catch (e) {
@@ -71,17 +126,14 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
     }
   }
 
-  String _statusToString(dynamic status) {
-    if (status is! int) return 'unknown';
+  String _statusToString(int status) {
     switch (status) {
-      case 0:
-        return 'scheduled';
       case 1:
         return 'completed';
       case 2:
         return 'canceled';
       default:
-        return 'unknown';
+        return 'scheduled';
     }
   }
 }

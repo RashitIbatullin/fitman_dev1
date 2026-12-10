@@ -7,6 +7,7 @@ import 'package:fitman_backend/modules/notifications/repositories/notification_r
 import 'package:fitman_backend/modules/notifications/services/notification_service.dart';
 import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
 import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
+import 'package:fitman_backend/modules/schedule/repositories/schedule_repository.dart';
 import 'package:fitman_backend/modules/schedule/services/training_slot_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:postgres/postgres.dart';
@@ -1043,6 +1044,61 @@ void main() {
         ),
         throwsA(isA<ConflictException>()),
       );
+    });
+  });
+
+  group('Моё расписание', skip: skipReason, () {
+    test('второй участник мини-группы видит занятие', () async {
+      final slot = await createSlot(format: 2, capacityMax: 4);
+      await service.publish(slot['id'].toString(), audit());
+      final date = baseDate.add(const Duration(days: 71));
+      await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [
+          SlotParticipantInput(clientId: clientOneId),
+          SlotParticipantInput(clientId: clientTwoId),
+        ],
+        audit: audit(),
+      );
+
+      final schedule = await ScheduleRepositoryImpl(database).getScheduleForUser(
+        clientTwoId,
+        onlyPublished: true,
+        from: date,
+        to: date.add(const Duration(hours: 1)),
+      );
+      expect(schedule, hasLength(1));
+      expect(schedule.first['format'], 2);
+    });
+
+    test('черновик не виден клиенту, но виден тренеру', () async {
+      final slot = await createSlot();
+      final date = baseDate.add(const Duration(days: 72));
+      await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+
+      final repository = ScheduleRepositoryImpl(database);
+      final forClient = await repository.getScheduleForUser(
+        clientOneId,
+        onlyPublished: true,
+        from: date,
+        to: date.add(const Duration(hours: 1)),
+      );
+      expect(forClient, isEmpty);
+
+      final forTrainer = await repository.getScheduleForUser(
+        trainerId,
+        onlyPublished: false,
+        from: date,
+        to: date.add(const Duration(hours: 1)),
+      );
+      expect(forTrainer, hasLength(1));
+      expect(forTrainer.first['is_draft'], isTrue);
     });
   });
 
