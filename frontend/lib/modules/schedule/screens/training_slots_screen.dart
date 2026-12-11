@@ -1615,25 +1615,42 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   void initState() {
     super.initState();
     final rule = widget.groupRule;
-    if (rule == null || GroupScheduleStep.usesWeekdays(rule.step)) {
-      _mode = _RecurrenceMode.weekdays;
-      _weekdays = rule == null ? {} : rule.weekdays.toSet();
-      _intervalDays = 2;
+    final slotSchedule = (widget.slot['schedule'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+    final slotWeekdays = {
+      for (final item in slotSchedule)
+        if ((item['day_of_week'] as num?) != null)
+          (item['day_of_week'] as num).toInt(),
+    };
+    TimeOfDay? time;
+    if (rule != null) {
+      if (GroupScheduleStep.usesWeekdays(rule.step)) {
+        _mode = _RecurrenceMode.weekdays;
+        _weekdays = rule.weekdays.toSet();
+        _intervalDays = 2;
+      } else {
+        _mode = _RecurrenceMode.interval;
+        _weekdays = {1};
+        _intervalDays = switch (rule.step) {
+          1 => 1,
+          2 => 2,
+          6 => 14,
+          _ => 7,
+        };
+      }
+      time = TimeOfDay(hour: rule.startTime.hour, minute: rule.startTime.minute);
     } else {
-      _mode = _RecurrenceMode.interval;
-      _weekdays = {1};
-      _intervalDays = switch (rule.step) {
-        1 => 1,
-        2 => 2,
-        6 => 14,
-        _ => 7,
-      };
+      _mode = _RecurrenceMode.weekdays;
+      _weekdays = slotWeekdays;
+      _intervalDays = 2;
+      if (slotSchedule.isNotEmpty) {
+        time = _parseSlotTime(slotSchedule.first['start_time']);
+      }
     }
     _intervalController =
         TextEditingController(text: '$_intervalDays');
-    _time = rule == null
-        ? const TimeOfDay(hour: 10, minute: 0)
-        : TimeOfDay(hour: rule.startTime.hour, minute: rule.startTime.minute);
+    _time = time ?? const TimeOfDay(hour: 10, minute: 0);
     _duration = rule?.durationMinutes ??
         widget.slot['duration_minutes'] as int? ??
         60;
@@ -1641,8 +1658,24 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     _countController = TextEditingController(text: '$_count');
     _editDataFocusNode = FocusNode(debugLabel: 'editSeriesData');
     final center = CenterTime.now();
-    _startDate = DateTime(center.year, center.month, center.day)
+    var startDate = DateTime(center.year, center.month, center.day)
         .add(const Duration(days: 1));
+    if (_mode == _RecurrenceMode.weekdays && _weekdays.isNotEmpty) {
+      for (var i = 0; i < 7; i++) {
+        if (_weekdays.contains(startDate.weekday)) break;
+        startDate = startDate.add(const Duration(days: 1));
+      }
+    }
+    _startDate = startDate;
+  }
+
+  TimeOfDay? _parseSlotTime(Object? value) {
+    final parts = value?.toString().split(':');
+    if (parts == null || parts.length < 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    return TimeOfDay(hour: hour, minute: minute);
   }
 
   @override
