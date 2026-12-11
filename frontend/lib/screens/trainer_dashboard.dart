@@ -114,7 +114,7 @@ class TrainerDashboard extends ConsumerWidget {
             ),
             ListTile(
               leading: const Icon(Icons.schedule),
-              title: const Text('Расписание'),
+              title: const Text('Занятия'),
               onTap: () => handleDrawerTap(SchedulePage(userId: trainer?.id)),
             ),
             ListTile(
@@ -160,7 +160,7 @@ class TrainerDashboard extends ConsumerWidget {
           BottomNavigationBarItem(icon: Icon(Icons.group), label: 'Клиенты'),
           BottomNavigationBarItem(
             icon: Icon(Icons.schedule),
-            label: 'Расписание',
+            label: 'Занятия',
           ),
         ],
         currentIndex: 0,

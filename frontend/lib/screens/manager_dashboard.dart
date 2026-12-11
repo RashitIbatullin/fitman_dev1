@@ -119,7 +119,7 @@ class ManagerDashboard extends ConsumerWidget {
             ),
             ListTile(
               leading: const Icon(Icons.calendar_today),
-              title: const Text('Расписание'),
+              title: const Text('Занятия'),
               onTap: () => handleDrawerTap(SchedulePage(userId: manager?.id)),
             ),
             ListTile(
@@ -174,7 +174,7 @@ class ManagerDashboard extends ConsumerWidget {
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.calendar_today),
-            label: 'Расписание',
+            label: 'Занятия',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.access_time),

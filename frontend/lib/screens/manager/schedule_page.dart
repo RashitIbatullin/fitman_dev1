@@ -10,7 +10,7 @@ class SchedulePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Расписание'),
+        title: const Text('Занятия'),
       ),
       body: ScheduleView(userId: userId),
     );
