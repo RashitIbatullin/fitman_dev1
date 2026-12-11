@@ -30,9 +30,27 @@ class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(centerSettingsProvider);
+    final config = settings.valueOrNull;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Настройки центра')),
+      appBar: AppBar(
+        title: const Text('Настройки центра'),
+        actions: [
+          IconButton(
+            tooltip: 'Сохранить',
+            onPressed: config == null || _saving || !_hasChanges(config)
+                ? null
+                : _save,
+            icon: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save),
+          ),
+        ],
+      ),
       body: settings.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) => Center(
@@ -46,15 +64,19 @@ class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
     );
   }
 
+  bool _hasChanges(CenterConfig config) {
+    if (_bufferLoaded == null) return false;
+    final timezone = _selected ?? config.timezone;
+    final buffer = int.tryParse(_bufferController.text.trim());
+    return timezone != config.timezone || buffer != config.bufferMinutes;
+  }
+
   Widget _buildForm(CenterConfig config) {
     final selected = _selected ?? config.timezone;
     if (_bufferLoaded == null) {
       _bufferLoaded = config.bufferMinutes;
       _bufferController.text = '${config.bufferMinutes}';
     }
-    final buffer = int.tryParse(_bufferController.text.trim());
-    final changed = selected != config.timezone ||
-        buffer != config.bufferMinutes;
     final zones = CenterTime.availableTimezones;
 
     return ListView(
@@ -100,15 +122,6 @@ class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
                 Text(
                   'Сейчас в центре: '
                   '${CenterTime.format(CenterTime.now(), 'dd.MM.yyyy HH:mm')}',
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _saving || !changed ? null : _save,
-                    icon: const Icon(Icons.save),
-                    label: Text(_saving ? 'Сохранение…' : 'Сохранить'),
-                  ),
                 ),
               ],
             ),
@@ -161,7 +174,8 @@ class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
   }
 
   Future<void> _save() async {
-    final timezone = _selected;
+    final config = ref.read(centerSettingsProvider).valueOrNull;
+    final timezone = _selected ?? config?.timezone;
     final buffer = int.tryParse(_bufferController.text.trim());
     if (timezone == null || _saving) return;
     if (buffer == null || buffer < 0 || buffer > 120) {
@@ -190,10 +204,12 @@ class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
           _selected = null;
           _bufferLoaded = null;
         });
+        messenger.clearSnackBars();
         messenger.showSnackBar(
           const SnackBar(
             content: Text('Настройки центра сохранены'),
             backgroundColor: Colors.green,
+            duration: Duration(seconds: 2),
           ),
         );
       }
