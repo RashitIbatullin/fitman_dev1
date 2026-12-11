@@ -674,7 +674,7 @@ class TrainingSlotService {
             type: NotificationType.lessonScheduled,
             title: 'Занятие назначено',
             body: 'Занятие опубликовано в расписании.',
-            excludeUserId: userId,
+            extraUserIds: _authorRecipients(audit),
           );
         }
         final json = _lessonJson(row!, participantsRows);
@@ -801,7 +801,7 @@ class TrainingSlotService {
           body: normalizedComment == null
               ? 'Занятие отменено. Причина: $reasonLabel.'
               : 'Занятие отменено. Причина: $reasonLabel. $normalizedComment',
-          excludeUserId: userId,
+          extraUserIds: _authorRecipients(audit),
         );
       }
 
@@ -937,8 +937,21 @@ class TrainingSlotService {
     return (moved: moved, conflicts: conflicts);
   }
 
-  int _minutesOf(Object? value) {
-    if (value is Time) return value.hour * 60 + value.minute;
+  /// Автор занятия получает уведомление, если он тренер или менеджер.
+  Iterable<String> _authorRecipients(AuditContext audit) {
+    final roles = (audit.actorRole ?? '')
+        .split(',')
+        .map((role) => role.trim())
+        .toSet();
+    if (!roles.contains('trainer') && !roles.contains('manager')) {
+      return const [];
+    }
+    final actorId = audit.actorId;
+    if (actorId == null || actorId.isEmpty) return const [];
+    return [actorId];
+  }
+
+  int _minutesOf(Object? value) {    if (value is Time) return value.hour * 60 + value.minute;
     final text = value?.toString() ?? '';
     final timePart = text.contains(' ')
         ? text.split(' ').last
@@ -1317,7 +1330,7 @@ class TrainingSlotService {
           body: roomChanged
               ? 'Занятие перенесено в другое помещение.'
               : 'Занятие перенесено на новое время.',
-          excludeUserId: userId,
+          extraUserIds: _authorRecipients(audit),
         );
       }
 

@@ -1204,6 +1204,30 @@ void main() {
   });
 
   group('Уведомления', skip: skipReason, () {
+    test('автор создания занятия тоже получает уведомление', () async {
+      final slot = await createSlot();
+      await service.publish(slot['id'].toString(), audit());
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 100))],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: AuditContext(
+          actorId: actorId,
+          actorRole: 'manager',
+          requestId: const Uuid().v4(),
+        ),
+      );
+      final rows = await _notificationRows(
+        connection,
+        actorId,
+        lessonId: result.lessons.first['id'].toString(),
+      );
+      expect(
+        rows.where((row) => row['type'] == 'lesson_scheduled'),
+        hasLength(1),
+      );
+    });
+
     test('черновик не уведомляет об отмене', () async {
       final slot = await createSlot();
       final date = baseDate.add(const Duration(days: 59));
