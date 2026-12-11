@@ -217,7 +217,12 @@ class GroupScheduleRuleService {
       );
     }
     final expected = GroupScheduleStep.weekdayCount(rule.step);
-    if (expected != null) {
+    if (rule.step == GroupScheduleStep.weekly) {
+      final days = rule.weekdays.toSet();
+      if (days.isEmpty || days.any((day) => day < 1 || day > 7)) {
+        throw const ValidationException('Выберите дни недели');
+      }
+    } else if (expected != null) {
       final days = rule.weekdays.toSet();
       if (days.length != expected || days.any((day) => day < 1 || day > 7)) {
         throw ValidationException(
