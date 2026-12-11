@@ -801,7 +801,7 @@ class TrainingSlotService {
           body: normalizedComment == null
               ? 'Занятие отменено. Причина: $reasonLabel.'
               : 'Занятие отменено. Причина: $reasonLabel. $normalizedComment',
-          extraUserIds: _authorRecipients(audit),
+          excludeUserId: userId,
         );
       }
 
@@ -1330,7 +1330,7 @@ class TrainingSlotService {
           body: roomChanged
               ? 'Занятие перенесено в другое помещение.'
               : 'Занятие перенесено на новое время.',
-          extraUserIds: _authorRecipients(audit),
+          excludeUserId: userId,
         );
       }
 

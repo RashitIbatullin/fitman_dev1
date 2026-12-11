@@ -1228,6 +1228,43 @@ void main() {
       );
     });
 
+    test('автор отмены не получает уведомление о своём действии', () async {
+      final slot = await createSlot();
+      await service.publish(slot['id'].toString(), audit());
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 101))],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      final lessonId = result.lessons.first['id'].toString();
+      await service.cancelLesson(
+        lessonId,
+        reasonCode: LessonCancelReasons.admin,
+        audit: AuditContext(
+          actorId: trainerId,
+          actorRole: 'trainer',
+          requestId: const Uuid().v4(),
+        ),
+      );
+
+      final ownRows = (await _notificationRows(
+        connection,
+        trainerId,
+        lessonId: lessonId,
+      ))
+          .where((row) => row['type'] == 'lesson_cancelled');
+      expect(ownRows, isEmpty);
+
+      final clientRows = (await _notificationRows(
+        connection,
+        clientOneId,
+        lessonId: lessonId,
+      ))
+          .where((row) => row['type'] == 'lesson_cancelled');
+      expect(clientRows, hasLength(1));
+    });
+
     test('черновик не уведомляет об отмене', () async {
       final slot = await createSlot();
       final date = baseDate.add(const Duration(days: 59));
