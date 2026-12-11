@@ -375,6 +375,28 @@ class _LessonCard extends StatelessWidget {
                       style: TextStyle(color: style.color, fontSize: 12),
                     ),
                   ),
+                  if (!canceled && status != 'completed')
+                    PopupMenuButton<String>(
+                      tooltip: 'Действия',
+                      onSelected: (value) {
+                        if (value == 'cancel') onCancel();
+                        if (value == 'reschedule') onReschedule();
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: 'reschedule',
+                          child: Text('Перенести'),
+                        ),
+                        PopupMenuItem(
+                          value: 'cancel',
+                          child: Text(
+                            lesson['published_at'] == null
+                                ? 'Удалить из черновика'
+                                : 'Отменить',
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -423,23 +445,6 @@ class _LessonCard extends StatelessWidget {
                   style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
                 ),
               ],
-              if (!canceled && status != 'completed')
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(
-                    spacing: 4,
-                    children: [
-                      TextButton(
-                        onPressed: onCancel,
-                        child: const Text('Отменить'),
-                      ),
-                      TextButton(
-                        onPressed: onReschedule,
-                        child: const Text('Перенести'),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
         ),
