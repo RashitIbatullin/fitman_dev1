@@ -71,6 +71,19 @@ class NotificationsScreen extends ConsumerWidget {
                       children: [
                         const SizedBox(height: 4),
                         Text(item.body),
+                        if (item.lessonStartAt != null)
+                          Text(
+                            'Занятие: ${CenterTime.format(item.lessonStartAt!, 'dd.MM.yyyy HH:mm')}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        if (item.oldStartAt != null)
+                          Text(
+                            'Было: ${CenterTime.format(item.oldStartAt!, 'dd.MM.yyyy HH:mm')}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                         const SizedBox(height: 4),
                         Text(
                           CenterTime.format(
@@ -119,6 +132,7 @@ class NotificationsScreen extends ConsumerWidget {
   }
 
   IconData _icon(NotificationType type) => switch (type) {
+        NotificationType.lessonScheduled => Icons.event_available,
         NotificationType.lessonCancelled => Icons.event_busy,
         NotificationType.lessonRescheduled => Icons.schedule,
         NotificationType.lessonRoomChanged => Icons.meeting_room_outlined,

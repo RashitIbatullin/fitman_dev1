@@ -126,7 +126,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
   Future<void> _reschedule(Map<String, dynamic> lesson) async {
     final changed = await showDialog<bool>(
       context: context,
-      builder: (context) => _RescheduleLessonDialog(lesson: lesson),
+      builder: (context) => RescheduleLessonDialog(lesson: lesson),
     );
     if (changed != true || !mounted) return;
     await _load();
@@ -264,6 +264,8 @@ class _SlotSummary extends StatelessWidget {
         runSpacing: 4,
         children: [
           Text(formatLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text('Слот создан: ${_slotDate(slot['created_at'])}'),
+          Text('Изменён: ${_slotDate(slot['updated_at'])}'),
           Text(trainerName ?? 'Тренер не назначен'),
           Text(roomName ?? 'Место не указано'),
           Text('Длительность: ${slot['duration_minutes'] ?? 60} мин'),
@@ -271,6 +273,11 @@ class _SlotSummary extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _slotDate(Object? value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    return parsed == null ? '—' : CenterTime.format(parsed, 'dd.MM.yyyy HH:mm');
   }
 }
 
@@ -309,6 +316,14 @@ class _LessonCard extends StatelessWidget {
     final rescheduledFrom = DateTime.tryParse(
       lesson['rescheduled_from']?.toString() ?? '',
     );
+    final rescheduleReason = [
+      if (lesson['reschedule_reason_code'] != null)
+        LessonRescheduleReasons.label(
+          lesson['reschedule_reason_code'].toString(),
+        ),
+      if (lesson['reschedule_reason'] != null)
+        lesson['reschedule_reason'].toString(),
+    ].join(': ');
     final lessonTrainer =
         lesson['trainer_name']?.toString() ?? trainerName;
 
@@ -368,6 +383,28 @@ class _LessonCard extends StatelessWidget {
                       style: TextStyle(color: style.color, fontSize: 12),
                     ),
                   ),
+                  if (!canceled && status != 'completed')
+                    PopupMenuButton<String>(
+                      tooltip: 'Действия',
+                      onSelected: (value) {
+                        if (value == 'cancel') onCancel();
+                        if (value == 'reschedule') onReschedule();
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: 'reschedule',
+                          child: Text('Перенести'),
+                        ),
+                        PopupMenuItem(
+                          value: 'cancel',
+                          child: Text(
+                            lesson['published_at'] == null
+                                ? 'Удалить из черновика'
+                                : 'Отменить',
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -393,7 +430,7 @@ class _LessonCard extends StatelessWidget {
                     Text(
                       'Перенесено с '
                       '${CenterTime.format(rescheduledFrom, 'dd.MM.yyyy HH:mm')}'
-                      '${lesson['reschedule_reason'] == null ? '' : '\n${lesson['reschedule_reason']}'}',
+                      '${rescheduleReason.isEmpty ? '' : '\nПричина: $rescheduleReason'}',
                       style: TextStyle(
                         color: Colors.orange.shade900,
                         fontSize: 12,
@@ -416,23 +453,6 @@ class _LessonCard extends StatelessWidget {
                   style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
                 ),
               ],
-              if (!canceled && status != 'completed')
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(
-                    spacing: 4,
-                    children: [
-                      TextButton(
-                        onPressed: onCancel,
-                        child: const Text('Отменить'),
-                      ),
-                      TextButton(
-                        onPressed: onReschedule,
-                        child: const Text('Перенести'),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
         ),
@@ -828,17 +848,17 @@ class _CancelLessonDialogState extends State<_CancelLessonDialog> {
   }
 }
 
-class _RescheduleLessonDialog extends StatefulWidget {
-  const _RescheduleLessonDialog({required this.lesson});
+class RescheduleLessonDialog extends StatefulWidget {
+  const RescheduleLessonDialog({super.key, required this.lesson});
 
   final Map<String, dynamic> lesson;
 
   @override
-  State<_RescheduleLessonDialog> createState() =>
-      _RescheduleLessonDialogState();
+  State<RescheduleLessonDialog> createState() =>
+      RescheduleLessonDialogState();
 }
 
-class _RescheduleLessonDialogState extends State<_RescheduleLessonDialog> {
+class RescheduleLessonDialogState extends State<RescheduleLessonDialog> {
   late DateTime _date;
   late TimeOfDay _time;
   late final TextEditingController _durationController;
@@ -1126,4 +1146,5 @@ _StatusStyle _statusStyle(String status) {
       ),
   };
 }
+
 

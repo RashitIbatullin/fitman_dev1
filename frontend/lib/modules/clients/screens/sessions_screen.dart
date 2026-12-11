@@ -13,10 +13,10 @@ class ScheduleNotifier extends Notifier<AsyncValue<List<ScheduleItem>>> {
     return const AsyncValue.loading();
   }
 
-  Future<void> fetchSchedule() async {
+  Future<void> fetchSchedule({String? userId}) async {
     state = const AsyncValue.loading();
     try {
-      final schedule = await ApiService.getSchedule();
+      final schedule = await ApiService.getSchedule(userId: userId);
       state = AsyncValue.data(schedule);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -29,7 +29,9 @@ final scheduleProvider = NotifierProvider<ScheduleNotifier, AsyncValue<List<Sche
 
 // 3. Widget is a ConsumerStatefulWidget to use initState
 class SessionsScreen extends ConsumerStatefulWidget {
-  const SessionsScreen({super.key});
+  const SessionsScreen({super.key, this.userId});
+
+  final String? userId;
 
   @override
   ConsumerState<SessionsScreen> createState() => _SessionsScreenState();
@@ -42,7 +44,9 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
     super.initState();
     // 4. Fetch data when the widget is initialized
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(scheduleProvider.notifier).fetchSchedule();
+      ref
+          .read(scheduleProvider.notifier)
+          .fetchSchedule(userId: widget.userId);
     });
   }
 
@@ -65,7 +69,9 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
               Text('Ошибка загрузки расписания: $error'),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: () => ref.read(scheduleProvider.notifier).fetchSchedule(),
+                onPressed: () => ref
+                    .read(scheduleProvider.notifier)
+                    .fetchSchedule(userId: widget.userId),
                 child: const Text('Попробовать снова'),
               )
             ],
@@ -77,27 +83,86 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
 
   Widget _buildLessonsList(BuildContext context, List<ScheduleItem> schedule) {
     return RefreshIndicator(
-      onRefresh: () => ref.read(scheduleProvider.notifier).fetchSchedule(),
+      onRefresh: () => ref
+          .read(scheduleProvider.notifier)
+          .fetchSchedule(userId: widget.userId),
       child: ListView.builder(
+        padding: const EdgeInsets.symmetric(vertical: 8),
         itemCount: schedule.length,
         itemBuilder: (context, index) {
           final item = schedule[index];
-
-          return ListTile(
-            title: Text(item.trainingPlanName),
-            subtitle: Text(
-              CenterTime.format(item.startTime, 'd MMM y, HH:mm',
-                  locale: 'ru'),
-            ),
-            trailing: Chip(
-              label: Text(item.status),
-              backgroundColor: _getStatusColor(item.status),
+          final canceled = item.status == 'canceled';
+          final rescheduleReason = [
+            if (item.rescheduleReasonTitle != null)
+              item.rescheduleReasonTitle!,
+            if (item.rescheduleReason != null) item.rescheduleReason!,
+          ].join(': ');
+          return Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: ListTile(
+              leading: Icon(
+                _formatIcon(item.format),
+                color: canceled ? Colors.red : Colors.blueGrey,
+              ),
+              title: Text(
+                '${CenterTime.format(item.startTime, 'd MMM, HH:mm', locale: 'ru')}–'
+                '${CenterTime.format(item.endTime, 'HH:mm')} · ${item.formatTitle}',
+                style: TextStyle(
+                  decoration: canceled ? TextDecoration.lineThrough : null,
+                ),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [
+                        item.trainingPlanName,
+                        if (item.roomName != null) item.roomName!,
+                        if (item.zoneName != null) item.zoneName!,
+                        'Тренер: ${item.trainerName}',
+                        if (item.groupName != null) item.groupName!,
+                        if (item.participantsCount > 1)
+                          'участников: ${item.participantsCount}',
+                        if (canceled && item.cancelReasonTitle != null)
+                          'Причина: ${item.cancelReasonTitle}',
+                      ].join(' · '),
+                    ),
+                    if (item.rescheduledFrom != null)
+                      Text(
+                        'Перенесено с '
+                        '${CenterTime.format(item.rescheduledFrom!, 'dd.MM.yyyy HH:mm')}'
+                        '${rescheduleReason.isEmpty ? '' : '\nПричина: $rescheduleReason'}',
+                        style: TextStyle(
+                          color: Colors.orange.shade800,
+                          fontSize: 12,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              isThreeLine: true,
+              trailing: Chip(
+                label: Text(item.statusTitle),
+                backgroundColor: _getStatusColor(item.status).withAlpha(28),
+                labelStyle: TextStyle(
+                  color: _getStatusColor(item.status),
+                  fontSize: 11,
+                ),
+              ),
             ),
           );
         },
       ),
     );
   }
+
+  IconData _formatIcon(int format) => switch (format) {
+        2 => Icons.people_outline,
+        3 => Icons.groups,
+        _ => Icons.person_outline,
+      };
 
   Widget _buildEmptyState(BuildContext context) {
     return Center(

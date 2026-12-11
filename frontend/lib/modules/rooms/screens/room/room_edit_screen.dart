@@ -40,6 +40,7 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
   String? _selectedBuildingId;
   late RoomType _selectedRoomType;
   late bool _isActive;
+  late bool _isLoadTracked;
 
   @override
   void initState() {
@@ -64,6 +65,7 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
     _selectedBuildingId = widget.room.buildingId;
     _selectedRoomType = widget.room.type;
     _isActive = widget.room.isActive;
+    _isLoadTracked = widget.room.isLoadTracked;
 
     // Загружаем расписание напрямую, а не снимком состояния провайдера:
     // иначе при `loading` в редактор попадали значения по умолчанию и
@@ -377,6 +379,16 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
             },
             contentPadding: const EdgeInsets.symmetric(horizontal: 4.0),
           ),
+          SwitchListTile(
+            title: const Text('Учитывать в загрузке центра'),
+            subtitle: const Text(
+              'Выключите для ресепшена, офиса, раздевалки и других '
+              'непроизводственных помещений',
+            ),
+            value: _isLoadTracked,
+            onChanged: (value) => setState(() => _isLoadTracked = value),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4.0),
+          ),
           if (!_isActive)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4.0),
@@ -587,6 +599,7 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
         maxOccupancyPercent:
             int.tryParse(_occupancyPercentController.text) ?? 100,
         areaPerPerson: double.tryParse(_areaPerPersonController.text),
+        isLoadTracked: _isLoadTracked,
         isActive: _isActive,
         deactivateReason: !_isActive ? _deactivationReasonController.text : null,
         deactivateAt: !_isActive ? DateTime.now() : null,

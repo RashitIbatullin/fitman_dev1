@@ -39,6 +39,7 @@ class CenterSettingsController {
       final config = await _loadSettings();
       return _json({
         'timezone': config.timezone,
+        'buffer_minutes': config.bufferMinutes,
         'updated_at': config.updatedAt?.toIso8601String(),
         'server_time_utc': DateTime.now().toUtc().toIso8601String(),
       });
@@ -62,6 +63,18 @@ class CenterSettingsController {
       if (timezone.isEmpty) {
         throw const ValidationException('Укажите часовой пояс');
       }
+      final rawBuffer = data['buffer_minutes'];
+      int? bufferMinutes;
+      if (rawBuffer != null) {
+        bufferMinutes = int.tryParse(rawBuffer.toString());
+        if (bufferMinutes == null ||
+            bufferMinutes < 0 ||
+            bufferMinutes > 120) {
+          throw const ValidationException(
+            'Буфер должен быть от 0 до 120 минут',
+          );
+        }
+      }
 
       final db = Database();
       final connection = await db.connection;
@@ -71,22 +84,29 @@ class CenterSettingsController {
       late _CenterSettings updated;
       await db.runTx((session) async {
         final old = await _loadSettings(session: session);
+        final nextBuffer = bufferMinutes ?? old.bufferMinutes;
         final result = await session.execute(
           Sql.named('''
-            INSERT INTO center_settings (timezone, updated_by)
-            VALUES (@timezone, CAST(@updatedBy AS uuid))
+            INSERT INTO center_settings (timezone, buffer_minutes, updated_by)
+            VALUES (@timezone, @bufferMinutes, CAST(@updatedBy AS uuid))
             ON CONFLICT (singleton) DO UPDATE SET
               timezone = EXCLUDED.timezone,
+              buffer_minutes = EXCLUDED.buffer_minutes,
               updated_at = NOW(),
               updated_by = EXCLUDED.updated_by
-            RETURNING id, timezone, updated_at
+            RETURNING id, timezone, buffer_minutes, updated_at
           '''),
-          parameters: {'timezone': timezone, 'updatedBy': user.id},
+          parameters: {
+            'timezone': timezone,
+            'bufferMinutes': nextBuffer,
+            'updatedBy': user.id,
+          },
         );
         final row = result.first.toColumnMap();
         updated = _CenterSettings(
           id: row['id'].toString(),
           timezone: row['timezone'] as String,
+          bufferMinutes: (row['buffer_minutes'] as num).toInt(),
           updatedAt: row['updated_at'] as DateTime?,
         );
 
@@ -96,13 +116,20 @@ class CenterSettingsController {
           rowPk: updated.id,
           action: 'UPDATE',
           context: audit,
-          oldValues: {'timezone': old.timezone},
-          newValues: {'timezone': updated.timezone},
+          oldValues: {
+            'timezone': old.timezone,
+            'buffer_minutes': old.bufferMinutes,
+          },
+          newValues: {
+            'timezone': updated.timezone,
+            'buffer_minutes': updated.bufferMinutes,
+          },
         );
       });
 
       return _json({
         'timezone': updated.timezone,
+        'buffer_minutes': updated.bufferMinutes,
         'updated_at': updated.updatedAt?.toIso8601String(),
       });
     } on AppException {
@@ -115,12 +142,14 @@ class CenterSettingsController {
   static Future<_CenterSettings> _loadSettings({Session? session}) async {
     final conn = session ?? await Database().connection;
     final result = await conn.execute(
-      'SELECT id, timezone, updated_at FROM center_settings LIMIT 1',
+      'SELECT id, timezone, buffer_minutes, updated_at '
+      'FROM center_settings LIMIT 1',
     );
     if (result.isEmpty) {
       return _CenterSettings(
         id: '00000000-0000-0000-0000-000000000000',
         timezone: AppConfig.instance.centerTimezone,
+        bufferMinutes: 0,
         updatedAt: null,
       );
     }
@@ -128,6 +157,7 @@ class CenterSettingsController {
     return _CenterSettings(
       id: row['id'].toString(),
       timezone: row['timezone'] as String,
+      bufferMinutes: (row['buffer_minutes'] as num?)?.toInt() ?? 0,
       updatedAt: row['updated_at'] as DateTime?,
     );
   }
@@ -163,10 +193,12 @@ class _CenterSettings {
   const _CenterSettings({
     required this.id,
     required this.timezone,
+    required this.bufferMinutes,
     required this.updatedAt,
   });
 
   final String id;
   final String timezone;
+  final int bufferMinutes;
   final DateTime? updatedAt;
 }

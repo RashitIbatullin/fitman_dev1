@@ -1189,20 +1189,18 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
       );
     }
 
-    final weekdayText = GroupScheduleStep.usesWeekdays(rule.step)
-        ? rule.weekdays.map(_weekdayName).join(', ')
-        : null;
+    final weekdayText = rule.weekdays.map(_weekdayName).join(', ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.event_repeat),
-          title: Text(GroupScheduleStep.label(rule.step)),
+          title: const Text('По дням недели'),
           subtitle: Text(
             [
               '${_timeText(rule.startTime)} · ${rule.durationMinutes} мин',
-              ?weekdayText,
+              weekdayText,
               view.roomName ?? 'Помещение не выбрано',
               if (!rule.isActive) 'Неактивно',
             ].join('\n'),
@@ -1287,7 +1285,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
                       },
                       trainerName: _trainerName,
                       roomName: view.roomName,
-                      seriesLabel: GroupScheduleStep.label(rule.step),
+               seriesLabel: 'По дням недели',
                       title: 'Занятия группы',
                     ),
                   ),
@@ -1512,7 +1510,6 @@ class _GroupScheduleRuleDialog extends StatefulWidget {
 class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
   static const _durations = [30, 45, 60, 75, 90, 120];
 
-  late int _step = widget.initial?.step ?? GroupScheduleStep.weekly;
   late Set<int> _weekdays = {
     for (final day in widget.initial?.weekdays ?? const <int>[1]) day,
   };
@@ -1526,6 +1523,7 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
   @override
   void initState() {
     super.initState();
+    if (_weekdays.isEmpty) _weekdays = {1};
   }
 
   Future<void> _pickTime() async {
@@ -1551,11 +1549,8 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
   }
 
   void _submit() {
-    final expected = GroupScheduleStep.weekdayCount(_step);
-    if (expected != null && _weekdays.length != expected) {
-      setState(() => _error = expected == 1
-          ? 'Выберите 1 день недели'
-          : 'Выберите $expected дня недели');
+    if (_weekdays.isEmpty) {
+      setState(() => _error = 'Выберите хотя бы один день недели');
       return;
     }
     Navigator.pop(
@@ -1563,10 +1558,8 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
       GroupScheduleRule(
         id: widget.initial?.id,
         groupId: widget.groupId,
-        step: _step,
-        weekdays: GroupScheduleStep.usesWeekdays(_step)
-            ? (_weekdays.toList()..sort())
-            : const [],
+        step: GroupScheduleStep.weekly,
+        weekdays: _weekdays.toList()..sort(),
         startTime: _start,
         durationMinutes: _duration,
         isActive: widget.initial?.isActive ?? true,
@@ -1576,7 +1569,6 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final usesWeekdays = GroupScheduleStep.usesWeekdays(_step);
     return AlertDialog(
       title: Text(
         widget.initial == null
@@ -1590,55 +1582,20 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DropdownButtonFormField<int>(
-                initialValue: _step,
-                decoration: const InputDecoration(
-                  labelText: 'Периодичность',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final step in GroupScheduleStep.all)
-                    DropdownMenuItem(
-                      value: step,
-                      child: Text(GroupScheduleStep.label(step)),
+              const Text('Дни недели'),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (var day = 1; day <= 7; day++)
+                    FilterChip(
+                      label: Text(_weekdayName(day)),
+                      selected: _weekdays.contains(day),
+                      onSelected: (_) => _toggleDay(day),
                     ),
                 ],
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() {
-                    _step = value;
-                    _error = null;
-                    if (value == GroupScheduleStep.twiceWeek) {
-                      _weekdays = {1, 4};
-                    } else if (value == GroupScheduleStep.threeWeek) {
-                      _weekdays = {1, 3, 5};
-                    } else if (value == GroupScheduleStep.weekly) {
-                      _weekdays = _weekdays.isEmpty
-                          ? {1}
-                          : {_weekdays.first};
-                    } else {
-                      _weekdays = {};
-                    }
-                  });
-                },
               ),
-              if (usesWeekdays) ...[
-                const SizedBox(height: 12),
-                const Text('Дни недели'),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (var day = 1; day <= 7; day++)
-                      FilterChip(
-                        label: Text(_weekdayName(day)),
-                        selected: _weekdays.contains(day),
-                        onSelected: (_) => _toggleDay(day),
-                      ),
-                  ],
-                ),
-              ],
               const SizedBox(height: 12),
               Row(
                 children: [

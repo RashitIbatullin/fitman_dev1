@@ -166,7 +166,7 @@ class ClientDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.fitness_center),
               title: const Text('Занятия'),
-              onTap: () => handleDrawerTap(const SessionsPage()),
+              onTap: () => handleDrawerTap(SessionsPage(userId: user.id)),
             ),
             ListTile(
               leading: const Icon(Icons.schedule),
@@ -385,7 +385,7 @@ class ClientDashboard extends ConsumerWidget {
         Expanded(
           child: Card(
             child: InkWell(
-              onTap: () => navigateTo(const SessionsPage()),
+              onTap: () => navigateTo(SessionsPage(userId: client?.id)),
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(

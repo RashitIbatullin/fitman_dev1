@@ -73,11 +73,11 @@ class RoomRepositoryImpl implements RoomRepository {
     final result = await conn.execute(
       Sql.named('''
         WITH new_row AS (
-          INSERT INTO rooms (name, description, room_number, type, floor, building_id, max_capacity, area, max_parallel_lessons, max_occupancy_percent, area_per_person, is_active, deactivate_reason, deactivate_at, deactivate_by, archived_at, archived_by, archived_reason, created_by, updated_by) 
-          VALUES (@name, @description, @room_number, @type, @floor, @building_id, @max_capacity, @area, @max_parallel_lessons, @max_occupancy_percent, @area_per_person, @is_active, @deactivate_reason, @deactivate_at, @deactivate_by, @archived_at, @archived_by, @archived_reason, @user, @user) 
+          INSERT INTO rooms (name, description, room_number, type, floor, building_id, max_capacity, area, max_parallel_lessons, max_occupancy_percent, area_per_person, is_load_tracked, is_active, deactivate_reason, deactivate_at, deactivate_by, archived_at, archived_by, archived_reason, created_by, updated_by) 
+          VALUES (@name, @description, @room_number, @type, @floor, @building_id, @max_capacity, @area, @max_parallel_lessons, @max_occupancy_percent, @area_per_person, @is_load_tracked, @is_active, @deactivate_reason, @deactivate_at, @deactivate_by, @archived_at, @archived_by, @archived_reason, @user, @user) 
           RETURNING *
         )
-        SELECT nr.id, nr.name, nr.description, nr.room_number, nr.type, nr.floor, nr.building_id, b.name as building_name, nr.max_capacity, nr.area, nr.max_parallel_lessons, nr.max_occupancy_percent, nr.area_per_person, nr.is_active, nr.deactivate_reason, nr.deactivate_at, nr.deactivate_by, nr.photo_urls, nr.floor_plan_url, nr.note, nr.created_at, nr.updated_at, nr.created_by, nr.updated_by, nr.archived_at, nr.archived_by, nr.archived_reason
+        SELECT nr.id, nr.name, nr.description, nr.room_number, nr.type, nr.floor, nr.building_id, b.name as building_name, nr.max_capacity, nr.area, nr.max_parallel_lessons, nr.max_occupancy_percent, nr.area_per_person, nr.is_load_tracked, nr.is_active, nr.deactivate_reason, nr.deactivate_at, nr.deactivate_by, nr.photo_urls, nr.floor_plan_url, nr.note, nr.created_at, nr.updated_at, nr.created_by, nr.updated_by, nr.archived_at, nr.archived_by, nr.archived_reason
         FROM new_row nr
         LEFT JOIN buildings b ON nr.building_id = b.id
       '''),
@@ -93,6 +93,7 @@ class RoomRepositoryImpl implements RoomRepository {
         'max_parallel_lessons': room.maxParallelLessons,
         'max_occupancy_percent': room.maxOccupancyPercent,
         'area_per_person': room.areaPerPerson,
+        'is_load_tracked': room.isLoadTracked,
         'is_active': room.isActive,
         'deactivate_reason': room.deactivateReason,
         'deactivate_at': room.deactivateAt,
@@ -134,6 +135,7 @@ class RoomRepositoryImpl implements RoomRepository {
                           r.id, r.name, r.description, r.room_number, r.type, r.floor, r.building_id, b.name as building_name, 
                           r.max_capacity, r.area, r.max_parallel_lessons,
                           r.max_occupancy_percent, r.area_per_person,
+                          r.is_load_tracked,
                           r.is_active, r.deactivate_reason, 
                           r.deactivate_at, r.deactivate_by, r.photo_urls, r.floor_plan_url, r.note, r.created_at, r.updated_at, 
                           r.created_by, r.updated_by, r.archived_at, r.archived_by, r.archived_reason,
@@ -186,6 +188,7 @@ class RoomRepositoryImpl implements RoomRepository {
                 r.id, r.name, r.description, r.room_number, r.type, r.floor, r.building_id, b.name as building_name, 
                 r.max_capacity, r.area, r.max_parallel_lessons,
                 r.max_occupancy_percent, r.area_per_person,
+                r.is_load_tracked,
                 r.is_active, r.deactivate_reason, 
                 r.deactivate_at, r.deactivate_by, r.photo_urls, r.floor_plan_url, r.note, r.created_at, r.updated_at, 
                 r.created_by, r.updated_by, r.archived_at, r.archived_by, r.archived_reason,
@@ -226,6 +229,7 @@ class RoomRepositoryImpl implements RoomRepository {
           max_parallel_lessons = @max_parallel_lessons,
           max_occupancy_percent = @max_occupancy_percent,
           area_per_person = @area_per_person,
+          is_load_tracked = @is_load_tracked,
           photo_urls = @photo_urls, 
           floor_plan_url = @floor_plan_url,
           note = @note,
@@ -253,6 +257,7 @@ class RoomRepositoryImpl implements RoomRepository {
         'max_parallel_lessons': room.maxParallelLessons,
         'max_occupancy_percent': room.maxOccupancyPercent,
         'area_per_person': room.areaPerPerson,
+        'is_load_tracked': room.isLoadTracked,
         'photo_urls': jsonEncode(room.photoUrls),
         'floor_plan_url': room.floorPlanUrl,
         'note': room.note,

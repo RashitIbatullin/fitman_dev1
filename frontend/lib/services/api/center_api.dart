@@ -12,7 +12,16 @@ class CenterApiService extends BaseApiService {
     return await get('/api/settings/center');
   }
 
-  Future<Map<String, dynamic>> updateCenterSettings(String timezone) async {
-    return await put('/api/settings/center', body: {'timezone': timezone});
+  Future<Map<String, dynamic>> updateCenterSettings(
+    String timezone, {
+    required int bufferMinutes,
+  }) async {
+    return await put(
+      '/api/settings/center',
+      body: {
+        'timezone': timezone,
+        'buffer_minutes': bufferMinutes,
+      },
+    );
   }
 }

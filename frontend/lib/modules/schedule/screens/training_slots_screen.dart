@@ -17,11 +17,18 @@ import '../utils/training_slot_status_ui.dart';
 
 /// Список обобщённых слотов расписания.
 class TrainingSlotsScreen extends ConsumerStatefulWidget {
-  const TrainingSlotsScreen({super.key, this.initialFormat});
+  const TrainingSlotsScreen({
+    super.key,
+    this.initialFormat,
+    this.initialRoomId,
+  });
 
   /// Начальный фильтр по формату: 1 — индивидуальные, 2 — мини-группы,
   /// 3 — групповые. `null` — все форматы.
   final int? initialFormat;
+
+  /// Начальный фильтр по помещению.
+  final String? initialRoomId;
 
   @override
   ConsumerState<TrainingSlotsScreen> createState() =>
@@ -47,6 +54,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   void initState() {
     super.initState();
     _formatFilter = widget.initialFormat;
+    _roomFilter = widget.initialRoomId;
     _load();
   }
 
@@ -590,8 +598,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         .toList();
     return Column(
       children: [
-        if (_formatFilter == null || _formatFilter == 2)
-          const _MiniGroupHint(),
+        if (_formatFilter == 2) const _MiniGroupHint(),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
           child: Row(
@@ -790,6 +797,11 @@ class _SlotCard extends StatelessWidget {
   final VoidCallback onUnpublish;
   final VoidCallback onCancelAll;
 
+  String _slotDate(Object? value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    return parsed == null ? '—' : CenterTime.format(parsed, 'dd.MM.yyyy HH:mm');
+  }
+
   @override
   Widget build(BuildContext context) {
     final format = slot['format'] as int? ?? 1;
@@ -865,6 +877,11 @@ class _SlotCard extends StatelessWidget {
                           spacing: 6,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
+                            Text(
+                              'Изменён: ${_slotDate(slot['updated_at'])}',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                            const Text('·'),
                             Text(
                               'Тренер: ${trainerName ?? 'не назначен'}',
                               style: Theme.of(context).textTheme.bodyMedium,
@@ -1065,7 +1082,6 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   late final TextEditingController _capacityController;
   late Set<int> _weekdays;
   late TimeOfDay _startTime;
-  late _SeriesStep _step;
   String? _error;
 
   bool get _isEditing => widget.initialSlot != null;
@@ -1118,7 +1134,6 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
         );
       }
     }
-    _step = _stepForDays(_weekdays) ?? _SeriesStep.weekly;
     if (_format == 3 && _groupId != null) {
       _capacityController.text =
           '${widget.groupCapacities[_groupId] ?? 1}';
@@ -1144,38 +1159,6 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
         _zonesLoading = false;
       });
     }
-  }
-
-  _SeriesStep? _stepForDays(Set<int> days) {
-    if (days.length == 7) return _SeriesStep.daily;
-    if (days.length == 3 && days.containsAll(const [1, 3, 5])) {
-      return _SeriesStep.threeWeek;
-    }
-    if (days.length == 2 && days.containsAll(const [1, 4])) {
-      return _SeriesStep.twiceWeek;
-    }
-    if (days.length == 1) return _SeriesStep.weekly;
-    return null;
-  }
-
-  void _selectStep(_SeriesStep step) {
-    setState(() {
-      _step = step;
-      switch (step) {
-        case _SeriesStep.daily:
-          _weekdays = {1, 2, 3, 4, 5, 6, 7};
-        case _SeriesStep.everyOtherDay:
-          _weekdays = {1};
-        case _SeriesStep.twiceWeek:
-          _weekdays = {1, 4};
-        case _SeriesStep.threeWeek:
-          _weekdays = {1, 3, 5};
-        case _SeriesStep.weekly:
-          _weekdays = {_weekdays.isNotEmpty ? _weekdays.first : 1};
-        case _SeriesStep.biweekly:
-          _weekdays = {_weekdays.isNotEmpty ? _weekdays.first : 1};
-      }
-    });
   }
 
   void _setFormat(int? value) {
@@ -1212,7 +1195,6 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   void _toggleWeekday(int day) {
     setState(() {
       if (!_weekdays.add(day)) _weekdays.remove(day);
-      _step = _stepForDays(_weekdays) ?? _SeriesStep.weekly;
     });
   }
 
@@ -1253,6 +1235,12 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       });
       return;
     }
+    if (_weekdays.isEmpty) {
+      setState(() {
+        _error = 'Выберите хотя бы один день недели';
+      });
+      return;
+    }
     var capacityMax = 1;
     if (_format == 2) {
       final parsed = int.tryParse(_capacityController.text.trim());
@@ -1272,7 +1260,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       }
       if (_weekdays.isEmpty) {
         setState(() {
-          _error = 'Задайте дни недели для группового слота';
+          _error = 'Выберите хотя бы один день недели';
         });
         return;
       }
@@ -1423,40 +1411,6 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                   suffixText: 'мин',
                   helperText: 'От 5 до 480 минут',
                 ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<_SeriesStep>(
-                initialValue: _step,
-                decoration: const InputDecoration(labelText: 'Шаг дней'),
-                items: const [
-                  DropdownMenuItem(
-                    value: _SeriesStep.daily,
-                    child: Text('Каждый день'),
-                  ),
-                  DropdownMenuItem(
-                    value: _SeriesStep.everyOtherDay,
-                    child: Text('Через день'),
-                  ),
-                  DropdownMenuItem(
-                    value: _SeriesStep.weekly,
-                    child: Text('Раз в неделю'),
-                  ),
-                  DropdownMenuItem(
-                    value: _SeriesStep.twiceWeek,
-                    child: Text('2 раза в неделю'),
-                  ),
-                  DropdownMenuItem(
-                    value: _SeriesStep.threeWeek,
-                    child: Text('3 раза в неделю'),
-                  ),
-                  DropdownMenuItem(
-                    value: _SeriesStep.biweekly,
-                    child: Text('Раз в 2 недели'),
-                  ),
-                ],
-                onChanged: (value) {
-                  if (value != null) _selectStep(value);
-                },
               ),
               const SizedBox(height: 12),
               Text(
@@ -1619,20 +1573,7 @@ class _ArchiveSlotDialogState extends State<_ArchiveSlotDialog> {
   }
 }
 
-enum _SeriesStep {
-  daily('Каждый день', 1, 0),
-  everyOtherDay('Через день', 2, 0),
-  twiceWeek('2 раза в неделю', 0, 2),
-  threeWeek('3 раза в неделю', 0, 3),
-  weekly('Раз в неделю', 7, 1),
-  biweekly('Раз в 2 недели', 14, 0);
-
-  const _SeriesStep(this.label, this.intervalDays, this.weekdayCount);
-
-  final String label;
-  final int intervalDays;
-  final int weekdayCount;
-}
+enum _RecurrenceMode { weekdays, interval }
 
 class _ScheduleSeriesDialog extends StatefulWidget {
   const _ScheduleSeriesDialog({
@@ -1658,7 +1599,9 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   late TimeOfDay _time;
   int _count = 8;
   late final TextEditingController _countController;
-  late _SeriesStep _step;
+  _RecurrenceMode _mode = _RecurrenceMode.weekdays;
+  int _intervalDays = 2;
+  late final TextEditingController _intervalController;
   late Set<int> _weekdays;
   late int _duration;
   late final TextEditingController _durationController;
@@ -1680,11 +1623,42 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   void initState() {
     super.initState();
     final rule = widget.groupRule;
-    _step = rule == null ? _SeriesStep.weekly : _stepFromRule(rule.step);
-    _weekdays = rule == null ? {1} : rule.weekdays.toSet();
-    _time = rule == null
-        ? const TimeOfDay(hour: 10, minute: 0)
-        : TimeOfDay(hour: rule.startTime.hour, minute: rule.startTime.minute);
+    final slotSchedule = (widget.slot['schedule'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+    final slotWeekdays = {
+      for (final item in slotSchedule)
+        if ((item['day_of_week'] as num?) != null)
+          (item['day_of_week'] as num).toInt(),
+    };
+    TimeOfDay? time;
+    if (rule != null) {
+      if (GroupScheduleStep.usesWeekdays(rule.step)) {
+        _mode = _RecurrenceMode.weekdays;
+        _weekdays = rule.weekdays.toSet();
+        _intervalDays = 2;
+      } else {
+        _mode = _RecurrenceMode.interval;
+        _weekdays = {1};
+        _intervalDays = switch (rule.step) {
+          1 => 1,
+          2 => 2,
+          6 => 14,
+          _ => 7,
+        };
+      }
+      time = TimeOfDay(hour: rule.startTime.hour, minute: rule.startTime.minute);
+    } else {
+      _mode = _RecurrenceMode.weekdays;
+      _weekdays = slotWeekdays;
+      _intervalDays = 2;
+      if (slotSchedule.isNotEmpty) {
+        time = _parseSlotTime(slotSchedule.first['start_time']);
+      }
+    }
+    _intervalController =
+        TextEditingController(text: '$_intervalDays');
+    _time = time ?? const TimeOfDay(hour: 10, minute: 0);
     _duration = rule?.durationMinutes ??
         widget.slot['duration_minutes'] as int? ??
         60;
@@ -1692,25 +1666,31 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     _countController = TextEditingController(text: '$_count');
     _editDataFocusNode = FocusNode(debugLabel: 'editSeriesData');
     final center = CenterTime.now();
-    _startDate = DateTime(center.year, center.month, center.day)
+    var startDate = DateTime(center.year, center.month, center.day)
         .add(const Duration(days: 1));
+    if (_mode == _RecurrenceMode.weekdays && _weekdays.isNotEmpty) {
+      for (var i = 0; i < 7; i++) {
+        if (_weekdays.contains(startDate.weekday)) break;
+        startDate = startDate.add(const Duration(days: 1));
+      }
+    }
+    _startDate = startDate;
   }
 
-  static _SeriesStep _stepFromRule(int step) {
-    return switch (step) {
-      1 => _SeriesStep.daily,
-      2 => _SeriesStep.everyOtherDay,
-      3 => _SeriesStep.twiceWeek,
-      4 => _SeriesStep.threeWeek,
-      6 => _SeriesStep.biweekly,
-      _ => _SeriesStep.weekly,
-    };
+  TimeOfDay? _parseSlotTime(Object? value) {
+    final parts = value?.toString().split(':');
+    if (parts == null || parts.length < 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    return TimeOfDay(hour: hour, minute: minute);
   }
 
   @override
   void dispose() {
     _durationController.dispose();
     _countController.dispose();
+    _intervalController.dispose();
     _editDataFocusNode.dispose();
     super.dispose();
   }
@@ -1718,9 +1698,8 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   /// Сохраняет выбранную периодичность в слот, чтобы карточка показывала
   /// дни и время последней созданной серии.
   List<Map<String, dynamic>> _seriesSchedule() {
-    final days = _step == _SeriesStep.daily
-        ? const [1, 2, 3, 4, 5, 6, 7]
-        : (_step.weekdayCount > 0 ? _weekdays.toList() : const <int>[]);
+    if (_mode == _RecurrenceMode.interval) return const [];
+    final days = _weekdays.toList();
     if (days.isEmpty) return const [];
     final startMinutes = _time.hour * 60 + _time.minute;
     final endMinutes = startMinutes + _duration;
@@ -1742,7 +1721,8 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     ];
   }
 
-  List<tz.TZDateTime> _buildDates() {    final location = CenterTime.location;
+  List<tz.TZDateTime> _buildDates() {
+    final location = CenterTime.location;
     final first = tz.TZDateTime(
       location,
       _startDate.year,
@@ -1752,14 +1732,15 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       _time.minute,
     );
 
-    if (_step.weekdayCount == 0) {
+    if (_mode == _RecurrenceMode.interval) {
       return [
         for (var i = 0; i < _count; i++)
-          first.add(Duration(days: i * _step.intervalDays)),
+          first.add(Duration(days: i * _intervalDays)),
       ];
     }
+    if (_weekdays.isEmpty) return const [];
 
-    // Для «2/3 раза в неделю» идём по календарю и берём выбранные дни.
+    // Режим дней недели: идём по календарю и берём выбранные дни.
     final result = <tz.TZDateTime>[];
     var current = first;
     while (result.length < _count) {
@@ -1904,22 +1885,6 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     );
   }
 
-  void _selectStep(_SeriesStep step) {
-    setState(() {
-      _step = step;
-      if (step == _SeriesStep.twiceWeek) {
-        _weekdays = {1, 4};
-      } else if (step == _SeriesStep.threeWeek) {
-        _weekdays = {1, 3, 5};
-      } else if (step == _SeriesStep.weekly) {
-        _weekdays = {_weekdays.isNotEmpty ? _weekdays.first : 1};
-      } else {
-        _weekdays = {};
-      }
-      _error = null;
-    });
-  }
-
   void _toggleWeekday(int weekday) {
     setState(() {
       if (_weekdays.contains(weekday)) {
@@ -1933,24 +1898,28 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
 
   Future<void> _submit() async {
     if (_isSubmitting) return;
-    if (_step.weekdayCount > 0 &&
-        _weekdays.length != _step.weekdayCount) {
+    if (_mode == _RecurrenceMode.weekdays && _weekdays.isEmpty) {
       setState(() {
-        _error = 'Выберите ровно ${_step.weekdayCount} дня недели';
+        _error = 'Выберите хотя бы один день недели';
       });
       return;
+    }
+    if (_mode == _RecurrenceMode.interval) {
+      final parsedInterval = int.tryParse(_intervalController.text.trim());
+      if (parsedInterval == null ||
+          parsedInterval < 1 ||
+          parsedInterval > 365) {
+        setState(() {
+          _error = 'Интервал должен быть от 1 до 365 дней';
+        });
+        return;
+      }
+      _intervalDays = parsedInterval;
     }
     final parsedCount = int.tryParse(_countController.text.trim());
     if (parsedCount == null || parsedCount < 1 || parsedCount > 60) {
       setState(() {
         _error = 'Количество занятий должно быть от 1 до 60';
-      });
-      return;
-    }
-    if (_step.weekdayCount > 0 && parsedCount < _step.weekdayCount) {
-      setState(() {
-        _error = 'Для «${_step.label}» нужно минимум '
-            '${_step.weekdayCount} занятия';
       });
       return;
     }
@@ -2296,22 +2265,26 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: DropdownButtonFormField<_SeriesStep>(
-                      initialValue: _step,
+                    child: DropdownButtonFormField<_RecurrenceMode>(
+                      initialValue: _mode,
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Шаг'),
-                      items: [
-                        for (final step in _SeriesStep.values)
-                          DropdownMenuItem(
-                            value: step,
-                            child: Text(
-                              step.label,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+                      decoration: const InputDecoration(
+                        labelText: 'Повторение',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: _RecurrenceMode.weekdays,
+                          child: Text('По дням недели'),
+                        ),
+                        DropdownMenuItem(
+                          value: _RecurrenceMode.interval,
+                          child: Text('Интервал'),
+                        ),
                       ],
-                      onChanged: (value) =>
-                          _selectStep(value ?? _SeriesStep.weekly),
+                      onChanged: (value) => setState(() {
+                        _mode = value ?? _RecurrenceMode.weekdays;
+                        _error = null;
+                      }),
                     ),
                   ),
                 ],
@@ -2400,7 +2373,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                   ],
                 ),
               ),
-              if (_step.weekdayCount > 0) ...[
+              if (_mode == _RecurrenceMode.weekdays) ...[
                 const SizedBox(height: 10),
                 Text(
                   'Дни недели',
@@ -2417,6 +2390,28 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                         onSelected: (_) => _toggleWeekday(day),
                       ),
                   ],
+                ),
+              ] else ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _intervalController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: 'Каждые N дней',
+                    helperText: 'От 1 до 365',
+                  ),
+                  onChanged: (value) {
+                    final parsed = int.tryParse(value);
+                    if (parsed != null && parsed >= 1 && parsed <= 365) {
+                      setState(() {
+                        _intervalDays = parsed;
+                        _error = null;
+                      });
+                    }
+                  },
                 ),
               ],
               if (_conflicts.isNotEmpty) ...[

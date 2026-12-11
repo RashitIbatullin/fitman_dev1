@@ -213,6 +213,25 @@ void main() {
         throwsA(isA<ValidationException>()),
       );
     });
+    test('недельное правило принимает несколько дней недели', () async {
+      final scheduleService = GroupScheduleRuleService(
+        repository,
+        TrainingSlotService(TrainingSlotRepository(database), database),
+      );
+      final saved = await scheduleService.save(
+        groupId,
+        GroupScheduleRule(
+          groupId: groupId,
+          step: GroupScheduleStep.weekly,
+          weekdays: const [1, 3, 5],
+          startTime: const TimeOfDayCustom(hour: 10, minute: 0),
+          durationMinutes: 60,
+        ),
+        AuditContext(actorId: trainerId, actorRole: 'admin'),
+      );
+      final rule = (saved['rule'] as Map).cast<String, dynamic>();
+      expect(rule['weekdays'], [1, 3, 5]);
+    });
   });
 }
 

@@ -7,6 +7,7 @@ import 'package:fitman_backend/modules/notifications/repositories/notification_r
 import 'package:fitman_backend/modules/notifications/services/notification_service.dart';
 import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
 import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
+import 'package:fitman_backend/modules/schedule/repositories/schedule_repository.dart';
 import 'package:fitman_backend/modules/schedule/services/training_slot_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:postgres/postgres.dart';
@@ -1002,11 +1003,20 @@ void main() {
         audit: audit(),
       );
       expect(result.lessons.first['published_at'], isNull);
+      final lessonId = result.lessons.first['id'].toString();
 
       final published = await service.publish(slot['id'].toString(), audit());
       expect(published['status'], 2);
       final lessons = await service.lessons(slot['id'].toString());
       expect(lessons.first['published_at'], isNotNull);
+
+      final notifications = await _notificationRows(
+        connection,
+        clientOneId,
+        lessonId: lessonId,
+      );
+      expect(notifications, isNotEmpty);
+      expect(notifications.first['type'], 'lesson_scheduled');
     });
 
     test('снять с публикации с будущими занятиями нельзя', () async {
@@ -1046,7 +1056,278 @@ void main() {
     });
   });
 
+  group('Моё расписание', skip: skipReason, () {
+    test('второй участник мини-группы видит занятие', () async {
+      final slot = await createSlot(format: 2, capacityMax: 4);
+      await service.publish(slot['id'].toString(), audit());
+      final date = baseDate.add(const Duration(days: 71));
+      await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [
+          SlotParticipantInput(clientId: clientOneId),
+          SlotParticipantInput(clientId: clientTwoId),
+        ],
+        audit: audit(),
+      );
+
+      final schedule = await ScheduleRepositoryImpl(database).getScheduleForUser(
+        clientTwoId,
+        onlyPublished: true,
+        from: date,
+        to: date.add(const Duration(hours: 1)),
+      );
+      expect(schedule, hasLength(1));
+      expect(schedule.first['format'], 2);
+      expect(
+        (schedule.first['participant_names'] as List).length,
+        2,
+      );
+      expect(schedule.first['participants_count'], 2);
+      expect(schedule.first['client_name'], isNotNull);
+    });
+
+    test('перенос возвращает причину и старое время в расписании', () async {
+      final slot = await createSlot();
+      await service.publish(slot['id'].toString(), audit());
+      final date = baseDate.add(const Duration(days: 102));
+      final created = await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      final lessonId = created.lessons.first['id'].toString();
+      final movedTo = date.add(const Duration(hours: 2));
+      final result = await service.rescheduleLesson(
+        lessonId,
+        startAt: movedTo,
+        durationMinutes: 60,
+        reasonCode: LessonRescheduleReasons.admin,
+        comment: 'Согласовано с клиентом',
+        audit: audit(),
+      );
+      expect(result.conflicts, isEmpty);
+
+      final schedule = await ScheduleRepositoryImpl(database).getScheduleForUser(
+        clientOneId,
+        onlyPublished: true,
+        from: movedTo,
+        to: movedTo.add(const Duration(hours: 1)),
+      );
+      expect(schedule, hasLength(1));
+      expect(schedule.first['reschedule_reason'], 'Согласовано с клиентом');
+      expect(schedule.first['rescheduled_from'], isNotNull);
+      expect(schedule.first['is_draft'], isFalse);
+    });
+
+    test('черновик не виден клиенту, но виден тренеру', () async {
+      final slot = await createSlot();
+      final date = baseDate.add(const Duration(days: 72));
+      await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+
+      final repository = ScheduleRepositoryImpl(database);
+      final forClient = await repository.getScheduleForUser(
+        clientOneId,
+        onlyPublished: true,
+        from: date,
+        to: date.add(const Duration(hours: 1)),
+      );
+      expect(forClient, isEmpty);
+
+      final forTrainer = await repository.getScheduleForUser(
+        trainerId,
+        onlyPublished: false,
+        from: date,
+        to: date.add(const Duration(hours: 1)),
+      );
+      expect(forTrainer, hasLength(1));
+      expect(forTrainer.first['is_draft'], isTrue);
+    });
+  });
+
+  group('Применение расписания', skip: skipReason, () {
+    test('меняет время, но сохраняет даты занятий', () async {
+      final slot = await service.create(
+        TrainingSlotInput(
+          format: 1,
+          trainerId: trainerId,
+          instructorId: null,
+          venueType: 1,
+          roomId: roomId,
+          roomZoneId: null,
+          meetingPoint: null,
+          locationNote: null,
+          capacityMin: 1,
+          capacityMax: 1,
+          durationMinutes: 60,
+          groupId: null,
+          planId: null,
+          equipmentTypeIds: const [],
+          schedule: const [
+            SlotScheduleInput(
+              dayOfWeek: 1,
+              startTime: '10:00',
+              endTime: '11:00',
+            ),
+          ],
+        ),
+        audit(),
+      );
+      final dates = [
+        DateTime.utc(2030, 1, 7, 5), // понедельник, 10:00 центра
+        DateTime.utc(2030, 1, 14, 5),
+      ];
+      await service.createLessons(
+        slot['id'].toString(),
+        dates: dates,
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+
+      await service.update(
+        slot['id'].toString(),
+        TrainingSlotInput(
+          format: 1,
+          trainerId: trainerId,
+          instructorId: null,
+          venueType: 1,
+          roomId: roomId,
+          roomZoneId: null,
+          meetingPoint: null,
+          locationNote: null,
+          capacityMin: 1,
+          capacityMax: 1,
+          durationMinutes: 60,
+          groupId: null,
+          planId: null,
+          equipmentTypeIds: const [],
+          schedule: const [
+            SlotScheduleInput(
+              dayOfWeek: 1,
+              startTime: '12:00',
+              endTime: '13:00',
+            ),
+          ],
+        ),
+        audit(),
+      );
+
+      final result = await service.applySchedule(
+        slot['id'].toString(),
+        audit: audit(),
+      );
+      expect(result.moved, 2);
+      expect(result.conflicts, isEmpty);
+
+      final lessons = await service.lessons(slot['id'].toString());
+      final localStarts = [
+        for (final lesson in lessons)
+          DateTime.parse(lesson['start_plan_at'].toString())
+              .toUtc()
+              .add(const Duration(hours: 5)),
+      ];
+      expect(localStarts.map((date) => date.hour), [12, 12]);
+      expect(localStarts.map((date) => date.day), [7, 14]);
+    });
+  });
+
+  group('Буфер между занятиями', skip: skipReason, () {
+    test('занятие через 5 минут при буфере 10 — конфликт', () async {
+      await connection.execute(
+        'UPDATE center_settings SET buffer_minutes = 10',
+      );
+      try {
+        final slot = await createSlot();
+        final first = baseDate.add(const Duration(days: 103));
+        await service.createLessons(
+          slot['id'].toString(),
+          dates: [first],
+          participants: [SlotParticipantInput(clientId: clientOneId)],
+          audit: audit(),
+        );
+        final result = await service.createLessons(
+          slot['id'].toString(),
+          dates: [first.add(const Duration(minutes: 65))],
+          participants: [SlotParticipantInput(clientId: clientTwoId)],
+          audit: audit(),
+        );
+        expect(result.conflicts, isNotEmpty);
+      } finally {
+        await connection.execute(
+          'UPDATE center_settings SET buffer_minutes = 0',
+        );
+      }
+    });
+  });
+
   group('Уведомления', skip: skipReason, () {
+    test('автор создания занятия тоже получает уведомление', () async {
+      final slot = await createSlot();
+      await service.publish(slot['id'].toString(), audit());
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 100))],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: AuditContext(
+          actorId: actorId,
+          actorRole: 'manager',
+          requestId: const Uuid().v4(),
+        ),
+      );
+      final rows = await _notificationRows(
+        connection,
+        actorId,
+        lessonId: result.lessons.first['id'].toString(),
+      );
+      expect(
+        rows.where((row) => row['type'] == 'lesson_scheduled'),
+        hasLength(1),
+      );
+    });
+
+    test('автор отмены не получает уведомление о своём действии', () async {
+      final slot = await createSlot();
+      await service.publish(slot['id'].toString(), audit());
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 101))],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      final lessonId = result.lessons.first['id'].toString();
+      await service.cancelLesson(
+        lessonId,
+        reasonCode: LessonCancelReasons.admin,
+        audit: AuditContext(
+          actorId: trainerId,
+          actorRole: 'trainer',
+          requestId: const Uuid().v4(),
+        ),
+      );
+
+      final ownRows = (await _notificationRows(
+        connection,
+        trainerId,
+        lessonId: lessonId,
+      ))
+          .where((row) => row['type'] == 'lesson_cancelled');
+      expect(ownRows, isEmpty);
+
+      final clientRows = (await _notificationRows(
+        connection,
+        clientOneId,
+        lessonId: lessonId,
+      ))
+          .where((row) => row['type'] == 'lesson_cancelled');
+      expect(clientRows, hasLength(1));
+    });
+
     test('черновик не уведомляет об отмене', () async {
       final slot = await createSlot();
       final date = baseDate.add(const Duration(days: 59));
@@ -1134,21 +1415,23 @@ void main() {
         audit: audit(),
       );
 
-      final clientRows = await _notificationRows(
+      final clientRows = (await _notificationRows(
         connection,
         clientOneId,
         lessonId: lessonId,
-      );
+      ))
+          .where((row) => row['type'] == 'lesson_cancelled')
+          .toList();
       expect(clientRows, hasLength(1));
-      expect(clientRows.first['type'], 'lesson_cancelled');
 
-      final trainerRows = await _notificationRows(
+      final trainerRows = (await _notificationRows(
         connection,
         trainerId,
         lessonId: lessonId,
-      );
+      ))
+          .where((row) => row['type'] == 'lesson_cancelled')
+          .toList();
       expect(trainerRows, hasLength(1));
-      expect(trainerRows.first['type'], 'lesson_cancelled');
     });
 
     test('перенос занятия уведомляет с новым временем', () async {
@@ -1170,16 +1453,21 @@ void main() {
         audit: audit(),
       );
 
-      final rows = await _notificationRows(
+      final rows = (await _notificationRows(
         connection,
         clientOneId,
         lessonId: lessonId,
-      );
+      ))
+          .where((row) => row['type'] == 'lesson_rescheduled')
+          .toList();
       expect(rows, hasLength(1));
-      expect(rows.first['type'], 'lesson_rescheduled');
       expect(
         (rows.first['lesson_start_at'] as DateTime).toUtc(),
         newStart.toUtc(),
+      );
+      expect(
+        (rows.first['old_start_at'] as DateTime).toUtc(),
+        date.toUtc(),
       );
     });
   });
@@ -1192,7 +1480,8 @@ Future<List<Map<String, dynamic>>> _notificationRows(
 }) async {
   final result = await connection.execute(
     Sql.named('''
-      SELECT type, title, body, lesson_id, lesson_start_at, read_at
+      SELECT type, title, body, lesson_id, lesson_start_at, old_start_at,
+             read_at
       FROM notifications
       WHERE user_id = CAST(@userId AS uuid)
         AND (CAST(@lessonId AS uuid) IS NULL

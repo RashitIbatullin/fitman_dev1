@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/modules/rooms/providers/room/room_provider.dart';
 import 'package:intl/intl.dart'; // Added for DateFormat
+import 'package:timezone/timezone.dart' as tz;
 import 'package:fitman_common/fitman_common.dart';
 
 import 'package:fitman_app/extensions/equipment_ui_extensions.dart';
@@ -19,11 +20,17 @@ import 'room_zones_tab.dart';
 import 'package:fitman_app/providers/room_schedule_provider.dart';
 
 import '../../../../utils/center_time.dart';
+import '../../../schedule/screens/training_slots_screen.dart';
 
 class RoomDetailScreen extends ConsumerWidget {
-  const RoomDetailScreen({super.key, required this.roomId});
+  const RoomDetailScreen({
+    super.key,
+    required this.roomId,
+    this.initialTabIndex = 0,
+  });
 
   final String roomId;
+  final int initialTabIndex;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,7 +76,8 @@ class RoomDetailScreen extends ConsumerWidget {
 
   Widget _buildRoomDetails(BuildContext context, WidgetRef ref, Room room) {
     return DefaultTabController(
-      length: 6, // Number of tabs
+      length: 7, // Number of tabs
+      initialIndex: initialTabIndex,
       child: Column(
         children: [
           const TabBar(
@@ -78,6 +86,7 @@ class RoomDetailScreen extends ConsumerWidget {
               Tab(text: 'Основное'),
               Tab(text: 'Фото'),
               Tab(text: 'Расписание'),
+              Tab(text: 'Загрузка'),
               Tab(text: 'Зоны'),
               Tab(text: 'Оборудование'),
               Tab(text: 'Статистика'),
@@ -89,6 +98,7 @@ class RoomDetailScreen extends ConsumerWidget {
                 _buildMainInfoTab(context, room),
                 _buildPhotosTab(context, ref, room),
                 _buildScheduleTab(context, ref, room),
+                _RoomTimelineTab(roomId: room.id),
                 RoomZonesTab(roomId: room.id, roomName: room.name),
                 _buildEquipmentTab(context, ref, room.id),
                 const Center(child: Text('Информация о статистике')),
@@ -503,6 +513,11 @@ class RoomDetailScreen extends ConsumerWidget {
             ),
           const SizedBox(height: 16.0),
           _buildInfoRow(context, 'Статус:', room.isActive ? 'Активно' : 'Неактивно'),
+          _buildInfoRow(
+            context,
+            'Загрузка центра:',
+            room.isLoadTracked ? 'Учитывается' : 'Не учитывается',
+          ),
           
           // Дата, Кто (from archive)
           if (room.archivedAt != null) ...[
@@ -538,5 +553,670 @@ class RoomDetailScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+class _RoomTimelineTab extends StatefulWidget {
+  const _RoomTimelineTab({required this.roomId});
+
+  final String roomId;
+
+  @override
+  State<_RoomTimelineTab> createState() => _RoomTimelineTabState();
+}
+
+class _RoomTimelineTabState extends State<_RoomTimelineTab> {
+  late DateTime _date;
+  int _days = 7;
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = CenterTime.now();
+    _date = DateTime(now.year, now.month, now.day);
+    _future = _loadTimeline();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadTimeline() {
+    return Future.wait([
+      for (var i = 0; i < _days; i++)
+        ApiService.getRoomTimeline(
+          widget.roomId,
+          _date.add(Duration(days: i)),
+        ),
+    ]);
+  }
+
+  void _load() {
+    setState(() {
+      _future = _loadTimeline();
+    });
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime.now().subtract(const Duration(days: 365)),
+      lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+      locale: const Locale('ru'),
+    );
+    if (picked == null) return;
+    setState(() {
+      _date = DateTime(picked.year, picked.month, picked.day);
+      _future = _loadTimeline();
+    });
+  }
+
+  void _shift(int direction) {
+    setState(() {
+      _date = _date.add(Duration(days: direction * _days));
+      _future = _loadTimeline();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Предыдущий период',
+                    onPressed: () => _shift(-1),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: _pickDate,
+                      icon: const Icon(Icons.calendar_month, size: 18),
+                      label: Text(
+                        _days == 1
+                            ? DateFormat('EEEE, d MMMM yyyy', 'ru').format(_date)
+                            : '${DateFormat('d MMM', 'ru').format(_date)} — '
+                                '${DateFormat('d MMM yyyy', 'ru').format(_date.add(Duration(days: _days - 1)))}',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Следующий период',
+                    onPressed: () => _shift(1),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  const SizedBox(width: 12),
+                  DropdownButton<int>(
+                    value: _days,
+                    underline: const SizedBox.shrink(),
+                    items: const [
+                      DropdownMenuItem(value: 1, child: Text('День')),
+                      DropdownMenuItem(value: 7, child: Text('Неделя')),
+                      DropdownMenuItem(value: 30, child: Text('Месяц')),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() {
+                        _days = value;
+                        _future = _loadTimeline();
+                      });
+                    },
+                  ),
+                  const Spacer(),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (context) => TrainingSlotsScreen(
+                            initialRoomId: widget.roomId,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.event_note, size: 18),
+                    label: const Text('Слоты занятий'),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Не удалось загрузить загрузку: ${snapshot.error}'),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        onPressed: _load,
+                        child: const Text('Повторить'),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              final days = snapshot.data ?? const [];
+              if (_days == 1) {
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  children: [
+                    if (days.isNotEmpty) _buildTimeline(context, days.first),
+                  ],
+                );
+              }
+              return _buildSummary(context, days);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSummary(
+    BuildContext context,
+    List<Map<String, dynamic>> days,
+  ) {
+    if (days.isEmpty) {
+      return const Center(child: Text('Нет данных за период'));
+    }
+    final zones = (days.first['zones'] as List? ?? const [])
+        .whereType<Map>()
+        .map((zone) => Map<String, dynamic>.from(zone))
+        .toList();
+    final weeks = <List<Map<String, dynamic>>>[];
+    for (var i = 0; i < days.length; i += 7) {
+      weeks.add(days.sublist(i, (i + 7).clamp(0, days.length)));
+    }
+    final totalLessons = days.fold<int>(
+      0,
+      (sum, day) => sum + ((day['lessons'] as List? ?? const []).length),
+    );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+      children: [
+        Text(
+          'Сводка загрузки',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        Text(
+          'Занятий за период: $totalLessons. В ячейках — число людей, '
+          'цвет — загрузка.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        for (final week in weeks) ...[
+          _buildWeekTable(context, week, zones: zones),
+          const SizedBox(height: 16),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildWeekTable(
+    BuildContext context,
+    List<Map<String, dynamic>> week, {
+    required List<Map<String, dynamic>> zones,
+  }) {
+    final firstDate = DateTime.parse(week.first['date'].toString());
+    final lastDate = DateTime.parse(week.last['date'].toString());
+    final capacity = (week.first['max_capacity'] as num?)?.toInt() ?? 0;
+    final open = week
+        .map((day) => _minutes(day['open_time']?.toString() ?? '08:00'))
+        .reduce((a, b) => a < b ? a : b);
+    final close = week
+        .map((day) => _minutes(day['close_time']?.toString() ?? '22:00'))
+        .reduce((a, b) => a > b ? a : b);
+    final startHour = open ~/ 60;
+    final endHour = (close / 60).ceil().clamp(startHour + 1, 24);
+    final color = Theme.of(context).colorScheme.primary;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${DateFormat('d MMM', 'ru').format(firstDate)} — '
+              '${DateFormat('d MMM yyyy', 'ru').format(lastDate)}',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Весь зал',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 14,
+                horizontalMargin: 8,
+                headingRowHeight: 38,
+                dataRowMinHeight: 34,
+                dataRowMaxHeight: 38,
+                columns: [
+                  const DataColumn(label: Text('Час')),
+                  for (final day in week)
+                    DataColumn(
+                      label: Text(
+                        DateFormat(
+                          'EEE d',
+                          'ru',
+                        ).format(DateTime.parse(day['date'].toString())),
+                      ),
+                    ),
+                ],
+                rows: [
+                  for (var hour = startHour; hour < endHour; hour++)
+                    DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            '${hour.toString().padLeft(2, '0')}:00',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        for (final day in week)
+                          DataCell(
+                            _summaryCell(
+                              _hourParticipants(
+                                (day['lessons'] as List? ?? const [])
+                                    .whereType<Map>()
+                                    .map((lesson) =>
+                                        Map<String, dynamic>.from(lesson))
+                                    .toList(),
+                                hour,
+                                day: DateTime.parse(day['date'].toString()),
+                              ),
+                              capacity,
+                              color,
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+            if (zones.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                'По зонам',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+              ),
+              const SizedBox(height: 4),
+              _buildZoneWeekTable(
+                context,
+                week,
+                zones: zones,
+                startHour: startHour,
+                endHour: endHour,
+                capacity: capacity,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildZoneWeekTable(
+    BuildContext context,
+    List<Map<String, dynamic>> week, {
+    required List<Map<String, dynamic>> zones,
+    required int startHour,
+    required int endHour,
+    required int capacity,
+  }) {
+    final color = Theme.of(context).colorScheme.primary;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        columnSpacing: 14,
+        horizontalMargin: 8,
+        headingRowHeight: 38,
+        dataRowMinHeight: 34,
+        dataRowMaxHeight: 38,
+        columns: [
+          const DataColumn(label: Text('Зона')),
+          for (final day in week)
+            DataColumn(
+              label: Text(
+                DateFormat(
+                  'EEE d',
+                  'ru',
+                ).format(DateTime.parse(day['date'].toString())),
+              ),
+            ),
+        ],
+        rows: [
+          for (final zone in zones)
+            DataRow(
+              cells: [
+                DataCell(
+                  Text(
+                    zone['name']?.toString() ?? 'Зона',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                for (final day in week)
+                  DataCell(
+                    _summaryCell(
+                      _peakParticipants(
+                        (day['lessons'] as List? ?? const [])
+                            .whereType<Map>()
+                            .map((lesson) => Map<String, dynamic>.from(lesson))
+                            .toList(),
+                        DateTime.parse(day['date'].toString()),
+                        zoneId: zone['id']?.toString(),
+                        startHour: startHour,
+                        endHour: endHour,
+                      ),
+                      (zone['capacity'] as num?)?.toInt() ?? capacity,
+                      color,
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  int _peakParticipants(
+    List<Map<String, dynamic>> lessons,
+    DateTime day, {
+    required String? zoneId,
+    required int startHour,
+    required int endHour,
+  }) {
+    var peak = 0;
+    for (var hour = startHour; hour < endHour; hour++) {
+      final count = _hourParticipants(
+        lessons,
+        hour,
+        zoneId: zoneId,
+        day: day,
+      );
+      if (count > peak) peak = count;
+    }
+    return peak;
+  }
+
+  Widget _summaryCell(int people, int capacity, Color color) {
+    final percent = capacity <= 0
+        ? 0.0
+        : (people / capacity * 100).clamp(0, 100).toDouble();
+    return Tooltip(
+      message: capacity <= 0
+          ? '$people чел.'
+          : '$people чел. · ${percent.round()}%',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(
+          color: people == 0
+              ? Colors.grey.shade100
+              : color.withAlpha((20 + percent * 0.8).round()),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          people == 0 ? '—' : '$people',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: people == 0 ? Colors.grey : null,
+            fontWeight: people == 0 ? null : FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTimeline(BuildContext context, Map<String, dynamic> data) {
+    final open = _minutes(data['open_time']?.toString() ?? '08:00');
+    final close = _minutes(data['close_time']?.toString() ?? '22:00');
+    final capacity = (data['max_capacity'] as num?)?.toInt() ?? 0;
+    final zones = (data['zones'] as List? ?? const [])
+        .whereType<Map>()
+        .map((zone) => Map<String, dynamic>.from(zone))
+        .toList();
+    final lessons = (data['lessons'] as List? ?? const [])
+        .whereType<Map>()
+        .map((lesson) => Map<String, dynamic>.from(lesson))
+        .toList();
+    final startHour = open ~/ 60;
+    final endHour = (close / 60).ceil().clamp(startHour + 1, 24);
+    final hours = [for (var hour = startHour; hour < endHour; hour++) hour];
+    final working = data['is_working_day'] != false;
+    final maxPercent = _maxPercent(lessons, capacity);
+    final color = Theme.of(context).colorScheme.primary;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!working)
+          Card(
+            color: Colors.orange.shade50,
+            child: const ListTile(
+              leading: Icon(Icons.event_busy, color: Colors.orange),
+              title: Text('В этот день помещение не работает'),
+            ),
+          ),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            Chip(
+              avatar: const Icon(Icons.meeting_room, size: 18),
+              label: Text(
+                'Вместимость: $capacity · '
+                'макс. загрузка: ${maxPercent.round()}%',
+              ),
+            ),
+            Chip(
+              avatar: const Icon(Icons.event, size: 18),
+              label: Text('Занятий: ${lessons.length}'),
+            ),
+            Chip(
+              avatar: const Icon(Icons.schedule, size: 18),
+              label: Text(
+                '${data['open_time'] ?? '08:00'}–'
+                '${data['close_time'] ?? '22:00'}',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columnSpacing: 18,
+              horizontalMargin: 12,
+              headingRowHeight: 40,
+              dataRowMinHeight: 38,
+              dataRowMaxHeight: 42,
+              columns: [
+                const DataColumn(label: Text('Час')),
+                for (final zone in zones)
+                  DataColumn(label: Text(zone['name']?.toString() ?? 'Зона')),
+                const DataColumn(label: Text('Зал')),
+              ],
+              rows: [
+                for (final hour in hours)
+                  DataRow(
+                    cells: [
+                      DataCell(
+                        Text(
+                          '${hour.toString().padLeft(2, '0')}:00',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      for (final zone in zones)
+                        DataCell(
+                          _hourCell(
+                            _hourParticipants(
+                              lessons,
+                              hour,
+                              zoneId: zone['id']?.toString(),
+                            ),
+                            capacity: (zone['capacity'] as num?)?.toInt(),
+                            color: color,
+                          ),
+                        ),
+                      DataCell(
+                        _hourCell(
+                          _hourParticipants(lessons, hour),
+                          capacity: capacity,
+                          color: color,
+                          showPercent: true,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Занятия',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 4),
+        if (lessons.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text('Занятий на этот день нет'),
+          )
+        else
+          for (final lesson in lessons)
+            Card(
+              margin: const EdgeInsets.only(bottom: 6),
+              child: ListTile(
+                dense: true,
+                leading: const Icon(Icons.fitness_center),
+                title: Text(
+                  '${CenterTime.format(DateTime.parse(lesson['start_at'].toString()), 'HH:mm')}–'
+                  '${CenterTime.format(DateTime.parse(lesson['finish_at'].toString()), 'HH:mm')} · '
+                  '${lesson['title']}',
+                ),
+                subtitle: Text(
+                  [
+                    if (lesson['zone_name'] != null) lesson['zone_name'],
+                    if (lesson['trainer_name'] != null)
+                      'Тренер: ${lesson['trainer_name']}',
+                    if (lesson['group_name'] != null)
+                      'Группа: ${lesson['group_name']}',
+                    if (lesson['client_name'] != null)
+                      'Клиент: ${lesson['client_name']}',
+                    'участников: ${lesson['participants'] ?? 0}',
+                  ].join(' · '),
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+
+  Widget _hourCell(
+    int participants, {
+    required int? capacity,
+    required Color color,
+    bool showPercent = false,
+  }) {
+    final percent = capacity == null || capacity <= 0
+        ? 0.0
+        : (participants / capacity * 100).clamp(0, 100).toDouble();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: participants == 0
+            ? null
+            : color.withAlpha((20 + percent * 0.8).round()),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        participants == 0
+            ? '—'
+            : showPercent
+                ? '$participants · ${percent.round()}%'
+                : '$participants',
+        style: TextStyle(
+          color: participants == 0 ? Colors.grey : null,
+          fontWeight: participants == 0 ? null : FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  int _hourParticipants(
+    List<Map<String, dynamic>> lessons,
+    int hour, {
+    String? zoneId,
+    DateTime? day,
+  }) {
+    final date = day ?? _date;
+    final start = tz.TZDateTime(
+      CenterTime.location,
+      date.year,
+      date.month,
+      date.day,
+      hour,
+    );
+    final end = start.add(const Duration(hours: 1));
+    var total = 0;
+    for (final lesson in lessons) {
+      if (zoneId != null && lesson['zone_id']?.toString() != zoneId) {
+        continue;
+      }
+      final lessonStart =
+          CenterTime.from(DateTime.parse(lesson['start_at'].toString()));
+      final lessonEnd =
+          CenterTime.from(DateTime.parse(lesson['finish_at'].toString()));
+      if (lessonStart.isBefore(end) && lessonEnd.isAfter(start)) {
+        total += (lesson['participants'] as num?)?.toInt() ?? 0;
+      }
+    }
+    return total;
+  }
+
+  double _maxPercent(List<Map<String, dynamic>> lessons, int capacity) {
+    if (capacity <= 0) return 0;
+    var max = 0.0;
+    for (final lesson in lessons) {
+      final count = (lesson['participants'] as num?)?.toInt() ?? 0;
+      final percent = (count / capacity * 100).clamp(0, 100).toDouble();
+      if (percent > max) max = percent;
+    }
+    return max;
+  }
+
+  int _minutes(String time) {
+    final parts = time.split(':');
+    return (int.tryParse(parts.first) ?? 0) * 60 +
+        (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
   }
 }

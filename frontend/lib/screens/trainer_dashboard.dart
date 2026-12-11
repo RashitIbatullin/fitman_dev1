@@ -73,7 +73,7 @@ class TrainerDashboard extends ConsumerWidget {
           navigateTo(const UserListPage());
           break;
         case 3:
-          navigateTo(const SchedulePage());
+          navigateTo(SchedulePage(userId: trainer?.id));
           break;
       }
     }
@@ -114,8 +114,8 @@ class TrainerDashboard extends ConsumerWidget {
             ),
             ListTile(
               leading: const Icon(Icons.schedule),
-              title: const Text('Расписание'),
-              onTap: () => handleDrawerTap(const SchedulePage()),
+              title: const Text('Занятия'),
+              onTap: () => handleDrawerTap(SchedulePage(userId: trainer?.id)),
             ),
             ListTile(
               leading: const Icon(Icons.event_available),
@@ -160,7 +160,7 @@ class TrainerDashboard extends ConsumerWidget {
           BottomNavigationBarItem(icon: Icon(Icons.group), label: 'Клиенты'),
           BottomNavigationBarItem(
             icon: Icon(Icons.schedule),
-            label: 'Расписание',
+            label: 'Занятия',
           ),
         ],
         currentIndex: 0,

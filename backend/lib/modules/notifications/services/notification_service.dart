@@ -45,6 +45,8 @@ class NotificationService {
     required String title,
     required String body,
     String? excludeUserId,
+    Iterable<String> extraUserIds = const [],
+    DateTime? oldStartAt,
   }) async {
     final recipients = <String>{
       for (final participant in participants)
@@ -53,6 +55,7 @@ class NotificationService {
       if (lesson['trainer_id'] != null) lesson['trainer_id'].toString(),
       if (lesson['instructor_id'] != null) lesson['instructor_id'].toString(),
       if (lesson['client_id'] != null) lesson['client_id'].toString(),
+      ...extraUserIds,
     }
       ..removeWhere((id) => id.isEmpty)
       ..remove(excludeUserId);
@@ -66,6 +69,7 @@ class NotificationService {
       body: body,
       lessonId: lesson['id']?.toString(),
       lessonStartAt: lesson['start_plan_at'] as DateTime?,
+      oldStartAt: oldStartAt,
     );
   }
 }

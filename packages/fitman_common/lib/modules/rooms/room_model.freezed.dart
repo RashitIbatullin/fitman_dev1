@@ -35,6 +35,7 @@ mixin _$Room {
   int get maxParallelLessons => throw _privateConstructorUsedError;
   int get maxOccupancyPercent => throw _privateConstructorUsedError;
   double? get areaPerPerson => throw _privateConstructorUsedError;
+  bool get isLoadTracked => throw _privateConstructorUsedError;
   bool get isActive => throw _privateConstructorUsedError;
   String? get deactivateReason => throw _privateConstructorUsedError;
   DateTime? get deactivateAt => throw _privateConstructorUsedError;
@@ -76,6 +77,7 @@ abstract class $RoomCopyWith<$Res> {
     int maxParallelLessons,
     int maxOccupancyPercent,
     double? areaPerPerson,
+    bool isLoadTracked,
     bool isActive,
     String? deactivateReason,
     DateTime? deactivateAt,
@@ -119,6 +121,7 @@ class _$RoomCopyWithImpl<$Res, $Val extends Room>
     Object? maxParallelLessons = null,
     Object? maxOccupancyPercent = null,
     Object? areaPerPerson = freezed,
+    Object? isLoadTracked = null,
     Object? isActive = null,
     Object? deactivateReason = freezed,
     Object? deactivateAt = freezed,
@@ -186,6 +189,10 @@ class _$RoomCopyWithImpl<$Res, $Val extends Room>
                 ? _value.areaPerPerson
                 : areaPerPerson // ignore: cast_nullable_to_non_nullable
                       as double?,
+            isLoadTracked: null == isLoadTracked
+                ? _value.isLoadTracked
+                : isLoadTracked // ignore: cast_nullable_to_non_nullable
+                      as bool,
             isActive: null == isActive
                 ? _value.isActive
                 : isActive // ignore: cast_nullable_to_non_nullable
@@ -262,6 +269,7 @@ abstract class _$$RoomImplCopyWith<$Res> implements $RoomCopyWith<$Res> {
     int maxParallelLessons,
     int maxOccupancyPercent,
     double? areaPerPerson,
+    bool isLoadTracked,
     bool isActive,
     String? deactivateReason,
     DateTime? deactivateAt,
@@ -302,6 +310,7 @@ class __$$RoomImplCopyWithImpl<$Res>
     Object? maxParallelLessons = null,
     Object? maxOccupancyPercent = null,
     Object? areaPerPerson = freezed,
+    Object? isLoadTracked = null,
     Object? isActive = null,
     Object? deactivateReason = freezed,
     Object? deactivateAt = freezed,
@@ -369,6 +378,10 @@ class __$$RoomImplCopyWithImpl<$Res>
             ? _value.areaPerPerson
             : areaPerPerson // ignore: cast_nullable_to_non_nullable
                   as double?,
+        isLoadTracked: null == isLoadTracked
+            ? _value.isLoadTracked
+            : isLoadTracked // ignore: cast_nullable_to_non_nullable
+                  as bool,
         isActive: null == isActive
             ? _value.isActive
             : isActive // ignore: cast_nullable_to_non_nullable
@@ -439,6 +452,7 @@ class _$RoomImpl implements _Room {
     this.maxParallelLessons = 1,
     this.maxOccupancyPercent = 100,
     this.areaPerPerson,
+    this.isLoadTracked = true,
     this.isActive = true,
     this.deactivateReason,
     this.deactivateAt,
@@ -488,6 +502,9 @@ class _$RoomImpl implements _Room {
   final double? areaPerPerson;
   @override
   @JsonKey()
+  final bool isLoadTracked;
+  @override
+  @JsonKey()
   final bool isActive;
   @override
   final String? deactivateReason;
@@ -521,7 +538,7 @@ class _$RoomImpl implements _Room {
 
   @override
   String toString() {
-    return 'Room(id: $id, name: $name, description: $description, roomNumber: $roomNumber, type: $type, floor: $floor, buildingId: $buildingId, buildingName: $buildingName, maxCapacity: $maxCapacity, area: $area, maxParallelLessons: $maxParallelLessons, maxOccupancyPercent: $maxOccupancyPercent, areaPerPerson: $areaPerPerson, isActive: $isActive, deactivateReason: $deactivateReason, deactivateAt: $deactivateAt, deactivateBy: $deactivateBy, photoUrls: $photoUrls, floorPlanUrl: $floorPlanUrl, note: $note, archivedAt: $archivedAt, archivedReason: $archivedReason, updatedBy: $updatedBy, archivedBy: $archivedBy, archivedByName: $archivedByName)';
+    return 'Room(id: $id, name: $name, description: $description, roomNumber: $roomNumber, type: $type, floor: $floor, buildingId: $buildingId, buildingName: $buildingName, maxCapacity: $maxCapacity, area: $area, maxParallelLessons: $maxParallelLessons, maxOccupancyPercent: $maxOccupancyPercent, areaPerPerson: $areaPerPerson, isLoadTracked: $isLoadTracked, isActive: $isActive, deactivateReason: $deactivateReason, deactivateAt: $deactivateAt, deactivateBy: $deactivateBy, photoUrls: $photoUrls, floorPlanUrl: $floorPlanUrl, note: $note, archivedAt: $archivedAt, archivedReason: $archivedReason, updatedBy: $updatedBy, archivedBy: $archivedBy, archivedByName: $archivedByName)';
   }
 
   @override
@@ -550,6 +567,8 @@ class _$RoomImpl implements _Room {
                 other.maxOccupancyPercent == maxOccupancyPercent) &&
             (identical(other.areaPerPerson, areaPerPerson) ||
                 other.areaPerPerson == areaPerPerson) &&
+            (identical(other.isLoadTracked, isLoadTracked) ||
+                other.isLoadTracked == isLoadTracked) &&
             (identical(other.isActive, isActive) ||
                 other.isActive == isActive) &&
             (identical(other.deactivateReason, deactivateReason) ||
@@ -594,6 +613,7 @@ class _$RoomImpl implements _Room {
     maxParallelLessons,
     maxOccupancyPercent,
     areaPerPerson,
+    isLoadTracked,
     isActive,
     deactivateReason,
     deactivateAt,
@@ -637,6 +657,7 @@ abstract class _Room implements Room {
     final int maxParallelLessons,
     final int maxOccupancyPercent,
     final double? areaPerPerson,
+    final bool isLoadTracked,
     final bool isActive,
     final String? deactivateReason,
     final DateTime? deactivateAt,
@@ -680,6 +701,8 @@ abstract class _Room implements Room {
   int get maxOccupancyPercent;
   @override
   double? get areaPerPerson;
+  @override
+  bool get isLoadTracked;
   @override
   bool get isActive;
   @override

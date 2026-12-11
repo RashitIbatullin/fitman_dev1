@@ -252,6 +252,30 @@ class TrainingSlotService {
         session: session,
       );
       await _repository.publishFutureLessons(id, session: session);
+      final publishedLessons = await _repository.futureLessons(
+        id,
+        session: session,
+      );
+      for (final lesson in publishedLessons) {
+        final lessonRow = await _repository.getLesson(
+          lesson['id'].toString(),
+          session: session,
+        );
+        if (lessonRow == null) continue;
+        final participants = await _repository.lessonParticipants(
+          lesson['id'].toString(),
+          session: session,
+        );
+        await _notifications?.notifyLesson(
+          session,
+          lesson: lessonRow,
+          participants: participants,
+          type: NotificationType.lessonScheduled,
+          title: 'Занятие назначено',
+          body: 'Занятие опубликовано в расписании.',
+          excludeUserId: audit.actorId,
+        );
+      }
       final row = await _repository.getSlot(id, session: session);
       final schedule = await _repository.loadSchedule(id, session: session);
       final json = _slotJson(row!, schedule);
@@ -642,6 +666,17 @@ class TrainingSlotService {
           lessonId,
           session: session,
         );
+        if (slotPublished) {
+          await _notifications?.notifyLesson(
+            session,
+            lesson: row!,
+            participants: participantsRows,
+            type: NotificationType.lessonScheduled,
+            title: 'Занятие назначено',
+            body: 'Занятие опубликовано в расписании.',
+            extraUserIds: _authorRecipients(audit),
+          );
+        }
         final json = _lessonJson(row!, participantsRows);
         await _auditService.record(
           session: session,
@@ -757,15 +792,19 @@ class TrainingSlotService {
       );
 
       if (row['published_at'] != null) {
+        final details = _lessonDetails(
+          row,
+          participants,
+          reasonLabel,
+          normalizedComment,
+        );
         await _notifications?.notifyLesson(
           session,
           lesson: row,
           participants: participants,
           type: NotificationType.lessonCancelled,
           title: 'Занятие отменено',
-          body: normalizedComment == null
-              ? 'Занятие отменено. Причина: $reasonLabel.'
-              : 'Занятие отменено. Причина: $reasonLabel. $normalizedComment',
+          body: 'Занятие отменено.\n$details',
           excludeUserId: userId,
         );
       }
@@ -833,23 +872,26 @@ class TrainingSlotService {
       for (final item in schedule)
         (
           day: (item['day_of_week'] as num).toInt(),
-          minutes: _minutesOf(item['start_time'].toString()),
+          minutes: _minutesOf(item['start_time']),
         ),
     ]..sort((a, b) {
         final day = a.day.compareTo(b.day);
         return day != 0 ? day : a.minutes.compareTo(b.minutes);
       });
 
-    var cursor = DateTime.now();
     var moved = 0;
     final conflicts = <Map<String, dynamic>>[];
+    final now = DateTime.now();
     for (final lesson in lessons) {
+      final oldStart = (lesson['start_plan_at'] as DateTime).toLocal();
       DateTime? target;
+      // Сохраняем дату занятия: меняем только время, а если день убрали
+      // из расписания — ищем ближайший подходящий день после занятия.
       for (var offset = 0; offset <= 14 && target == null; offset++) {
         final day = DateTime(
-          cursor.year,
-          cursor.month,
-          cursor.day + offset,
+          oldStart.year,
+          oldStart.month,
+          oldStart.day + offset,
         );
         for (final window in windows) {
           if (day.weekday != window.day) continue;
@@ -860,13 +902,16 @@ class TrainingSlotService {
             window.minutes ~/ 60,
             window.minutes % 60,
           );
-          if (candidate.isAfter(cursor)) {
+          if (candidate.isAfter(now)) {
             target = candidate;
             break;
           }
         }
       }
-      if (target == null) break;
+      if (target == null) continue;
+      if (target.isAtSameMomentAs(oldStart)) {
+        continue;
+      }
       try {
         final result = await rescheduleLesson(
           lesson['id'].toString(),
@@ -885,7 +930,6 @@ class TrainingSlotService {
           continue;
         }
         moved++;
-        cursor = target;
       } on AppException catch (error) {
         conflicts.add({
           'lesson_id': lesson['id'].toString(),
@@ -897,8 +941,56 @@ class TrainingSlotService {
     return (moved: moved, conflicts: conflicts);
   }
 
-  int _minutesOf(String time) {
-    final parts = time.split(':');
+  String _formatLabel(int format) => switch (format) {
+        2 => 'Мини-группа',
+        3 => 'Групповое',
+        _ => 'Индивидуальное',
+      };
+
+  String _lessonDetails(
+    Map<String, dynamic> lesson,
+    List<Map<String, dynamic>> participants,
+    String reasonLabel,
+    String? comment,
+  ) {
+    final format = (lesson['format'] as num?)?.toInt() ?? 1;
+    final names = [
+      for (final participant in participants)
+        [
+          participant['last_name']?.toString() ?? '',
+          participant['first_name']?.toString() ?? '',
+        ].where((part) => part.isNotEmpty).join(' '),
+    ].where((name) => name.isNotEmpty).toList();
+    return [
+      'Формат: ${_formatLabel(format)}',
+      if (lesson['room_name'] != null) 'Помещение: ${lesson['room_name']}',
+      if (format == 1 && names.isNotEmpty) 'Клиент: ${names.first}',
+      if (format != 1 && lesson['group_name'] != null)
+        'Группа: ${lesson['group_name']}',
+      'Причина: $reasonLabel${comment == null ? '' : ' ($comment)'}',
+    ].join('\n');
+  }
+
+  /// Автор занятия получает уведомление, если он тренер или менеджер.
+  Iterable<String> _authorRecipients(AuditContext audit) {
+    final roles = (audit.actorRole ?? '')
+        .split(',')
+        .map((role) => role.trim())
+        .toSet();
+    if (!roles.contains('trainer') && !roles.contains('manager')) {
+      return const [];
+    }
+    final actorId = audit.actorId;
+    if (actorId == null || actorId.isEmpty) return const [];
+    return [actorId];
+  }
+
+  int _minutesOf(Object? value) {    if (value is Time) return value.hour * 60 + value.minute;
+    final text = value?.toString() ?? '';
+    final timePart = text.contains(' ')
+        ? text.split(' ').last
+        : text;
+    final parts = timePart.split(':');
     return (int.tryParse(parts[0]) ?? 0) * 60 +
         (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
   }
@@ -1259,6 +1351,12 @@ class TrainingSlotService {
       );
 
       if (row['published_at'] != null) {
+        final details = _lessonDetails(
+          row,
+          participants,
+          reasonLabel,
+          normalizedComment,
+        );
         await _notifications?.notifyLesson(
           session,
           lesson: {...row, 'start_plan_at': startAt},
@@ -1270,9 +1368,10 @@ class TrainingSlotService {
               ? 'Изменено помещение занятия'
               : 'Занятие перенесено',
           body: roomChanged
-              ? 'Занятие перенесено в другое помещение.'
-              : 'Занятие перенесено на новое время.',
+              ? 'Занятие перенесено в другое помещение.\n$details'
+              : 'Занятие перенесено на новое время.\n$details',
           excludeUserId: userId,
+          oldStartAt: row['start_plan_at'] as DateTime?,
         );
       }
 

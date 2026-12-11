@@ -73,7 +73,7 @@ class InstructorDashboard extends ConsumerWidget {
           navigateTo(const UserListPage());
           break;
         case 3:
-          navigateTo(const SchedulePage());
+          navigateTo(SchedulePage(userId: instructor?.id));
           break;
         case 4:
           navigateTo(const TimesheetPage());
@@ -117,8 +117,8 @@ class InstructorDashboard extends ConsumerWidget {
             ),
             ListTile(
               leading: const Icon(Icons.calendar_today),
-              title: const Text('Расписание'),
-              onTap: () => handleDrawerTap(const SchedulePage()),
+              title: const Text('Занятия'),
+              onTap: () => handleDrawerTap(SchedulePage(userId: instructor?.id)),
             ),
             ListTile(
               leading: const Icon(Icons.access_time),
@@ -163,7 +163,7 @@ class InstructorDashboard extends ConsumerWidget {
           BottomNavigationBarItem(icon: Icon(Icons.people), label: 'Пользователи'),
           BottomNavigationBarItem(
             icon: Icon(Icons.calendar_today),
-            label: 'Расписание',
+            label: 'Занятия',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.access_time),

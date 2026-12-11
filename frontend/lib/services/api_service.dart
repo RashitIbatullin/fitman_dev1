@@ -69,8 +69,14 @@ class ApiService {
       _centerApi.getPublicConfig();
   static Future<Map<String, dynamic>> getCenterSettings() =>
       _centerApi.getCenterSettings();
-  static Future<Map<String, dynamic>> updateCenterSettings(String timezone) =>
-      _centerApi.updateCenterSettings(timezone);
+  static Future<Map<String, dynamic>> updateCenterSettings(
+    String timezone, {
+    required int bufferMinutes,
+  }) =>
+      _centerApi.updateCenterSettings(
+        timezone,
+        bufferMinutes: bufferMinutes,
+      );
 
   // --- Auth & User Methods ---
   static Future<AuthResponse> login(String phone, String password) =>
@@ -127,6 +133,14 @@ class ApiService {
       _infrastructureApi.getAllRooms(
           buildingId: buildingId, roomType: roomType, isActive: isActive, isArchived: isArchived);
   static Future<Room> getRoomById(String id) => _infrastructureApi.getRoomById(id);
+  static Future<Map<String, dynamic>> getRoomTimeline(
+    String roomId,
+    DateTime date,
+  ) => _infrastructureApi.getRoomTimeline(roomId, date);
+  static Future<Map<String, dynamic>> getCenterTimeline(
+    DateTime from,
+    int days,
+  ) => _infrastructureApi.getCenterTimeline(from, days);
   static Future<Room> createRoom(Room room) => _infrastructureApi.createRoom(room);
   static Future<Room> updateRoom(String id, Room room) => _infrastructureApi.updateRoom(id, room);
   static Future<List<RoomZone>> getRoomZones(String roomId, {bool includeArchived = false}) =>
@@ -511,7 +525,15 @@ class ApiService {
   static Future<List<dynamic>> getTrainingPlans() => _catalogsApi.getTrainingPlans();
   static Future<List<GoalTraining>> getTrainingGoals() => _catalogsApi.getTrainingGoals();
   static Future<List<LevelTraining>> getTrainingLevels() => _catalogsApi.getTrainingLevels();
-  static Future<List<ScheduleItem>> getSchedule() => _scheduleApi.getSchedule();
+  static Future<List<ScheduleItem>> getSchedule({
+    DateTime? from,
+    DateTime? to,
+    String? userId,
+  }) => _scheduleApi.getSchedule(
+    from: from,
+    to: to,
+    userId: userId,
+  );
   static Future<List<dynamic>> getWorkSchedules() => _scheduleApi.getWorkSchedules();
   static Future<void> updateWorkSchedule(Map<String, dynamic> schedule) =>
       _scheduleApi.updateWorkSchedule(schedule);

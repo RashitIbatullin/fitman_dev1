@@ -11,6 +11,7 @@ import 'admin/catalogs_screen.dart';
 import 'admin/center_settings_screen.dart';
 import '../modules/services/screens/services_dashboard_screen.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
+import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import '../modules/audit/screens/audit_log_screen.dart';
 import '../modules/permissions/screens/permissions_matrix_screen.dart';
 
@@ -113,6 +114,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const TrainingSlotsScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.insights),
+            title: const Text('Загрузка центра'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const CenterLoadScreen(),
                 ),
               );
             },

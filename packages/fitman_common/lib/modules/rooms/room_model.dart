@@ -38,6 +38,7 @@ class Room with _$Room {
     @Default(1) int maxParallelLessons,
     @Default(100) int maxOccupancyPercent,
     double? areaPerPerson,
+    @Default(true) bool isLoadTracked,
     @Default(true) bool isActive,
     String? deactivateReason,
     DateTime? deactivateAt,

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'sessions_screen.dart';
 
 class SessionsPage extends StatelessWidget {
-  const SessionsPage({super.key});
+  const SessionsPage({super.key, this.userId});
+
+  final String? userId;
 
   @override
   Widget build(BuildContext context) {
@@ -10,7 +12,7 @@ class SessionsPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Занятия'),
       ),
-      body: const SessionsScreen(),
+      body: SessionsScreen(userId: userId),
     );
   }
 }
