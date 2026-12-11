@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/center_config_provider.dart';
@@ -16,7 +17,15 @@ class CenterSettingsScreen extends ConsumerStatefulWidget {
 
 class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
   String? _selected;
+  final TextEditingController _bufferController = TextEditingController();
+  int? _bufferLoaded;
   bool _saving = false;
+
+  @override
+  void dispose() {
+    _bufferController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +48,13 @@ class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
 
   Widget _buildForm(CenterConfig config) {
     final selected = _selected ?? config.timezone;
-    final changed = selected != config.timezone;
+    if (_bufferLoaded == null) {
+      _bufferLoaded = config.bufferMinutes;
+      _bufferController.text = '${config.bufferMinutes}';
+    }
+    final buffer = int.tryParse(_bufferController.text.trim());
+    final changed = selected != config.timezone ||
+        buffer != config.bufferMinutes;
     final zones = CenterTime.availableTimezones;
 
     return ListView(
@@ -100,6 +115,42 @@ class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
           ),
         ),
         const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Буфер между занятиями',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Сколько минут должно пройти между занятиями одного '
+                  'тренера, инструктора, помещения или оборудования. '
+                  'Клиенты проверяются без буфера.',
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _bufferController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: 'Буфер',
+                    suffixText: 'мин',
+                    helperText: 'От 0 до 120 минут',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
         Text(
           'Всего доступно ${zones.length} зон. Начните вводить название, '
           'чтобы отфильтровать список.',
@@ -111,12 +162,25 @@ class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
 
   Future<void> _save() async {
     final timezone = _selected;
+    final buffer = int.tryParse(_bufferController.text.trim());
     if (timezone == null || _saving) return;
+    if (buffer == null || buffer < 0 || buffer > 120) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Буфер должен быть от 0 до 120 минут'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
 
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ApiService.updateCenterSettings(timezone);
+      await ApiService.updateCenterSettings(
+        timezone,
+        bufferMinutes: buffer,
+      );
       CenterTime.configure(timezone);
       ref.invalidate(centerSettingsProvider);
       ref.invalidate(centerConfigProvider);
@@ -124,10 +188,11 @@ class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
         setState(() {
           _saving = false;
           _selected = null;
+          _bufferLoaded = null;
         });
         messenger.showSnackBar(
           const SnackBar(
-            content: Text('Часовой пояс сохранён'),
+            content: Text('Настройки центра сохранены'),
             backgroundColor: Colors.green,
           ),
         );

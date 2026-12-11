@@ -69,8 +69,14 @@ class ApiService {
       _centerApi.getPublicConfig();
   static Future<Map<String, dynamic>> getCenterSettings() =>
       _centerApi.getCenterSettings();
-  static Future<Map<String, dynamic>> updateCenterSettings(String timezone) =>
-      _centerApi.updateCenterSettings(timezone);
+  static Future<Map<String, dynamic>> updateCenterSettings(
+    String timezone, {
+    required int bufferMinutes,
+  }) =>
+      _centerApi.updateCenterSettings(
+        timezone,
+        bufferMinutes: bufferMinutes,
+      );
 
   // --- Auth & User Methods ---
   static Future<AuthResponse> login(String phone, String password) =>

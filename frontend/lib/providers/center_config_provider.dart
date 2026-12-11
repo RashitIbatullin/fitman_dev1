@@ -7,17 +7,20 @@ import '../utils/center_time.dart';
 class CenterConfig {
   const CenterConfig({
     required this.timezone,
+    this.bufferMinutes = 0,
     this.serverTimeUtc,
     this.updatedAt,
   });
 
   final String timezone;
+  final int bufferMinutes;
   final DateTime? serverTimeUtc;
   final DateTime? updatedAt;
 
   factory CenterConfig.fromJson(Map<String, dynamic> json) {
     return CenterConfig(
       timezone: (json['timezone'] as String?) ?? CenterTime.fallbackTimezone,
+      bufferMinutes: (json['buffer_minutes'] as num?)?.toInt() ?? 0,
       serverTimeUtc: DateTime.tryParse(
         (json['server_time_utc'] as String?) ?? '',
       ),
