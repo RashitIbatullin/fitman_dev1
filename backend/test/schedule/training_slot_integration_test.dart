@@ -47,6 +47,7 @@ void main() {
   late String serviceNormalId;
   late String serviceMedicalId;
   late String purchaseNormalId;
+  late String purchaseClientTwoNormalId;
   late String purchaseMedicalId;
   late String purchaseExhaustedId;
   final suffix = DateTime.now().microsecondsSinceEpoch.toString();
@@ -124,6 +125,7 @@ void main() {
     serviceNormalId = const Uuid().v4();
     serviceMedicalId = const Uuid().v4();
     purchaseNormalId = const Uuid().v4();
+    purchaseClientTwoNormalId = const Uuid().v4();
     purchaseMedicalId = const Uuid().v4();
     purchaseExhaustedId = const Uuid().v4();
 
@@ -271,6 +273,13 @@ void main() {
     await insertPurchase(
       id: purchaseNormalId,
       clientId: clientOneId,
+      serviceId: serviceNormalId,
+      totalUses: 10,
+      usedUses: 0,
+    );
+    await insertPurchase(
+      id: purchaseClientTwoNormalId,
+      clientId: clientTwoId,
       serviceId: serviceNormalId,
       totalUses: 10,
       usedUses: 0,
@@ -941,6 +950,40 @@ void main() {
       await expectLater(
         createSlot(format: 2, capacityMax: 7),
         throwsA(isA<ValidationException>()),
+      );
+    });
+
+    test('каждый участник резервирует свою услугу', () async {
+      final slot = await createSlot(format: 2, capacityMax: 4);
+      await service.publish(slot['id'].toString(), audit());
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [baseDate.add(const Duration(days: 120))],
+        participants: [
+          SlotParticipantInput(
+            clientId: clientOneId,
+            serviceId: purchaseNormalId,
+          ),
+          SlotParticipantInput(
+            clientId: clientTwoId,
+            serviceId: purchaseClientTwoNormalId,
+          ),
+        ],
+        audit: audit(),
+      );
+      expect(result.hasConflicts, isFalse);
+      final lessonId = result.lessons.first['id'].toString();
+      final usages = await connection.execute(
+        Sql.named('''
+          SELECT client_id, status FROM service_usages
+           WHERE lesson_id = CAST(@lessonId AS uuid)
+        '''),
+        parameters: {'lessonId': lessonId},
+      );
+      expect(usages, hasLength(2));
+      expect(
+        usages.every((row) => (row[1] as num).toInt() == 0),
+        isTrue,
       );
     });
 
