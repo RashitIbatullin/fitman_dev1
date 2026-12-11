@@ -14,7 +14,11 @@ class RoomClosureRepository {
       Sql.named('''
         SELECT rc.*, r.name AS room_name,
                (SELECT COUNT(*)::int FROM lessons l
-                 WHERE l.room_closure_id = rc.id) AS cancelled_lessons_count
+                 WHERE l.room_closure_id = rc.id AND l.restored_at IS NULL)
+                 AS cancelled_lessons_count,
+               (SELECT COUNT(*)::int FROM lessons l
+                 WHERE l.room_closure_id = rc.id AND l.restored_at IS NOT NULL)
+                 AS restored_lessons_count
         FROM room_closures rc
         JOIN rooms r ON r.id = rc.room_id
         ORDER BY rc.starts_at DESC
@@ -29,7 +33,11 @@ class RoomClosureRepository {
       Sql.named('''
         SELECT rc.*, r.name AS room_name,
                (SELECT COUNT(*)::int FROM lessons l
-                 WHERE l.room_closure_id = rc.id) AS cancelled_lessons_count
+                 WHERE l.room_closure_id = rc.id AND l.restored_at IS NULL)
+                 AS cancelled_lessons_count,
+               (SELECT COUNT(*)::int FROM lessons l
+                 WHERE l.room_closure_id = rc.id AND l.restored_at IS NOT NULL)
+                 AS restored_lessons_count
         FROM room_closures rc
         JOIN rooms r ON r.id = rc.room_id
         WHERE rc.id = CAST(@id AS uuid)
@@ -68,11 +76,43 @@ class RoomClosureRepository {
                OR l.start_plan_at < CAST(@endsAt AS timestamptz))
         ORDER BY l.start_plan_at
       '''),
-      parameters: {
-        'roomId': roomId,
-        'startsAt': startsAt,
-        'endsAt': endsAt,
-      },
+      parameters: {'roomId': roomId, 'startsAt': startsAt, 'endsAt': endsAt},
+    );
+    return result.map((row) => row.toColumnMap()).toList();
+  }
+
+  /// Занятия помещения, отменённые закрытием и ещё не восстановленные.
+  ///
+  /// В список попадают только будущие занятия: прошедшее занятие
+  /// восстановить нельзя.
+  Future<List<Map<String, dynamic>>> cancelledLessons(
+    String closureId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT l.id, l.start_plan_at, l.finish_plan_at, l.trainer_id,
+               l.room_id, l.group_id, l.format, l.client_id,
+               r.name AS room_name, g.name AS group_name,
+               u.last_name AS trainer_last_name,
+               u.first_name AS trainer_first_name,
+               cl.last_name AS client_last_name,
+               cl.first_name AS client_first_name,
+               (SELECT COUNT(*)::int FROM lesson_participants lp
+                 WHERE lp.lesson_id = l.id) AS participants_count
+        FROM lessons l
+        LEFT JOIN rooms r ON r.id = l.room_id
+        LEFT JOIN training_groups g ON g.id = l.group_id
+        LEFT JOIN users u ON u.id = l.trainer_id
+        LEFT JOIN users cl ON cl.id = l.client_id
+        WHERE l.room_closure_id = CAST(@id AS uuid)
+          AND COALESCE(l.complete, 0) = 2
+          AND l.restored_at IS NULL
+          AND l.start_plan_at > NOW()
+        ORDER BY l.start_plan_at
+      '''),
+      parameters: {'id': closureId},
     );
     return result.map((row) => row.toColumnMap()).toList();
   }

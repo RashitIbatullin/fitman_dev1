@@ -27,7 +27,7 @@ class TrainingSlotRepository {
     final where = includeArchived
         ? "WHERE (ts.format <> 3 OR ts.group_schedule_rule_id IS NOT NULL)"
         : "WHERE ts.archived_at IS NULL "
-            "AND (ts.format <> 3 OR ts.group_schedule_rule_id IS NOT NULL)";
+              "AND (ts.format <> 3 OR ts.group_schedule_rule_id IS NOT NULL)";
     final result = await conn.execute(
       Sql.named(
         'SELECT ts.*, rz.name AS room_zone_name '
@@ -148,7 +148,8 @@ class TrainingSlotRepository {
   }
 
   /// Клиенты, которые уже были записаны в занятия этого слота.
-  Future<List<String>> slotClientNames(    String slotId, {
+  Future<List<String>> slotClientNames(
+    String slotId, {
     Session? session,
   }) async {
     final conn = session ?? await _db.connection;
@@ -166,10 +167,10 @@ class TrainingSlotRepository {
     );
     return [
       for (final row in result)
-        [row[0], row[1]]
-            .whereType<String>()
-            .where((part) => part.isNotEmpty)
-            .join(' '),
+        [
+          row[0],
+          row[1],
+        ].whereType<String>().where((part) => part.isNotEmpty).join(' '),
     ];
   }
 
@@ -278,10 +279,7 @@ class TrainingSlotRepository {
     );
   }
 
-  Future<void> publishFutureLessons(
-    String slotId, {
-    Session? session,
-  }) async {
+  Future<void> publishFutureLessons(String slotId, {Session? session}) async {
     final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named('''
@@ -318,7 +316,8 @@ class TrainingSlotRepository {
   }
 
   /// Переносит тренера и инструктора слота на будущие занятия.
-  Future<void> updateFutureLessonsStaff(    String slotId, {
+  Future<void> updateFutureLessonsStaff(
+    String slotId, {
     required String trainerId,
     required String? instructorId,
     required String userId,
@@ -476,17 +475,16 @@ class TrainingSlotRepository {
 
   /// Сколько занятий у слота всего и сколько ещё впереди.
   Future<
-      ({
-        int total,
-        int future,
-        int active,
-        int cancelled,
-        int completed,
-        int maxParticipants,
-      })> slotUsage(
-    String slotId, {
-    Session? session,
-  }) async {
+    ({
+      int total,
+      int future,
+      int active,
+      int cancelled,
+      int completed,
+      int maxParticipants,
+    })
+  >
+  slotUsage(String slotId, {Session? session}) async {
     final conn = session ?? await _db.connection;
     final totals = await conn.execute(
       Sql.named('''
@@ -552,7 +550,9 @@ class TrainingSlotRepository {
     return result.map((row) => row.toColumnMap()).toList();
   }
 
-  Future<List<Map<String, dynamic>>> listEquipmentTypes({Session? session}) async {
+  Future<List<Map<String, dynamic>>> listEquipmentTypes({
+    Session? session,
+  }) async {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
@@ -736,10 +736,7 @@ class TrainingSlotRepository {
     return result.map((row) => row.toColumnMap()).toList();
   }
 
-  Future<Map<String, dynamic>?> getLesson(
-    String id, {
-    Session? session,
-  }) async {
+  Future<Map<String, dynamic>?> getLesson(String id, {Session? session}) async {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
@@ -865,7 +862,8 @@ class TrainingSlotRepository {
     required String? roomZoneId,
     required String userId,
     Session? session,
-  }) async {    final conn = session ?? await _db.connection;
+  }) async {
+    final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named('''
         UPDATE lessons SET
@@ -920,6 +918,50 @@ class TrainingSlotRepository {
         'closureId': _idOrNull(closureId),
         'roomClosureId': _idOrNull(roomClosureId),
       },
+    );
+  }
+
+  /// Восстанавливает отменённое занятие: снимает признак отмены и фиксирует
+  /// восстановление. `closure_id`/`room_closure_id` остаются — по ним видно,
+  /// какое закрытие отменило занятие.
+  Future<void> restoreLessonRow({
+    required String id,
+    required String userId,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE lessons SET
+          complete = 0,
+          cancel_reason = NULL,
+          cancel_reason_code = NULL,
+          cancelled_at = NULL,
+          cancelled_by = NULL,
+          restored_at = NOW(),
+          restored_by = CAST(@userId AS uuid),
+          updated_at = NOW(),
+          updated_by = CAST(@userId AS uuid)
+        WHERE id = CAST(@id AS uuid)
+          AND COALESCE(complete, 0) = 2
+          AND restored_at IS NULL
+      '''),
+      parameters: {'id': id, 'userId': _idOrNull(userId)},
+    );
+  }
+
+  /// Возвращает зарезервированные ранее использования услуги в резерв.
+  ///
+  /// При отмене резерв освобождается (`status = 2`); восстановление
+  /// возвращает его в `status = 0`, не создавая дубль.
+  Future<void> reactivateUsages(String lessonId, {Session? session}) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE service_usages SET status = 0
+        WHERE lesson_id = CAST(@lessonId AS uuid) AND status = 2
+      '''),
+      parameters: {'lessonId': lessonId},
     );
   }
 
@@ -1047,21 +1089,11 @@ class TrainingSlotRepository {
         '''),
         parameters: {...base, 'clientId': clientId},
       );
-      _addLessonConflicts(
-        conflicts,
-        rows,
-        kind: 'client',
-        clientId: clientId,
-      );
+      _addLessonConflicts(conflicts, rows, kind: 'client', clientId: clientId);
     }
 
     conflicts.addAll(
-      await _availabilityConflicts(
-        session,
-        slot: slot,
-        start: start,
-        end: end,
-      ),
+      await _availabilityConflicts(session, slot: slot, start: start, end: end),
     );
     return conflicts;
   }
@@ -1197,9 +1229,7 @@ class TrainingSlotRepository {
 
   Future<int?> _zoneCapacity(Session session, String zoneId) async {
     final result = await session.execute(
-      Sql.named(
-        'SELECT capacity FROM room_zones WHERE id = CAST(@id AS uuid)',
-      ),
+      Sql.named('SELECT capacity FROM room_zones WHERE id = CAST(@id AS uuid)'),
       parameters: {'id': zoneId},
     );
     if (result.isEmpty) return null;
@@ -1286,11 +1316,7 @@ class TrainingSlotRepository {
                  OR rc.ends_at > CAST(@startAt AS timestamptz))
           ORDER BY rc.starts_at
         '''),
-        parameters: {
-          'roomId': roomId,
-          'startAt': start,
-          'finishAt': end,
-        },
+        parameters: {'roomId': roomId, 'startAt': start, 'finishAt': end},
       );
       if (roomClosures.isNotEmpty) {
         for (final row in roomClosures) {
@@ -1300,8 +1326,7 @@ class TrainingSlotRepository {
             'room_id': roomId,
             'reason': _roomClosureReason((row[1] as num).toInt()),
             'closure_id': row[0].toString(),
-            'closure_starts_at':
-                (row[3] as DateTime).toUtc().toIso8601String(),
+            'closure_starts_at': (row[3] as DateTime).toUtc().toIso8601String(),
             'closure_ends_at': row[4] == null
                 ? null
                 : (row[4] as DateTime).toUtc().toIso8601String(),
@@ -1370,8 +1395,8 @@ class TrainingSlotRepository {
       final row = centerRows.first;
       final startLocal = row[3];
       final finishLocal = row[4];
-      final outside = _timeBefore(startLocal, row[0]) ||
-          _timeAfter(finishLocal, row[1]);
+      final outside =
+          _timeBefore(startLocal, row[0]) || _timeAfter(finishLocal, row[1]);
       if (outside) {
         conflicts.add({
           'kind': 'center',
@@ -1413,8 +1438,8 @@ class TrainingSlotRepository {
       if (roomRows.isNotEmpty) {
         final row = roomRows.first;
         final working = row[1] != false;
-        final outside = _timeBefore(row[4], row[2]) ||
-            _timeAfter(row[5], row[3]);
+        final outside =
+            _timeBefore(row[4], row[2]) || _timeAfter(row[5], row[3]);
         if (!working || outside) {
           conflicts.add({
             'kind': 'room',
@@ -1500,8 +1525,7 @@ class TrainingSlotRepository {
           'g.primary_trainer_id = CAST(@trainerId AS uuid)',
         if (instructorId != null)
           'g.primary_instructor_id = CAST(@instructorId AS uuid)',
-        if (roomId != null)
-          'g.primary_room_id = CAST(@roomId AS uuid)',
+        if (roomId != null) 'g.primary_room_id = CAST(@roomId AS uuid)',
       ].join(' OR ');
       final ruleRows = await session.execute(
         Sql.named('''
@@ -1551,9 +1575,7 @@ class TrainingSlotRepository {
             for (final day in (map['weekdays'] as List? ?? const []))
               (day as num).toInt(),
           ],
-          startTime: TimeOfDayCustom.fromJson(
-            _formatTime(map['start_time']),
-          ),
+          startTime: TimeOfDayCustom.fromJson(_formatTime(map['start_time'])),
           durationMinutes: (map['duration_minutes'] as num).toInt(),
         );
         final localDate = map['local_date'] as DateTime;
@@ -2061,10 +2083,7 @@ class TrainingSlotRepository {
   // Вспомогательное
   // ---------------------------------------------------------------------------
 
-  Map<String, Object?> _slotParameters(
-    TrainingSlotInput input,
-    String userId,
-  ) {
+  Map<String, Object?> _slotParameters(TrainingSlotInput input, String userId) {
     return {
       'format': input.format,
       'trainerId': input.trainerId,
@@ -2092,17 +2111,17 @@ class TrainingSlotRepository {
   }
 
   static String _closureReason(int kind) => switch (kind) {
-        1 => 'holiday',
-        2 => 'suspension',
-        3 => 'technical',
-        _ => 'closure',
-      };
+    1 => 'holiday',
+    2 => 'suspension',
+    3 => 'technical',
+    _ => 'closure',
+  };
 
   static String _roomClosureReason(int kind) => switch (kind) {
-        1 => 'suspension',
-        2 => 'technical',
-        _ => 'room_closure',
-      };
+    1 => 'suspension',
+    2 => 'technical',
+    _ => 'room_closure',
+  };
 
   static bool _timeBefore(Object? left, Object? right) {
     if (left == null || right == null) return false;

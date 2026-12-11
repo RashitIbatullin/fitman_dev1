@@ -6,6 +6,7 @@ import '../../../modules/users/access_policy.dart';
 import '../../../modules/users/providers/auth_provider.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../widgets/closure_restore_dialog.dart';
 
 /// Разовые закрытия помещений: приостановка эксплуатации и техзакрытие.
 ///
@@ -86,20 +87,31 @@ class _RoomClosuresScreenState extends ConsumerState<RoomClosuresScreen> {
   }
 
   Future<void> _cancelClosure(Map<String, dynamic> closure) async {
+    final cancelled = closure['cancelled_lessons_count'] as int? ?? 0;
     final reason = await showDialog<String>(
       context: context,
-      builder: (context) => const _CancelRoomClosureDialog(),
+      builder: (context) => _CancelRoomClosureDialog(cancelledCount: cancelled),
     );
     if (reason == null || !mounted) return;
     try {
-      await ApiService.cancelRoomClosure(
+      final updated = await ApiService.cancelRoomClosure(
         closure['id'].toString(),
         reason: reason,
       );
       await _load();
       if (!mounted) return;
+      final canRestore =
+          (updated['cancelled_lessons_count'] as int? ?? cancelled) > 0;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Закрытие помещения отменено')),
+        SnackBar(
+          content: const Text('Закрытие помещения отменено'),
+          action: canRestore
+              ? SnackBarAction(
+                  label: 'Восстановить занятия',
+                  onPressed: () => _restoreClosure(closure),
+                )
+              : null,
+        ),
       );
     } catch (error) {
       if (!mounted) return;
@@ -107,6 +119,28 @@ class _RoomClosuresScreenState extends ConsumerState<RoomClosuresScreen> {
         SnackBar(content: Text('Не удалось отменить закрытие: $error')),
       );
     }
+  }
+
+  Future<void> _restoreClosure(Map<String, dynamic> closure) async {
+    final result = await showClosureRestoreDialog(
+      context,
+      closureId: closure['id'].toString(),
+      isRoomClosure: true,
+    );
+    if (result == null || !mounted) return;
+    await _load();
+    if (!mounted) return;
+    final restored = result['restored'] as int? ?? 0;
+    final skipped = result['skipped'] as int? ?? 0;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          skipped == 0
+              ? 'Восстановлено занятий: $restored'
+              : 'Восстановлено занятий: $restored, пропущено: $skipped',
+        ),
+      ),
+    );
   }
 
   @override
@@ -183,6 +217,7 @@ class _RoomClosuresScreenState extends ConsumerState<RoomClosuresScreen> {
           closure: _closures[index],
           canEdit: canEdit,
           onCancel: () => _cancelClosure(_closures[index]),
+          onRestore: () => _restoreClosure(_closures[index]),
         ),
       ),
     );
@@ -194,11 +229,13 @@ class _RoomClosureCard extends StatelessWidget {
     required this.closure,
     required this.canEdit,
     required this.onCancel,
+    required this.onRestore,
   });
 
   final Map<String, dynamic> closure;
   final bool canEdit;
   final VoidCallback onCancel;
+  final VoidCallback onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -208,6 +245,7 @@ class _RoomClosureCard extends StatelessWidget {
     final startsAt = DateTime.tryParse(closure['starts_at']?.toString() ?? '');
     final endsAt = DateTime.tryParse(closure['ends_at']?.toString() ?? '');
     final cancelled = closure['cancelled_lessons_count'] as int? ?? 0;
+    final restored = closure['restored_lessons_count'] as int? ?? 0;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -292,6 +330,14 @@ class _RoomClosureCard extends StatelessWidget {
                             fontSize: 12,
                           ),
                         ),
+                      if (restored > 0)
+                        Text(
+                          'Восстановлено: $restored',
+                          style: TextStyle(
+                            color: Colors.green.shade700,
+                            fontSize: 12,
+                          ),
+                        ),
                     ],
                   ),
                   if (active && canEdit)
@@ -300,6 +346,15 @@ class _RoomClosureCard extends StatelessWidget {
                       child: TextButton(
                         onPressed: onCancel,
                         child: const Text('Отменить закрытие'),
+                      ),
+                    )
+                  else if (!active && canEdit && cancelled > 0)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: onRestore,
+                        icon: const Icon(Icons.restore, size: 18),
+                        label: const Text('Восстановить занятия'),
                       ),
                     ),
                 ],
@@ -803,7 +858,9 @@ class _CreateRoomClosureDialogState extends State<_CreateRoomClosureDialog> {
 }
 
 class _CancelRoomClosureDialog extends StatefulWidget {
-  const _CancelRoomClosureDialog();
+  const _CancelRoomClosureDialog({required this.cancelledCount});
+
+  final int cancelledCount;
 
   @override
   State<_CancelRoomClosureDialog> createState() =>
@@ -837,9 +894,12 @@ class _CancelRoomClosureDialogState extends State<_CancelRoomClosureDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Помещение снова начнёт работать по обычному расписанию. '
-            'Уже отменённые занятия не восстановятся.',
+          Text(
+            widget.cancelledCount > 0
+                ? 'Помещение снова начнёт работать по обычному расписанию. '
+                    'После отмены можно восстановить отменённые занятия: '
+                    'доступные вернутся в расписание, конфликтующие — нет.'
+                : 'Помещение снова начнёт работать по обычному расписанию.',
           ),
           const SizedBox(height: 12),
           TextField(

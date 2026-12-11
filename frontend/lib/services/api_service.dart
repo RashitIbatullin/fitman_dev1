@@ -618,6 +618,19 @@ class ApiService {
     required String reason,
   }) => _centerClosureApi.cancel(id, reason: reason);
 
+  static Future<List<dynamic>> previewCenterClosureRestore(String id) =>
+      _centerClosureApi.restorePreview(id);
+
+  static Future<Map<String, dynamic>> restoreCenterClosureLessons(
+    String id, {
+    List<String>? lessonIds,
+    String? comment,
+  }) => _centerClosureApi.restore(
+    id,
+    lessonIds: lessonIds,
+    comment: comment,
+  );
+
   static Future<List<dynamic>> getRoomClosures() => _roomClosureApi.list();
 
   static Future<List<dynamic>> previewRoomClosure({
@@ -638,6 +651,19 @@ class ApiService {
     String id, {
     required String reason,
   }) => _roomClosureApi.cancel(id, reason: reason);
+
+  static Future<List<dynamic>> previewRoomClosureRestore(String id) =>
+      _roomClosureApi.restorePreview(id);
+
+  static Future<Map<String, dynamic>> restoreRoomClosureLessons(
+    String id, {
+    List<String>? lessonIds,
+    String? comment,
+  }) => _roomClosureApi.restore(
+    id,
+    lessonIds: lessonIds,
+    comment: comment,
+  );
 
   static Future<Map<String, dynamic>> getTrainingLesson(String id) =>
       _trainingSlotApi.getLesson(id);

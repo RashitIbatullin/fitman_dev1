@@ -26,7 +26,7 @@ void main() {
   final skipReason = enabled
       ? null
       : 'Нужна тестовая БД: RUN_DB_TESTS=true dart test '
-          'test/schedule/center_closure_integration_test.dart';
+            'test/schedule/center_closure_integration_test.dart';
 
   late Connection connection;
   late _TestDatabase database;
@@ -47,16 +47,18 @@ void main() {
   final base = DateTime.utc(baseYear, 3, 4, 5); // 10:00 в Екатеринбурге.
 
   AuditContext audit() => AuditContext(
-        actorId: actorId,
-        actorRole: 'admin',
-        requestId: const Uuid().v4(),
-      );
+    actorId: actorId,
+    actorRole: 'admin',
+    requestId: const Uuid().v4(),
+  );
 
   Future<String> createLesson(DateTime start) async {
     final result = await slotService.createLessons(
       slotId,
       dates: [start],
-      participants: [SlotParticipantInput(clientId: clientId, serviceId: purchaseId)],
+      participants: [
+        SlotParticipantInput(clientId: clientId, serviceId: purchaseId),
+      ],
       durationMinutes: 60,
       audit: audit(),
     );
@@ -86,6 +88,7 @@ void main() {
     closureService = CenterClosureService(
       CenterClosureRepository(database),
       slotRepository,
+      slotService,
       database,
     );
 
@@ -218,9 +221,9 @@ void main() {
   group('Закрытия центра', skip: skipReason, () {
     test('предпросмотр показывает занятия в интервале', () async {
       final lessonId = await createLesson(base.add(const Duration(days: 30)));
-      final startsAt = base.add(const Duration(days: 30)).subtract(
-            const Duration(hours: 1),
-          );
+      final startsAt = base
+          .add(const Duration(days: 30))
+          .subtract(const Duration(hours: 1));
       final endsAt = startsAt.add(const Duration(hours: 4));
       final lessons = await closureService.preview(startsAt, endsAt);
       expect(lessons.any((lesson) => lesson['id'] == lessonId), isTrue);
@@ -301,7 +304,10 @@ void main() {
         parameters: {'id': lessonId},
       );
       expect(events, hasLength(1));
-      expect(events.first[0].toString(), contains('Распоряжение администрации'));
+      expect(
+        events.first[0].toString(),
+        contains('Распоряжение администрации'),
+      );
 
       final auditRows = await connection.execute(
         Sql.named('''
@@ -311,10 +317,11 @@ void main() {
         '''),
         parameters: {'id': context.requestId},
       );
-      final pairs = auditRows
-          .map((row) => '${row[0]}/${row[1]}')
-          .toList();
-      expect(pairs, containsAll(<String>['lessons/UPDATE', 'center_closures/INSERT']));
+      final pairs = auditRows.map((row) => '${row[0]}/${row[1]}').toList();
+      expect(
+        pairs,
+        containsAll(<String>['lessons/UPDATE', 'center_closures/INSERT']),
+      );
     });
 
     test('занятие в интервале закрытия отклоняется', () async {
@@ -322,7 +329,9 @@ void main() {
       final result = await slotService.createLessons(
         slotId,
         dates: [startsAt.add(const Duration(hours: 1))],
-        participants: [SlotParticipantInput(clientId: clientId, serviceId: purchaseId)],
+        participants: [
+          SlotParticipantInput(clientId: clientId, serviceId: purchaseId),
+        ],
         durationMinutes: 60,
         audit: audit(),
       );
@@ -330,8 +339,7 @@ void main() {
       expect(
         result.conflicts.any(
           (conflict) =>
-              conflict['kind'] == 'closure' &&
-              conflict['reason'] == 'holiday',
+              conflict['kind'] == 'closure' && conflict['reason'] == 'holiday',
         ),
         isTrue,
       );
@@ -354,7 +362,9 @@ void main() {
       final result = await slotService.createLessons(
         slotId,
         dates: [base.add(const Duration(days: 90))],
-        participants: [SlotParticipantInput(clientId: clientId, serviceId: purchaseId)],
+        participants: [
+          SlotParticipantInput(clientId: clientId, serviceId: purchaseId),
+        ],
         durationMinutes: 60,
         audit: audit(),
       );
@@ -375,11 +385,145 @@ void main() {
       final after = await slotService.createLessons(
         slotId,
         dates: [base.add(const Duration(days: 91))],
-        participants: [SlotParticipantInput(clientId: clientId, serviceId: purchaseId)],
+        participants: [
+          SlotParticipantInput(clientId: clientId, serviceId: purchaseId),
+        ],
         durationMinutes: 60,
         audit: audit(),
       );
       expect(after.conflicts, isEmpty);
+    });
+
+    test('восстановление занятий после снятия закрытия', () async {
+      final startsAt = base.add(const Duration(days: 200));
+      final endsAt = startsAt.add(const Duration(hours: 6));
+      final lessonStart = startsAt.add(const Duration(hours: 1));
+      final lessonId = await createLesson(lessonStart);
+      final closure = await closureService.create(
+        CenterClosureInput(
+          kind: CenterClosureKind.holiday,
+          title: 'Внеплановый выходной',
+          reason: 'Распоряжение администрации',
+          startsAt: startsAt,
+          endsAt: endsAt,
+        ),
+        audit(),
+      );
+      final closureId = closure.closure['id'].toString();
+      expect(closure.cancelledLessons, hasLength(1));
+
+      // Пока закрытие действует, восстанавливать нечего.
+      expect(
+        () => closureService.previewRestore(closureId),
+        throwsA(isA<ConflictException>()),
+      );
+
+      await closureService.cancel(closureId, 'Центр снова работает', audit());
+      final preview = await closureService.previewRestore(closureId);
+      final item = preview.firstWhere((row) => row['id'] == lessonId);
+      expect(item['can_restore'], isTrue);
+      expect(item['conflicts'], isEmpty);
+
+      final context = audit();
+      final result = await closureService.restore(
+        closureId,
+        lessonIds: [lessonId],
+        comment: 'Занятия возвращены',
+        audit: context,
+      );
+      expect(result['restored'], hasLength(1));
+      expect(result['skipped'], isEmpty);
+
+      final lessonRows = await connection.execute(
+        Sql.named('''
+          SELECT complete, restored_at, cancel_reason, cancel_reason_code
+          FROM lessons WHERE id = CAST(@id AS uuid)
+        '''),
+        parameters: {'id': lessonId},
+      );
+      final lesson = lessonRows.first;
+      expect((lesson[0] as num).toInt(), 0);
+      expect(lesson[1], isNotNull);
+      expect(lesson[2], isNull);
+      expect(lesson[3], isNull);
+
+      final usages = await connection.execute(
+        Sql.named(
+          'SELECT status FROM service_usages WHERE lesson_id = CAST(@id AS uuid)',
+        ),
+        parameters: {'id': lessonId},
+      );
+      expect((usages.first[0] as num).toInt(), 0);
+
+      final events = await connection.execute(
+        Sql.named('''
+          SELECT reason FROM lesson_events
+          WHERE lesson_id = CAST(@id AS uuid) AND event_type = 'restore'
+        '''),
+        parameters: {'id': lessonId},
+      );
+      expect(events, hasLength(1));
+      expect(events.first[0].toString(), contains('Занятия возвращены'));
+
+      final auditRows = await connection.execute(
+        Sql.named('''
+          SELECT table_name, action FROM audit_log
+          WHERE request_id = CAST(@id AS uuid)
+        '''),
+        parameters: {'id': context.requestId},
+      );
+      expect(
+        auditRows.map((row) => '${row[0]}/${row[1]}'),
+        contains('lessons/UPDATE'),
+      );
+
+      final after = await closureService.previewRestore(closureId);
+      expect(after, isEmpty);
+    });
+
+    test('восстановление пропускает занятие при конфликте', () async {
+      final startsAt = base.add(const Duration(days: 210));
+      final endsAt = startsAt.add(const Duration(hours: 6));
+      final lessonStart = startsAt.add(const Duration(hours: 2));
+      final lessonId = await createLesson(lessonStart);
+      final closure = await closureService.create(
+        CenterClosureInput(
+          kind: CenterClosureKind.technical,
+          title: null,
+          reason: 'Техзакрытие на проверку',
+          startsAt: startsAt,
+          endsAt: endsAt,
+        ),
+        audit(),
+      );
+      final closureId = closure.closure['id'].toString();
+      expect(closure.cancelledLessons, hasLength(1));
+      await closureService.cancel(closureId, 'Проверка завершена', audit());
+
+      // На то же время ставим новое занятие: старое уже некуда вернуть.
+      final replacement = await slotService.createLessons(
+        slotId,
+        dates: [lessonStart],
+        participants: [
+          SlotParticipantInput(clientId: clientId, serviceId: purchaseId),
+        ],
+        durationMinutes: 60,
+        audit: audit(),
+      );
+      expect(replacement.conflicts, isEmpty);
+
+      final preview = await closureService.previewRestore(closureId);
+      final item = preview.firstWhere((row) => row['id'] == lessonId);
+      expect(item['can_restore'], isFalse);
+      expect(item['conflicts'], isNotEmpty);
+
+      final result = await closureService.restore(
+        closureId,
+        lessonIds: [lessonId],
+        audit: audit(),
+      );
+      expect(result['restored'], isEmpty);
+      expect(result['skipped'], hasLength(1));
     });
 
     test('повторная отмена закрытия отклоняется', () async {

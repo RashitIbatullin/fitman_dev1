@@ -35,8 +35,9 @@ class RoomClosureController {
         throw const ValidationException('Передайте начало start_at');
       }
       final rawEnd = query['end_at'];
-      final endsAt =
-          rawEnd == null || rawEnd.isEmpty ? null : DateTime.tryParse(rawEnd);
+      final endsAt = rawEnd == null || rawEnd.isEmpty
+          ? null
+          : DateTime.tryParse(rawEnd);
       if (rawEnd != null && rawEnd.isNotEmpty && endsAt == null) {
         throw const ValidationException('Неверный формат end_at');
       }
@@ -79,6 +80,35 @@ class RoomClosureController {
         AuditContext.fromRequest(request, user: user),
       );
       return _json({'closure': closure});
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  /// Отменённые закрытием занятия: что можно восстановить после снятия.
+  Future<Response> restorePreview(Request request, String id) async {
+    try {
+      return _json({'lessons': await _service.previewRestore(id)});
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> restore(Request request, String id) async {
+    try {
+      final user = _user(request);
+      final data = await _readJsonOptional(request);
+      final result = await _service.restore(
+        id,
+        lessonIds: _idList(data['lesson_ids']),
+        comment: data['comment']?.toString(),
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return _json(result);
     } on AppException {
       rethrow;
     } catch (error, stackTrace) {
@@ -158,6 +188,16 @@ class RoomClosureController {
     final text = value?.toString().trim();
     if (text == null || text.isEmpty) return null;
     return text;
+  }
+
+  /// Список идентификаторов занятий; пусто — восстановить все подходящие.
+  static List<String>? _idList(Object? value) {
+    if (value is! List || value.isEmpty) return null;
+    return [
+      for (final item in value)
+        if (item != null && item.toString().trim().isNotEmpty)
+          item.toString().trim(),
+    ];
   }
 
   static Response _json(Map<String, dynamic> body, {int status = 200}) {
