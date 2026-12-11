@@ -133,6 +133,10 @@ class ApiService {
       _infrastructureApi.getAllRooms(
           buildingId: buildingId, roomType: roomType, isActive: isActive, isArchived: isArchived);
   static Future<Room> getRoomById(String id) => _infrastructureApi.getRoomById(id);
+  static Future<Map<String, dynamic>> getRoomTimeline(
+    String roomId,
+    DateTime date,
+  ) => _infrastructureApi.getRoomTimeline(roomId, date);
   static Future<Room> createRoom(Room room) => _infrastructureApi.createRoom(room);
   static Future<Room> updateRoom(String id, Room room) => _infrastructureApi.updateRoom(id, room);
   static Future<List<RoomZone>> getRoomZones(String roomId, {bool includeArchived = false}) =>

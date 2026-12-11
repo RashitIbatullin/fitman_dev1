@@ -41,6 +41,16 @@ class InfrastructureApiService extends BaseApiService {
     await delete('/api/rooms/$id');
   }
 
+  Future<Map<String, dynamic>> getRoomTimeline(
+    String roomId,
+    DateTime date,
+  ) async {
+    return await get(
+      '/api/rooms/$roomId/timeline',
+      queryParams: {'date': date.toIso8601String().substring(0, 10)},
+    );
+  }
+
   // --- Room Zones ---
 
   Future<List<RoomZone>> getRoomZones(

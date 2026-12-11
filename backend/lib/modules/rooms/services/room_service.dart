@@ -9,6 +9,7 @@ import 'package:fitman_common/modules/rooms/room_model.dart';
 import 'package:fitman_common/modules/rooms/room_zone.model.dart';
 
 import 'package:fitman_backend/services/photo_service.dart';
+import 'package:postgres/postgres.dart';
 
 class RoomService {
   RoomService(
@@ -32,6 +33,98 @@ class RoomService {
 
   Future<Room?> getById(String id) {
     return _roomRepository.getById(id);
+  }
+
+  /// Загрузка зала на один день: занятия, зоны и часы работы.
+  Future<Map<String, dynamic>> getTimeline(
+    String roomId,
+    DateTime date,
+  ) async {
+    final room = await _roomRepository.getById(roomId);
+    if (room == null) {
+      throw const NotFoundException('Помещение не найдено');
+    }
+    final zones = await _roomZoneRepository.getByRoom(roomId);
+    final conn = await _database.connection;
+    final day = date.weekday;
+    final schedule = await conn.execute(
+      Sql.named('''
+        SELECT is_working_day,
+               substring(open_time::text, 1, 5) AS open_time,
+               substring(close_time::text, 1, 5) AS close_time
+        FROM room_schedules
+        WHERE room_id = CAST(@roomId AS uuid) AND day_of_week = @day
+        LIMIT 1
+      '''),
+      parameters: {'roomId': roomId, 'day': day},
+    );
+    final lessons = await conn.execute(
+      Sql.named('''
+        SELECT l.id, l.start_plan_at, l.finish_plan_at, l.format,
+               l.room_zone_id, rz.name AS zone_name,
+               COALESCE(tpt.name, g.name, 'Занятие') AS title,
+               NULLIF(TRIM(COALESCE(tr.first_name, '') || ' ' ||
+                           COALESCE(tr.last_name, '')), '') AS trainer_name,
+               NULLIF(TRIM(COALESCE(cl.first_name, '') || ' ' ||
+                           COALESCE(cl.last_name, '')), '') AS client_name,
+               g.name AS group_name,
+               (SELECT COUNT(*)::int FROM lesson_participants lp
+                 WHERE lp.lesson_id = l.id AND lp.status <> 3) AS participants
+        FROM lessons l
+        LEFT JOIN client_training_plans ctp ON ctp.id = l.client_training_plan_id
+        LEFT JOIN training_plan_templates tpt ON tpt.id = ctp.training_plan_template_id
+        LEFT JOIN training_groups g ON g.id = l.group_id
+        LEFT JOIN room_zones rz ON rz.id = l.room_zone_id
+        LEFT JOIN users tr ON tr.id = l.trainer_id
+        LEFT JOIN users cl ON cl.id = l.client_id
+        WHERE l.room_id = CAST(@roomId AS uuid)
+          AND l.archived_at IS NULL AND COALESCE(l.complete, 0) <> 2
+          AND (l.start_plan_at AT TIME ZONE
+                COALESCE((SELECT timezone FROM center_settings LIMIT 1),
+                         'Asia/Yekaterinburg'))::date
+              = CAST(@date AS date)
+        ORDER BY l.start_plan_at
+      '''),
+      parameters: {
+        'roomId': roomId,
+        'date': date.toIso8601String().substring(0, 10),
+      },
+    );
+    final scheduleRow =
+        schedule.isEmpty ? null : schedule.first.toColumnMap();
+    return {
+      'room_id': roomId,
+      'room_name': room.name,
+      'max_capacity': room.maxCapacity,
+      'max_occupancy_percent': room.maxOccupancyPercent,
+      'is_working_day': scheduleRow?['is_working_day'] ?? true,
+      'open_time': scheduleRow?['open_time']?.toString() ?? '08:00',
+      'close_time': scheduleRow?['close_time']?.toString() ?? '22:00',
+      'zones': [
+        for (final zone in zones)
+          {
+            'id': zone.id,
+            'name': zone.name,
+            'capacity': zone.capacity,
+          },
+      ],
+      'lessons': [
+        for (final row in lessons)
+          {
+            'id': row[0].toString(),
+            'start_at': (row[1] as DateTime).toUtc().toIso8601String(),
+            'finish_at': (row[2] as DateTime).toUtc().toIso8601String(),
+            'format': (row[3] as num?)?.toInt() ?? 1,
+            'zone_id': row[4]?.toString(),
+            'zone_name': row[5]?.toString(),
+            'title': row[6]?.toString() ?? 'Занятие',
+            'trainer_name': row[7]?.toString(),
+            'client_name': row[8]?.toString(),
+            'group_name': row[9]?.toString(),
+            'participants': (row[10] as num?)?.toInt() ?? 0,
+          },
+      ],
+    };
   }
 
   Future<Room> createRoom(Room room, {required AuditContext audit}) {
