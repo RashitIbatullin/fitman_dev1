@@ -57,6 +57,8 @@ class ScheduleDemoSeeder {
       _db,
     );
 
+    await _ensureSchema(conn);
+
     if (reset) {
       await _resetDemoData(conn);
     }
@@ -362,6 +364,27 @@ class ScheduleDemoSeeder {
 
   Future<void> close() async {
     await _db.disconnect();
+  }
+
+  /// Проверяет, что на dev-базе применены миграции с восстановлением.
+  ///
+  /// Без этого сидер падал бы на `lessons.restored_at` невнятной ошибкой
+  /// PostgreSQL уже после удаления прошлого демо-набора.
+  Future<void> _ensureSchema(Connection conn) async {
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT 1 FROM information_schema.columns
+         WHERE table_name = 'lessons' AND column_name = 'restored_at'
+         LIMIT 1
+      '''),
+    );
+    if (result.isEmpty) {
+      throw StateError(
+        'На базе не применена миграция 0028_lesson_restore.sql. '
+        'Выполните `dart run bin/migrate.dart` из каталога backend '
+        'или запустите `init_db_dev.ps1`.',
+      );
+    }
   }
 
   Future<String> _createPublishedSlot(
