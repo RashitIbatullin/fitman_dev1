@@ -41,7 +41,7 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
             l.format,
             l.published_at,
             l.cancel_reason_code,
-            (SELECT e.changed_at FROM lesson_events e
+            (SELECT e.old_start_at FROM lesson_events e
               WHERE e.lesson_id = l.id
                 AND e.event_type IN ('reschedule', 'room_change')
               ORDER BY e.changed_at DESC LIMIT 1) AS rescheduled_from,

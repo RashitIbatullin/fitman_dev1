@@ -11,6 +11,7 @@ abstract class NotificationRepository {
     required String body,
     String? lessonId,
     DateTime? lessonStartAt,
+    DateTime? oldStartAt,
   });
 
   Future<List<Map<String, dynamic>>> list(
@@ -42,7 +43,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
     for (final field in ['lesson_id']) {
       if (result[field] != null) result[field] = result[field].toString();
     }
-    for (final field in ['lesson_start_at', 'read_at', 'created_at']) {
+    for (final field in ['lesson_start_at', 'old_start_at', 'read_at', 'created_at']) {
       final value = result[field];
       if (value is DateTime) {
         result[field] = value.toUtc().toIso8601String();
@@ -60,15 +61,18 @@ class NotificationRepositoryImpl implements NotificationRepository {
     required String body,
     String? lessonId,
     DateTime? lessonStartAt,
+    DateTime? oldStartAt,
   }) async {
     for (final userId in userIds) {
       await session.execute(
         Sql.named('''
           INSERT INTO notifications (
-            user_id, type, title, body, lesson_id, lesson_start_at
+            user_id, type, title, body, lesson_id, lesson_start_at,
+            old_start_at
           ) VALUES (
             CAST(@userId AS uuid), @type, @title, @body,
-            CAST(@lessonId AS uuid), CAST(@lessonStartAt AS timestamptz)
+            CAST(@lessonId AS uuid), CAST(@lessonStartAt AS timestamptz),
+            CAST(@oldStartAt AS timestamptz)
           )
         '''),
         parameters: {
@@ -78,6 +82,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
           'body': body,
           'lessonId': lessonId,
           'lessonStartAt': lessonStartAt,
+          'oldStartAt': oldStartAt,
         },
       );
     }
@@ -94,7 +99,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
     final result = await conn.execute(
       Sql.named('''
         SELECT id, type, title, body, lesson_id, lesson_start_at,
-               read_at, created_at
+               old_start_at, read_at, created_at
         FROM notifications
         WHERE user_id = CAST(@userId AS uuid)
           ${unreadOnly ? 'AND read_at IS NULL' : ''}

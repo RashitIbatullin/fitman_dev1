@@ -46,6 +46,7 @@ class NotificationService {
     required String body,
     String? excludeUserId,
     Iterable<String> extraUserIds = const [],
+    DateTime? oldStartAt,
   }) async {
     final recipients = <String>{
       for (final participant in participants)
@@ -68,6 +69,7 @@ class NotificationService {
       body: body,
       lessonId: lesson['id']?.toString(),
       lessonStartAt: lesson['start_plan_at'] as DateTime?,
+      oldStartAt: oldStartAt,
     );
   }
 }

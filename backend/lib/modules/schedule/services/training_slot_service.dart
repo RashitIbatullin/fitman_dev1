@@ -1331,6 +1331,7 @@ class TrainingSlotService {
               ? 'Занятие перенесено в другое помещение.'
               : 'Занятие перенесено на новое время.',
           excludeUserId: userId,
+          oldStartAt: row['start_plan_at'] as DateTime?,
         );
       }
 

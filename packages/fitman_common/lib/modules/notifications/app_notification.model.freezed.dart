@@ -28,6 +28,7 @@ mixin _$AppNotification {
   String get body => throw _privateConstructorUsedError;
   String? get lessonId => throw _privateConstructorUsedError;
   DateTime? get lessonStartAt => throw _privateConstructorUsedError;
+  DateTime? get oldStartAt => throw _privateConstructorUsedError;
   DateTime? get readAt => throw _privateConstructorUsedError;
   DateTime get createdAt => throw _privateConstructorUsedError;
 
@@ -55,6 +56,7 @@ abstract class $AppNotificationCopyWith<$Res> {
     String body,
     String? lessonId,
     DateTime? lessonStartAt,
+    DateTime? oldStartAt,
     DateTime? readAt,
     DateTime createdAt,
   });
@@ -81,6 +83,7 @@ class _$AppNotificationCopyWithImpl<$Res, $Val extends AppNotification>
     Object? body = null,
     Object? lessonId = freezed,
     Object? lessonStartAt = freezed,
+    Object? oldStartAt = freezed,
     Object? readAt = freezed,
     Object? createdAt = null,
   }) {
@@ -109,6 +112,10 @@ class _$AppNotificationCopyWithImpl<$Res, $Val extends AppNotification>
             lessonStartAt: freezed == lessonStartAt
                 ? _value.lessonStartAt
                 : lessonStartAt // ignore: cast_nullable_to_non_nullable
+                      as DateTime?,
+            oldStartAt: freezed == oldStartAt
+                ? _value.oldStartAt
+                : oldStartAt // ignore: cast_nullable_to_non_nullable
                       as DateTime?,
             readAt: freezed == readAt
                 ? _value.readAt
@@ -140,6 +147,7 @@ abstract class _$$AppNotificationImplCopyWith<$Res>
     String body,
     String? lessonId,
     DateTime? lessonStartAt,
+    DateTime? oldStartAt,
     DateTime? readAt,
     DateTime createdAt,
   });
@@ -165,6 +173,7 @@ class __$$AppNotificationImplCopyWithImpl<$Res>
     Object? body = null,
     Object? lessonId = freezed,
     Object? lessonStartAt = freezed,
+    Object? oldStartAt = freezed,
     Object? readAt = freezed,
     Object? createdAt = null,
   }) {
@@ -194,6 +203,10 @@ class __$$AppNotificationImplCopyWithImpl<$Res>
             ? _value.lessonStartAt
             : lessonStartAt // ignore: cast_nullable_to_non_nullable
                   as DateTime?,
+        oldStartAt: freezed == oldStartAt
+            ? _value.oldStartAt
+            : oldStartAt // ignore: cast_nullable_to_non_nullable
+                  as DateTime?,
         readAt: freezed == readAt
             ? _value.readAt
             : readAt // ignore: cast_nullable_to_non_nullable
@@ -217,6 +230,7 @@ class _$AppNotificationImpl implements _AppNotification {
     required this.body,
     this.lessonId,
     this.lessonStartAt,
+    this.oldStartAt,
     this.readAt,
     required this.createdAt,
   });
@@ -238,13 +252,15 @@ class _$AppNotificationImpl implements _AppNotification {
   @override
   final DateTime? lessonStartAt;
   @override
+  final DateTime? oldStartAt;
+  @override
   final DateTime? readAt;
   @override
   final DateTime createdAt;
 
   @override
   String toString() {
-    return 'AppNotification(id: $id, type: $type, title: $title, body: $body, lessonId: $lessonId, lessonStartAt: $lessonStartAt, readAt: $readAt, createdAt: $createdAt)';
+    return 'AppNotification(id: $id, type: $type, title: $title, body: $body, lessonId: $lessonId, lessonStartAt: $lessonStartAt, oldStartAt: $oldStartAt, readAt: $readAt, createdAt: $createdAt)';
   }
 
   @override
@@ -260,6 +276,8 @@ class _$AppNotificationImpl implements _AppNotification {
                 other.lessonId == lessonId) &&
             (identical(other.lessonStartAt, lessonStartAt) ||
                 other.lessonStartAt == lessonStartAt) &&
+            (identical(other.oldStartAt, oldStartAt) ||
+                other.oldStartAt == oldStartAt) &&
             (identical(other.readAt, readAt) || other.readAt == readAt) &&
             (identical(other.createdAt, createdAt) ||
                 other.createdAt == createdAt));
@@ -275,6 +293,7 @@ class _$AppNotificationImpl implements _AppNotification {
     body,
     lessonId,
     lessonStartAt,
+    oldStartAt,
     readAt,
     createdAt,
   );
@@ -304,6 +323,7 @@ abstract class _AppNotification implements AppNotification {
     required final String body,
     final String? lessonId,
     final DateTime? lessonStartAt,
+    final DateTime? oldStartAt,
     final DateTime? readAt,
     required final DateTime createdAt,
   }) = _$AppNotificationImpl;
@@ -324,6 +344,8 @@ abstract class _AppNotification implements AppNotification {
   String? get lessonId;
   @override
   DateTime? get lessonStartAt;
+  @override
+  DateTime? get oldStartAt;
   @override
   DateTime? get readAt;
   @override

@@ -1435,6 +1435,10 @@ void main() {
         (rows.first['lesson_start_at'] as DateTime).toUtc(),
         newStart.toUtc(),
       );
+      expect(
+        (rows.first['old_start_at'] as DateTime).toUtc(),
+        date.toUtc(),
+      );
     });
   });
 }
@@ -1446,7 +1450,8 @@ Future<List<Map<String, dynamic>>> _notificationRows(
 }) async {
   final result = await connection.execute(
     Sql.named('''
-      SELECT type, title, body, lesson_id, lesson_start_at, read_at
+      SELECT type, title, body, lesson_id, lesson_start_at, old_start_at,
+             read_at
       FROM notifications
       WHERE user_id = CAST(@userId AS uuid)
         AND (CAST(@lessonId AS uuid) IS NULL

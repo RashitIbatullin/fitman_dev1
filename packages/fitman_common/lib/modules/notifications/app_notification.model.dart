@@ -47,6 +47,7 @@ class AppNotification with _$AppNotification {
     required String body,
     String? lessonId,
     DateTime? lessonStartAt,
+    DateTime? oldStartAt,
     DateTime? readAt,
     required DateTime createdAt,
   }) = _AppNotification;
