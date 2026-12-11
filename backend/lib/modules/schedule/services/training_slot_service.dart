@@ -252,6 +252,30 @@ class TrainingSlotService {
         session: session,
       );
       await _repository.publishFutureLessons(id, session: session);
+      final publishedLessons = await _repository.futureLessons(
+        id,
+        session: session,
+      );
+      for (final lesson in publishedLessons) {
+        final lessonRow = await _repository.getLesson(
+          lesson['id'].toString(),
+          session: session,
+        );
+        if (lessonRow == null) continue;
+        final participants = await _repository.lessonParticipants(
+          lesson['id'].toString(),
+          session: session,
+        );
+        await _notifications?.notifyLesson(
+          session,
+          lesson: lessonRow,
+          participants: participants,
+          type: NotificationType.lessonScheduled,
+          title: 'Занятие назначено',
+          body: 'Занятие опубликовано в расписании.',
+          excludeUserId: audit.actorId,
+        );
+      }
       final row = await _repository.getSlot(id, session: session);
       final schedule = await _repository.loadSchedule(id, session: session);
       final json = _slotJson(row!, schedule);
@@ -642,6 +666,17 @@ class TrainingSlotService {
           lessonId,
           session: session,
         );
+        if (slotPublished) {
+          await _notifications?.notifyLesson(
+            session,
+            lesson: row!,
+            participants: participantsRows,
+            type: NotificationType.lessonScheduled,
+            title: 'Занятие назначено',
+            body: 'Занятие опубликовано в расписании.',
+            excludeUserId: userId,
+          );
+        }
         final json = _lessonJson(row!, participantsRows);
         await _auditService.record(
           session: session,

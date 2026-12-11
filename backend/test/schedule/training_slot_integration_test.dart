@@ -1003,11 +1003,20 @@ void main() {
         audit: audit(),
       );
       expect(result.lessons.first['published_at'], isNull);
+      final lessonId = result.lessons.first['id'].toString();
 
       final published = await service.publish(slot['id'].toString(), audit());
       expect(published['status'], 2);
       final lessons = await service.lessons(slot['id'].toString());
       expect(lessons.first['published_at'], isNotNull);
+
+      final notifications = await _notificationRows(
+        connection,
+        clientOneId,
+        lessonId: lessonId,
+      );
+      expect(notifications, isNotEmpty);
+      expect(notifications.first['type'], 'lesson_scheduled');
     });
 
     test('снять с публикации с будущими занятиями нельзя', () async {
@@ -1276,21 +1285,23 @@ void main() {
         audit: audit(),
       );
 
-      final clientRows = await _notificationRows(
+      final clientRows = (await _notificationRows(
         connection,
         clientOneId,
         lessonId: lessonId,
-      );
+      ))
+          .where((row) => row['type'] == 'lesson_cancelled')
+          .toList();
       expect(clientRows, hasLength(1));
-      expect(clientRows.first['type'], 'lesson_cancelled');
 
-      final trainerRows = await _notificationRows(
+      final trainerRows = (await _notificationRows(
         connection,
         trainerId,
         lessonId: lessonId,
-      );
+      ))
+          .where((row) => row['type'] == 'lesson_cancelled')
+          .toList();
       expect(trainerRows, hasLength(1));
-      expect(trainerRows.first['type'], 'lesson_cancelled');
     });
 
     test('перенос занятия уведомляет с новым временем', () async {
@@ -1312,13 +1323,14 @@ void main() {
         audit: audit(),
       );
 
-      final rows = await _notificationRows(
+      final rows = (await _notificationRows(
         connection,
         clientOneId,
         lessonId: lessonId,
-      );
+      ))
+          .where((row) => row['type'] == 'lesson_rescheduled')
+          .toList();
       expect(rows, hasLength(1));
-      expect(rows.first['type'], 'lesson_rescheduled');
       expect(
         (rows.first['lesson_start_at'] as DateTime).toUtc(),
         newStart.toUtc(),

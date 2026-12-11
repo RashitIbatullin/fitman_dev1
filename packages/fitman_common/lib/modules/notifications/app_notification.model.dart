@@ -7,6 +7,7 @@ part 'app_notification.model.g.dart';
 
 /// Тип уведомления. Код хранится в БД как текст.
 enum NotificationType {
+  lessonScheduled('lesson_scheduled'),
   lessonCancelled('lesson_cancelled'),
   lessonRescheduled('lesson_rescheduled'),
   lessonRoomChanged('lesson_room_changed'),
