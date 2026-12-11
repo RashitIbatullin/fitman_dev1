@@ -237,9 +237,10 @@ class ScheduleDemoSeeder {
           clientId: clientIds[1],
           serviceId: purchases[clientIds[1]],
         ),
-        // На занятии мини-группы резервируется одна услуга на занятие
-        // (ограничение `ux_usage_lesson`), второй участник — без резерва.
-        SlotParticipantInput(clientId: clientIds[2]),
+        SlotParticipantInput(
+          clientId: clientIds[2],
+          serviceId: purchases[clientIds[2]],
+        ),
       ],
       audit: audit,
     );

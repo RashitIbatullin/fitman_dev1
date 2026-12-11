@@ -1604,3 +1604,34 @@
 - `RUN_DB_TESTS=true dart test test/schedule` — 48 тестов на реальной
   PostgreSQL, все проходят;
 - `dart analyze` в backend и frontend — без замечаний.
+
+
+## Исправление: резерв услуг в мини-группе
+
+**Дата:** 11.12.2026  
+**Ветка:** `fix/mini-group-service-usage`
+
+### Причина
+
+Уникальный индекс `ux_usage_lesson (lesson_id) WHERE status IN (0, 1)`
+разрешал только один активный резерв услуги на занятие. Мини-группа с двумя
+оформленными услугами падала на `duplicate key` при создании второго
+участника: `TrainingSlotRepository.insertUsage` вставлял вторую запись
+`service_usages` с тем же `lesson_id`.
+
+### Что сделано
+
+- миграция `0029_service_usage_per_client.sql` заменяет индекс на
+  `ux_usage_lesson_client (lesson_id, client_id)`: у каждого участника свой
+  резерв, дубль для одного клиента по-прежнему невозможен;
+- демо-расписание снова резервирует услугу обоим участникам мини-группы;
+- интеграционный тест: мини-группа с двумя услугами создаёт два резерва
+  `service_usages` со статусом `0`.
+
+### Тесты
+
+- `backend/test/schedule/training_slot_integration_test.dart` — новый
+  сценарий «каждый участник резервирует свою услугу»;
+- `RUN_DB_TESTS=true dart test test/schedule` — 49 тестов на реальной
+  PostgreSQL, все проходят;
+- `dart analyze` в backend — без замечаний.
