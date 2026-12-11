@@ -20,6 +20,7 @@ class RoomController {
     final router = Router()
       ..get('/', _getRooms)
       ..post('/', _createRoom)
+      ..get('/timeline/center', _getCenterTimeline)
       ..get('/<id>', _getRoomById)
       ..get('/<id>/timeline', _getTimeline)
       ..put('/<id>', _updateRoom)
@@ -31,6 +32,20 @@ class RoomController {
       ..post('/<id>/photos', _uploadPhoto)
       ..delete('/<id>/photos', _deletePhoto); // ADDED ROUTE
     return router;
+  }
+
+  Future<shelf.Response> _getCenterTimeline(shelf.Request request) async {
+    try {
+      final query = request.url.queryParameters;
+      final from = DateTime.tryParse(query['from'] ?? '') ?? DateTime.now();
+      final days = (int.tryParse(query['days'] ?? '') ?? 7).clamp(1, 31);
+      final timeline = await _roomService.getCenterTimeline(from, days);
+      return shelf.Response.ok(jsonEncode(timeline));
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
   }
 
   Future<shelf.Response> _getTimeline(

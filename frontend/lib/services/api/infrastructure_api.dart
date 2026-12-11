@@ -51,6 +51,19 @@ class InfrastructureApiService extends BaseApiService {
     );
   }
 
+  Future<Map<String, dynamic>> getCenterTimeline(
+    DateTime from,
+    int days,
+  ) async {
+    return await get(
+      '/api/rooms/timeline/center',
+      queryParams: {
+        'from': from.toIso8601String().substring(0, 10),
+        'days': days.toString(),
+      },
+    );
+  }
+
   // --- Room Zones ---
 
   Future<List<RoomZone>> getRoomZones(

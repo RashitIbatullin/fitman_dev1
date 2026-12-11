@@ -137,6 +137,10 @@ class ApiService {
     String roomId,
     DateTime date,
   ) => _infrastructureApi.getRoomTimeline(roomId, date);
+  static Future<Map<String, dynamic>> getCenterTimeline(
+    DateTime from,
+    int days,
+  ) => _infrastructureApi.getCenterTimeline(from, days);
   static Future<Room> createRoom(Room room) => _infrastructureApi.createRoom(room);
   static Future<Room> updateRoom(String id, Room room) => _infrastructureApi.updateRoom(id, room);
   static Future<List<RoomZone>> getRoomZones(String roomId, {bool includeArchived = false}) =>

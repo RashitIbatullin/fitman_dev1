@@ -35,6 +35,60 @@ class RoomService {
     return _roomRepository.getById(id);
   }
 
+  /// Загрузка всех залов центра за период.
+  Future<Map<String, dynamic>> getCenterTimeline(
+    DateTime from,
+    int days,
+  ) async {
+    final rooms = (await _roomRepository.getAll(isArchived: false))
+        .where((room) => room.isActive)
+        .toList();
+    final conn = await _database.connection;
+    final fromText = from.toIso8601String().substring(0, 10);
+    final lessons = await conn.execute(
+      Sql.named('''
+        SELECT l.room_id, l.start_plan_at, l.finish_plan_at,
+               (SELECT COUNT(*)::int FROM lesson_participants lp
+                 WHERE lp.lesson_id = l.id AND lp.status <> 3) AS participants
+        FROM lessons l
+        WHERE l.room_id IS NOT NULL
+          AND l.archived_at IS NULL AND COALESCE(l.complete, 0) <> 2
+          AND (l.start_plan_at AT TIME ZONE
+                COALESCE((SELECT timezone FROM center_settings LIMIT 1),
+                         'Asia/Yekaterinburg'))::date
+              >= CAST(@from AS date)
+          AND (l.start_plan_at AT TIME ZONE
+                COALESCE((SELECT timezone FROM center_settings LIMIT 1),
+                         'Asia/Yekaterinburg'))::date
+              < CAST(@from AS date) + @days
+        ORDER BY l.start_plan_at
+      '''),
+      parameters: {'from': fromText, 'days': days},
+    );
+    return {
+      'from': fromText,
+      'days': days,
+      'rooms': [
+        for (final room in rooms)
+          {
+            'id': room.id,
+            'name': room.name,
+            'capacity': room.maxCapacity,
+            'max_occupancy_percent': room.maxOccupancyPercent,
+          },
+      ],
+      'lessons': [
+        for (final row in lessons)
+          {
+            'room_id': row[0].toString(),
+            'start_at': (row[1] as DateTime).toUtc().toIso8601String(),
+            'finish_at': (row[2] as DateTime).toUtc().toIso8601String(),
+            'participants': (row[3] as num?)?.toInt() ?? 0,
+          },
+      ],
+    };
+  }
+
   /// Загрузка зала на один день: занятия, зоны и часы работы.
   Future<Map<String, dynamic>> getTimeline(
     String roomId,

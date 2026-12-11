@@ -1,7 +1,12 @@
-import 'package:fitman_app/modules/rooms/room_type_extensions.dart';
-import 'package:fitman_app/widgets/filter_popup_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:timezone/timezone.dart' as tz;
+import 'package:fitman_app/widgets/filter_popup_menu.dart';
+
+import 'package:fitman_app/modules/rooms/room_type_extensions.dart';
+import 'package:fitman_app/utils/center_time.dart';
+import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_app/modules/rooms/providers/room/room_provider.dart';
 import 'package:fitman_app/modules/equipment/providers/equipment/equipment_provider.dart';
 import 'package:fitman_app/modules/rooms/screens/building/buildings_list_screen.dart';
@@ -23,6 +28,18 @@ class RoomsDashboardScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Помещения'),
         actions: [
+          IconButton(
+            tooltip: 'Загрузка центра',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (context) => const _CenterLoadScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.insights),
+          ),
           TextButton.icon(
             icon: const Icon(Icons.business, color: Colors.black),
             label: const Text('Здания', style: TextStyle(color: Colors.black)),
@@ -290,11 +307,322 @@ class RoomsDashboardScreen extends ConsumerWidget {
                   label: const Text('Расписание'),
                   onPressed: () { /* TODO */ },
                 ),
+                ActionChip(
+                  avatar: const Icon(Icons.insights),
+                  label: const Text('Загрузка центра'),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (context) => const _CenterLoadScreen(),
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ],
         ),
       ),
     );
+  }
+}
+
+class _CenterLoadScreen extends StatefulWidget {
+  const _CenterLoadScreen();
+
+  @override
+  State<_CenterLoadScreen> createState() => _CenterLoadScreenState();
+}
+
+class _CenterLoadScreenState extends State<_CenterLoadScreen> {
+  late DateTime _from;
+  int _days = 7;
+  late Future<Map<String, dynamic>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = CenterTime.now();
+    _from = DateTime(now.year, now.month, now.day);
+    _future = _load();
+  }
+
+  Future<Map<String, dynamic>> _load() {
+    return ApiService.getCenterTimeline(_from, _days);
+  }
+
+  void _reload() {
+    setState(() => _future = _load());
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _from,
+      firstDate: DateTime.now().subtract(const Duration(days: 365)),
+      lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+      locale: const Locale('ru'),
+    );
+    if (picked == null) return;
+    _from = DateTime(picked.year, picked.month, picked.day);
+    _reload();
+  }
+
+  void _shift(int direction) {
+    _from = _from.add(Duration(days: direction * _days));
+    _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Загрузка центра')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Предыдущий период',
+                  onPressed: () => _shift(-1),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: _pickDate,
+                    icon: const Icon(Icons.calendar_month, size: 18),
+                    label: Text(
+                      _days == 7
+                          ? '${DateFormat('d MMM', 'ru').format(_from)} — '
+                              '${DateFormat('d MMM yyyy', 'ru').format(_from.add(const Duration(days: 6)))}'
+                          : '${DateFormat('d MMM yyyy', 'ru').format(_from)} + $_days дн.',
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Следующий период',
+                  onPressed: () => _shift(1),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+          ),
+          Row(
+            children: [
+              const SizedBox(width: 12),
+              DropdownButton<int>(
+                value: _days,
+                underline: const SizedBox.shrink(),
+                items: const [
+                  DropdownMenuItem(value: 7, child: Text('Неделя')),
+                  DropdownMenuItem(value: 14, child: Text('2 недели')),
+                  DropdownMenuItem(value: 30, child: Text('Месяц')),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() {
+                    _days = value;
+                    _future = _load();
+                  });
+                },
+              ),
+              const Spacer(),
+            ],
+          ),
+          Expanded(
+            child: FutureBuilder<Map<String, dynamic>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Не удалось загрузить загрузку: ${snapshot.error}'),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: _reload,
+                          child: const Text('Повторить'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                return _buildTable(context, snapshot.data ?? const {});
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTable(BuildContext context, Map<String, dynamic> data) {
+    final rooms = (data['rooms'] as List? ?? const [])
+        .whereType<Map>()
+        .map((room) => Map<String, dynamic>.from(room))
+        .toList();
+    final lessons = (data['lessons'] as List? ?? const [])
+        .whereType<Map>()
+        .map((lesson) => Map<String, dynamic>.from(lesson))
+        .toList();
+    final days = [
+      for (var i = 0; i < _days; i++)
+        DateTime(_from.year, _from.month, _from.day + i),
+    ];
+    final totalCapacity = rooms.fold<int>(
+      0,
+      (sum, room) => sum + ((room['capacity'] as num?)?.toInt() ?? 0),
+    );
+    final color = Theme.of(context).colorScheme.primary;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+      children: [
+        Text(
+          'Пиковая загрузка залов, % от вместимости',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 6),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columnSpacing: 14,
+              horizontalMargin: 8,
+              headingRowHeight: 38,
+              dataRowMinHeight: 34,
+              dataRowMaxHeight: 38,
+              columns: [
+                const DataColumn(label: Text('Зал')),
+                for (final day in days)
+                  DataColumn(
+                    label: Text(DateFormat('EEE d', 'ru').format(day)),
+                  ),
+              ],
+              rows: [
+                for (final room in rooms)
+                  DataRow(
+                    cells: [
+                      DataCell(
+                        Text(
+                          room['name']?.toString() ?? 'Зал',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      for (final day in days)
+                        DataCell(
+                          _loadCell(
+                            _peakForRoom(
+                              lessons,
+                              day,
+                              room['id']?.toString(),
+                            ),
+                            (room['capacity'] as num?)?.toInt() ?? 0,
+                            color,
+                          ),
+                        ),
+                    ],
+                  ),
+                DataRow(
+                  cells: [
+                    const DataCell(
+                      Text(
+                        'Центр',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    for (final day in days)
+                      DataCell(
+                        _loadCell(
+                          rooms.fold<int>(
+                            0,
+                            (sum, room) =>
+                                sum +
+                                _peakForRoom(
+                                  lessons,
+                                  day,
+                                  room['id']?.toString(),
+                                ),
+                          ),
+                          totalCapacity,
+                          color,
+                          bold: true,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _loadCell(
+    int people,
+    int capacity,
+    Color color, {
+    bool bold = false,
+  }) {
+    final percent = capacity <= 0
+        ? 0.0
+        : (people / capacity * 100).clamp(0, 100).toDouble();
+    return Tooltip(
+      message: '$people чел. из $capacity · ${percent.round()}%',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: percent == 0
+              ? Colors.grey.shade100
+              : color.withAlpha((20 + percent * 0.8).round()),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          percent == 0 ? '—' : '${percent.round()}%',
+          style: TextStyle(
+            fontWeight: bold || percent > 0 ? FontWeight.w600 : null,
+            color: percent == 0 ? Colors.grey : null,
+          ),
+        ),
+      ),
+    );
+  }
+
+  int _peakForRoom(
+    List<Map<String, dynamic>> lessons,
+    DateTime day,
+    String? roomId,
+  ) {
+    var peak = 0;
+    for (var hour = 7; hour < 23; hour++) {
+      final start = tz.TZDateTime(
+        CenterTime.location,
+        day.year,
+        day.month,
+        day.day,
+        hour,
+      );
+      final end = start.add(const Duration(hours: 1));
+      var count = 0;
+      for (final lesson in lessons) {
+        if (lesson['room_id']?.toString() != roomId) continue;
+        final lessonStart =
+            CenterTime.from(DateTime.parse(lesson['start_at'].toString()));
+        final lessonEnd =
+            CenterTime.from(DateTime.parse(lesson['finish_at'].toString()));
+        if (lessonStart.isBefore(end) && lessonEnd.isAfter(start)) {
+          count += (lesson['participants'] as num?)?.toInt() ?? 0;
+        }
+      }
+      if (count > peak) peak = count;
+    }
+    return peak;
   }
 }
