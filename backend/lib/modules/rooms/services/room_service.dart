@@ -6,6 +6,7 @@ import 'package:fitman_backend/modules/equipment/repositories/equipment_item.rep
 import 'package:fitman_backend/modules/rooms/repositories/room_repository.dart';
 import 'package:fitman_backend/modules/rooms/repositories/room_zone_repository.dart';
 import 'package:fitman_common/modules/rooms/room_model.dart';
+import 'package:fitman_common/modules/rooms/room_type.enum.dart';
 import 'package:fitman_common/modules/rooms/room_zone.model.dart';
 
 import 'package:fitman_backend/services/photo_service.dart';
@@ -41,7 +42,15 @@ class RoomService {
     int days,
   ) async {
     final rooms = (await _roomRepository.getAll(isArchived: false))
-        .where((room) => room.isActive)
+        .where(
+          (room) =>
+              room.isActive &&
+              !const {
+                RoomType.reception,
+                RoomType.office,
+                RoomType.lockerRoom,
+              }.contains(room.type),
+        )
         .toList();
     final conn = await _database.connection;
     final fromText = from.toIso8601String().substring(0, 10);

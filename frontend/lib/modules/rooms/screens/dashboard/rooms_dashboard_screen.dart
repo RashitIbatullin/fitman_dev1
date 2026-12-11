@@ -484,7 +484,8 @@ class _CenterLoadScreenState extends State<_CenterLoadScreen> {
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
       children: [
         Text(
-          'Пиковая загрузка залов, % от вместимости',
+          'Пиковая загрузка залов, % от вместимости. '
+          'Ресепшен, офис и раздевалка не учитываются.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 6),
@@ -533,7 +534,7 @@ class _CenterLoadScreenState extends State<_CenterLoadScreen> {
                   cells: [
                     const DataCell(
                       Text(
-                        'Центр',
+                        'Центр (всего)',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
