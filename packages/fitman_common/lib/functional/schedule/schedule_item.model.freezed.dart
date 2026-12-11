@@ -41,6 +41,7 @@ mixin _$ScheduleItem {
   String? get cancelReasonTitle => throw _privateConstructorUsedError;
   DateTime? get rescheduledFrom => throw _privateConstructorUsedError;
   String? get rescheduleReason => throw _privateConstructorUsedError;
+  String? get rescheduleReasonTitle => throw _privateConstructorUsedError;
 
   /// Serializes this ScheduleItem to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -80,6 +81,7 @@ abstract class $ScheduleItemCopyWith<$Res> {
     String? cancelReasonTitle,
     DateTime? rescheduledFrom,
     String? rescheduleReason,
+    String? rescheduleReasonTitle,
   });
 }
 
@@ -118,6 +120,7 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
     Object? cancelReasonTitle = freezed,
     Object? rescheduledFrom = freezed,
     Object? rescheduleReason = freezed,
+    Object? rescheduleReasonTitle = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -201,6 +204,10 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
                 ? _value.rescheduleReason
                 : rescheduleReason // ignore: cast_nullable_to_non_nullable
                       as String?,
+            rescheduleReasonTitle: freezed == rescheduleReasonTitle
+                ? _value.rescheduleReasonTitle
+                : rescheduleReasonTitle // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -237,6 +244,7 @@ abstract class _$$ScheduleItemImplCopyWith<$Res>
     String? cancelReasonTitle,
     DateTime? rescheduledFrom,
     String? rescheduleReason,
+    String? rescheduleReasonTitle,
   });
 }
 
@@ -274,6 +282,7 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
     Object? cancelReasonTitle = freezed,
     Object? rescheduledFrom = freezed,
     Object? rescheduleReason = freezed,
+    Object? rescheduleReasonTitle = freezed,
   }) {
     return _then(
       _$ScheduleItemImpl(
@@ -357,6 +366,10 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
             ? _value.rescheduleReason
             : rescheduleReason // ignore: cast_nullable_to_non_nullable
                   as String?,
+        rescheduleReasonTitle: freezed == rescheduleReasonTitle
+            ? _value.rescheduleReasonTitle
+            : rescheduleReasonTitle // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -386,6 +399,7 @@ class _$ScheduleItemImpl implements _ScheduleItem {
     this.cancelReasonTitle,
     this.rescheduledFrom,
     this.rescheduleReason,
+    this.rescheduleReasonTitle,
   }) : _participantNames = participantNames;
 
   factory _$ScheduleItemImpl.fromJson(Map<String, dynamic> json) =>
@@ -444,10 +458,12 @@ class _$ScheduleItemImpl implements _ScheduleItem {
   final DateTime? rescheduledFrom;
   @override
   final String? rescheduleReason;
+  @override
+  final String? rescheduleReasonTitle;
 
   @override
   String toString() {
-    return 'ScheduleItem(id: $id, trainingPlanName: $trainingPlanName, startTime: $startTime, endTime: $endTime, status: $status, trainerName: $trainerName, format: $format, formatTitle: $formatTitle, statusTitle: $statusTitle, roomName: $roomName, zoneName: $zoneName, groupName: $groupName, instructorName: $instructorName, clientName: $clientName, participantNames: $participantNames, participantsCount: $participantsCount, isDraft: $isDraft, cancelReasonTitle: $cancelReasonTitle, rescheduledFrom: $rescheduledFrom, rescheduleReason: $rescheduleReason)';
+    return 'ScheduleItem(id: $id, trainingPlanName: $trainingPlanName, startTime: $startTime, endTime: $endTime, status: $status, trainerName: $trainerName, format: $format, formatTitle: $formatTitle, statusTitle: $statusTitle, roomName: $roomName, zoneName: $zoneName, groupName: $groupName, instructorName: $instructorName, clientName: $clientName, participantNames: $participantNames, participantsCount: $participantsCount, isDraft: $isDraft, cancelReasonTitle: $cancelReasonTitle, rescheduledFrom: $rescheduledFrom, rescheduleReason: $rescheduleReason, rescheduleReasonTitle: $rescheduleReasonTitle)';
   }
 
   @override
@@ -491,7 +507,9 @@ class _$ScheduleItemImpl implements _ScheduleItem {
             (identical(other.rescheduledFrom, rescheduledFrom) ||
                 other.rescheduledFrom == rescheduledFrom) &&
             (identical(other.rescheduleReason, rescheduleReason) ||
-                other.rescheduleReason == rescheduleReason));
+                other.rescheduleReason == rescheduleReason) &&
+            (identical(other.rescheduleReasonTitle, rescheduleReasonTitle) ||
+                other.rescheduleReasonTitle == rescheduleReasonTitle));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -518,6 +536,7 @@ class _$ScheduleItemImpl implements _ScheduleItem {
     cancelReasonTitle,
     rescheduledFrom,
     rescheduleReason,
+    rescheduleReasonTitle,
   ]);
 
   /// Create a copy of ScheduleItem
@@ -556,6 +575,7 @@ abstract class _ScheduleItem implements ScheduleItem {
     final String? cancelReasonTitle,
     final DateTime? rescheduledFrom,
     final String? rescheduleReason,
+    final String? rescheduleReasonTitle,
   }) = _$ScheduleItemImpl;
 
   factory _ScheduleItem.fromJson(Map<String, dynamic> json) =
@@ -601,6 +621,8 @@ abstract class _ScheduleItem implements ScheduleItem {
   DateTime? get rescheduledFrom;
   @override
   String? get rescheduleReason;
+  @override
+  String? get rescheduleReasonTitle;
 
   /// Create a copy of ScheduleItem
   /// with the given fields replaced by the non-null parameter values.

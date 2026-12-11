@@ -316,6 +316,14 @@ class _LessonCard extends StatelessWidget {
     final rescheduledFrom = DateTime.tryParse(
       lesson['rescheduled_from']?.toString() ?? '',
     );
+    final rescheduleReason = [
+      if (lesson['reschedule_reason_code'] != null)
+        LessonRescheduleReasons.label(
+          lesson['reschedule_reason_code'].toString(),
+        ),
+      if (lesson['reschedule_reason'] != null)
+        lesson['reschedule_reason'].toString(),
+    ].join(': ');
     final lessonTrainer =
         lesson['trainer_name']?.toString() ?? trainerName;
 
@@ -422,7 +430,7 @@ class _LessonCard extends StatelessWidget {
                     Text(
                       'Перенесено с '
                       '${CenterTime.format(rescheduledFrom, 'dd.MM.yyyy HH:mm')}'
-                      '${lesson['reschedule_reason'] == null ? '' : '\n${lesson['reschedule_reason']}'}',
+                      '${rescheduleReason.isEmpty ? '' : '\nПричина: $rescheduleReason'}',
                       style: TextStyle(
                         color: Colors.orange.shade900,
                         fontSize: 12,

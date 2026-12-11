@@ -650,7 +650,7 @@ class TrainingSlotRepository {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
-        SELECT l.*, r.name AS room_name,
+        SELECT l.*, r.name AS room_name, g.name AS group_name,
                NULLIF(TRIM(COALESCE(tr.first_name, '') || ' ' ||
                            COALESCE(tr.last_name, '')), '') AS trainer_name,
                NULLIF(TRIM(COALESCE(ins.first_name, '') || ' ' ||
@@ -664,9 +664,14 @@ class TrainingSlotRepository {
                (SELECT e.reason FROM lesson_events e
                  WHERE e.lesson_id = l.id
                    AND e.event_type IN ('reschedule', 'room_change')
-                 ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason
+                 ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason,
+               (SELECT e.reason_code FROM lesson_events e
+                 WHERE e.lesson_id = l.id
+                   AND e.event_type IN ('reschedule', 'room_change')
+                 ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason_code
         FROM lessons l
         LEFT JOIN rooms r ON r.id = l.room_id
+        LEFT JOIN training_groups g ON g.id = l.group_id
         LEFT JOIN users tr ON tr.id = l.trainer_id
         LEFT JOIN users ins ON ins.id = l.instructor_id
         WHERE l.training_slot_id = CAST(@slotId AS uuid)
@@ -738,7 +743,7 @@ class TrainingSlotRepository {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
-        SELECT l.*, r.name AS room_name,
+        SELECT l.*, r.name AS room_name, g.name AS group_name,
                NULLIF(TRIM(COALESCE(tr.first_name, '') || ' ' ||
                            COALESCE(tr.last_name, '')), '') AS trainer_name,
                NULLIF(TRIM(COALESCE(ins.first_name, '') || ' ' ||
@@ -752,9 +757,14 @@ class TrainingSlotRepository {
                (SELECT e.reason FROM lesson_events e
                  WHERE e.lesson_id = l.id
                    AND e.event_type IN ('reschedule', 'room_change')
-                 ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason
+                 ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason,
+               (SELECT e.reason_code FROM lesson_events e
+                 WHERE e.lesson_id = l.id
+                   AND e.event_type IN ('reschedule', 'room_change')
+                 ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason_code
         FROM lessons l
         LEFT JOIN rooms r ON r.id = l.room_id
+        LEFT JOIN training_groups g ON g.id = l.group_id
         LEFT JOIN users tr ON tr.id = l.trainer_id
         LEFT JOIN users ins ON ins.id = l.instructor_id
         WHERE l.id = CAST(@id AS uuid) AND l.archived_at IS NULL

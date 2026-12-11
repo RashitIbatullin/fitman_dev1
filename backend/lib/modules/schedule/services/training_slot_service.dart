@@ -792,15 +792,19 @@ class TrainingSlotService {
       );
 
       if (row['published_at'] != null) {
+        final details = _lessonDetails(
+          row,
+          participants,
+          reasonLabel,
+          normalizedComment,
+        );
         await _notifications?.notifyLesson(
           session,
           lesson: row,
           participants: participants,
           type: NotificationType.lessonCancelled,
           title: 'Занятие отменено',
-          body: normalizedComment == null
-              ? 'Занятие отменено. Причина: $reasonLabel.'
-              : 'Занятие отменено. Причина: $reasonLabel. $normalizedComment',
+          body: 'Занятие отменено.\n$details',
           excludeUserId: userId,
         );
       }
@@ -935,6 +939,36 @@ class TrainingSlotService {
       }
     }
     return (moved: moved, conflicts: conflicts);
+  }
+
+  String _formatLabel(int format) => switch (format) {
+        2 => 'Мини-группа',
+        3 => 'Групповое',
+        _ => 'Индивидуальное',
+      };
+
+  String _lessonDetails(
+    Map<String, dynamic> lesson,
+    List<Map<String, dynamic>> participants,
+    String reasonLabel,
+    String? comment,
+  ) {
+    final format = (lesson['format'] as num?)?.toInt() ?? 1;
+    final names = [
+      for (final participant in participants)
+        [
+          participant['last_name']?.toString() ?? '',
+          participant['first_name']?.toString() ?? '',
+        ].where((part) => part.isNotEmpty).join(' '),
+    ].where((name) => name.isNotEmpty).toList();
+    return [
+      'Формат: ${_formatLabel(format)}',
+      if (lesson['room_name'] != null) 'Помещение: ${lesson['room_name']}',
+      if (format == 1 && names.isNotEmpty) 'Клиент: ${names.first}',
+      if (format != 1 && lesson['group_name'] != null)
+        'Группа: ${lesson['group_name']}',
+      'Причина: $reasonLabel${comment == null ? '' : ' ($comment)'}',
+    ].join('\n');
   }
 
   /// Автор занятия получает уведомление, если он тренер или менеджер.
@@ -1317,6 +1351,12 @@ class TrainingSlotService {
       );
 
       if (row['published_at'] != null) {
+        final details = _lessonDetails(
+          row,
+          participants,
+          reasonLabel,
+          normalizedComment,
+        );
         await _notifications?.notifyLesson(
           session,
           lesson: {...row, 'start_plan_at': startAt},
@@ -1328,8 +1368,8 @@ class TrainingSlotService {
               ? 'Изменено помещение занятия'
               : 'Занятие перенесено',
           body: roomChanged
-              ? 'Занятие перенесено в другое помещение.'
-              : 'Занятие перенесено на новое время.',
+              ? 'Занятие перенесено в другое помещение.\n$details'
+              : 'Занятие перенесено на новое время.\n$details',
           excludeUserId: userId,
           oldStartAt: row['start_plan_at'] as DateTime?,
         );

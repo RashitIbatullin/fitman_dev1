@@ -26,6 +26,7 @@ class ScheduleItem with _$ScheduleItem {
     String? cancelReasonTitle,
     DateTime? rescheduledFrom,
     String? rescheduleReason,
+    String? rescheduleReasonTitle,
   }) = _ScheduleItem;
 
   factory ScheduleItem.fromJson(Map<String, dynamic> json) =>

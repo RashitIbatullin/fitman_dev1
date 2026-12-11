@@ -84,6 +84,11 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
         itemBuilder: (context, index) {
           final item = schedule[index];
           final canceled = item.status == 'canceled';
+          final rescheduleReason = [
+            if (item.rescheduleReasonTitle != null)
+              item.rescheduleReasonTitle!,
+            if (item.rescheduleReason != null) item.rescheduleReason!,
+          ].join(': ');
           return Card(
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: ListTile(
@@ -120,7 +125,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                       Text(
                         'Перенесено с '
                         '${CenterTime.format(item.rescheduledFrom!, 'dd.MM.yyyy HH:mm')}'
-                        '${item.rescheduleReason == null ? '' : '\nПричина: ${item.rescheduleReason}'}',
+                        '${rescheduleReason.isEmpty ? '' : '\nПричина: $rescheduleReason'}',
                         style: TextStyle(
                           color: Colors.orange.shade800,
                           fontSize: 12,

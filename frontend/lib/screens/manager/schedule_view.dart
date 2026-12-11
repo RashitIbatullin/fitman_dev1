@@ -147,6 +147,10 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
   Widget _buildCard(BuildContext context, ScheduleItem item, DateTime now) {
     final canceled = item.status == 'canceled';
     final completed = item.status == 'completed';
+    final rescheduleReason = [
+      if (item.rescheduleReasonTitle != null) item.rescheduleReasonTitle!,
+      if (item.rescheduleReason != null) item.rescheduleReason!,
+    ].join(': ');
     final color = canceled
         ? Colors.red
         : completed
@@ -222,7 +226,7 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
               Text(
                 'Перенесено с '
                 '${CenterTime.format(item.rescheduledFrom!, 'dd.MM.yyyy HH:mm')}'
-                '${item.rescheduleReason == null ? '' : '\nПричина: ${item.rescheduleReason}'}',
+                '${rescheduleReason.isEmpty ? '' : '\nПричина: $rescheduleReason'}',
                 style: TextStyle(
                   color: Colors.orange.shade900,
                   fontSize: 12,
@@ -439,8 +443,16 @@ class _LessonDetailsDialogState extends State<_LessonDetailsDialog> {
                     'dd.MM.yyyy HH:mm',
                   ),
                 ),
-              if (item.rescheduleReason != null)
-                _field('Причина переноса', item.rescheduleReason!),
+              if (item.rescheduleReason != null ||
+                  item.rescheduleReasonTitle != null)
+                _field(
+                  'Причина переноса',
+                  [
+                    if (item.rescheduleReasonTitle != null)
+                      item.rescheduleReasonTitle!,
+                    if (item.rescheduleReason != null) item.rescheduleReason!,
+                  ].join(': '),
+                ),
               const SizedBox(height: 8),
               Text(
                 item.format == 1
