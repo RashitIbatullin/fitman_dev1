@@ -122,7 +122,7 @@ class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Буфер между занятиями',
+                  'Буфер (пересменка) между занятиями',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
