@@ -1,0 +1,537 @@
+import 'package:fitman_backend/audit/audit_context.dart';
+import 'package:fitman_backend/config/database.dart';
+import 'package:fitman_backend/logging/app_logger.dart';
+import 'package:fitman_backend/modules/schedule/models/center_closure_input.dart';
+import 'package:fitman_backend/modules/schedule/models/room_closure_input.dart';
+import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
+import 'package:fitman_backend/modules/schedule/repositories/center_closure_repository.dart';
+import 'package:fitman_backend/modules/schedule/repositories/room_closure_repository.dart';
+import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
+import 'package:fitman_backend/modules/schedule/services/center_closure_service.dart';
+import 'package:fitman_backend/modules/schedule/services/room_closure_service.dart';
+import 'package:fitman_backend/modules/schedule/services/training_slot_service.dart';
+import 'package:postgres/postgres.dart';
+import 'package:uuid/uuid.dart';
+
+/// Дополнительное демо-наполнение расписания для проверки восстановления
+/// занятий после снятия закрытий центра и помещения.
+///
+/// Сеет данные поверх обычного `seed --medium`:
+/// - три опубликованных слота (индивидуальный, мини-группа, кардио);
+/// - занятия на 8 дней вперёд с резервами услуг;
+/// - активное закрытие центра, активное закрытие помещения и два уже
+///   снятых закрытия с отменёнными занятиями, готовыми к восстановлению;
+/// - конфликт восстановления: после снятия закрытия на одно из времён
+///   поставлено новое занятие, поэтому одно занятие восстанавливать нельзя.
+///
+/// Повторный запуск удаляет только свои данные (по маркеру в
+/// `training_slots.location_note` и причине закрытий), базу не пересоздаёт.
+class ScheduleDemoSeeder {
+  ScheduleDemoSeeder({Database? database}) : _db = database ?? Database();
+
+  final Database _db;
+
+  /// Маркер демо-данных: по нему повторный запуск удаляет прошлый набор.
+  static const String marker = 'Демо-расписание: проверка восстановления';
+
+  late final TrainingSlotRepository _slotRepository;
+  late final TrainingSlotService _slotService;
+  late final CenterClosureService _centerClosureService;
+  late final RoomClosureService _roomClosureService;
+
+  Future<Map<String, Object?>> run({bool reset = true}) async {
+    await _db.connect();
+    final conn = await _db.connection;
+    _slotRepository = TrainingSlotRepository(_db);
+    _slotService = TrainingSlotService(_slotRepository, _db);
+    _centerClosureService = CenterClosureService(
+      CenterClosureRepository(_db),
+      _slotRepository,
+      _slotService,
+      _db,
+    );
+    _roomClosureService = RoomClosureService(
+      RoomClosureRepository(_db),
+      _slotRepository,
+      _slotService,
+      _db,
+    );
+
+    if (reset) {
+      await _resetDemoData(conn);
+    }
+
+    final adminId = await _singleId(conn, 'users', "email = 'admin@fitman.ru'");
+    final staticTrainerId = await _singleId(
+      conn,
+      'users',
+      "email = 'trainer@fitman.ru'",
+    );
+    final trainerIds = await _ids(
+      conn,
+      '''
+      SELECT u.id FROM users u
+        JOIN user_roles ur ON ur.user_id = u.id
+        JOIN roles r ON r.id = ur.role_id
+       WHERE r.name = 'trainer' AND u.archived_at IS NULL
+         AND u.id <> CAST(@exclude AS uuid)
+       ORDER BY u.email
+       LIMIT 2
+      ''',
+      {'exclude': staticTrainerId},
+    );
+    final clientIds = await _ids(conn, '''
+      SELECT u.id FROM users u
+        JOIN user_roles ur ON ur.user_id = u.id
+        JOIN roles r ON r.id = ur.role_id
+       WHERE r.name = 'client' AND u.archived_at IS NULL
+       ORDER BY u.email
+       LIMIT 4
+      ''');
+    if (trainerIds.isEmpty || clientIds.length < 4) {
+      throw StateError(
+        'Дополнение рассчитано на базу после seed --medium: '
+        'нужны тренеры и минимум четыре клиента.',
+      );
+    }
+
+    final roomStrengthId = await _singleId(
+      conn,
+      'rooms',
+      "name = 'Силовой зал'",
+    );
+    final roomGroupId = await _singleId(
+      conn,
+      'rooms',
+      "name = 'Зал групповых программ'",
+    );
+    final roomCardioId = await _singleId(conn, 'rooms', "name = 'Кардио-зал'");
+    final serviceId = await _singleId(conn, 'services', "code = 'PT-010'");
+
+    final purchases = <String, String>{};
+    for (final clientId in clientIds) {
+      purchases[clientId] = await _ensurePurchase(
+        conn,
+        clientId: clientId,
+        serviceId: serviceId,
+        adminId: adminId,
+      );
+    }
+
+    final audit = AuditContext(
+      actorId: adminId,
+      actorRole: 'admin',
+      requestId: const Uuid().v4(),
+    );
+
+    final firstDay = await _centerTime(conn, 1, 10, 0);
+
+    // Слоты: индивидуальный, мини-группа и кардио — в разное время и в
+    // разных помещениях, чтобы занятия не конфликтовали между собой.
+    final individualSlotId = await _createPublishedSlot(
+      audit,
+      TrainingSlotInput(
+        format: 1,
+        trainerId: staticTrainerId,
+        instructorId: null,
+        venueType: 1,
+        roomId: roomStrengthId,
+        roomZoneId: null,
+        meetingPoint: null,
+        locationNote: marker,
+        capacityMin: 1,
+        capacityMax: 1,
+        durationMinutes: 60,
+        groupId: null,
+        planId: null,
+        equipmentTypeIds: const [],
+        schedule: const [
+          SlotScheduleInput(dayOfWeek: 1, startTime: '10:00', endTime: '11:00'),
+          SlotScheduleInput(dayOfWeek: 3, startTime: '10:00', endTime: '11:00'),
+          SlotScheduleInput(dayOfWeek: 5, startTime: '10:00', endTime: '11:00'),
+        ],
+      ),
+    );
+    final miniGroupSlotId = await _createPublishedSlot(
+      audit,
+      TrainingSlotInput(
+        format: 2,
+        trainerId: trainerIds[0],
+        instructorId: null,
+        venueType: 1,
+        roomId: roomGroupId,
+        roomZoneId: null,
+        meetingPoint: null,
+        locationNote: marker,
+        capacityMin: 2,
+        capacityMax: 4,
+        durationMinutes: 60,
+        groupId: null,
+        planId: null,
+        equipmentTypeIds: const [],
+        schedule: const [
+          SlotScheduleInput(dayOfWeek: 2, startTime: '15:00', endTime: '16:00'),
+          SlotScheduleInput(dayOfWeek: 4, startTime: '15:00', endTime: '16:00'),
+        ],
+      ),
+    );
+    final cardioSlotId = await _createPublishedSlot(
+      audit,
+      TrainingSlotInput(
+        format: 1,
+        trainerId: trainerIds[1],
+        instructorId: null,
+        venueType: 1,
+        roomId: roomCardioId,
+        roomZoneId: null,
+        meetingPoint: null,
+        locationNote: marker,
+        capacityMin: 1,
+        capacityMax: 1,
+        durationMinutes: 60,
+        groupId: null,
+        planId: null,
+        equipmentTypeIds: const [],
+        schedule: const [
+          SlotScheduleInput(dayOfWeek: 1, startTime: '12:00', endTime: '13:00'),
+          SlotScheduleInput(dayOfWeek: 2, startTime: '12:00', endTime: '13:00'),
+          SlotScheduleInput(dayOfWeek: 3, startTime: '12:00', endTime: '13:00'),
+          SlotScheduleInput(dayOfWeek: 4, startTime: '12:00', endTime: '13:00'),
+          SlotScheduleInput(dayOfWeek: 5, startTime: '12:00', endTime: '13:00'),
+        ],
+      ),
+    );
+
+    // Занятия на 8 дней вперёд: три занятия в день в разное время.
+    final days = [for (var i = 1; i <= 8; i++) i];
+    final individualDates = <DateTime>[
+      for (final day in days) await _centerTime(conn, day, 10, 0),
+    ];
+    final miniGroupDates = <DateTime>[
+      for (final day in days) await _centerTime(conn, day, 15, 0),
+    ];
+    final cardioDates = <DateTime>[
+      for (final day in days) await _centerTime(conn, day, 12, 0),
+    ];
+
+    final individualLessons = await _slotService.createLessons(
+      individualSlotId,
+      dates: individualDates,
+      participants: [
+        SlotParticipantInput(
+          clientId: clientIds[0],
+          serviceId: purchases[clientIds[0]],
+        ),
+      ],
+      audit: audit,
+    );
+    _ensureCreated(individualLessons, 'индивидуальный слот');
+
+    final miniGroupLessons = await _slotService.createLessons(
+      miniGroupSlotId,
+      dates: miniGroupDates,
+      participants: [
+        SlotParticipantInput(
+          clientId: clientIds[1],
+          serviceId: purchases[clientIds[1]],
+        ),
+        // На занятии мини-группы резервируется одна услуга на занятие
+        // (ограничение `ux_usage_lesson`), второй участник — без резерва.
+        SlotParticipantInput(clientId: clientIds[2]),
+      ],
+      audit: audit,
+    );
+    _ensureCreated(miniGroupLessons, 'мини-группа');
+
+    final cardioLessons = await _slotService.createLessons(
+      cardioSlotId,
+      dates: cardioDates,
+      participants: [
+        SlotParticipantInput(
+          clientId: clientIds[3],
+          serviceId: purchases[clientIds[3]],
+        ),
+      ],
+      audit: audit,
+    );
+    _ensureCreated(cardioLessons, 'кардио-слот');
+
+    // Сценарий 1: активное закрытие центра на +3 день. В UI его можно
+    // снять и сразу восстановить отменённые занятия.
+    final activeClosure = await _centerClosureService.create(
+      CenterClosureInput(
+        kind: CenterClosureKind.technical,
+        title: 'Техзакрытие: проверка восстановления',
+        reason: '$marker: активное закрытие на третий день',
+        startsAt: await _centerTime(conn, 3, 0, 0),
+        endsAt: await _centerTime(conn, 4, 0, 0),
+      ),
+      audit,
+    );
+
+    // Сценарий 2: закрытие на +4 день уже снято, занятия ждут
+    // восстановления. Это самый быстрый путь проверить функцию.
+    final cancelledClosure = await _centerClosureService.create(
+      CenterClosureInput(
+        kind: CenterClosureKind.holiday,
+        title: 'Праздник: закрытие уже снято',
+        reason: '$marker: закрытие снято, занятия готовы к восстановлению',
+        startsAt: await _centerTime(conn, 4, 0, 0),
+        endsAt: await _centerTime(conn, 5, 0, 0),
+      ),
+      audit,
+    );
+    await _centerClosureService.cancel(
+      cancelledClosure.closure['id'].toString(),
+      'Демо: праздник отменён, центр работает',
+      audit,
+    );
+
+    // Сценарий 3: активное закрытие кардио-зала на +2 день.
+    final activeRoomClosure = await _roomClosureService.create(
+      RoomClosureInput(
+        roomId: roomCardioId,
+        kind: RoomClosureKind.technical,
+        title: 'Ремонт кардио-зала',
+        reason: '$marker: активное закрытие кардио-зала на второй день',
+        startsAt: await _centerTime(conn, 2, 0, 0),
+        endsAt: await _centerTime(conn, 3, 0, 0),
+      ),
+      audit,
+    );
+
+    // Сценарий 4: закрытие на +5 день снято, но одно время уже занято
+    // новым занятием — при восстановлении оно будет пропущено.
+    final conflictClosure = await _centerClosureService.create(
+      CenterClosureInput(
+        kind: CenterClosureKind.holiday,
+        title: 'Праздник: конфликт восстановления',
+        reason: '$marker: проверка пропуска конфликтующего занятия',
+        startsAt: await _centerTime(conn, 5, 0, 0),
+        endsAt: await _centerTime(conn, 6, 0, 0),
+      ),
+      audit,
+    );
+    await _centerClosureService.cancel(
+      conflictClosure.closure['id'].toString(),
+      'Демо: праздник отменён, но время уже перезанято',
+      audit,
+    );
+    final replacement = await _slotService.createLessons(
+      individualSlotId,
+      dates: [await _centerTime(conn, 5, 10, 0)],
+      participants: [
+        SlotParticipantInput(
+          clientId: clientIds[0],
+          serviceId: purchases[clientIds[0]],
+        ),
+      ],
+      audit: audit,
+    );
+    _ensureCreated(replacement, 'занятие-замена для конфликта');
+
+    appLog.info(
+      'Демо-расписание для проверки восстановления готово',
+      fields: {
+        'slots': 3,
+        'lessons':
+            individualLessons.lessons.length +
+            miniGroupLessons.lessons.length +
+            cardioLessons.lessons.length,
+        'active_center_closure': activeClosure.cancelledLessons.length,
+        'cancelled_center_closure': cancelledClosure.cancelledLessons.length,
+        'active_room_closure': activeRoomClosure.cancelledLessons.length,
+        'conflict_closure': conflictClosure.cancelledLessons.length,
+        'first_day': firstDay.toUtc().toIso8601String(),
+      },
+    );
+
+    return {
+      'slots': 3,
+      'lessons':
+          individualLessons.lessons.length +
+          miniGroupLessons.lessons.length +
+          cardioLessons.lessons.length,
+      'active_center_closure_lessons': activeClosure.cancelledLessons.length,
+      'cancelled_center_closure_lessons':
+          cancelledClosure.cancelledLessons.length,
+      'active_room_closure_lessons': activeRoomClosure.cancelledLessons.length,
+      'conflict_closure_lessons': conflictClosure.cancelledLessons.length,
+    };
+  }
+
+  Future<void> close() async {
+    await _db.disconnect();
+  }
+
+  Future<String> _createPublishedSlot(
+    AuditContext audit,
+    TrainingSlotInput input,
+  ) async {
+    final slot = await _slotService.create(input, audit);
+    final id = slot['id'].toString();
+    await _slotService.publish(id, audit);
+    return id;
+  }
+
+  void _ensureCreated(LessonSeriesResult result, String what) {
+    if (result.conflicts.isNotEmpty) {
+      throw StateError(
+        'Не удалось создать занятия ($what): ${result.conflicts.join(', ')}',
+      );
+    }
+  }
+
+  /// Удаляет прошлый демо-набор: только свои слоты, занятия и закрытия.
+  Future<void> _resetDemoData(Connection conn) async {
+    const lessonFilter = '''
+      SELECT id FROM lessons
+       WHERE training_slot_id IN (
+         SELECT id FROM training_slots WHERE location_note = @marker
+       )
+    ''';
+    await conn.execute(
+      Sql.named('DELETE FROM notifications WHERE lesson_id IN ($lessonFilter)'),
+      parameters: {'marker': marker},
+    );
+    await conn.execute(
+      Sql.named(
+        'DELETE FROM service_usages WHERE lesson_id IN ($lessonFilter)',
+      ),
+      parameters: {'marker': marker},
+    );
+    await conn.execute(
+      Sql.named(
+        'DELETE FROM equipment_bookings WHERE lesson_id IN ($lessonFilter)',
+      ),
+      parameters: {'marker': marker},
+    );
+    await conn.execute(
+      Sql.named(
+        'DELETE FROM lessons WHERE training_slot_id IN '
+        '(SELECT id FROM training_slots WHERE location_note = @marker)',
+      ),
+      parameters: {'marker': marker},
+    );
+    await conn.execute(
+      Sql.named('DELETE FROM training_slots WHERE location_note = @marker'),
+      parameters: {'marker': marker},
+    );
+    await conn.execute(
+      Sql.named('DELETE FROM center_closures WHERE reason LIKE @pattern'),
+      parameters: {'pattern': '$marker%'},
+    );
+    await conn.execute(
+      Sql.named('DELETE FROM room_closures WHERE reason LIKE @pattern'),
+      parameters: {'pattern': '$marker%'},
+    );
+    appLog.info('Прошлый демо-набор расписания удалён');
+  }
+
+  /// Оформленная услуга клиента: своя или ранее созданная этим сидером.
+  Future<String> _ensurePurchase(
+    Connection conn, {
+    required String clientId,
+    required String serviceId,
+    required String adminId,
+  }) async {
+    final existing = await conn.execute(
+      Sql.named('''
+        SELECT p.id FROM service_purchases p
+         WHERE p.client_id = CAST(@clientId AS uuid)
+           AND p.service_id = CAST(@serviceId AS uuid)
+           AND p.status = 1
+           AND p.archived_at IS NULL
+           AND (p.actual_expiry_date IS NULL
+                OR p.actual_expiry_date > NOW() + INTERVAL '60 days')
+           AND (p.total_uses IS NULL OR p.total_uses - p.used_uses > 30)
+         ORDER BY p.created_at DESC
+         LIMIT 1
+      '''),
+      parameters: {'clientId': clientId, 'serviceId': serviceId},
+    );
+    if (existing.isNotEmpty) return existing.first[0].toString();
+
+    final inserted = await conn.execute(
+      Sql.named('''
+        INSERT INTO service_purchases (
+          client_id, service_id, sold_by, purchase_price, discount_percent,
+          discount_amount, final_price, payment_status, payment_source,
+          purchase_date, activation_date, expiry_date, actual_expiry_date,
+          total_uses, used_uses, status, created_by, updated_by
+        ) VALUES (
+          CAST(@clientId AS uuid), CAST(@serviceId AS uuid),
+          CAST(@adminId AS uuid), 0, 0, 0, 0, 1, 2,
+          NOW(), NOW(), NOW() + INTERVAL '3650 days',
+          NOW() + INTERVAL '3650 days', 50, 0, 1,
+          CAST(@adminId AS uuid), CAST(@adminId AS uuid)
+        ) RETURNING id
+      '''),
+      parameters: {
+        'clientId': clientId,
+        'serviceId': serviceId,
+        'adminId': adminId,
+      },
+    );
+    return inserted.first[0].toString();
+  }
+
+  /// Дата и время в часовом поясе центра (возвращается UTC-момент).
+  Future<DateTime> _centerTime(
+    Connection conn,
+    int daysFromToday,
+    int hour,
+    int minute,
+  ) async {
+    final result = await conn.execute(
+      Sql.named('''
+        WITH cfg AS (
+          SELECT COALESCE(
+            (SELECT timezone FROM center_settings LIMIT 1),
+            'Asia/Yekaterinburg'
+          ) AS zone
+        )
+        SELECT (
+          ((CURRENT_TIMESTAMP AT TIME ZONE cfg.zone)::date
+            + CAST(@days AS integer)
+            + make_time(
+                CAST(@hour AS integer),
+                CAST(@minute AS integer),
+                0.0
+              ))
+          AT TIME ZONE cfg.zone
+        )
+        FROM cfg
+      '''),
+      parameters: {'days': daysFromToday, 'hour': hour, 'minute': minute},
+    );
+    return result.first[0] as DateTime;
+  }
+
+  Future<String> _singleId(
+    Connection conn,
+    String table,
+    String condition,
+  ) async {
+    final result = await conn.execute(
+      Sql.named(
+        'SELECT id FROM $table WHERE $condition AND archived_at IS NULL LIMIT 1',
+      ),
+    );
+    if (result.isEmpty) {
+      throw StateError(
+        'Не найдена запись $table ($condition). Запустите seed --medium.',
+      );
+    }
+    return result.first[0].toString();
+  }
+
+  Future<List<String>> _ids(
+    Connection conn,
+    String sql, [
+    Map<String, Object?> parameters = const {},
+  ]) async {
+    final result = await conn.execute(Sql.named(sql), parameters: parameters);
+    return [for (final row in result) row[0].toString()];
+  }
+}

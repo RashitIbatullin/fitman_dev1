@@ -2,6 +2,9 @@
 # Использование: 
 #   .\utils\init_db_dev.ps1 (запустит режим 'medium' по умолчанию)
 #   .\utils\init_db_dev.ps1 -Mode demo
+#   .\utils\init_db_dev.ps1 -WithScheduleDemo
+#       (дополнительно заполнит расписание и занятия для проверки
+#        восстановления после снятия закрытий центра/помещения)
 
 param(
     [Parameter(Mandatory=$false)]
@@ -9,7 +12,11 @@ param(
     [string]$Mode = 'medium',
 
     # Пересоздать схему без демо-данных.
-    [switch]$SkipSeed
+    [switch]$SkipSeed,
+
+    # Дополнительно заполнить расписание и занятия центра демо-набором
+    # для проверки восстановления занятий после снятия закрытий.
+    [switch]$WithScheduleDemo
 )
 
 # --- Начало изменений ---
@@ -239,6 +246,18 @@ if ($SkipSeed) {
         exit 1
     }
     Pop-Location
+
+    # Дополнение: расписание и занятия центра для проверки восстановления
+    # после снятия закрытий. Только поверх сида, иначе нечего дополнять.
+    if ($WithScheduleDemo) {
+        Write-Host ""
+        Write-Host "Дополнение: расписание и занятия для проверки восстановления..." -ForegroundColor Green
+        & (Join-Path $PSScriptRoot "seed_schedule_demo.ps1")
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "✗ Ошибка при создании демо-расписания" -ForegroundColor Red
+            exit 1
+        }
+    }
 }
 
 Write-Host ""
