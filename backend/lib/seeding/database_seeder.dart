@@ -340,6 +340,8 @@ class DatabaseSeeder {
       roomId: rooms['strength']!,
       capacityMin: 2,
       capacityMax: 4,
+      weekdays: const [1, 3],
+      startTime: '19:00',
       createdBy: adminId,
     );
     await _createTrainingSlot(
@@ -348,6 +350,8 @@ class DatabaseSeeder {
       roomId: rooms['strength']!,
       capacityMin: 2,
       capacityMax: 4,
+      weekdays: const [2, 4],
+      startTime: '18:00',
       createdBy: adminId,
     );
     await _createTrainingSlot(
@@ -356,6 +360,8 @@ class DatabaseSeeder {
       roomId: rooms['strength']!,
       capacityMin: 1,
       capacityMax: 1,
+      weekdays: const [5],
+      startTime: '10:00',
       createdBy: adminId,
     );
     await _createTrainingSlot(
@@ -364,6 +370,8 @@ class DatabaseSeeder {
       roomId: rooms['strength']!,
       capacityMin: 1,
       capacityMax: 1,
+      weekdays: const [6],
+      startTime: '11:00',
       createdBy: adminId,
     );
 
@@ -589,6 +597,8 @@ class DatabaseSeeder {
     String? groupId,
     String? planId,
     int durationMinutes = 60,
+    List<int> weekdays = const [],
+    String startTime = '10:00',
   }) async {
     final result = await _connection.execute(
       Sql.named('''
@@ -616,7 +626,27 @@ class DatabaseSeeder {
         'createdBy': createdBy,
       },
     );
-    return result.first.first.toString();
+    final slotId = result.first.first.toString();
+    for (final day in weekdays) {
+      await _connection.execute(
+        Sql.named('''
+          INSERT INTO schedule_slots (
+            training_slot_id, day_of_week, start_time, end_time
+          ) VALUES (
+            CAST(@slotId AS uuid), @day, CAST(@startTime AS time),
+            CAST(CAST(@startTime AS time)
+                 + (@durationMinutes * interval '1 minute') AS time)
+          )
+        '''),
+        parameters: {
+          'slotId': slotId,
+          'day': day,
+          'startTime': startTime,
+          'durationMinutes': durationMinutes,
+        },
+      );
+    }
+    return slotId;
   }
 
   Future<Map<String, String>> getIdsForTable(String tableName, {String idColumn = 'id', required String keyColumn}) async {

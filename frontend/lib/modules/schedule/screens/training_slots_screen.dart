@@ -1117,7 +1117,6 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
         );
       }
     }
-    if (_weekdays.isEmpty) _weekdays = {DateTime.now().weekday};
     if (_format == 3 && _groupId != null) {
       _capacityController.text =
           '${widget.groupCapacities[_groupId] ?? 1}';
@@ -1219,6 +1218,12 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       });
       return;
     }
+    if (_weekdays.isEmpty) {
+      setState(() {
+        _error = 'Выберите хотя бы один день недели';
+      });
+      return;
+    }
     var capacityMax = 1;
     if (_format == 2) {
       final parsed = int.tryParse(_capacityController.text.trim());
@@ -1238,7 +1243,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       }
       if (_weekdays.isEmpty) {
         setState(() {
-          _error = 'Задайте дни недели для группового слота';
+          _error = 'Выберите хотя бы один день недели';
         });
         return;
       }
@@ -1603,7 +1608,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     final rule = widget.groupRule;
     if (rule == null || GroupScheduleStep.usesWeekdays(rule.step)) {
       _mode = _RecurrenceMode.weekdays;
-      _weekdays = rule == null ? {1} : rule.weekdays.toSet();
+      _weekdays = rule == null ? {} : rule.weekdays.toSet();
       _intervalDays = 2;
     } else {
       _mode = _RecurrenceMode.interval;
