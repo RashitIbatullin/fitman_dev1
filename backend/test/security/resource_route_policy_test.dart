@@ -40,8 +40,29 @@ void main() {
       );
     });
 
-    test('создание и изменение различаются по остатку пути', () {
-      expect(_resolve('POST', '/api/services')?.action, ResourceAction.create);
+    test('объявления группы идут через сущность групп', () {
+      expect(
+        _resolve('GET', '/api/training_groups/42/announcements')?.resource,
+        'training_groups',
+      );
+      expect(
+        _resolve('GET', '/api/training_groups/42/announcements')?.action,
+        ResourceAction.view,
+      );
+      expect(
+        _resolve('POST', '/api/training_groups/42/announcements')?.action,
+        ResourceAction.edit,
+      );
+      expect(
+        _resolve(
+          'POST',
+          '/api/training_groups/42/announcements/7/hide',
+        )?.action,
+        ResourceAction.edit,
+      );
+    });
+
+    test('создание и изменение различаются по остатку пути', () {      expect(_resolve('POST', '/api/services')?.action, ResourceAction.create);
       expect(_resolve('POST', '/api/services/42')?.action, ResourceAction.edit);
       expect(
         _resolve('POST', '/api/appointments/42/complete')?.action,

@@ -7,13 +7,19 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/groups/services/group_service.dart';
+import 'package:fitman_backend/modules/groups/services/group_announcement_service.dart';
 import 'package:fitman_backend/security/access_policy.dart';
 
 class TrainingGroupsController {
   final Database _db;
   final GroupService _groupService;
+  final GroupAnnouncementService _announcementService;
 
-  TrainingGroupsController(this._db, this._groupService);
+  TrainingGroupsController(
+    this._db,
+    this._groupService,
+    this._announcementService,
+  );
 
   Router get router {
     final router = Router();
@@ -37,7 +43,12 @@ class TrainingGroupsController {
     router.get('/<id>/replacements', _getReplacementsForGroup);
     router.get('/<id>/removals', _getRemovalsForGroup);
     router.get('/user/<userId>/movements', _getUserMovements);
-    
+
+    // Объявления группы.
+    router.get('/<id>/announcements', _getAnnouncements);
+    router.post('/<id>/announcements', _createAnnouncement);
+    router.post('/<id>/announcements/<announcementId>/hide', _hideAnnouncement);
+
     return router;
   }
 
@@ -46,15 +57,17 @@ class TrainingGroupsController {
       final user = request.context['user'] as User;
       // Authorization
       if (!AccessPolicy.isManagerOrAdmin(user)) {
-        return Response.forbidden(jsonEncode({'error': 'Insufficient permissions.'}));
+        return Response.forbidden(
+          jsonEncode({'error': 'Insufficient permissions.'}),
+        );
       }
-      
+
       final payload = jsonDecode(await request.readAsString());
       final String groupId = payload['groupId'] as String;
       final String staffId = payload['staffId'] as String;
       final String role = payload['role'] as String;
       final String reason = payload['reason'] as String;
-      
+
       await _groupService.removeStaff(
         groupId: groupId,
         staffId: staffId,
@@ -63,7 +76,9 @@ class TrainingGroupsController {
         audit: AuditContext.fromRequest(request, user: user),
       );
 
-      return Response.ok(jsonEncode({'message': 'Staff removed successfully.'}));
+      return Response.ok(
+        jsonEncode({'message': 'Staff removed successfully.'}),
+      );
     } on AppException {
       rethrow;
     } catch (error, stackTrace) {
@@ -74,7 +89,9 @@ class TrainingGroupsController {
   Future<Response> _getReplacementsForGroup(Request request, String id) async {
     try {
       final replacements = await _db.groups.getReplacementsForGroup(id);
-      return Response.ok(jsonEncode(replacements.map((e) => e.toJson()).toList()));
+      return Response.ok(
+        jsonEncode(replacements.map((e) => e.toJson()).toList()),
+      );
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -92,13 +109,18 @@ class TrainingGroupsController {
   Future<Response> _getAllTrainingGroups(Request request) async {
     try {
       final queryParams = request.url.queryParameters;
-      final user = request.context['user'] as User; // Get the authenticated user
-      
+      final user =
+          request.context['user'] as User; // Get the authenticated user
+
       // Parse all filter parameters
       final String? searchQuery = queryParams['q'];
       final String? groupTypeId = queryParams['groupTypeId'];
-      final bool? isActive = queryParams['isActive'] != null ? bool.parse(queryParams['isActive']!) : null;
-      final bool? isArchived = queryParams['isArchived'] != null ? bool.parse(queryParams['isArchived']!) : null;
+      final bool? isActive = queryParams['isActive'] != null
+          ? bool.parse(queryParams['isActive']!)
+          : null;
+      final bool? isArchived = queryParams['isArchived'] != null
+          ? bool.parse(queryParams['isArchived']!)
+          : null;
 
       String? trainerId = queryParams['trainerId'];
       String? instructorId = queryParams['instructorId'];
@@ -139,7 +161,9 @@ class TrainingGroupsController {
       final groupId = id;
       final group = await _db.groups.getTrainingGroupById(groupId);
       if (group == null) {
-        return Response.notFound(jsonEncode({'error': 'TrainingGroup not found'}));
+        return Response.notFound(
+          jsonEncode({'error': 'TrainingGroup not found'}),
+        );
       }
       return Response.ok(jsonEncode(group.toJson()));
     } catch (error, stackTrace) {
@@ -156,7 +180,14 @@ class TrainingGroupsController {
         newGroup,
         audit: AuditContext.fromRequest(request, user: user),
       );
-      return Response(201, headers: {'Content-Type': 'application/json', 'Location': '/training_groups/${createdGroup.id}'}, body: jsonEncode(createdGroup.toJson()));
+      return Response(
+        201,
+        headers: {
+          'Content-Type': 'application/json',
+          'Location': '/training_groups/${createdGroup.id}',
+        },
+        body: jsonEncode(createdGroup.toJson()),
+      );
     } on AppException {
       rethrow;
     } catch (error, stackTrace) {
@@ -221,10 +252,14 @@ class TrainingGroupsController {
         userId,
         audit: AuditContext.fromRequest(request, user: user),
       );
-      return Response.ok(jsonEncode({
-        'message': added ? 'Участник добавлен' : 'Участник уже состоит в группе',
-        'added': added,
-      }));
+      return Response.ok(
+        jsonEncode({
+          'message': added
+              ? 'Участник добавлен'
+              : 'Участник уже состоит в группе',
+          'added': added,
+        }),
+      );
     } on AppException {
       rethrow;
     } catch (error, stackTrace) {
@@ -232,7 +267,11 @@ class TrainingGroupsController {
     }
   }
 
-  Future<Response> _removeTrainingGroupMember(Request request, String id, String userId) async {
+  Future<Response> _removeTrainingGroupMember(
+    Request request,
+    String id,
+    String userId,
+  ) async {
     try {
       final user = request.context['user'] as User;
       await _groupService.removeMember(
@@ -253,16 +292,18 @@ class TrainingGroupsController {
       final user = request.context['user'] as User;
       // Authorization
       if (!AccessPolicy.isManagerOrAdmin(user)) {
-        return Response.forbidden(jsonEncode({'error': 'Insufficient permissions.'}));
+        return Response.forbidden(
+          jsonEncode({'error': 'Insufficient permissions.'}),
+        );
       }
-      
+
       final payload = jsonDecode(await request.readAsString());
       final String groupId = payload['groupId'] as String;
       final String oldStaffId = payload['oldStaffId'] as String;
       final String newStaffId = payload['newStaffId'] as String;
       final String role = payload['role'] as String;
       final String reason = payload['reason'] as String;
-      
+
       await _groupService.replaceStaff(
         groupId: groupId,
         oldStaffId: oldStaffId,
@@ -272,7 +313,9 @@ class TrainingGroupsController {
         audit: AuditContext.fromRequest(request, user: user),
       );
 
-      return Response.ok(jsonEncode({'message': 'Staff replaced successfully.'}));
+      return Response.ok(
+        jsonEncode({'message': 'Staff replaced successfully.'}),
+      );
     } on AppException {
       rethrow;
     } catch (error, stackTrace) {
@@ -285,20 +328,26 @@ class TrainingGroupsController {
       final user = request.context['user'] as User;
       // Authorization
       if (!AccessPolicy.isManagerOrAdmin(user)) {
-        return Response.forbidden(jsonEncode({'error': 'Insufficient permissions.'}));
+        return Response.forbidden(
+          jsonEncode({'error': 'Insufficient permissions.'}),
+        );
       }
-      
+
       final payload = jsonDecode(await request.readAsString());
       final String clientId = payload['clientId'] as String;
       final String? fromGroupId = payload['fromGroupId'] as String?;
       final String? toGroupId = payload['toGroupId'] as String?;
       final String reason = payload['reason'] as String;
-      
+
       // Basic validation
       if (fromGroupId == null && toGroupId == null) {
-        return Response.badRequest(body: jsonEncode({'error': 'Either fromGroupId or toGroupId must be provided.'}));
+        return Response.badRequest(
+          body: jsonEncode({
+            'error': 'Either fromGroupId or toGroupId must be provided.',
+          }),
+        );
       }
-      
+
       await _groupService.moveClient(
         clientId: clientId,
         fromGroupId: fromGroupId,
@@ -312,8 +361,11 @@ class TrainingGroupsController {
       rethrow;
     } on ArgumentError catch (e) {
       return Response.notFound(jsonEncode({'error': e.message}));
-    } on StateError catch(e) {
-      return Response(409, body: jsonEncode({'error': e.message})); // 409 Conflict
+    } on StateError catch (e) {
+      return Response(
+        409,
+        body: jsonEncode({'error': e.message}),
+      ); // 409 Conflict
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -334,11 +386,82 @@ class TrainingGroupsController {
       final user = request.context['user'] as User;
       // Authorization: Allow user to see their own movements, or admin/manager to see anyone's
       if (user.id != userId && !AccessPolicy.isManagerOrAdmin(user)) {
-        return Response.forbidden(jsonEncode({'error': 'You can only view your own movement history.'}));
+        return Response.forbidden(
+          jsonEncode({'error': 'You can only view your own movement history.'}),
+        );
       }
 
       final movements = await _db.groups.getMovementsForUser(userId);
       return Response.ok(jsonEncode(movements.map((e) => e.toJson()).toList()));
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> _getAnnouncements(Request request, String id) async {
+    try {
+      final includeArchived =
+          request.url.queryParameters['includeArchived'] == 'true';
+      final announcements = await _announcementService.list(
+        id,
+        includeArchived: includeArchived,
+      );
+      return Response.ok(
+        jsonEncode([for (final item in announcements) item.toJson()]),
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> _createAnnouncement(Request request, String id) async {
+    try {
+      final user = request.context['user'] as User;
+      final data = jsonDecode(await request.readAsString());
+      if (data is! Map<String, dynamic>) {
+        throw const ValidationException('Ожидается JSON-объект');
+      }
+      final announcement = await _announcementService.create(
+        id,
+        user: user,
+        title: data['title']?.toString(),
+        body: data['body']?.toString() ?? '',
+        isPinned: data['is_pinned'] == true,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return Response(
+        201,
+        body: jsonEncode(announcement.toJson()),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> _hideAnnouncement(
+    Request request,
+    String id,
+    String announcementId,
+  ) async {
+    try {
+      final user = request.context['user'] as User;
+      final announcement = await _announcementService.hide(
+        announcementId,
+        groupId: id,
+        user: user,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return Response.ok(
+        jsonEncode(announcement.toJson()),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }

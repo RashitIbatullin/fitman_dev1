@@ -17,10 +17,7 @@ class AnalyticGroupFilter extends Equatable {
   final String searchQuery;
   final bool? isArchived;
 
-  const AnalyticGroupFilter({
-    this.searchQuery = '',
-    this.isArchived,
-  });
+  const AnalyticGroupFilter({this.searchQuery = '', this.isArchived});
 
   @override
   List<Object?> get props => [searchQuery, isArchived];
@@ -37,7 +34,9 @@ class AnalyticGroups extends _$AnalyticGroups {
       isArchived: isArchived,
     );
     final filteredGroups = allGroups.where((group) {
-      final nameMatches = group.name.toLowerCase().contains(searchQuery.toLowerCase());
+      final nameMatches = group.name.toLowerCase().contains(
+        searchQuery.toLowerCase(),
+      );
       return nameMatches;
     }).toList();
     return filteredGroups;
@@ -96,7 +95,15 @@ class TrainingGroupFilter extends Equatable {
   });
 
   @override
-  List<Object?> get props => [searchQuery, groupTypeId, isActive, isArchived, trainerId, instructorId, managerId];
+  List<Object?> get props => [
+    searchQuery,
+    groupTypeId,
+    isActive,
+    isArchived,
+    trainerId,
+    instructorId,
+    managerId,
+  ];
 }
 
 @Riverpod(keepAlive: true)
@@ -242,25 +249,33 @@ class GroupMembers extends _$GroupMembers {
 
 @Riverpod(keepAlive: true)
 Future<List<GroupMovement>> groupMovements(
-    GroupMovementsRef ref, String groupId) async {
+  GroupMovementsRef ref,
+  String groupId,
+) async {
   return ApiService.getGroupMovements(groupId);
 }
 
 @Riverpod(keepAlive: true)
 Future<List<TrainingGroupReplacementEmployee>> groupReplacements(
-    GroupReplacementsRef ref, String groupId) async {
+  GroupReplacementsRef ref,
+  String groupId,
+) async {
   return ApiService.getReplacementsForGroup(groupId);
 }
 
 @Riverpod(keepAlive: true)
 Future<List<TrainingGroupUserRemove>> groupRemovals(
-    GroupRemovalsRef ref, String groupId) async {
+  GroupRemovalsRef ref,
+  String groupId,
+) async {
   return ApiService.getRemovalsForGroup(groupId);
 }
 
 @Riverpod(keepAlive: true)
 Future<List<GroupMovement>> userMovements(
-    UserMovementsRef ref, String userId) async {
+  UserMovementsRef ref,
+  String userId,
+) async {
   return ApiService.getUserMovements(userId);
 }
 
@@ -311,10 +326,14 @@ class GroupScheduleRuleView {
   }
 }
 
-final groupScheduleRuleProvider =
-    FutureProvider.autoDispose.family<GroupScheduleRuleView, String>(
-  (ref, groupId) async {
-    final data = await ApiService.getGroupScheduleRule(groupId);
-    return GroupScheduleRuleView.fromJson(data);
-  },
-);
+final groupScheduleRuleProvider = FutureProvider.autoDispose
+    .family<GroupScheduleRuleView, String>((ref, groupId) async {
+      final data = await ApiService.getGroupScheduleRule(groupId);
+      return GroupScheduleRuleView.fromJson(data);
+    });
+
+/// Объявления группы: закреплённые сверху, затем свежие.
+final groupAnnouncementsProvider = FutureProvider.autoDispose
+    .family<List<GroupAnnouncement>, String>(
+      (ref, groupId) => ApiService.getGroupAnnouncements(groupId),
+    );

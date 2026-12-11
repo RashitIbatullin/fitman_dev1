@@ -1668,3 +1668,45 @@
 - `RUN_DB_TESTS=true dart test test/schedule` — 52 теста на реальной
   PostgreSQL, все проходят;
 - `dart analyze` в backend — без замечаний.
+
+
+## Итерация: объявления группы
+
+**Дата:** 11.12.2026  
+**Ветка:** `feature/group-announcements`
+
+| Модуль | Схема | API | UI | Тесты | Лог | Аудит | Статус |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| group_announcements | ✅ | ✅ | ✅ | ✅ | ⬜ | ✅ | готово для сотрудников |
+
+### Что сделано
+
+- общая модель `GroupAnnouncement` в `fitman_common` (json_serializable),
+  экспорт в `fitman_common.dart`;
+- `GroupAnnouncementService`: список, публикация и скрытие; транзакция и
+  аудит `group_announcements` `INSERT/UPDATE` в сервисе;
+- API: `GET/POST /api/training_groups/<id>/announcements`,
+  `POST /api/training_groups/<id>/announcements/<announcementId>/hide`;
+- публикация: администратор, ответственный менеджер, тренер и инструктор
+  группы; скрытие: автор, тренер/инструктор группы, ответственный менеджер,
+  администратор;
+- список: закреплённые сверху, затем по дате публикации; скрытые не входят
+  без `includeArchived=true`;
+- UI: блок «Объявления» в карточке группы — список, добавление с
+  заголовком/текстом/закреплением, скрытие через бургер-меню;
+- аудит-лейблы `group_announcements` уже были в `EntityLabels`.
+
+### Тесты
+
+- `backend/test/groups/group_announcements_integration_test.dart` —
+  публикация тренером, закрепление, скрытие, аудит, отказ чужому менеджеру,
+  клиенту и пустому тексту;
+- `RUN_DB_TESTS=true dart test test/groups` — 7 тестов на реальной
+  PostgreSQL, все проходят;
+- `dart analyze` в backend, frontend и fitman_common — без замечаний.
+
+### Осознанно не сделано
+
+- клиентский экран объявлений группы: API и UI пока для сотрудников;
+- уведомления о новом объявлении участникам группы;
+- редактирование объявления: только публикация и скрытие.

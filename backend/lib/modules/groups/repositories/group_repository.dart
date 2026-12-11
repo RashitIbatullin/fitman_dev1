@@ -50,7 +50,7 @@ class GroupRepository {
       whereClauses.add('name ILIKE @searchQuery');
       parameters['searchQuery'] = '%$searchQuery%';
     }
-    
+
     if (groupTypeId != null) {
       whereClauses.add('training_group_type_id = @groupTypeId');
       parameters['groupTypeId'] = groupTypeId;
@@ -87,9 +87,12 @@ class GroupRepository {
       parameters['managerId'] = managerId;
     }
 
-    final whereString = whereClauses.isNotEmpty ? 'WHERE ${whereClauses.join(' AND ')}' : '';
-    
-    final rawQuery = '''
+    final whereString = whereClauses.isNotEmpty
+        ? 'WHERE ${whereClauses.join(' AND ')}'
+        : '';
+
+    final rawQuery =
+        '''
       SELECT tg.*, COUNT(tgm.id)::int AS current_participants
       FROM training_groups tg
       LEFT JOIN training_group_members tgm ON tg.id = tgm.training_group_id
@@ -97,7 +100,7 @@ class GroupRepository {
       GROUP BY tg.id
       ORDER BY tg.name ASC
     ''';
-    
+
     final results = await conn.execute(
       Sql.named(rawQuery),
       parameters: parameters,
@@ -185,7 +188,9 @@ class GroupRepository {
     final conn = session ?? await _db.connection;
     // 1. Get current state of the group
     final currentGroupResult = await conn.execute(
-      Sql.named('SELECT primary_trainer_id, primary_instructor_id, responsible_manager_id FROM training_groups WHERE id = @id'),
+      Sql.named(
+        'SELECT primary_trainer_id, primary_instructor_id, responsible_manager_id FROM training_groups WHERE id = @id',
+      ),
       parameters: {'id': group.id},
     );
     if (currentGroupResult.isEmpty) {
@@ -195,7 +200,7 @@ class GroupRepository {
 
     // 2. Update the group
     final result = await conn.execute(
-        Sql.named('''
+      Sql.named('''
           UPDATE training_groups
           SET
             name = @name,
@@ -218,44 +223,44 @@ class GroupRepository {
           WHERE id = @id
           RETURNING *
         '''),
-        parameters: {
-          'id': group.id,
-          'name': group.name,
-          'description': group.description,
-          'training_group_type_id': group.trainingGroupTypeId,
-          'primary_trainer_id': group.primaryTrainerId,
-          'primary_instructor_id': group.primaryInstructorId,
-          'primary_room_id': group.primaryRoomId,
-          'responsible_manager_id': group.responsibleManagerId,
-          'program_id': group.programId,
-          'goal_id': group.goalId,
-          'level_id': group.levelId,
-          'max_participants': group.maxParticipants,
-          'start_date': group.startDate.toIso8601String(),
-          'end_date': group.endDate?.toIso8601String(),
-          'is_active': group.isActive,
-          'chat_id': group.chatId,
-          'updated_by': updaterId,
-        },
-      );
-      final updatedGroup = TrainingGroup.fromJson(result.first.toColumnMap());
+      parameters: {
+        'id': group.id,
+        'name': group.name,
+        'description': group.description,
+        'training_group_type_id': group.trainingGroupTypeId,
+        'primary_trainer_id': group.primaryTrainerId,
+        'primary_instructor_id': group.primaryInstructorId,
+        'primary_room_id': group.primaryRoomId,
+        'responsible_manager_id': group.responsibleManagerId,
+        'program_id': group.programId,
+        'goal_id': group.goalId,
+        'level_id': group.levelId,
+        'max_participants': group.maxParticipants,
+        'start_date': group.startDate.toIso8601String(),
+        'end_date': group.endDate?.toIso8601String(),
+        'is_active': group.isActive,
+        'chat_id': group.chatId,
+        'updated_by': updaterId,
+      },
+    );
+    final updatedGroup = TrainingGroup.fromJson(result.first.toColumnMap());
 
-      // 3. Log changes in staff
-      final staffFields = {
-        'primary_trainer_id': 'trainer',
-        'primary_instructor_id': 'instructor',
-        'responsible_manager_id': 'manager',
-      };
+    // 3. Log changes in staff
+    final staffFields = {
+      'primary_trainer_id': 'trainer',
+      'primary_instructor_id': 'instructor',
+      'responsible_manager_id': 'manager',
+    };
 
-      for (final entry in staffFields.entries) {
-        final fieldName = entry.key;
-        final oldStaffId = currentGroup[fieldName] as String?;
-        final newStaffId = _getStaffIdByField(group, fieldName);
+    for (final entry in staffFields.entries) {
+      final fieldName = entry.key;
+      final oldStaffId = currentGroup[fieldName] as String?;
+      final newStaffId = _getStaffIdByField(group, fieldName);
 
-        if (oldStaffId != newStaffId) {
-          if (oldStaffId != null && newStaffId != null) {
-            await conn.execute(
-              Sql.named(r'''
+      if (oldStaffId != newStaffId) {
+        if (oldStaffId != null && newStaffId != null) {
+          await conn.execute(
+            Sql.named(r'''
                 INSERT INTO training_group_replacement_employees (
                   group_id, old_employee_id, new_employee_id, date, reason, initiator_id
                 )
@@ -263,17 +268,17 @@ class GroupRepository {
                   @groupId, @oldStaffId, @newStaffId, NOW(), @reason, @initiatorId
                 )
               '''),
-              parameters: {
-                'groupId': group.id,
-                'oldStaffId': oldStaffId,
-                'newStaffId': newStaffId,
-                'reason': 'Автоматическое обновление персонала группы',
-                'initiatorId': updaterId,
-              },
-            );
-          } else if (oldStaffId != null && newStaffId == null) {
-            await conn.execute(
-              Sql.named(r'''
+            parameters: {
+              'groupId': group.id,
+              'oldStaffId': oldStaffId,
+              'newStaffId': newStaffId,
+              'reason': 'Автоматическое обновление персонала группы',
+              'initiatorId': updaterId,
+            },
+          );
+        } else if (oldStaffId != null && newStaffId == null) {
+          await conn.execute(
+            Sql.named(r'''
                 INSERT INTO training_group_users_remove (
                   group_id, user_id, user_role, removed_at, reason, initiator_id
                 )
@@ -281,27 +286,31 @@ class GroupRepository {
                   @groupId, @userId, @userRole, NOW(), @reason, @initiatorId
                 )
               '''),
-              parameters: {
-                'groupId': group.id,
-                'userId': oldStaffId,
-                'userRole': entry.value,
-                'reason': 'Автоматическое обновление персонала группы',
-                'initiatorId': updaterId,
-              },
-            );
-          }
+            parameters: {
+              'groupId': group.id,
+              'userId': oldStaffId,
+              'userRole': entry.value,
+              'reason': 'Автоматическое обновление персонала группы',
+              'initiatorId': updaterId,
+            },
+          );
         }
       }
+    }
 
-      return updatedGroup;
+    return updatedGroup;
   }
 
   String? _getStaffIdByField(TrainingGroup group, String fieldName) {
     switch (fieldName) {
-      case 'primary_trainer_id': return group.primaryTrainerId;
-      case 'primary_instructor_id': return group.primaryInstructorId;
-      case 'responsible_manager_id': return group.responsibleManagerId;
-      default: return null;
+      case 'primary_trainer_id':
+        return group.primaryTrainerId;
+      case 'primary_instructor_id':
+        return group.primaryInstructorId;
+      case 'responsible_manager_id':
+        return group.responsibleManagerId;
+      default:
+        return null;
     }
   }
 
@@ -323,8 +332,12 @@ class GroupRepository {
 
   Future<List<TrainingGroupType>> getAllTrainingGroupTypes() async {
     final conn = await _db.connection;
-    final results = await conn.execute('SELECT * FROM training_group_types ORDER BY id');
-    return results.map((row) => TrainingGroupType.fromJson(row.toColumnMap())).toList();
+    final results = await conn.execute(
+      'SELECT * FROM training_group_types ORDER BY id',
+    );
+    return results
+        .map((row) => TrainingGroupType.fromJson(row.toColumnMap()))
+        .toList();
   }
 
   // --- Analytic Group Methods ---
@@ -347,7 +360,9 @@ class GroupRepository {
       whereClauses.add('archived_at IS NULL');
     }
 
-    final whereString = whereClauses.isNotEmpty ? 'WHERE ${whereClauses.join(' AND ')}' : '';
+    final whereString = whereClauses.isNotEmpty
+        ? 'WHERE ${whereClauses.join(' AND ')}'
+        : '';
     final results = await conn.execute(
       Sql.named('SELECT * FROM analytic_groups $whereString'),
       parameters: parameters,
@@ -364,14 +379,19 @@ class GroupRepository {
   Future<AnalyticGroup?> getAnalyticGroupById(String id) async {
     final conn = await _db.connection;
     final results = await conn.execute(
-      Sql.named('SELECT * FROM analytic_groups WHERE id = @id AND archived_at IS NULL'),
+      Sql.named(
+        'SELECT * FROM analytic_groups WHERE id = @id AND archived_at IS NULL',
+      ),
       parameters: {'id': id},
     );
     if (results.isEmpty) return null;
     return AnalyticGroup.fromJson(results.first.toColumnMap());
   }
 
-  Future<AnalyticGroup> createAnalyticGroup(AnalyticGroup group, String creatorId) async {
+  Future<AnalyticGroup> createAnalyticGroup(
+    AnalyticGroup group,
+    String creatorId,
+  ) async {
     final conn = await _db.connection;
     final result = await conn.execute(
       Sql.named('''
@@ -400,7 +420,10 @@ class GroupRepository {
     return AnalyticGroup.fromJson(result.first.toColumnMap());
   }
 
-  Future<AnalyticGroup> updateAnalyticGroup(AnalyticGroup group, String updaterId) async {
+  Future<AnalyticGroup> updateAnalyticGroup(
+    AnalyticGroup group,
+    String updaterId,
+  ) async {
     final conn = await _db.connection;
     final result = await conn.execute(
       Sql.named('''
@@ -450,7 +473,9 @@ class GroupRepository {
   Future<List<String>> getTrainingGroupMembers(String groupId) async {
     final conn = await _db.connection;
     final results = await conn.execute(
-      Sql.named('SELECT user_id FROM training_group_members WHERE training_group_id = @groupId'),
+      Sql.named(
+        'SELECT user_id FROM training_group_members WHERE training_group_id = @groupId',
+      ),
       parameters: {'groupId': groupId},
     );
     return results.map((row) => row[0] as String).toList();
@@ -513,12 +538,16 @@ class GroupRepository {
   }) async {
     final conn = session ?? await _db.connection;
     // 1. Update the group
-    final column = role == 'trainer' ? 'primary_trainer_id' : 
-                   role == 'instructor' ? 'primary_instructor_id' : 
-                   'responsible_manager_id';
-    
+    final column = role == 'trainer'
+        ? 'primary_trainer_id'
+        : role == 'instructor'
+        ? 'primary_instructor_id'
+        : 'responsible_manager_id';
+
     await conn.execute(
-      Sql.named('UPDATE training_groups SET $column = @newStaffId WHERE id = @groupId'),
+      Sql.named(
+        'UPDATE training_groups SET $column = @newStaffId WHERE id = @groupId',
+      ),
       parameters: {'newStaffId': newStaffId, 'groupId': groupId},
     );
 
@@ -552,12 +581,16 @@ class GroupRepository {
   }) async {
     final conn = session ?? await _db.connection;
     // 1. Update the group (set to null)
-    final column = role == 'trainer' ? 'primary_trainer_id' : 
-                   role == 'instructor' ? 'primary_instructor_id' : 
-                   'responsible_manager_id';
-    
+    final column = role == 'trainer'
+        ? 'primary_trainer_id'
+        : role == 'instructor'
+        ? 'primary_instructor_id'
+        : 'responsible_manager_id';
+
     await conn.execute(
-      Sql.named('UPDATE training_groups SET $column = NULL WHERE id = @groupId'),
+      Sql.named(
+        'UPDATE training_groups SET $column = NULL WHERE id = @groupId',
+      ),
       parameters: {'groupId': groupId},
     );
 
@@ -581,7 +614,9 @@ class GroupRepository {
     );
   }
 
-  Future<List<TrainingGroupReplacementEmployee>> getReplacementsForGroup(String groupId) async {
+  Future<List<TrainingGroupReplacementEmployee>> getReplacementsForGroup(
+    String groupId,
+  ) async {
     final conn = await _db.connection;
     final results = await conn.execute(
       Sql.named('''
@@ -592,11 +627,15 @@ class GroupRepository {
       parameters: {'groupId': groupId},
     );
     return results
-        .map((row) => TrainingGroupReplacementEmployee.fromJson(row.toColumnMap()))
+        .map(
+          (row) => TrainingGroupReplacementEmployee.fromJson(row.toColumnMap()),
+        )
         .toList();
   }
 
-  Future<List<TrainingGroupUserRemove>> getRemovalsForGroup(String groupId) async {
+  Future<List<TrainingGroupUserRemove>> getRemovalsForGroup(
+    String groupId,
+  ) async {
     final conn = await _db.connection;
     final results = await conn.execute(
       Sql.named('''
@@ -655,20 +694,26 @@ class GroupRepository {
     // 1. Validation: Check capacity of the target group
     if (toGroupId != null) {
       final toGroupResult = await conn.execute(
-        Sql.named('SELECT max_participants FROM training_groups WHERE id = @id'),
+        Sql.named(
+          'SELECT max_participants FROM training_groups WHERE id = @id',
+        ),
         parameters: {'id': toGroupId},
       );
 
       if (toGroupResult.isEmpty) {
         throw ArgumentError('Target group not found.');
       }
-      final maxParticipants = toGroupResult.first.toColumnMap()['max_participants'] as int;
+      final maxParticipants =
+          toGroupResult.first.toColumnMap()['max_participants'] as int;
 
       final currentMembersResult = await conn.execute(
-        Sql.named('SELECT COUNT(*) as count FROM training_group_members WHERE training_group_id = @id'),
+        Sql.named(
+          'SELECT COUNT(*) as count FROM training_group_members WHERE training_group_id = @id',
+        ),
         parameters: {'id': toGroupId},
       );
-      final currentParticipants = currentMembersResult.first.toColumnMap()['count'] as int;
+      final currentParticipants =
+          currentMembersResult.first.toColumnMap()['count'] as int;
 
       if (currentParticipants >= maxParticipants) {
         throw StateError('The target group is already full.');
@@ -678,14 +723,22 @@ class GroupRepository {
     // 2. Update membership
     if (fromGroupId != null) {
       await conn.execute(
-        Sql.named('DELETE FROM training_group_members WHERE training_group_id = @fromGroupId AND user_id = @clientId'),
+        Sql.named(
+          'DELETE FROM training_group_members WHERE training_group_id = @fromGroupId AND user_id = @clientId',
+        ),
         parameters: {'fromGroupId': fromGroupId, 'clientId': clientId},
       );
     }
     if (toGroupId != null) {
       await conn.execute(
-        Sql.named('INSERT INTO training_group_members (training_group_id, user_id, added_by) VALUES (@toGroupId, @clientId, @addedBy)'),
-        parameters: {'toGroupId': toGroupId, 'clientId': clientId, 'addedBy': movedByUserId},
+        Sql.named(
+          'INSERT INTO training_group_members (training_group_id, user_id, added_by) VALUES (@toGroupId, @clientId, @addedBy)',
+        ),
+        parameters: {
+          'toGroupId': toGroupId,
+          'clientId': clientId,
+          'addedBy': movedByUserId,
+        },
       );
     }
 
@@ -798,8 +851,7 @@ class GroupRepository {
         'Расписание доступно только для групповых тренировок',
       );
     }
-    final duration =
-        _minutesBetween(slot.startTime, slot.endTime);
+    final duration = _minutesBetween(slot.startTime, slot.endTime);
     if (duration < 5 || duration > 480) {
       throw const ValidationException(
         'Длительность должна быть от 5 до 480 минут',
@@ -1005,8 +1057,8 @@ class GroupRepository {
         },
       );
       final ruleId = ruleRows.first.first.toString();
-      final capacityMax =
-          ((group['max_participants'] as num?)?.toInt() ?? 2).clamp(2, 100);
+      final capacityMax = ((group['max_participants'] as num?)?.toInt() ?? 2)
+          .clamp(2, 100);
 
       final existing = await session.execute(
         Sql.named('''
@@ -1018,7 +1070,8 @@ class GroupRepository {
       );
       late String slotId;
       if (existing.isEmpty) {
-        final inserted = await session.execute(          Sql.named('''
+        final inserted = await session.execute(
+          Sql.named('''
             INSERT INTO training_slots (
               format, trainer_id, instructor_id, venue_type, room_id,
               capacity_min, capacity_max, duration_minutes,
@@ -1085,7 +1138,9 @@ class GroupRepository {
         _ => const <int>[],
       };
       await session.execute(
-        Sql.named('DELETE FROM schedule_slots WHERE training_slot_id = CAST(@slotId AS uuid)'),
+        Sql.named(
+          'DELETE FROM schedule_slots WHERE training_slot_id = CAST(@slotId AS uuid)',
+        ),
         parameters: {'slotId': slotId},
       );
       for (final day in scheduleDays) {
@@ -1127,6 +1182,7 @@ class GroupRepository {
         SELECT g.id, g.name, g.start_date, g.end_date,
                g.max_participants, g.primary_trainer_id,
                g.primary_instructor_id, g.primary_room_id,
+               g.responsible_manager_id,
                rm.name AS room_name,
                NULLIF(TRIM(CONCAT_WS(' ', tr.last_name, tr.first_name,
                                      tr.middle_name)), '') AS trainer_name,
@@ -1139,6 +1195,119 @@ class GroupRepository {
       parameters: {'groupId': groupId},
     );
     return rows.isEmpty ? null : rows.first.toColumnMap();
+  }
+
+  // --- Group announcements ---
+
+  /// Объявления группы: закреплённые сверху, затем по дате публикации.
+  Future<List<Map<String, dynamic>>> getGroupAnnouncements(
+    String groupId, {
+    bool includeArchived = false,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final archiveFilter = includeArchived ? '' : 'AND a.archived_at IS NULL';
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT a.*,
+               g.name AS group_name,
+               NULLIF(TRIM(CONCAT_WS(' ', u.last_name, u.first_name,
+                                     u.middle_name)), '') AS author_name
+        FROM group_announcements a
+        JOIN training_groups g ON g.id = a.group_id
+        JOIN users u ON u.id = a.author_id
+        WHERE a.group_id = CAST(@groupId AS uuid) $archiveFilter
+        ORDER BY a.is_pinned DESC, a.published_at DESC
+      '''),
+      parameters: {'groupId': groupId},
+    );
+    final announcements = <Map<String, dynamic>>[];
+    for (final row in result) {
+      final map = row.toColumnMap();
+      map['id'] = map['id'].toString();
+      map['group_id'] = map['group_id'].toString();
+      map['author_id'] = map['author_id'].toString();
+      announcements.add(map);
+    }
+    return announcements;
+  }
+
+  Future<Map<String, dynamic>?> getGroupAnnouncement(
+    String id, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT a.*,
+               g.name AS group_name,
+               NULLIF(TRIM(CONCAT_WS(' ', u.last_name, u.first_name,
+                                     u.middle_name)), '') AS author_name
+        FROM group_announcements a
+        JOIN training_groups g ON g.id = a.group_id
+        JOIN users u ON u.id = a.author_id
+        WHERE a.id = CAST(@id AS uuid)
+      '''),
+      parameters: {'id': id},
+    );
+    if (result.isEmpty) return null;
+    final map = result.first.toColumnMap();
+    map['id'] = map['id'].toString();
+    map['group_id'] = map['group_id'].toString();
+    map['author_id'] = map['author_id'].toString();
+    return map;
+  }
+
+  Future<String> insertGroupAnnouncement({
+    required String groupId,
+    required String authorId,
+    required String? title,
+    required String body,
+    required bool isPinned,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        INSERT INTO group_announcements (
+          group_id, author_id, title, body, is_pinned
+        ) VALUES (
+          CAST(@groupId AS uuid), CAST(@authorId AS uuid),
+          @title, @body, @isPinned
+        ) RETURNING id
+      '''),
+      parameters: {
+        'groupId': groupId,
+        'authorId': authorId,
+        'title': title,
+        'body': body,
+        'isPinned': isPinned,
+      },
+    );
+    return result.first.first.toString();
+  }
+
+  Future<void> archiveGroupAnnouncement({
+    required String id,
+    required String userId,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE group_announcements SET
+          archived_at = NOW(),
+          archived_by = CAST(@userId AS uuid),
+          updated_at = NOW()
+        WHERE id = CAST(@id AS uuid) AND archived_at IS NULL
+      '''),
+      parameters: {'id': id, 'userId': _idOrNull(userId)},
+    );
+  }
+
+  static String? _idOrNull(String? id) {
+    if (id == null || id.isEmpty) return null;
+    return id;
   }
 
   Future<String?> getGroupRuleSlotId(String groupId) async {
@@ -1174,8 +1343,7 @@ class GroupRepository {
       parameters: {'slotId': slotId, 'from': from, 'to': to},
     );
     return {
-      for (final row in rows)
-        (row.first as DateTime).millisecondsSinceEpoch,
+      for (final row in rows) (row.first as DateTime).millisecondsSinceEpoch,
     };
   }
 
@@ -1204,7 +1372,8 @@ class GroupRepository {
     );
   }
 
-  Future<Map<String, dynamic>?> _loadGroupForSchedule(String groupId) async {    final conn = await _db.connection;
+  Future<Map<String, dynamic>?> _loadGroupForSchedule(String groupId) async {
+    final conn = await _db.connection;
     final result = await conn.execute(
       Sql.named('''
         SELECT g.primary_trainer_id, g.primary_instructor_id,
