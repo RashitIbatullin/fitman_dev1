@@ -30,6 +30,10 @@ _$ScheduleItemImpl _$$ScheduleItemImplFromJson(Map<String, dynamic> json) =>
       participantsCount: (json['participants_count'] as num?)?.toInt() ?? 0,
       isDraft: json['is_draft'] as bool? ?? false,
       cancelReasonTitle: json['cancel_reason_title'] as String?,
+      rescheduledFrom: json['rescheduled_from'] == null
+          ? null
+          : DateTime.parse(json['rescheduled_from'] as String),
+      rescheduleReason: json['reschedule_reason'] as String?,
     );
 
 Map<String, dynamic> _$$ScheduleItemImplToJson(_$ScheduleItemImpl instance) =>
@@ -52,4 +56,6 @@ Map<String, dynamic> _$$ScheduleItemImplToJson(_$ScheduleItemImpl instance) =>
       'participants_count': instance.participantsCount,
       'is_draft': instance.isDraft,
       'cancel_reason_title': instance.cancelReasonTitle,
+      'rescheduled_from': instance.rescheduledFrom?.toIso8601String(),
+      'reschedule_reason': instance.rescheduleReason,
     };

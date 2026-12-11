@@ -217,6 +217,18 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
                 style: TextStyle(color: Colors.red.shade700, fontSize: 12),
               ),
             ],
+            if (item.rescheduledFrom != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Перенесено с '
+                '${CenterTime.format(item.rescheduledFrom!, 'dd.MM.yyyy HH:mm')}'
+                '${item.rescheduleReason == null ? '' : '\nПричина: ${item.rescheduleReason}'}',
+                style: TextStyle(
+                  color: Colors.orange.shade900,
+                  fontSize: 12,
+                ),
+              ),
+            ],
             if (!canceled && !completed && item.startTime.isBefore(now)) ...[
               const SizedBox(height: 4),
               Text(
@@ -419,6 +431,16 @@ class _LessonDetailsDialogState extends State<_LessonDetailsDialog> {
               if (item.groupName != null) _field('Группа', item.groupName!),
               if (item.cancelReasonTitle != null)
                 _field('Причина отмены', item.cancelReasonTitle!),
+              if (item.rescheduledFrom != null)
+                _field(
+                  'Перенесено с',
+                  CenterTime.format(
+                    item.rescheduledFrom!,
+                    'dd.MM.yyyy HH:mm',
+                  ),
+                ),
+              if (item.rescheduleReason != null)
+                _field('Причина переноса', item.rescheduleReason!),
               const SizedBox(height: 8),
               Text(
                 item.format == 1

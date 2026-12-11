@@ -1087,6 +1087,39 @@ void main() {
       expect(schedule.first['client_name'], isNotNull);
     });
 
+    test('перенос возвращает причину и старое время в расписании', () async {
+      final slot = await createSlot();
+      await service.publish(slot['id'].toString(), audit());
+      final date = baseDate.add(const Duration(days: 102));
+      final created = await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      final lessonId = created.lessons.first['id'].toString();
+      final movedTo = date.add(const Duration(hours: 2));
+      final result = await service.rescheduleLesson(
+        lessonId,
+        startAt: movedTo,
+        durationMinutes: 60,
+        reasonCode: LessonRescheduleReasons.admin,
+        comment: 'Согласовано с клиентом',
+        audit: audit(),
+      );
+      expect(result.conflicts, isEmpty);
+
+      final schedule = await ScheduleRepositoryImpl(database).getScheduleForUser(
+        clientOneId,
+        onlyPublished: true,
+        from: movedTo,
+        to: movedTo.add(const Duration(hours: 1)),
+      );
+      expect(schedule, hasLength(1));
+      expect(schedule.first['reschedule_reason'], 'Согласовано с клиентом');
+      expect(schedule.first['rescheduled_from'], isNotNull);
+    });
+
     test('черновик не виден клиенту, но виден тренеру', () async {
       final slot = await createSlot();
       final date = baseDate.add(const Duration(days: 72));

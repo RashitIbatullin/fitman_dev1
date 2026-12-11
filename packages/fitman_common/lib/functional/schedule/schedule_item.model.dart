@@ -24,6 +24,8 @@ class ScheduleItem with _$ScheduleItem {
     @Default(0) int participantsCount,
     @Default(false) bool isDraft,
     String? cancelReasonTitle,
+    DateTime? rescheduledFrom,
+    String? rescheduleReason,
   }) = _ScheduleItem;
 
   factory ScheduleItem.fromJson(Map<String, dynamic> json) =>

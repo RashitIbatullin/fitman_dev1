@@ -41,6 +41,14 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
             l.format,
             l.published_at,
             l.cancel_reason_code,
+            (SELECT e.changed_at FROM lesson_events e
+              WHERE e.lesson_id = l.id
+                AND e.event_type IN ('reschedule', 'room_change')
+              ORDER BY e.changed_at DESC LIMIT 1) AS rescheduled_from,
+            (SELECT e.reason FROM lesson_events e
+              WHERE e.lesson_id = l.id
+                AND e.event_type IN ('reschedule', 'room_change')
+              ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason,
             COALESCE(tpt.name, g.name, 'Занятие') AS training_plan_name,
             r.name AS room_name,
             rz.name AS zone_name,
@@ -134,6 +142,9 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
               : LessonCancelReasons.label(
                   map['cancel_reason_code'].toString(),
                 ),
+          'rescheduled_from':
+              (map['rescheduled_from'] as DateTime?)?.toIso8601String(),
+          'reschedule_reason': map['reschedule_reason'],
         };
       }).toList();
     } catch (e) {

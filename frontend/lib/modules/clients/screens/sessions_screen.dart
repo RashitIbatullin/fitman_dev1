@@ -100,18 +100,33 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
               ),
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  [
-                    item.trainingPlanName,
-                    if (item.roomName != null) item.roomName!,
-                    if (item.zoneName != null) item.zoneName!,
-                    'Тренер: ${item.trainerName}',
-                    if (item.groupName != null) item.groupName!,
-                    if (item.participantsCount > 1)
-                      'участников: ${item.participantsCount}',
-                    if (canceled && item.cancelReasonTitle != null)
-                      'Причина: ${item.cancelReasonTitle}',
-                  ].join(' · '),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [
+                        item.trainingPlanName,
+                        if (item.roomName != null) item.roomName!,
+                        if (item.zoneName != null) item.zoneName!,
+                        'Тренер: ${item.trainerName}',
+                        if (item.groupName != null) item.groupName!,
+                        if (item.participantsCount > 1)
+                          'участников: ${item.participantsCount}',
+                        if (canceled && item.cancelReasonTitle != null)
+                          'Причина: ${item.cancelReasonTitle}',
+                      ].join(' · '),
+                    ),
+                    if (item.rescheduledFrom != null)
+                      Text(
+                        'Перенесено с '
+                        '${CenterTime.format(item.rescheduledFrom!, 'dd.MM.yyyy HH:mm')}'
+                        '${item.rescheduleReason == null ? '' : '\nПричина: ${item.rescheduleReason}'}',
+                        style: TextStyle(
+                          color: Colors.orange.shade800,
+                          fontSize: 12,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               isThreeLine: true,
