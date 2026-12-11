@@ -1,6 +1,8 @@
 // CLI-сидирование демо-расписания — исключение из правила avoid_print.
 // ignore_for_file: avoid_print
 
+import 'dart:io';
+
 import 'package:args/args.dart';
 import 'package:fitman_backend/config/app_config.dart';
 import 'package:fitman_backend/seeding/schedule_demo_seeder.dart';
@@ -51,6 +53,9 @@ Future<void> main(List<String> arguments) async {
       '  снятое закрытие с конфликтом: '
       '${summary['conflict_closure_lessons']} (одно время перезанято)',
     );
+  } on Object catch (error) {
+    stderr.writeln('Ошибка: $error');
+    exitCode = 1;
   } finally {
     await seeder.close();
   }

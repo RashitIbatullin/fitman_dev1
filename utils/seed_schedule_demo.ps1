@@ -36,12 +36,27 @@ if (-not $NoReset) {
     $dartArgs += '--reset'
 }
 
+# Native-команды пишут прогресс/ошибки в stderr; при ErrorActionPreference=Stop
+# PowerShell превращает это в NativeCommandError и обрывает вывод. На время
+# вызова dart переключаемся на Continue, код возврата проверяем сами.
+$previousPreference = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 Push-Location (Join-Path $ProjectRoot 'backend')
 try {
-    & dart @dartArgs
-    $exitCode = $LASTEXITCODE
+    # Дополнение требует миграцию восстановления занятий; накатываем
+    # неприменённые миграции, чтобы не падать на старой dev-базе.
+    Write-Host "Применение миграций..." -ForegroundColor Yellow
+    & dart run bin/migrate.dart 2>&1 | ForEach-Object { Write-Host "  $_" }
+    $migrationsExitCode = $LASTEXITCODE
+    if ($migrationsExitCode -eq 0) {
+        & dart @dartArgs 2>&1 | ForEach-Object { Write-Host $_ }
+        $exitCode = $LASTEXITCODE
+    } else {
+        $exitCode = $migrationsExitCode
+    }
 } finally {
     Pop-Location
+    $ErrorActionPreference = $previousPreference
 }
 
 if ($exitCode -ne 0) {
