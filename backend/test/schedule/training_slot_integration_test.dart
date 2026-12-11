@@ -1102,6 +1102,92 @@ void main() {
     });
   });
 
+  group('Применение расписания', skip: skipReason, () {
+    test('меняет время, но сохраняет даты занятий', () async {
+      final slot = await service.create(
+        TrainingSlotInput(
+          format: 1,
+          trainerId: trainerId,
+          instructorId: null,
+          venueType: 1,
+          roomId: roomId,
+          roomZoneId: null,
+          meetingPoint: null,
+          locationNote: null,
+          capacityMin: 1,
+          capacityMax: 1,
+          durationMinutes: 60,
+          groupId: null,
+          planId: null,
+          equipmentTypeIds: const [],
+          schedule: const [
+            SlotScheduleInput(
+              dayOfWeek: 1,
+              startTime: '10:00',
+              endTime: '11:00',
+            ),
+          ],
+        ),
+        audit(),
+      );
+      final dates = [
+        DateTime.utc(2030, 1, 7, 5), // понедельник, 10:00 центра
+        DateTime.utc(2030, 1, 14, 5),
+      ];
+      await service.createLessons(
+        slot['id'].toString(),
+        dates: dates,
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+
+      await service.update(
+        slot['id'].toString(),
+        TrainingSlotInput(
+          format: 1,
+          trainerId: trainerId,
+          instructorId: null,
+          venueType: 1,
+          roomId: roomId,
+          roomZoneId: null,
+          meetingPoint: null,
+          locationNote: null,
+          capacityMin: 1,
+          capacityMax: 1,
+          durationMinutes: 60,
+          groupId: null,
+          planId: null,
+          equipmentTypeIds: const [],
+          schedule: const [
+            SlotScheduleInput(
+              dayOfWeek: 1,
+              startTime: '12:00',
+              endTime: '13:00',
+            ),
+          ],
+        ),
+        audit(),
+      );
+
+      final result = await service.applySchedule(
+        slot['id'].toString(),
+        audit: audit(),
+      );
+      expect(result.moved, 2);
+      expect(result.conflicts, isEmpty);
+
+      final lessons = await service.lessons(slot['id'].toString());
+      final localStarts = [
+        for (final lesson in lessons)
+          DateTime.parse(lesson['start_plan_at'].toString())
+              .toUtc()
+              .add(const Duration(hours: 5)),
+      ];
+      expect(localStarts.map((date) => date.hour), [12, 12]);
+      expect(localStarts.map((date) => date.day), [7, 14]);
+    });
+  });
+
   group('Уведомления', skip: skipReason, () {
     test('черновик не уведомляет об отмене', () async {
       final slot = await createSlot();

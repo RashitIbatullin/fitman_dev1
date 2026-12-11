@@ -833,23 +833,26 @@ class TrainingSlotService {
       for (final item in schedule)
         (
           day: (item['day_of_week'] as num).toInt(),
-          minutes: _minutesOf(item['start_time'].toString()),
+          minutes: _minutesOf(item['start_time']),
         ),
     ]..sort((a, b) {
         final day = a.day.compareTo(b.day);
         return day != 0 ? day : a.minutes.compareTo(b.minutes);
       });
 
-    var cursor = DateTime.now();
     var moved = 0;
     final conflicts = <Map<String, dynamic>>[];
+    final now = DateTime.now();
     for (final lesson in lessons) {
+      final oldStart = (lesson['start_plan_at'] as DateTime).toLocal();
       DateTime? target;
+      // Сохраняем дату занятия: меняем только время, а если день убрали
+      // из расписания — ищем ближайший подходящий день после занятия.
       for (var offset = 0; offset <= 14 && target == null; offset++) {
         final day = DateTime(
-          cursor.year,
-          cursor.month,
-          cursor.day + offset,
+          oldStart.year,
+          oldStart.month,
+          oldStart.day + offset,
         );
         for (final window in windows) {
           if (day.weekday != window.day) continue;
@@ -860,13 +863,16 @@ class TrainingSlotService {
             window.minutes ~/ 60,
             window.minutes % 60,
           );
-          if (candidate.isAfter(cursor)) {
+          if (candidate.isAfter(now)) {
             target = candidate;
             break;
           }
         }
       }
-      if (target == null) break;
+      if (target == null) continue;
+      if (target.isAtSameMomentAs(oldStart)) {
+        continue;
+      }
       try {
         final result = await rescheduleLesson(
           lesson['id'].toString(),
@@ -885,7 +891,6 @@ class TrainingSlotService {
           continue;
         }
         moved++;
-        cursor = target;
       } on AppException catch (error) {
         conflicts.add({
           'lesson_id': lesson['id'].toString(),
@@ -897,8 +902,13 @@ class TrainingSlotService {
     return (moved: moved, conflicts: conflicts);
   }
 
-  int _minutesOf(String time) {
-    final parts = time.split(':');
+  int _minutesOf(Object? value) {
+    if (value is Time) return value.hour * 60 + value.minute;
+    final text = value?.toString() ?? '';
+    final timePart = text.contains(' ')
+        ? text.split(' ').last
+        : text;
+    final parts = timePart.split(':');
     return (int.tryParse(parts[0]) ?? 0) * 60 +
         (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
   }
