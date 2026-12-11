@@ -74,7 +74,10 @@ class NotificationsScreen extends ConsumerWidget {
                         if (item.lessonStartAt != null)
                           Text(
                             'Занятие: ${CenterTime.format(item.lessonStartAt!, 'dd.MM.yyyy HH:mm')}',
-                            style: Theme.of(context).textTheme.bodySmall,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         if (item.oldStartAt != null)
                           Text(
