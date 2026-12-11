@@ -1236,6 +1236,35 @@ void main() {
     });
   });
 
+  group('Буфер между занятиями', skip: skipReason, () {
+    test('занятие через 5 минут при буфере 10 — конфликт', () async {
+      await connection.execute(
+        'UPDATE center_settings SET buffer_minutes = 10',
+      );
+      try {
+        final slot = await createSlot();
+        final first = baseDate.add(const Duration(days: 103));
+        await service.createLessons(
+          slot['id'].toString(),
+          dates: [first],
+          participants: [SlotParticipantInput(clientId: clientOneId)],
+          audit: audit(),
+        );
+        final result = await service.createLessons(
+          slot['id'].toString(),
+          dates: [first.add(const Duration(minutes: 65))],
+          participants: [SlotParticipantInput(clientId: clientTwoId)],
+          audit: audit(),
+        );
+        expect(result.conflicts, isNotEmpty);
+      } finally {
+        await connection.execute(
+          'UPDATE center_settings SET buffer_minutes = 0',
+        );
+      }
+    });
+  });
+
   group('Уведомления', skip: skipReason, () {
     test('автор создания занятия тоже получает уведомление', () async {
       final slot = await createSlot();

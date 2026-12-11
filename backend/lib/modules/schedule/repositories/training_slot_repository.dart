@@ -977,8 +977,12 @@ class TrainingSlotRepository {
             AND trainer_id = CAST(@trainerId AS uuid)
             AND tstzrange(start_plan_at, finish_plan_at, '[)')
                 && tstzrange(
-                     CAST(@startAt AS timestamptz),
-                     CAST(@finishAt AS timestamptz), '[)')
+                     CAST(@startAt AS timestamptz)
+                       - (COALESCE((SELECT buffer_minutes FROM center_settings LIMIT 1), 0)
+                          * interval '1 minute'),
+                     CAST(@finishAt AS timestamptz)
+                       + (COALESCE((SELECT buffer_minutes FROM center_settings LIMIT 1), 0)
+                          * interval '1 minute'), '[)')
         '''),
         parameters: {...base, 'trainerId': trainerId},
       );
@@ -995,8 +999,12 @@ class TrainingSlotRepository {
             AND instructor_id = CAST(@instructorId AS uuid)
             AND tstzrange(start_plan_at, finish_plan_at, '[)')
                 && tstzrange(
-                     CAST(@startAt AS timestamptz),
-                     CAST(@finishAt AS timestamptz), '[)')
+                     CAST(@startAt AS timestamptz)
+                       - (COALESCE((SELECT buffer_minutes FROM center_settings LIMIT 1), 0)
+                          * interval '1 minute'),
+                     CAST(@finishAt AS timestamptz)
+                       + (COALESCE((SELECT buffer_minutes FROM center_settings LIMIT 1), 0)
+                          * interval '1 minute'), '[)')
         '''),
         parameters: {...base, 'instructorId': instructorId},
       );
@@ -1108,8 +1116,12 @@ class TrainingSlotRepository {
           AND l.room_id = CAST(@roomId AS uuid)
           AND tstzrange(l.start_plan_at, l.finish_plan_at, '[)')
               && tstzrange(
-                   CAST(@startAt AS timestamptz),
-                   CAST(@finishAt AS timestamptz), '[)')
+                   CAST(@startAt AS timestamptz)
+                     - (COALESCE((SELECT buffer_minutes FROM center_settings LIMIT 1), 0)
+                        * interval '1 minute'),
+                   CAST(@finishAt AS timestamptz)
+                     + (COALESCE((SELECT buffer_minutes FROM center_settings LIMIT 1), 0)
+                        * interval '1 minute'), '[)')
       '''),
       parameters: {
         'roomId': roomId,
@@ -1852,7 +1864,13 @@ class TrainingSlotRepository {
             WHERE b.equipment_item_id = ei.id
               AND b.status IN (0, 1)
               AND tstzrange(b.start_time, b.end_time, '[)')
-                  && tstzrange(CAST(@startAt AS timestamptz), CAST(@finishAt AS timestamptz), '[)')
+                  && tstzrange(
+                       CAST(@startAt AS timestamptz)
+                         - (COALESCE((SELECT buffer_minutes FROM center_settings LIMIT 1), 0)
+                            * interval '1 minute'),
+                       CAST(@finishAt AS timestamptz)
+                         + (COALESCE((SELECT buffer_minutes FROM center_settings LIMIT 1), 0)
+                            * interval '1 minute'), '[)')
           )
         ORDER BY ei.id
         LIMIT 1
@@ -1955,7 +1973,13 @@ class TrainingSlotRepository {
           AND (b.lesson_id IS NULL
                OR b.lesson_id <> CAST(@lessonId AS uuid))
           AND tstzrange(b.start_time, b.end_time, '[)')
-              && tstzrange(CAST(@startAt AS timestamptz), CAST(@finishAt AS timestamptz), '[)')
+              && tstzrange(
+                   CAST(@startAt AS timestamptz)
+                     - (COALESCE((SELECT buffer_minutes FROM center_settings LIMIT 1), 0)
+                        * interval '1 minute'),
+                   CAST(@finishAt AS timestamptz)
+                     + (COALESCE((SELECT buffer_minutes FROM center_settings LIMIT 1), 0)
+                        * interval '1 minute'), '[)')
         LIMIT 1
       '''),
       parameters: {
