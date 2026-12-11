@@ -6,6 +6,7 @@ import 'package:fitman_common/modules/groups/group_schedule_rule.model.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:fitman_common/modules/groups/training_group_type.model.dart';
 import 'package:fitman_common/modules/groups/group_movement.model.dart';
+import 'package:fitman_common/modules/groups/group_announcement.model.dart';
 import 'base_api.dart';
 
 /// Service class for group-related APIs (Training, Analytic, Schedules, Members).
@@ -24,15 +25,20 @@ class GroupsApiService extends BaseApiService {
     String? managerId,
   }) async {
     final queryParams = <String, String>{};
-    if (searchQuery != null && searchQuery.isNotEmpty) queryParams['q'] = searchQuery;
+    if (searchQuery != null && searchQuery.isNotEmpty) {
+      queryParams['q'] = searchQuery;
+    }
     if (groupTypeId != null) queryParams['groupTypeId'] = groupTypeId;
     if (isActive != null) queryParams['isActive'] = isActive.toString();
     if (isArchived != null) queryParams['isArchived'] = isArchived.toString();
     if (trainerId != null) queryParams['trainerId'] = trainerId;
     if (instructorId != null) queryParams['instructorId'] = instructorId;
     if (managerId != null) queryParams['managerId'] = managerId;
-    
-    final data = await get('/api/training_groups', queryParams: queryParams.isNotEmpty ? queryParams : null);
+
+    final data = await get(
+      '/api/training_groups',
+      queryParams: queryParams.isNotEmpty ? queryParams : null,
+    );
     return (data as List).map((json) => TrainingGroup.fromJson(json)).toList();
   }
 
@@ -47,7 +53,10 @@ class GroupsApiService extends BaseApiService {
   }
 
   Future<TrainingGroup> updateTrainingGroup(TrainingGroup group) async {
-    final data = await put('/api/training_groups/${group.id}', body: group.toJson());
+    final data = await put(
+      '/api/training_groups/${group.id}',
+      body: group.toJson(),
+    );
     return TrainingGroup.fromJson(data);
   }
 
@@ -57,12 +66,18 @@ class GroupsApiService extends BaseApiService {
 
   // --- Analytic Group Methods ---
 
-  Future<List<AnalyticGroup>> getAllAnalyticGroups({bool? isActive, bool? isArchived}) async {
+  Future<List<AnalyticGroup>> getAllAnalyticGroups({
+    bool? isActive,
+    bool? isArchived,
+  }) async {
     final queryParams = <String, String>{};
     if (isActive != null) queryParams['isActive'] = isActive.toString();
     if (isArchived != null) queryParams['isArchived'] = isArchived.toString();
 
-    final data = await get('/api/analytic_groups', queryParams: queryParams.isNotEmpty ? queryParams : null);
+    final data = await get(
+      '/api/analytic_groups',
+      queryParams: queryParams.isNotEmpty ? queryParams : null,
+    );
     return (data as List).map((json) => AnalyticGroup.fromJson(json)).toList();
   }
 
@@ -77,7 +92,10 @@ class GroupsApiService extends BaseApiService {
   }
 
   Future<AnalyticGroup> updateAnalyticGroup(AnalyticGroup group) async {
-    final data = await put('/api/analytic_groups/${group.id}', body: group.toJson());
+    final data = await put(
+      '/api/analytic_groups/${group.id}',
+      body: group.toJson(),
+    );
     return AnalyticGroup.fromJson(data);
   }
 
@@ -92,13 +110,22 @@ class GroupsApiService extends BaseApiService {
     return (data as List).map((json) => GroupSchedule.fromJson(json)).toList();
   }
 
-  Future<GroupSchedule> createGroupSchedule(String groupId, GroupSchedule slot) async {
-    final data = await post('/api/group_schedules/$groupId', body: slot.toJson());
+  Future<GroupSchedule> createGroupSchedule(
+    String groupId,
+    GroupSchedule slot,
+  ) async {
+    final data = await post(
+      '/api/group_schedules/$groupId',
+      body: slot.toJson(),
+    );
     return GroupSchedule.fromJson(data);
   }
 
   Future<GroupSchedule> updateGroupSchedule(GroupSchedule slot) async {
-    final data = await put('/api/group_schedules/${slot.id}', body: slot.toJson());
+    final data = await put(
+      '/api/group_schedules/${slot.id}',
+      body: slot.toJson(),
+    );
     return GroupSchedule.fromJson(data);
   }
 
@@ -157,21 +184,32 @@ class GroupsApiService extends BaseApiService {
   }
 
   Future<void> addTrainingGroupMember(String groupId, String userId) async {
-    await post('/api/training_groups/$groupId/members', body: {'userId': userId});
+    await post(
+      '/api/training_groups/$groupId/members',
+      body: {'userId': userId},
+    );
   }
 
   Future<void> removeTrainingGroupMember(String groupId, String userId) async {
     await delete('/api/training_groups/$groupId/members/$userId');
   }
-  
-  Future<List<TrainingGroupReplacementEmployee>> getReplacementsForGroup(String groupId) async {
+
+  Future<List<TrainingGroupReplacementEmployee>> getReplacementsForGroup(
+    String groupId,
+  ) async {
     final data = await get('/api/training_groups/$groupId/replacements');
-    return (data as List).map((json) => TrainingGroupReplacementEmployee.fromJson(json)).toList();
+    return (data as List)
+        .map((json) => TrainingGroupReplacementEmployee.fromJson(json))
+        .toList();
   }
 
-  Future<List<TrainingGroupUserRemove>> getRemovalsForGroup(String groupId) async {
+  Future<List<TrainingGroupUserRemove>> getRemovalsForGroup(
+    String groupId,
+  ) async {
     final data = await get('/api/training_groups/$groupId/removals');
-    return (data as List).map((json) => TrainingGroupUserRemove.fromJson(json)).toList();
+    return (data as List)
+        .map((json) => TrainingGroupUserRemove.fromJson(json))
+        .toList();
   }
 
   Future<void> replaceStaff({
@@ -214,7 +252,9 @@ class GroupsApiService extends BaseApiService {
 
   Future<List<TrainingGroupType>> getAllTrainingGroupTypes() async {
     final data = await get('/api/training_group_types');
-    return (data as List).map((json) => TrainingGroupType.fromJson(json)).toList();
+    return (data as List)
+        .map((json) => TrainingGroupType.fromJson(json))
+        .toList();
   }
 
   // --- Group Movement Methods ---
@@ -244,5 +284,48 @@ class GroupsApiService extends BaseApiService {
   Future<List<GroupMovement>> getUserMovements(String userId) async {
     final data = await get('/api/training_groups/user/$userId/movements');
     return (data as List).map((json) => GroupMovement.fromJson(json)).toList();
+  }
+
+  // --- Объявления группы ---
+
+  Future<List<GroupAnnouncement>> getGroupAnnouncements(
+    String groupId, {
+    bool includeArchived = false,
+  }) async {
+    final data = await get(
+      '/api/training_groups/$groupId/announcements',
+      queryParams: includeArchived ? {'includeArchived': 'true'} : null,
+    );
+    return (data as List)
+        .map((json) => GroupAnnouncement.fromJson(json))
+        .toList();
+  }
+
+  Future<GroupAnnouncement> createGroupAnnouncement(
+    String groupId, {
+    required String body,
+    String? title,
+    bool isPinned = false,
+  }) async {
+    final data = await post(
+      '/api/training_groups/$groupId/announcements',
+      body: {
+        'body': body,
+        if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+        'is_pinned': isPinned,
+      },
+    );
+    return GroupAnnouncement.fromJson(data);
+  }
+
+  Future<GroupAnnouncement> hideGroupAnnouncement(
+    String groupId,
+    String announcementId,
+  ) async {
+    final data = await post(
+      '/api/training_groups/$groupId/announcements/$announcementId/hide',
+      body: const {},
+    );
+    return GroupAnnouncement.fromJson(data);
   }
 }

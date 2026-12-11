@@ -32,6 +32,7 @@ import '../modules/chat/controllers/chat_http_controller.dart';
 import '../modules/chat/controllers/chat_ws_controller.dart';
 import '../modules/groups/controllers/training_group_controller.dart';
 import '../modules/groups/services/group_service.dart';
+import '../modules/groups/services/group_announcement_service.dart';
 import '../modules/groups/controllers/analytic_group_controller.dart';
 import '../modules/groups/controllers/group_schedule_controller.dart';
 import '../modules/groups/services/group_schedule_rule_service.dart';
@@ -174,9 +175,11 @@ final _employeeCompetencyController = EmployeeCompetencyController(
   _employeeCompetencyService,
 );
 final _groupService = GroupService(_db.groups, _db);
+final _groupAnnouncementService = GroupAnnouncementService(_db.groups, _db);
 final _trainingGroupsController = TrainingGroupsController(
   _db,
   _groupService,
+  _groupAnnouncementService,
 );
 final _analyticGroupsController = AnalyticGroupsController(_db);
 final _groupScheduleRuleService = GroupScheduleRuleService(
