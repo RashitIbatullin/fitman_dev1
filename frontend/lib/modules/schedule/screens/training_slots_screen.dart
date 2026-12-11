@@ -590,8 +590,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         .toList();
     return Column(
       children: [
-        if (_formatFilter == null || _formatFilter == 2)
-          const _MiniGroupHint(),
+        if (_formatFilter == 2) const _MiniGroupHint(),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
           child: Row(
