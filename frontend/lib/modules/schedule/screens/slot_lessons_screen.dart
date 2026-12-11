@@ -264,6 +264,8 @@ class _SlotSummary extends StatelessWidget {
         runSpacing: 4,
         children: [
           Text(formatLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text('Создан: ${_slotDate(slot['created_at'])}'),
+          Text('Изменён: ${_slotDate(slot['updated_at'])}'),
           Text(trainerName ?? 'Тренер не назначен'),
           Text(roomName ?? 'Место не указано'),
           Text('Длительность: ${slot['duration_minutes'] ?? 60} мин'),
@@ -271,6 +273,11 @@ class _SlotSummary extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _slotDate(Object? value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    return parsed == null ? '—' : CenterTime.format(parsed, 'dd.MM.yyyy HH:mm');
   }
 }
 

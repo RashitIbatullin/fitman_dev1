@@ -790,6 +790,11 @@ class _SlotCard extends StatelessWidget {
   final VoidCallback onUnpublish;
   final VoidCallback onCancelAll;
 
+  String _slotDate(Object? value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    return parsed == null ? '—' : CenterTime.format(parsed, 'dd.MM.yyyy HH:mm');
+  }
+
   @override
   Widget build(BuildContext context) {
     final format = slot['format'] as int? ?? 1;
@@ -865,6 +870,11 @@ class _SlotCard extends StatelessWidget {
                           spacing: 6,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
+                            Text(
+                              'Изменён: ${_slotDate(slot['updated_at'])}',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                            const Text('·'),
                             Text(
                               'Тренер: ${trainerName ?? 'не назначен'}',
                               style: Theme.of(context).textTheme.bodyMedium,
