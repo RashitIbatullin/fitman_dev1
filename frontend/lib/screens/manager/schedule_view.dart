@@ -6,14 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-/// Провайдер расписания текущего пользователя.
-final scheduleProvider = FutureProvider<List<ScheduleItem>>((ref) async {
-  return ApiService.getSchedule();
+/// Провайдер расписания: своего или просматриваемого пользователя.
+final scheduleProvider =
+    FutureProvider.family<List<ScheduleItem>, String?>((ref, userId) async {
+  return ApiService.getSchedule(userId: userId);
 });
 
 /// Расписание клиента, тренера или инструктора.
 class ScheduleView extends ConsumerStatefulWidget {
-  const ScheduleView({super.key});
+  const ScheduleView({super.key, this.userId});
+
+  final String? userId;
 
   @override
   ConsumerState<ScheduleView> createState() => _ScheduleViewState();
@@ -24,7 +27,7 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
 
   @override
   Widget build(BuildContext context) {
-    final scheduleAsyncValue = ref.watch(scheduleProvider);
+    final scheduleAsyncValue = ref.watch(scheduleProvider(widget.userId));
 
     return scheduleAsyncValue.when(
       data: (items) {
@@ -40,8 +43,8 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
                   ? const Center(child: Text('На ближайшее время занятий нет'))
                   : RefreshIndicator(
                       onRefresh: () async {
-                        ref.invalidate(scheduleProvider);
-                        await ref.read(scheduleProvider.future);
+                        ref.invalidate(scheduleProvider(widget.userId));
+                        await ref.read(scheduleProvider(widget.userId).future);
                       },
                       child: _buildList(context, filtered),
                     ),
@@ -62,7 +65,7 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
               ),
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: () => ref.invalidate(scheduleProvider),
+                onPressed: () => ref.invalidate(scheduleProvider(widget.userId)),
                 child: const Text('Повторить'),
               ),
             ],
@@ -140,7 +143,7 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
       builder: (context) => _LessonDetailsDialog(item: item),
     );
     if (changed == true) {
-      ref.invalidate(scheduleProvider);
+      ref.invalidate(scheduleProvider(widget.userId));
     }
   }
 

@@ -9,12 +9,14 @@ class ScheduleApiService extends BaseApiService {
   Future<List<ScheduleItem>> getSchedule({
     DateTime? from,
     DateTime? to,
+    String? userId,
   }) async {
     final data = await get(
       '/api/schedule',
       queryParams: {
         if (from != null) 'from': from.toUtc().toIso8601String(),
         if (to != null) 'to': to.toUtc().toIso8601String(),
+        'user_id': ?userId,
       },
     );
     final scheduleList = data['schedule'] as List;

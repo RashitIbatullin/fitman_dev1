@@ -520,7 +520,12 @@ class ApiService {
   static Future<List<ScheduleItem>> getSchedule({
     DateTime? from,
     DateTime? to,
-  }) => _scheduleApi.getSchedule(from: from, to: to);
+    String? userId,
+  }) => _scheduleApi.getSchedule(
+    from: from,
+    to: to,
+    userId: userId,
+  );
   static Future<List<dynamic>> getWorkSchedules() => _scheduleApi.getWorkSchedules();
   static Future<void> updateWorkSchedule(Map<String, dynamic> schedule) =>
       _scheduleApi.updateWorkSchedule(schedule);

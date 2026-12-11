@@ -24,10 +24,22 @@ class ScheduleController {
         (role) => const {'trainer', 'instructor', 'admin', 'manager'}
             .contains(role),
       );
+      final requestedUserId = query['user_id'];
+      var targetUserId = user.id;
+      if (requestedUserId != null &&
+          requestedUserId.isNotEmpty &&
+          requestedUserId != user.id) {
+        if (!roles.contains('admin') && !roles.contains('manager')) {
+          throw const ForbiddenException(
+            'Просмотр чужого расписания доступен администратору и менеджеру',
+          );
+        }
+        targetUserId = requestedUserId;
+      }
 
       final db = Database();
       final schedule = await db.schedules.getScheduleForUser(
-        user.id,
+        targetUserId,
         onlyPublished: !isStaff,
         from: from,
         to: to,

@@ -73,7 +73,7 @@ class ManagerDashboard extends ConsumerWidget {
           navigateTo(const UserListPage());
           break;
         case 2:
-          navigateTo(const SchedulePage());
+          navigateTo(SchedulePage(userId: manager?.id));
           break;
         case 3:
           navigateTo(const TimesheetPage());
@@ -120,7 +120,7 @@ class ManagerDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.calendar_today),
               title: const Text('Расписание'),
-              onTap: () => handleDrawerTap(const SchedulePage()),
+              onTap: () => handleDrawerTap(SchedulePage(userId: manager?.id)),
             ),
             ListTile(
               leading: const Icon(Icons.event_available),
