@@ -254,6 +254,7 @@ class RoomClosureService {
     await _db.runTx((session) async {
       for (final row in selected) {
         final lessonId = row['id'].toString();
+        await _slotService.lockLessonResources(lessonId, session: session);
         final conflicts = await _slotService.restoreConflicts(
           lessonId,
           session: session,

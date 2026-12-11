@@ -921,6 +921,55 @@ class TrainingSlotRepository {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Блокировки и идемпотентность
+  // ---------------------------------------------------------------------------
+
+  /// Транзакционные advisory-блокировки расписания.
+  ///
+  /// Ключи сортируются, чтобы параллельные транзакции брали их в одном
+  /// порядке и не попадали во взаимную блокировку. Блокировки живут до
+  /// конца транзакции: проверка конфликтов и вставка занятия выполняются
+  /// под одним замком.
+  Future<void> lockScheduleResources(
+    Session session, {
+    required Iterable<String> keys,
+  }) async {
+    final sorted = keys.where((key) => key.isNotEmpty).toSet().toList()..sort();
+    for (final key in sorted) {
+      await session.execute(
+        Sql.named('SELECT pg_advisory_xact_lock(hashtext(@key))'),
+        parameters: {'key': key},
+      );
+    }
+  }
+
+  /// Активное занятие слота на точное время начала.
+  ///
+  /// Отменённые и архивные занятия не считаются: на их время можно создать
+  /// новое занятие.
+  Future<Map<String, dynamic>?> activeLessonAt(
+    String slotId,
+    DateTime start, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT l.* FROM lessons l
+         WHERE l.training_slot_id = CAST(@slotId AS uuid)
+           AND l.start_plan_at = CAST(@startAt AS timestamptz)
+           AND l.archived_at IS NULL
+           AND COALESCE(l.complete, 0) <> 2
+         ORDER BY l.created_at
+         LIMIT 1
+      '''),
+      parameters: {'slotId': slotId, 'startAt': start},
+    );
+    if (result.isEmpty) return null;
+    return result.first.toColumnMap();
+  }
+
   /// Восстанавливает отменённое занятие: снимает признак отмены и фиксирует
   /// восстановление. `closure_id`/`room_closure_id` остаются — по ним видно,
   /// какое закрытие отменило занятие.
