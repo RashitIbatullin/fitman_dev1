@@ -164,11 +164,6 @@ class _CenterSettingsScreenState extends ConsumerState<CenterSettingsScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          'Всего доступно ${zones.length} зон. Начните вводить название, '
-          'чтобы отфильтровать список.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
       ],
     );
   }
