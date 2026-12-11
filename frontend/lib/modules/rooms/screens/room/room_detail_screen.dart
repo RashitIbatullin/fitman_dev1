@@ -557,6 +557,7 @@ class _RoomTimelineTab extends StatefulWidget {
 class _RoomTimelineTabState extends State<_RoomTimelineTab> {
   late DateTime _date;
   int _days = 7;
+  String? _zoneFilter;
   late Future<List<Map<String, dynamic>>> _future;
 
   @override
@@ -703,27 +704,211 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
                 );
               }
               final days = snapshot.data ?? const [];
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                children: [
-                  for (final day in days) ...[
-                    Text(
-                      DateFormat(
-                        'EEEE, d MMMM',
-                        'ru',
-                      ).format(DateTime.parse(day['date'].toString())),
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    _buildTimeline(context, day),
-                    const SizedBox(height: 16),
+              if (_days == 1) {
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  children: [
+                    if (days.isNotEmpty) _buildTimeline(context, days.first),
                   ],
-                ],
-              );
+                );
+              }
+              return _buildSummary(context, days);
             },
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSummary(
+    BuildContext context,
+    List<Map<String, dynamic>> days,
+  ) {
+    if (days.isEmpty) {
+      return const Center(child: Text('Нет данных за период'));
+    }
+    final zones = (days.first['zones'] as List? ?? const [])
+        .whereType<Map>()
+        .map((zone) => Map<String, dynamic>.from(zone))
+        .toList();
+    final zoneId = zones.any((zone) => zone['id']?.toString() == _zoneFilter)
+        ? _zoneFilter
+        : null;
+    final weeks = <List<Map<String, dynamic>>>[];
+    for (var i = 0; i < days.length; i += 7) {
+      weeks.add(days.sublist(i, (i + 7).clamp(0, days.length)));
+    }
+    final totalLessons = days.fold<int>(
+      0,
+      (sum, day) => sum + ((day['lessons'] as List? ?? const []).length),
+    );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+      children: [
+        Row(
+          children: [
+            Text(
+              'Сводка загрузки',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const Spacer(),
+            DropdownButton<String?>(
+              value: zoneId,
+              underline: const SizedBox.shrink(),
+              hint: const Text('Все зоны'),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Все зоны'),
+                ),
+                for (final zone in zones)
+                  DropdownMenuItem<String?>(
+                    value: zone['id']?.toString(),
+                    child: Text(zone['name']?.toString() ?? 'Зона'),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _zoneFilter = value),
+            ),
+          ],
+        ),
+        Text(
+          'Занятий за период: $totalLessons. В ячейках — число людей, '
+          'цвет — загрузка.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        for (final week in weeks) ...[
+          _buildWeekTable(context, week, zoneId: zoneId, zones: zones),
+          const SizedBox(height: 16),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildWeekTable(
+    BuildContext context,
+    List<Map<String, dynamic>> week, {
+    required String? zoneId,
+    required List<Map<String, dynamic>> zones,
+  }) {
+    final firstDate = DateTime.parse(week.first['date'].toString());
+    final lastDate = DateTime.parse(week.last['date'].toString());
+    final capacity = (week.first['max_capacity'] as num?)?.toInt() ?? 0;
+    final zoneCapacity = zoneId == null
+        ? null
+        : (zones
+                .firstWhere(
+                  (zone) => zone['id']?.toString() == zoneId,
+                  orElse: () => const {},
+                )['capacity'] as num?)
+            ?.toInt();
+    final cellCapacity = zoneCapacity ?? capacity;
+    final open = week
+        .map((day) => _minutes(day['open_time']?.toString() ?? '08:00'))
+        .reduce((a, b) => a < b ? a : b);
+    final close = week
+        .map((day) => _minutes(day['close_time']?.toString() ?? '22:00'))
+        .reduce((a, b) => a > b ? a : b);
+    final startHour = open ~/ 60;
+    final endHour = (close / 60).ceil().clamp(startHour + 1, 24);
+    final color = Theme.of(context).colorScheme.primary;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${DateFormat('d MMM', 'ru').format(firstDate)} — '
+              '${DateFormat('d MMM yyyy', 'ru').format(lastDate)}',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 6),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 14,
+                horizontalMargin: 8,
+                headingRowHeight: 38,
+                dataRowMinHeight: 34,
+                dataRowMaxHeight: 38,
+                columns: [
+                  const DataColumn(label: Text('Час')),
+                  for (final day in week)
+                    DataColumn(
+                      label: Text(
+                        DateFormat(
+                          'EEE d',
+                          'ru',
+                        ).format(DateTime.parse(day['date'].toString())),
+                      ),
+                    ),
+                ],
+                rows: [
+                  for (var hour = startHour; hour < endHour; hour++)
+                    DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            '${hour.toString().padLeft(2, '0')}:00',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        for (final day in week)
+                          DataCell(
+                            _summaryCell(
+                              _hourParticipants(
+                                (day['lessons'] as List? ?? const [])
+                                    .whereType<Map>()
+                                    .map((lesson) =>
+                                        Map<String, dynamic>.from(lesson))
+                                    .toList(),
+                                hour,
+                                zoneId: zoneId,
+                                day: DateTime.parse(day['date'].toString()),
+                              ),
+                              cellCapacity,
+                              color,
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _summaryCell(int people, int capacity, Color color) {
+    final percent = capacity <= 0
+        ? 0.0
+        : (people / capacity * 100).clamp(0, 100).toDouble();
+    return Tooltip(
+      message: capacity <= 0
+          ? '$people чел.'
+          : '$people чел. · ${percent.round()}%',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(
+          color: people == 0
+              ? Colors.grey.shade100
+              : color.withAlpha((20 + percent * 0.8).round()),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          people == 0 ? '—' : '$people',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: people == 0 ? Colors.grey : null,
+            fontWeight: people == 0 ? null : FontWeight.w600,
+          ),
+        ),
+      ),
     );
   }
 
@@ -910,12 +1095,14 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
     List<Map<String, dynamic>> lessons,
     int hour, {
     String? zoneId,
+    DateTime? day,
   }) {
+    final date = day ?? _date;
     final start = tz.TZDateTime(
       CenterTime.location,
-      _date.year,
-      _date.month,
-      _date.day,
+      date.year,
+      date.month,
+      date.day,
       hour,
     );
     final end = start.add(const Duration(hours: 1));
