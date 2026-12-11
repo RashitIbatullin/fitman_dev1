@@ -1,4 +1,5 @@
 import 'package:fitman_app/services/api_service.dart';
+import 'package:fitman_app/modules/users/providers/auth_provider.dart';
 import 'package:fitman_app/utils/center_time.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
@@ -24,9 +25,13 @@ class ScheduleView extends ConsumerStatefulWidget {
 
 class _ScheduleViewState extends ConsumerState<ScheduleView> {
   int? _formatFilter;
+  bool _readOnly = false;
 
   @override
   Widget build(BuildContext context) {
+    final currentUserId = ref.watch(authProvider).value?.user?.id;
+    _readOnly =
+        widget.userId != null && widget.userId != currentUserId;
     final scheduleAsyncValue = ref.watch(scheduleProvider(widget.userId));
 
     return scheduleAsyncValue.when(
@@ -137,6 +142,90 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
     );
   }
 
+  Future<void> _cancelLesson(ScheduleItem item) async {
+    final reason = await showDialog<({String code, String? comment})>(
+      context: context,
+      builder: (context) => const _CancelReasonDialog(),
+    );
+    if (reason == null || !mounted) return;
+    try {
+      await ApiService.cancelTrainingLesson(
+        item.id,
+        reasonCode: reason.code,
+        comment: reason.comment,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Занятие отменено')),
+      );
+      ref.invalidate(scheduleProvider(widget.userId));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось отменить занятие: $error')),
+      );
+    }
+  }
+
+  Future<void> _rescheduleLesson(ScheduleItem item) async {
+    final current = CenterTime.from(item.startTime);
+    final date = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      locale: const Locale('ru'),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: current.hour, minute: current.minute),
+    );
+    if (time == null || !mounted) return;
+    final target = tz.TZDateTime(
+      CenterTime.location,
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    final duration = item.endTime.difference(item.startTime).inMinutes;
+    try {
+      await ApiService.rescheduleTrainingLesson(
+        item.id,
+        startAt: target.toUtc().toIso8601String(),
+        durationMinutes: duration,
+        reasonCode: LessonRescheduleReasons.admin,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Занятие перенесено')),
+      );
+      ref.invalidate(scheduleProvider(widget.userId));
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      final data = error.data;
+      final conflicts = data is Map && data['conflicts'] is List
+          ? (data['conflicts'] as List).length
+          : 0;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            conflicts > 0
+                ? 'Новое время занято: конфликтов $conflicts'
+                : 'Не удалось перенести занятие: ${error.message}',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось перенести занятие: $error')),
+      );
+    }
+  }
+
   Future<void> _openLesson(ScheduleItem item) async {
     final changed = await showDialog<bool>(
       context: context,
@@ -196,6 +285,26 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
                   _Badge(text: 'Черновик', color: Colors.orange)
                 else
                   _Badge(text: item.statusTitle, color: color),
+                if (!_readOnly && item.status == 'scheduled')
+                  PopupMenuButton<String>(
+                    tooltip: 'Действия',
+                    padding: EdgeInsets.zero,
+                    iconSize: 20,
+                    onSelected: (value) {
+                      if (value == 'cancel') _cancelLesson(item);
+                      if (value == 'reschedule') _rescheduleLesson(item);
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'reschedule',
+                        child: Text('Перенести'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'cancel',
+                        child: Text('Отменить'),
+                      ),
+                    ],
+                  ),
               ],
             ),
             const SizedBox(height: 6),
@@ -286,97 +395,7 @@ class _LessonDetailsDialog extends StatefulWidget {
 }
 
 class _LessonDetailsDialogState extends State<_LessonDetailsDialog> {
-  bool _busy = false;
-  String? _error;
-
   ScheduleItem get item => widget.item;
-
-  bool get _canAct => item.status == 'scheduled';
-
-  Future<void> _cancel() async {
-    final reason = await showDialog<({String code, String? comment})>(
-      context: context,
-      builder: (context) => const _CancelReasonDialog(),
-    );
-    if (reason == null || !mounted) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await ApiService.cancelTrainingLesson(
-        item.id,
-        reasonCode: reason.code,
-        comment: reason.comment,
-      );
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = 'Не удалось отменить занятие: $error';
-      });
-    }
-  }
-
-  Future<void> _reschedule() async {
-    final current = CenterTime.from(item.startTime);
-    final date = await showDatePicker(
-      context: context,
-      initialDate: current,
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      locale: const Locale('ru'),
-    );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: current.hour, minute: current.minute),
-    );
-    if (time == null || !mounted) return;
-    final target = tz.TZDateTime(
-      CenterTime.location,
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
-    final duration = item.endTime.difference(item.startTime).inMinutes;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await ApiService.rescheduleTrainingLesson(
-        item.id,
-        startAt: target.toUtc().toIso8601String(),
-        durationMinutes: duration,
-        reasonCode: LessonRescheduleReasons.admin,
-      );
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      final data = error.data;
-      final conflicts = data is Map && data['conflicts'] is List
-          ? (data['conflicts'] as List).length
-          : 0;
-      setState(() {
-        _busy = false;
-        _error = conflicts > 0
-            ? 'Новое время занято: конфликтов $conflicts'
-            : 'Не удалось перенести занятие: ${error.message}';
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = 'Не удалось перенести занятие: $error';
-      });
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -386,34 +405,9 @@ class _LessonDetailsDialogState extends State<_LessonDetailsDialog> {
             if (item.clientName != null) item.clientName!,
           ];
     return AlertDialog(
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              '${CenterTime.format(item.startTime, 'dd.MM.yyyy HH:mm')}–'
-              '${CenterTime.format(item.endTime, 'HH:mm')}',
-            ),
-          ),
-          if (_canAct)
-            PopupMenuButton<String>(
-              tooltip: 'Действия',
-              enabled: !_busy,
-              onSelected: (value) {
-                if (value == 'cancel') _cancel();
-                if (value == 'reschedule') _reschedule();
-              },
-              itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: 'reschedule',
-                  child: Text('Перенести'),
-                ),
-                const PopupMenuItem(
-                  value: 'cancel',
-                  child: Text('Отменить'),
-                ),
-              ],
-            ),
-        ],
+      title: Text(
+        '${CenterTime.format(item.startTime, 'dd.MM.yyyy HH:mm')}–'
+        '${CenterTime.format(item.endTime, 'HH:mm')}',
       ),
       content: SizedBox(
         width: 460,
@@ -478,20 +472,13 @@ class _LessonDetailsDialogState extends State<_LessonDetailsDialog> {
                       ],
                     ),
                   ),
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: const TextStyle(color: Colors.red, fontSize: 12),
-                ),
-              ],
             ],
           ),
         ),
       ),
       actions: [
         TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context),
+          onPressed: () => Navigator.pop(context),
           child: const Text('Закрыть'),
         ),
       ],
