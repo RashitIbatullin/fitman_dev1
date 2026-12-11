@@ -255,10 +255,11 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const Spacer(),
-                if (item.isDraft)
-                  _Badge(text: 'Черновик', color: Colors.orange)
-                else
-                  _Badge(text: item.statusTitle, color: color),
+                if (item.isDraft) ...[
+                  _Badge(text: 'Черновик', color: Colors.orange),
+                  const SizedBox(width: 4),
+                ],
+                _Badge(text: item.statusTitle, color: color),
                 if (!_readOnly && item.status == 'scheduled')
                   PopupMenuButton<String>(
                     tooltip: 'Действия',

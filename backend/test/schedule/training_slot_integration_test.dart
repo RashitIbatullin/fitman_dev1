@@ -1118,6 +1118,7 @@ void main() {
       expect(schedule, hasLength(1));
       expect(schedule.first['reschedule_reason'], 'Согласовано с клиентом');
       expect(schedule.first['rescheduled_from'], isNotNull);
+      expect(schedule.first['is_draft'], isFalse);
     });
 
     test('черновик не виден клиенту, но виден тренеру', () async {
