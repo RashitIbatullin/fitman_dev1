@@ -32,11 +32,14 @@ void main() {
   final skipReason = enabled
       ? null
       : 'Нужна тестовая БД: RUN_DB_TESTS=true dart test '
-          'test/schedule/training_slot_integration_test.dart';
+            'test/schedule/training_slot_integration_test.dart';
 
   late Connection connection;
+  late Connection connection2;
   late _TestDatabase database;
+  late _TestDatabase database2;
   late TrainingSlotService service;
+  late TrainingSlotService service2;
   late String actorId;
   late String trainerId;
   late String clientOneId;
@@ -55,10 +58,10 @@ void main() {
   final baseDate = DateTime.utc(2030, 1, 9, 5); // 10:00 в Екатеринбурге.
 
   AuditContext audit() => AuditContext(
-        actorId: actorId,
-        actorRole: 'admin',
-        requestId: const Uuid().v4(),
-      );
+    actorId: actorId,
+    actorRole: 'admin',
+    requestId: const Uuid().v4(),
+  );
 
   Future<Map<String, dynamic>> createSlot({
     String? trainer,
@@ -110,9 +113,26 @@ void main() {
     service = TrainingSlotService(
       TrainingSlotRepository(database),
       database,
-      notifications: NotificationService(
-        NotificationRepositoryImpl(database),
+      notifications: NotificationService(NotificationRepositoryImpl(database)),
+    );
+
+    // Второе соединение нужно для проверки параллельного создания занятий:
+    // advisory-блокировки работают только между разными транзакциями.
+    connection2 = await Connection.open(
+      Endpoint(
+        host: Platform.environment['TEST_DB_HOST'] ?? '127.0.0.1',
+        port: int.tryParse(Platform.environment['TEST_DB_PORT'] ?? '') ?? 5432,
+        database:
+            Platform.environment['TEST_DB_NAME'] ?? 'fitman_schedule_test',
+        username: Platform.environment['TEST_DB_USER'] ?? 'postgres',
+        password: Platform.environment['TEST_DB_PASS'] ?? 'postgres',
       ),
+      settings: ConnectionSettings(sslMode: SslMode.disable),
+    );
+    database2 = _TestDatabase(connection2);
+    service2 = TrainingSlotService(
+      TrainingSlotRepository(database2),
+      database2,
     );
 
     actorId = const Uuid().v4();
@@ -213,10 +233,7 @@ void main() {
     final serviceTypeId = (await connection.execute(
       Sql.named('SELECT id FROM service_types WHERE code = @code'),
       parameters: {'code': 'SCHED-$suffix'},
-    ))
-        .first
-        .first
-        .toString();
+    )).first.first.toString();
 
     for (final (id, code, requiresMedical) in [
       (serviceNormalId, 'SCHED-NORMAL-$suffix', false),
@@ -302,6 +319,7 @@ void main() {
 
   tearDownAll(() async {
     if (!enabled) return;
+    await connection2.close();
     await connection.close();
   });
 
@@ -466,7 +484,10 @@ void main() {
         slot['id'].toString(),
         dates: [baseDate.add(const Duration(days: 3))],
         participants: [
-          SlotParticipantInput(clientId: clientOneId, serviceId: purchaseNormalId),
+          SlotParticipantInput(
+            clientId: clientOneId,
+            serviceId: purchaseNormalId,
+          ),
         ],
         audit: audit(),
       );
@@ -480,121 +501,134 @@ void main() {
       );
     });
 
-    test('серия резервирует услугу и оборудование, отмена освобождает',
-        () async {
-      final slot = await createSlot(equipment: [equipmentTypeId]);
-      final createContext = audit();
-      final dates = [
-        baseDate.add(const Duration(days: 10)),
-        baseDate.add(const Duration(days: 11)),
-      ];
-      final result = await service.createLessons(
-        slot['id'].toString(),
-        dates: dates,
-        participants: [
-          SlotParticipantInput(clientId: clientOneId, serviceId: purchaseNormalId),
-        ],
-        durationMinutes: 60,
-        audit: createContext,
-      );
-      expect(result.conflicts, isEmpty);
-      expect(result.lessons, hasLength(2));
+    test(
+      'серия резервирует услугу и оборудование, отмена освобождает',
+      () async {
+        final slot = await createSlot(equipment: [equipmentTypeId]);
+        final createContext = audit();
+        final dates = [
+          baseDate.add(const Duration(days: 10)),
+          baseDate.add(const Duration(days: 11)),
+        ];
+        final result = await service.createLessons(
+          slot['id'].toString(),
+          dates: dates,
+          participants: [
+            SlotParticipantInput(
+              clientId: clientOneId,
+              serviceId: purchaseNormalId,
+            ),
+          ],
+          durationMinutes: 60,
+          audit: createContext,
+        );
+        expect(result.conflicts, isEmpty);
+        expect(result.lessons, hasLength(2));
 
-      // Лента занятий без фильтра дат: регрессия на nullable-параметры SQL.
-      final listed = await service.lessons(slot['id'].toString());
-      expect(listed, hasLength(2));
+        // Лента занятий без фильтра дат: регрессия на nullable-параметры SQL.
+        final listed = await service.lessons(slot['id'].toString());
+        expect(listed, hasLength(2));
 
-      final lessonId = result.lessons.first['id'].toString();
-      final usages = await connection.execute(
-        Sql.named('''
+        final lessonId = result.lessons.first['id'].toString();
+        final usages = await connection.execute(
+          Sql.named('''
           SELECT status FROM service_usages
           WHERE lesson_id = CAST(@lessonId AS uuid)
         '''),
-        parameters: {'lessonId': lessonId},
-      );
-      expect(usages, hasLength(1));
-      expect((usages.first[0] as num).toInt(), 0);
+          parameters: {'lessonId': lessonId},
+        );
+        expect(usages, hasLength(1));
+        expect((usages.first[0] as num).toInt(), 0);
 
-      final bookings = await connection.execute(
-        Sql.named('''
+        final bookings = await connection.execute(
+          Sql.named('''
           SELECT status FROM equipment_bookings
           WHERE lesson_id = CAST(@lessonId AS uuid)
         '''),
-        parameters: {'lessonId': lessonId},
-      );
-      expect(bookings, hasLength(1));
+          parameters: {'lessonId': lessonId},
+        );
+        expect(bookings, hasLength(1));
 
-      final events = await connection.execute(
-        Sql.named('''
+        final events = await connection.execute(
+          Sql.named('''
           SELECT event_type FROM lesson_events
           WHERE lesson_id = CAST(@lessonId AS uuid)
         '''),
-        parameters: {'lessonId': lessonId},
-      );
-      expect(events.map((row) => row[0]), contains('created'));
+          parameters: {'lessonId': lessonId},
+        );
+        expect(events.map((row) => row[0]), contains('created'));
 
-      final createAudit = await _auditRows(connection, createContext.requestId!);
-      expect(
-        createAudit.where((row) => row['table_name'] == 'lessons'),
-        hasLength(2),
-      );
+        final createAudit = await _auditRows(
+          connection,
+          createContext.requestId!,
+        );
+        expect(
+          createAudit.where((row) => row['table_name'] == 'lessons'),
+          hasLength(2),
+        );
 
-      expect(
-        () => service.cancelLesson(
+        expect(
+          () => service.cancelLesson(
+            lessonId,
+            reasonCode: LessonCancelReasons.other,
+            audit: audit(),
+          ),
+          throwsA(isA<ValidationException>()),
+        );
+
+        final cancelContext = audit();
+        await service.publish(slot['id'].toString(), audit());
+        final canceled = await service.cancelLesson(
           lessonId,
-          reasonCode: LessonCancelReasons.other,
-          audit: audit(),
-        ),
-        throwsA(isA<ValidationException>()),
-      );
+          reasonCode: LessonCancelReasons.clientIllness,
+          comment: 'Клиент заболел',
+          audit: cancelContext,
+        );
+        expect(canceled['status'], 'canceled');
+        expect(canceled['cancel_reason'], 'Клиент заболел');
+        expect(
+          canceled['cancel_reason_code'],
+          LessonCancelReasons.clientIllness,
+        );
+        expect(canceled['cancel_reason_title'], 'Болезнь клиента');
 
-      final cancelContext = audit();
-      await service.publish(slot['id'].toString(), audit());
-      final canceled = await service.cancelLesson(
-        lessonId,
-        reasonCode: LessonCancelReasons.clientIllness,
-        comment: 'Клиент заболел',
-        audit: cancelContext,
-      );
-      expect(canceled['status'], 'canceled');
-      expect(canceled['cancel_reason'], 'Клиент заболел');
-      expect(canceled['cancel_reason_code'],
-          LessonCancelReasons.clientIllness);
-      expect(canceled['cancel_reason_title'], 'Болезнь клиента');
-
-      final released = await connection.execute(
-        Sql.named('''
+        final released = await connection.execute(
+          Sql.named('''
           SELECT status FROM service_usages
           WHERE lesson_id = CAST(@lessonId AS uuid)
         '''),
-        parameters: {'lessonId': lessonId},
-      );
-      expect((released.first[0] as num).toInt(), 2);
+          parameters: {'lessonId': lessonId},
+        );
+        expect((released.first[0] as num).toInt(), 2);
 
-      final canceledBookings = await connection.execute(
-        Sql.named('''
+        final canceledBookings = await connection.execute(
+          Sql.named('''
           SELECT status FROM equipment_bookings
           WHERE lesson_id = CAST(@lessonId AS uuid)
         '''),
-        parameters: {'lessonId': lessonId},
-      );
-      expect((canceledBookings.first[0] as num).toInt(), 3);
+          parameters: {'lessonId': lessonId},
+        );
+        expect((canceledBookings.first[0] as num).toInt(), 3);
 
-      final cancelEvents = await connection.execute(
-        Sql.named('''
+        final cancelEvents = await connection.execute(
+          Sql.named('''
           SELECT reason FROM lesson_events
           WHERE lesson_id = CAST(@lessonId AS uuid) AND event_type = 'cancel'
         '''),
-        parameters: {'lessonId': lessonId},
-      );
-      expect(cancelEvents, hasLength(1));
-      expect(cancelEvents.first[0], 'Клиент заболел');
+          parameters: {'lessonId': lessonId},
+        );
+        expect(cancelEvents, hasLength(1));
+        expect(cancelEvents.first[0], 'Клиент заболел');
 
-      final cancelAudit = await _auditRows(connection, cancelContext.requestId!);
-      expect(cancelAudit, hasLength(1));
-      expect(cancelAudit.first['action'], 'UPDATE');
-      expect(cancelAudit.first['reason'], 'Болезнь клиента: Клиент заболел');
-    });
+        final cancelAudit = await _auditRows(
+          connection,
+          cancelContext.requestId!,
+        );
+        expect(cancelAudit, hasLength(1));
+        expect(cancelAudit.first['action'], 'UPDATE');
+        expect(cancelAudit.first['reason'], 'Болезнь клиента: Клиент заболел');
+      },
+    );
 
     test('завершение списывает услугу пришедшему', () async {
       final slot = await createSlot();
@@ -610,8 +644,8 @@ void main() {
         audit: audit(),
       );
       final lesson = result.lessons.single;
-      final participantId =
-          (lesson['participants'] as List).single['id'].toString();
+      final participantId = (lesson['participants'] as List).single['id']
+          .toString();
 
       final completed = await service.completeLesson(
         lesson['id'].toString(),
@@ -659,8 +693,8 @@ void main() {
         audit: audit(),
       );
       final lesson = result.lessons.single;
-      final participantId =
-          (lesson['participants'] as List).single['id'].toString();
+      final participantId = (lesson['participants'] as List).single['id']
+          .toString();
 
       await service.completeLesson(
         lesson['id'].toString(),
@@ -686,9 +720,7 @@ void main() {
           baseDate.add(const Duration(days: 30)),
           baseDate.add(const Duration(days: 31)),
         ],
-        participants: [
-          SlotParticipantInput(clientId: clientOneId),
-        ],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
         audit: audit(),
       );
       expect(result.lessons, hasLength(2));
@@ -710,43 +742,45 @@ void main() {
       expect(rows, isEmpty);
     });
 
-    test('перенос на занятое время возвращает конфликт и не меняет занятие',
-        () async {
-      final slot = await createSlot();
-      final result = await service.createLessons(
-        slot['id'].toString(),
-        dates: [
-          baseDate.add(const Duration(days: 20)),
-          baseDate.add(const Duration(days: 21)),
-        ],
-        participants: [
-          SlotParticipantInput(clientId: clientOneId, serviceId: purchaseNormalId),
-        ],
-        audit: audit(),
-      );
-      final first = result.lessons[0];
-      final second = result.lessons[1];
+    test(
+      'перенос на занятое время возвращает конфликт и не меняет занятие',
+      () async {
+        final slot = await createSlot();
+        final result = await service.createLessons(
+          slot['id'].toString(),
+          dates: [
+            baseDate.add(const Duration(days: 20)),
+            baseDate.add(const Duration(days: 21)),
+          ],
+          participants: [
+            SlotParticipantInput(
+              clientId: clientOneId,
+              serviceId: purchaseNormalId,
+            ),
+          ],
+          audit: audit(),
+        );
+        final first = result.lessons[0];
+        final second = result.lessons[1];
 
-      final move = await service.rescheduleLesson(
-        second['id'].toString(),
-        startAt: DateTime.parse(first['start_plan_at'].toString()),
-        audit: audit(),
-      );
+        final move = await service.rescheduleLesson(
+          second['id'].toString(),
+          startAt: DateTime.parse(first['start_plan_at'].toString()),
+          audit: audit(),
+        );
 
-      expect(move.conflicts, isNotEmpty);
-      expect(
-        move.conflicts.any((conflict) => conflict['kind'] == 'trainer'),
-        isTrue,
-      );
+        expect(move.conflicts, isNotEmpty);
+        expect(
+          move.conflicts.any((conflict) => conflict['kind'] == 'trainer'),
+          isTrue,
+        );
 
-      final stored = await service.lesson(second['id'].toString());
-      expect(
-        stored['start_plan_at'],
-        second['start_plan_at'],
-      );
-      final reschedules = await service.reschedules();
-      expect(reschedules, isNotNull);
-    });
+        final stored = await service.lesson(second['id'].toString());
+        expect(stored['start_plan_at'], second['start_plan_at']);
+        final reschedules = await service.reschedules();
+        expect(reschedules, isNotNull);
+      },
+    );
   });
 
   group('Зал: зоны, параллельность и вместимость', skip: skipReason, () {
@@ -885,10 +919,7 @@ void main() {
         participants: [SlotParticipantInput(clientId: actorId)],
         audit: audit(),
       );
-      expect(
-        result.conflicts.any((c) => c['kind'] == 'room_capacity'),
-        isTrue,
-      );
+      expect(result.conflicts.any((c) => c['kind'] == 'room_capacity'), isTrue);
     });
 
     test('занятие без зоны блокирует весь зал', () async {
@@ -936,8 +967,8 @@ void main() {
         audit: audit(),
       );
       expect(result.hasConflicts, isFalse);
-      final participants =
-          (result.lessons.first['participants'] as List).cast<Map>();
+      final participants = (result.lessons.first['participants'] as List)
+          .cast<Map>();
       expect(participants, hasLength(3));
       final subgroups = [
         for (final participant in participants) participant['subgroup'],
@@ -981,19 +1012,120 @@ void main() {
         parameters: {'lessonId': lessonId},
       );
       expect(usages, hasLength(2));
-      expect(
-        usages.every((row) => (row[1] as num).toInt() == 0),
-        isTrue,
-      );
+      expect(usages.every((row) => (row[1] as num).toInt() == 0), isTrue);
     });
 
     test('общая программа сохраняется без шаблона плана', () async {
-      final slot = await createSlot(
-        format: 2,
-        capacityMax: 4,
-        programMode: 2,
-      );
+      final slot = await createSlot(format: 2, capacityMax: 4, programMode: 2);
       expect(slot['program_mode'], 2);
+    });
+  });
+
+  group('Идемпотентность и блокировки', skip: skipReason, () {
+    test('повторное создание серии не пишет дубль', () async {
+      final slot = await createSlot();
+      final date = baseDate.add(const Duration(days: 130));
+      final first = await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      expect(first.hasConflicts, isFalse);
+      final lessonId = first.lessons.single['id'];
+
+      final second = await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      expect(second.hasConflicts, isFalse);
+      expect(second.lessons, hasLength(1));
+      expect(second.lessons.single['id'], lessonId);
+
+      final count = await connection.execute(
+        Sql.named('''
+          SELECT COUNT(*)::int FROM lessons
+           WHERE training_slot_id = CAST(@slotId AS uuid)
+             AND start_plan_at = CAST(@startAt AS timestamptz)
+             AND COALESCE(complete, 0) <> 2
+        '''),
+        parameters: {'slotId': slot['id'], 'startAt': date},
+      );
+      expect((count.first[0] as num).toInt(), 1);
+    });
+
+    test('то же время с другим клиентом — конфликт duplicate', () async {
+      final slot = await createSlot();
+      final date = baseDate.add(const Duration(days: 131));
+      final first = await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientOneId)],
+        audit: audit(),
+      );
+      expect(first.hasConflicts, isFalse);
+
+      final second = await service.createLessons(
+        slot['id'].toString(),
+        dates: [date],
+        participants: [SlotParticipantInput(clientId: clientTwoId)],
+        audit: audit(),
+      );
+      expect(second.hasConflicts, isTrue);
+      expect(
+        second.conflicts.any(
+          (conflict) =>
+              conflict['kind'] == 'duplicate' &&
+              conflict['reason'] == 'already_exists',
+        ),
+        isTrue,
+      );
+      final count = await connection.execute(
+        Sql.named('''
+          SELECT COUNT(*)::int FROM lessons
+           WHERE training_slot_id = CAST(@slotId AS uuid)
+             AND start_plan_at = CAST(@startAt AS timestamptz)
+             AND COALESCE(complete, 0) <> 2
+        '''),
+        parameters: {'slotId': slot['id'], 'startAt': date},
+      );
+      expect((count.first[0] as num).toInt(), 1);
+    });
+
+    test('параллельное создание на одно время не дублирует', () async {
+      final slotA = await createSlot();
+      final slotB = await createSlot();
+      final date = baseDate.add(const Duration(days: 140));
+
+      final results = await Future.wait([
+        service.createLessons(
+          slotA['id'].toString(),
+          dates: [date],
+          participants: [SlotParticipantInput(clientId: clientOneId)],
+          audit: audit(),
+        ),
+        service2.createLessons(
+          slotB['id'].toString(),
+          dates: [date],
+          participants: [SlotParticipantInput(clientId: clientTwoId)],
+          audit: audit(),
+        ),
+      ]);
+
+      final succeeded = results.where((result) => !result.hasConflicts).length;
+      expect(succeeded, 1);
+      final count = await connection.execute(
+        Sql.named('''
+          SELECT COUNT(*)::int FROM lessons
+           WHERE trainer_id = CAST(@trainerId AS uuid)
+             AND start_plan_at = CAST(@startAt AS timestamptz)
+             AND COALESCE(complete, 0) <> 2
+        '''),
+        parameters: {'trainerId': trainerId, 'startAt': date},
+      );
+      expect((count.first[0] as num).toInt(), 1);
     });
   });
 
@@ -1114,18 +1246,16 @@ void main() {
         audit: audit(),
       );
 
-      final schedule = await ScheduleRepositoryImpl(database).getScheduleForUser(
-        clientTwoId,
-        onlyPublished: true,
-        from: date,
-        to: date.add(const Duration(hours: 1)),
-      );
+      final schedule = await ScheduleRepositoryImpl(database)
+          .getScheduleForUser(
+            clientTwoId,
+            onlyPublished: true,
+            from: date,
+            to: date.add(const Duration(hours: 1)),
+          );
       expect(schedule, hasLength(1));
       expect(schedule.first['format'], 2);
-      expect(
-        (schedule.first['participant_names'] as List).length,
-        2,
-      );
+      expect((schedule.first['participant_names'] as List).length, 2);
       expect(schedule.first['participants_count'], 2);
       expect(schedule.first['client_name'], isNotNull);
     });
@@ -1152,12 +1282,13 @@ void main() {
       );
       expect(result.conflicts, isEmpty);
 
-      final schedule = await ScheduleRepositoryImpl(database).getScheduleForUser(
-        clientOneId,
-        onlyPublished: true,
-        from: movedTo,
-        to: movedTo.add(const Duration(hours: 1)),
-      );
+      final schedule = await ScheduleRepositoryImpl(database)
+          .getScheduleForUser(
+            clientOneId,
+            onlyPublished: true,
+            from: movedTo,
+            to: movedTo.add(const Duration(hours: 1)),
+          );
       expect(schedule, hasLength(1));
       expect(schedule.first['reschedule_reason'], 'Согласовано с клиентом');
       expect(schedule.first['rescheduled_from'], isNotNull);
@@ -1271,9 +1402,9 @@ void main() {
       final lessons = await service.lessons(slot['id'].toString());
       final localStarts = [
         for (final lesson in lessons)
-          DateTime.parse(lesson['start_plan_at'].toString())
-              .toUtc()
-              .add(const Duration(hours: 5)),
+          DateTime.parse(
+            lesson['start_plan_at'].toString(),
+          ).toUtc().add(const Duration(hours: 5)),
       ];
       expect(localStarts.map((date) => date.hour), [12, 12]);
       expect(localStarts.map((date) => date.day), [7, 14]);
@@ -1358,16 +1489,14 @@ void main() {
         connection,
         trainerId,
         lessonId: lessonId,
-      ))
-          .where((row) => row['type'] == 'lesson_cancelled');
+      )).where((row) => row['type'] == 'lesson_cancelled');
       expect(ownRows, isEmpty);
 
       final clientRows = (await _notificationRows(
         connection,
         clientOneId,
         lessonId: lessonId,
-      ))
-          .where((row) => row['type'] == 'lesson_cancelled');
+      )).where((row) => row['type'] == 'lesson_cancelled');
       expect(clientRows, hasLength(1));
     });
 
@@ -1397,9 +1526,7 @@ void main() {
       expect(rows, isEmpty);
 
       final stillExists = await connection.execute(
-        Sql.named(
-          'SELECT 1 FROM lessons WHERE id = CAST(@id AS uuid)',
-        ),
+        Sql.named('SELECT 1 FROM lessons WHERE id = CAST(@id AS uuid)'),
         parameters: {'id': lessonId},
       );
       expect(stillExists, isEmpty);
@@ -1426,9 +1553,7 @@ void main() {
       );
 
       final rows = await connection.execute(
-        Sql.named(
-          'SELECT 1 FROM lessons WHERE id = CAST(@id AS uuid)',
-        ),
+        Sql.named('SELECT 1 FROM lessons WHERE id = CAST(@id AS uuid)'),
         parameters: {'id': lessonId},
       );
       expect(rows, isEmpty);
@@ -1462,18 +1587,14 @@ void main() {
         connection,
         clientOneId,
         lessonId: lessonId,
-      ))
-          .where((row) => row['type'] == 'lesson_cancelled')
-          .toList();
+      )).where((row) => row['type'] == 'lesson_cancelled').toList();
       expect(clientRows, hasLength(1));
 
       final trainerRows = (await _notificationRows(
         connection,
         trainerId,
         lessonId: lessonId,
-      ))
-          .where((row) => row['type'] == 'lesson_cancelled')
-          .toList();
+      )).where((row) => row['type'] == 'lesson_cancelled').toList();
       expect(trainerRows, hasLength(1));
     });
 
@@ -1500,18 +1621,13 @@ void main() {
         connection,
         clientOneId,
         lessonId: lessonId,
-      ))
-          .where((row) => row['type'] == 'lesson_rescheduled')
-          .toList();
+      )).where((row) => row['type'] == 'lesson_rescheduled').toList();
       expect(rows, hasLength(1));
       expect(
         (rows.first['lesson_start_at'] as DateTime).toUtc(),
         newStart.toUtc(),
       );
-      expect(
-        (rows.first['old_start_at'] as DateTime).toUtc(),
-        date.toUtc(),
-      );
+      expect((rows.first['old_start_at'] as DateTime).toUtc(), date.toUtc());
     });
   });
 }

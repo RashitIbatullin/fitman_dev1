@@ -538,43 +538,11 @@ class TrainingSlotService {
     }
     _ensureNoInternalOverlap(dates, Duration(minutes: duration));
 
-    final conflicts = <Map<String, dynamic>>[];
     final warnings = <Map<String, dynamic>>[];
     final clientIds = [for (final p in effectiveParticipants) p.clientId];
-
-    for (final start in dates) {
-      final end = start.add(Duration(minutes: duration));
-      conflicts.addAll(
-        await _repository.findConflicts(
-          conn,
-          slot: slot,
-          start: start,
-          end: end,
-          clientIds: clientIds,
-        ),
-      );
-      conflicts.addAll(
-        await _serviceConflicts(
-          conn,
-          participants: effectiveParticipants,
-          at: start,
-        ),
-      );
-      conflicts.addAll(
-        await _equipmentConflicts(conn, slot: slot, start: start, end: end),
-      );
-    }
     warnings.addAll(
       await _serviceWarnings(conn, effectiveParticipants, dates.first),
     );
-
-    if (conflicts.isNotEmpty) {
-      return LessonSeriesResult(
-        lessons: const [],
-        conflicts: conflicts,
-        warnings: warnings,
-      );
-    }
 
     final userId = audit.actorId ?? '';
     final slotPublished =
@@ -596,9 +564,85 @@ class TrainingSlotService {
           subgroup: subgroupCount > 1 ? (index % subgroupCount) + 1 : null,
         ),
     ];
-    final lessons = await _db.runTx((session) async {
-      final created = <Map<String, dynamic>>[];
+
+    // Проверка конфликтов и вставка — в одной транзакции под advisory-замками
+    // ресурсов: иначе два одновременных запроса могут занять одно и то же
+    // время тренера, зала или клиента.
+    return _db.runTx((session) async {
+      await _repository.lockScheduleResources(
+        session,
+        keys: _scheduleResourceKeys(slot: slot, clientIds: clientIds),
+      );
+
+      final conflicts = <Map<String, dynamic>>[];
+      final existingLessons = <Map<String, dynamic>>[];
+      final datesToCreate = <DateTime>[];
+
       for (final start in dates) {
+        final existing = await _repository.activeLessonAt(
+          slotId,
+          start,
+          session: session,
+        );
+        if (existing != null) {
+          final existingParticipants = await _repository.lessonParticipants(
+            existing['id'].toString(),
+            session: session,
+          );
+          if (_sameClients(existingParticipants, clientIds)) {
+            // Повторный запрос с теми же участниками идемпотентен: возвращаем
+            // уже созданное занятие, дубль не пишем.
+            existingLessons.add(_lessonJson(existing, existingParticipants));
+          } else {
+            conflicts.add(
+              _conflict(
+                kind: 'duplicate',
+                reason: 'already_exists',
+                at: start,
+                message: 'На это время уже создано другое занятие',
+              ),
+            );
+          }
+          continue;
+        }
+        final end = start.add(Duration(minutes: duration));
+        conflicts.addAll(
+          await _repository.findConflicts(
+            session,
+            slot: slot,
+            start: start,
+            end: end,
+            clientIds: clientIds,
+          ),
+        );
+        conflicts.addAll(
+          await _serviceConflicts(
+            session,
+            participants: effectiveParticipants,
+            at: start,
+          ),
+        );
+        conflicts.addAll(
+          await _equipmentConflicts(
+            session,
+            slot: slot,
+            start: start,
+            end: end,
+          ),
+        );
+        datesToCreate.add(start);
+      }
+
+      if (conflicts.isNotEmpty) {
+        return LessonSeriesResult(
+          lessons: const [],
+          conflicts: conflicts,
+          warnings: warnings,
+        );
+      }
+
+      final created = <Map<String, dynamic>>[];
+      for (final start in datesToCreate) {
         final end = start.add(Duration(minutes: duration));
         final firstPlan =
             commonPlanId ??
@@ -695,14 +739,18 @@ class TrainingSlotService {
       if (schedule != null && schedule.isNotEmpty) {
         await _repository.replaceSchedule(slotId, schedule, session: session);
       }
-      return created;
+      final all = [...existingLessons, ...created]
+        ..sort(
+          (a, b) => (a['start_plan_at']?.toString() ?? '').compareTo(
+            b['start_plan_at']?.toString() ?? '',
+          ),
+        );
+      return LessonSeriesResult(
+        lessons: all,
+        conflicts: const [],
+        warnings: warnings,
+      );
     });
-
-    return LessonSeriesResult(
-      lessons: lessons,
-      conflicts: const [],
-      warnings: warnings,
-    );
   }
 
   Future<Map<String, dynamic>> cancelLesson(
@@ -1520,100 +1568,118 @@ class TrainingSlotService {
         ? row['room_zone_id']?.toString()
         : null;
 
-    final conflicts = <Map<String, dynamic>>[
-      ...await _repository.findConflicts(
-        conn,
-        slot: {...slot, 'room_id': newRoomId, 'room_zone_id': newZoneId},
-        start: startAt,
-        end: end,
-        clientIds: clientIds,
-        excludeLessonId: lessonId,
-      ),
-      ...await _equipmentMoveConflicts(
-        conn,
-        lessonId: lessonId,
-        start: startAt,
-        end: end,
-      ),
-    ];
-    if (conflicts.isNotEmpty) {
-      return (lesson: const <String, dynamic>{}, conflicts: conflicts);
-    }
-
     final oldJson = _lessonJson(row, participants);
     final userId = audit.actorId ?? '';
 
-    final json = await _db.runTx((session) async {
-      await _repository.updateLessonTimes(
-        id: lessonId,
-        startAt: startAt,
-        finishAt: end,
-        roomId: newRoomId,
-        roomZoneId: newZoneId,
-        userId: userId,
-        session: session,
-      );
-      await _repository.rescheduleBookings(
-        lessonId: lessonId,
-        start: startAt,
-        end: end,
-        session: session,
-      );
-      final roomChanged = row['room_id']?.toString() != newRoomId;
-      await _repository.insertEvent(
-        lessonId: lessonId,
-        eventType: roomChanged ? 'room_change' : 'reschedule',
-        oldStartAt: row['start_plan_at'] as DateTime?,
-        newStartAt: startAt,
-        oldRoomId: row['room_id']?.toString(),
-        newRoomId: newRoomId,
-        reason: normalizedComment,
-        reasonCode: reasonCode,
-        changedBy: userId,
-        requestId: audit.requestId,
-        session: session,
-      );
+    // Конфликты проверяются в транзакции под замками ресурсов: без этого
+    // параллельный перенос или создание мог занять то же время между
+    // проверкой и обновлением.
+    final result = await _db
+        .runTx<
+          ({Map<String, dynamic> lesson, List<Map<String, dynamic>> conflicts})
+        >((session) async {
+          await _repository.lockScheduleResources(
+            session,
+            keys: _scheduleResourceKeys(
+              slot: slot,
+              clientIds: clientIds,
+              lessonId: lessonId,
+              roomId: newRoomId,
+            ),
+          );
+          final conflicts = <Map<String, dynamic>>[
+            ...await _repository.findConflicts(
+              session,
+              slot: {...slot, 'room_id': newRoomId, 'room_zone_id': newZoneId},
+              start: startAt,
+              end: end,
+              clientIds: clientIds,
+              excludeLessonId: lessonId,
+            ),
+            ...await _equipmentMoveConflicts(
+              session,
+              lessonId: lessonId,
+              start: startAt,
+              end: end,
+            ),
+          ];
+          if (conflicts.isNotEmpty) {
+            return (lesson: const <String, dynamic>{}, conflicts: conflicts);
+          }
 
-      if (row['published_at'] != null) {
-        final details = _lessonDetails(
-          row,
-          participants,
-          reasonLabel,
-          normalizedComment,
-        );
-        await _notifications?.notifyLesson(
-          session,
-          lesson: {...row, 'start_plan_at': startAt},
-          participants: participants,
-          type: roomChanged
-              ? NotificationType.lessonRoomChanged
-              : NotificationType.lessonRescheduled,
-          title: roomChanged
-              ? 'Изменено помещение занятия'
-              : 'Занятие перенесено',
-          body: roomChanged
-              ? 'Занятие перенесено в другое помещение.\n$details'
-              : 'Занятие перенесено на новое время.\n$details',
-          excludeUserId: userId,
-          oldStartAt: row['start_plan_at'] as DateTime?,
-        );
-      }
+          await _repository.updateLessonTimes(
+            id: lessonId,
+            startAt: startAt,
+            finishAt: end,
+            roomId: newRoomId,
+            roomZoneId: newZoneId,
+            userId: userId,
+            session: session,
+          );
+          await _repository.rescheduleBookings(
+            lessonId: lessonId,
+            start: startAt,
+            end: end,
+            session: session,
+          );
+          final roomChanged = row['room_id']?.toString() != newRoomId;
+          await _repository.insertEvent(
+            lessonId: lessonId,
+            eventType: roomChanged ? 'room_change' : 'reschedule',
+            oldStartAt: row['start_plan_at'] as DateTime?,
+            newStartAt: startAt,
+            oldRoomId: row['room_id']?.toString(),
+            newRoomId: newRoomId,
+            reason: normalizedComment,
+            reasonCode: reasonCode,
+            changedBy: userId,
+            requestId: audit.requestId,
+            session: session,
+          );
 
-      final updated = await _repository.getLesson(lessonId, session: session);
-      final result = _lessonJson(updated!, participants);
-      await _auditService.record(
-        session: session,
-        tableName: 'lessons',
-        rowPk: lessonId,
-        action: 'UPDATE',
-        context: audit,
-        oldValues: oldJson,
-        newValues: result,
-        reason: auditReason,
-      );
-      return result;
-    });
-    return (lesson: json, conflicts: const <Map<String, dynamic>>[]);
+          if (row['published_at'] != null) {
+            final details = _lessonDetails(
+              row,
+              participants,
+              reasonLabel,
+              normalizedComment,
+            );
+            await _notifications?.notifyLesson(
+              session,
+              lesson: {...row, 'start_plan_at': startAt},
+              participants: participants,
+              type: roomChanged
+                  ? NotificationType.lessonRoomChanged
+                  : NotificationType.lessonRescheduled,
+              title: roomChanged
+                  ? 'Изменено помещение занятия'
+                  : 'Занятие перенесено',
+              body: roomChanged
+                  ? 'Занятие перенесено в другое помещение.\n$details'
+                  : 'Занятие перенесено на новое время.\n$details',
+              excludeUserId: userId,
+              oldStartAt: row['start_plan_at'] as DateTime?,
+            );
+          }
+
+          final updated = await _repository.getLesson(
+            lessonId,
+            session: session,
+          );
+          final json = _lessonJson(updated!, participants);
+          await _auditService.record(
+            session: session,
+            tableName: 'lessons',
+            rowPk: lessonId,
+            action: 'UPDATE',
+            context: audit,
+            oldValues: oldJson,
+            newValues: json,
+            reason: auditReason,
+          );
+          return (lesson: json, conflicts: const <Map<String, dynamic>>[]);
+        });
+    return result;
   }
 
   // ---------------------------------------------------------------------------
@@ -1982,6 +2048,75 @@ class TrainingSlotService {
       return [for (final id in raw) id.toString()];
     }
     return const [];
+  }
+
+  /// Ключи advisory-блокировок для слота, участников и оборудования.
+  List<String> _scheduleResourceKeys({
+    required Map<String, dynamic> slot,
+    required Iterable<String> clientIds,
+    String? lessonId,
+    String? roomId,
+  }) {
+    final oldRoom = slot['room_id']?.toString();
+    final targetRoom = roomId ?? oldRoom;
+    return [
+      if (slot['id'] != null) 'slot:${slot['id']}',
+      if (lessonId != null) 'lesson:$lessonId',
+      if (slot['trainer_id'] != null) 'trainer:${slot['trainer_id']}',
+      if (slot['instructor_id'] != null) 'instructor:${slot['instructor_id']}',
+      if (oldRoom != null && oldRoom.isNotEmpty) 'room:$oldRoom',
+      if (targetRoom != null && targetRoom.isNotEmpty && targetRoom != oldRoom)
+        'room:$targetRoom',
+      if (slot['group_id'] != null) 'group:${slot['group_id']}',
+      for (final clientId in clientIds) 'client:$clientId',
+      for (final typeId in _equipmentIds(slot)) 'equipment-type:$typeId',
+    ];
+  }
+
+  static bool _sameClients(
+    List<Map<String, dynamic>> participants,
+    List<String> clientIds,
+  ) {
+    final existing = {
+      for (final participant in participants)
+        participant['client_id'].toString(),
+    };
+    final requested = clientIds.toSet();
+    return existing.length == requested.length &&
+        existing.containsAll(requested);
+  }
+
+  /// Блокирует ресурсы конкретного занятия для транзакции восстановления.
+  ///
+  /// Вызывается до проверки конфликтов: восстановление и перенос не должны
+  /// разойтись с параллельным созданием занятия.
+  Future<void> lockLessonResources(String lessonId, {Session? session}) async {
+    final conn = session ?? await _db.connection;
+    final lesson = await _repository.getLesson(lessonId, session: conn);
+    if (lesson == null) return;
+    final participants = await _repository.lessonParticipants(
+      lessonId,
+      session: conn,
+    );
+    final slotId = lesson['training_slot_id']?.toString();
+    final storedSlot = slotId == null
+        ? null
+        : await _repository.getSlot(
+            slotId,
+            includeArchived: true,
+            session: conn,
+          );
+    await _repository.lockScheduleResources(
+      conn,
+      keys: _scheduleResourceKeys(
+        slot: storedSlot ?? lesson,
+        clientIds: [
+          for (final participant in participants)
+            participant['client_id'].toString(),
+        ],
+        lessonId: lessonId,
+      ),
+    );
   }
 
   static String? _normalizedComment(String? value) {
