@@ -8,6 +8,7 @@ import 'package:fitman_app/screens/shared/profile_screen.dart';
 import '../modules/users/providers/auth_provider.dart';
 import 'manager/schedule_page.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
+import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import 'manager/user_list_page.dart';
 import 'manager/timesheet_page.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
@@ -126,6 +127,11 @@ class ManagerDashboard extends ConsumerWidget {
               leading: const Icon(Icons.event_available),
               title: const Text('Слоты расписания'),
               onTap: () => handleDrawerTap(const TrainingSlotsScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.insights),
+              title: const Text('Загрузка центра'),
+              onTap: () => handleDrawerTap(const CenterLoadScreen()),
             ),
             ListTile(
               leading: const Icon(Icons.access_time),

@@ -23,9 +23,14 @@ import '../../../../utils/center_time.dart';
 import '../../../schedule/screens/training_slots_screen.dart';
 
 class RoomDetailScreen extends ConsumerWidget {
-  const RoomDetailScreen({super.key, required this.roomId});
+  const RoomDetailScreen({
+    super.key,
+    required this.roomId,
+    this.initialTabIndex = 0,
+  });
 
   final String roomId;
+  final int initialTabIndex;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -72,6 +77,7 @@ class RoomDetailScreen extends ConsumerWidget {
   Widget _buildRoomDetails(BuildContext context, WidgetRef ref, Room room) {
     return DefaultTabController(
       length: 7, // Number of tabs
+      initialIndex: initialTabIndex,
       child: Column(
         children: [
           const TabBar(
