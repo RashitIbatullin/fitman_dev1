@@ -95,6 +95,7 @@ class RoomService {
     return {
       'room_id': roomId,
       'room_name': room.name,
+      'date': date.toIso8601String().substring(0, 10),
       'max_capacity': room.maxCapacity,
       'max_occupancy_percent': room.maxOccupancyPercent,
       'is_working_day': scheduleRow?['is_working_day'] ?? true,

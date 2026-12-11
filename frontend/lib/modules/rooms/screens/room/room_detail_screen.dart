@@ -20,6 +20,7 @@ import 'room_zones_tab.dart';
 import 'package:fitman_app/providers/room_schedule_provider.dart';
 
 import '../../../../utils/center_time.dart';
+import '../../../schedule/screens/training_slots_screen.dart';
 
 class RoomDetailScreen extends ConsumerWidget {
   const RoomDetailScreen({super.key, required this.roomId});
@@ -555,19 +556,30 @@ class _RoomTimelineTab extends StatefulWidget {
 
 class _RoomTimelineTabState extends State<_RoomTimelineTab> {
   late DateTime _date;
-  late Future<Map<String, dynamic>> _future;
+  int _days = 7;
+  late Future<List<Map<String, dynamic>>> _future;
 
   @override
   void initState() {
     super.initState();
     final now = CenterTime.now();
     _date = DateTime(now.year, now.month, now.day);
-    _future = ApiService.getRoomTimeline(widget.roomId, _date);
+    _future = _loadTimeline();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadTimeline() {
+    return Future.wait([
+      for (var i = 0; i < _days; i++)
+        ApiService.getRoomTimeline(
+          widget.roomId,
+          _date.add(Duration(days: i)),
+        ),
+    ]);
   }
 
   void _load() {
     setState(() {
-      _future = ApiService.getRoomTimeline(widget.roomId, _date);
+      _future = _loadTimeline();
     });
   }
 
@@ -582,7 +594,14 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
     if (picked == null) return;
     setState(() {
       _date = DateTime(picked.year, picked.month, picked.day);
-      _future = ApiService.getRoomTimeline(widget.roomId, _date);
+      _future = _loadTimeline();
+    });
+  }
+
+  void _shift(int direction) {
+    setState(() {
+      _date = _date.add(Duration(days: direction * _days));
+      _future = _loadTimeline();
     });
   }
 
@@ -592,43 +611,77 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-          child: Row(
+          child: Column(
             children: [
-              IconButton(
-                tooltip: 'Предыдущий день',
-                onPressed: () {
-                  setState(() {
-                    _date = _date.subtract(const Duration(days: 1));
-                    _future = ApiService.getRoomTimeline(widget.roomId, _date);
-                  });
-                },
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: _pickDate,
-                  icon: const Icon(Icons.calendar_month, size: 18),
-                  label: Text(
-                    DateFormat('EEEE, d MMMM yyyy', 'ru').format(_date),
-                    textAlign: TextAlign.center,
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Предыдущий период',
+                    onPressed: () => _shift(-1),
+                    icon: const Icon(Icons.chevron_left),
                   ),
-                ),
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: _pickDate,
+                      icon: const Icon(Icons.calendar_month, size: 18),
+                      label: Text(
+                        _days == 1
+                            ? DateFormat('EEEE, d MMMM yyyy', 'ru').format(_date)
+                            : '${DateFormat('d MMM', 'ru').format(_date)} — '
+                                '${DateFormat('d MMM yyyy', 'ru').format(_date.add(Duration(days: _days - 1)))}',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Следующий период',
+                    onPressed: () => _shift(1),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
               ),
-              IconButton(
-                tooltip: 'Следующий день',
-                onPressed: () {
-                  setState(() {
-                    _date = _date.add(const Duration(days: 1));
-                    _future = ApiService.getRoomTimeline(widget.roomId, _date);
-                  });
-                },
-                icon: const Icon(Icons.chevron_right),
+              Row(
+                children: [
+                  const SizedBox(width: 12),
+                  DropdownButton<int>(
+                    value: _days,
+                    underline: const SizedBox.shrink(),
+                    items: const [
+                      DropdownMenuItem(value: 1, child: Text('День')),
+                      DropdownMenuItem(value: 7, child: Text('Неделя')),
+                      DropdownMenuItem(value: 30, child: Text('Месяц')),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() {
+                        _days = value;
+                        _future = _loadTimeline();
+                      });
+                    },
+                  ),
+                  const Spacer(),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (context) => TrainingSlotsScreen(
+                            initialRoomId: widget.roomId,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.event_note, size: 18),
+                    label: const Text('Слоты занятий'),
+                  ),
+                  const SizedBox(width: 8),
+                ],
               ),
             ],
           ),
         ),
         Expanded(
-          child: FutureBuilder<Map<String, dynamic>>(
+          child: FutureBuilder<List<Map<String, dynamic>>>(
             future: _future,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
@@ -649,7 +702,24 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
                   ),
                 );
               }
-              return _buildTimeline(context, snapshot.data ?? const {});
+              final days = snapshot.data ?? const [];
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                children: [
+                  for (final day in days) ...[
+                    Text(
+                      DateFormat(
+                        'EEEE, d MMMM',
+                        'ru',
+                      ).format(DateTime.parse(day['date'].toString())),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    _buildTimeline(context, day),
+                    const SizedBox(height: 16),
+                  ],
+                ],
+              );
             },
           ),
         ),
@@ -676,8 +746,8 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
     final maxPercent = _maxPercent(lessons, capacity);
     final color = Theme.of(context).colorScheme.primary;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!working)
           Card(
