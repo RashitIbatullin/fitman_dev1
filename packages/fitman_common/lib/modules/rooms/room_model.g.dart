@@ -20,6 +20,7 @@ _$RoomImpl _$$RoomImplFromJson(Map<String, dynamic> json) => _$RoomImpl(
   maxParallelLessons: (json['max_parallel_lessons'] as num?)?.toInt() ?? 1,
   maxOccupancyPercent: (json['max_occupancy_percent'] as num?)?.toInt() ?? 100,
   areaPerPerson: (json['area_per_person'] as num?)?.toDouble(),
+  isLoadTracked: json['is_load_tracked'] as bool? ?? true,
   isActive: json['is_active'] as bool? ?? true,
   deactivateReason: json['deactivate_reason'] as String?,
   deactivateAt: json['deactivate_at'] == null
@@ -57,6 +58,7 @@ Map<String, dynamic> _$$RoomImplToJson(_$RoomImpl instance) =>
       'max_parallel_lessons': instance.maxParallelLessons,
       'max_occupancy_percent': instance.maxOccupancyPercent,
       'area_per_person': instance.areaPerPerson,
+      'is_load_tracked': instance.isLoadTracked,
       'is_active': instance.isActive,
       'deactivate_reason': instance.deactivateReason,
       'deactivate_at': instance.deactivateAt?.toIso8601String(),

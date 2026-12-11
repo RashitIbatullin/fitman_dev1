@@ -507,6 +507,11 @@ class RoomDetailScreen extends ConsumerWidget {
             ),
           const SizedBox(height: 16.0),
           _buildInfoRow(context, 'Статус:', room.isActive ? 'Активно' : 'Неактивно'),
+          _buildInfoRow(
+            context,
+            'Загрузка центра:',
+            room.isLoadTracked ? 'Учитывается' : 'Не учитывается',
+          ),
           
           // Дата, Кто (from archive)
           if (room.archivedAt != null) ...[
