@@ -60,7 +60,7 @@ class RoomService {
           AND (l.start_plan_at AT TIME ZONE
                 COALESCE((SELECT timezone FROM center_settings LIMIT 1),
                          'Asia/Yekaterinburg'))::date
-              < CAST(@from AS date) + @days
+              < CAST(@from AS date) + CAST(@days AS integer)
         ORDER BY l.start_plan_at
       '''),
       parameters: {'from': fromText, 'days': days},
