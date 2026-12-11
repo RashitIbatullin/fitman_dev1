@@ -126,7 +126,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
   Future<void> _reschedule(Map<String, dynamic> lesson) async {
     final changed = await showDialog<bool>(
       context: context,
-      builder: (context) => _RescheduleLessonDialog(lesson: lesson),
+      builder: (context) => RescheduleLessonDialog(lesson: lesson),
     );
     if (changed != true || !mounted) return;
     await _load();
@@ -848,17 +848,17 @@ class _CancelLessonDialogState extends State<_CancelLessonDialog> {
   }
 }
 
-class _RescheduleLessonDialog extends StatefulWidget {
-  const _RescheduleLessonDialog({required this.lesson});
+class RescheduleLessonDialog extends StatefulWidget {
+  const RescheduleLessonDialog({super.key, required this.lesson});
 
   final Map<String, dynamic> lesson;
 
   @override
-  State<_RescheduleLessonDialog> createState() =>
-      _RescheduleLessonDialogState();
+  State<RescheduleLessonDialog> createState() =>
+      RescheduleLessonDialogState();
 }
 
-class _RescheduleLessonDialogState extends State<_RescheduleLessonDialog> {
+class RescheduleLessonDialogState extends State<RescheduleLessonDialog> {
   late DateTime _date;
   late TimeOfDay _time;
   late final TextEditingController _durationController;
@@ -1146,4 +1146,5 @@ _StatusStyle _statusStyle(String status) {
       ),
   };
 }
+
 

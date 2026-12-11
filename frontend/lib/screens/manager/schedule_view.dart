@@ -1,17 +1,31 @@
 import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_app/modules/users/providers/auth_provider.dart';
+import 'package:fitman_app/modules/schedule/screens/slot_lessons_screen.dart';
 import 'package:fitman_app/utils/center_time.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:timezone/timezone.dart' as tz;
 
 /// Провайдер расписания: своего или просматриваемого пользователя.
-final scheduleProvider =
-    FutureProvider.family<List<ScheduleItem>, String?>((ref, userId) async {
-  return ApiService.getSchedule(userId: userId);
-});
+final scheduleProvider = AsyncNotifierProvider.family<ScheduleNotifier,
+    List<ScheduleItem>, String?>(ScheduleNotifier.new);
+
+class ScheduleNotifier extends FamilyAsyncNotifier<List<ScheduleItem>, String?> {
+  @override
+  Future<List<ScheduleItem>> build(String? arg) {
+    return ApiService.getSchedule(userId: arg);
+  }
+
+  /// Обновляет данные, сохраняя текущий список до ответа сервера.
+  Future<void> refresh() async {
+    final previous = state;
+    state = const AsyncLoading<List<ScheduleItem>>().copyWithPrevious(previous);
+    state = await AsyncValue.guard(
+      () => ApiService.getSchedule(userId: arg),
+    );
+  }
+}
 
 /// Расписание клиента, тренера или инструктора.
 class ScheduleView extends ConsumerStatefulWidget {
@@ -35,6 +49,7 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
     final scheduleAsyncValue = ref.watch(scheduleProvider(widget.userId));
 
     return scheduleAsyncValue.when(
+      skipLoadingOnRefresh: true,
       data: (items) {
         final filtered = _formatFilter == null
             ? items
@@ -48,8 +63,9 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
                   ? const Center(child: Text('На ближайшее время занятий нет'))
                   : RefreshIndicator(
                       onRefresh: () async {
-                        ref.invalidate(scheduleProvider(widget.userId));
-                        await ref.read(scheduleProvider(widget.userId).future);
+                        await ref
+                            .read(scheduleProvider(widget.userId).notifier)
+                            .refresh();
                       },
                       child: _buildList(context, filtered),
                     ),
@@ -158,7 +174,9 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Занятие отменено')),
       );
-      ref.invalidate(scheduleProvider(widget.userId));
+      await ref
+          .read(scheduleProvider(widget.userId).notifier)
+          .refresh();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -168,72 +186,28 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
   }
 
   Future<void> _rescheduleLesson(ScheduleItem item) async {
-    final current = CenterTime.from(item.startTime);
-    final date = await showDatePicker(
+    final changed = await showDialog<bool>(
       context: context,
-      initialDate: current,
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      locale: const Locale('ru'),
+      builder: (context) => RescheduleLessonDialog(
+        lesson: {
+          'id': item.id,
+          'start_plan_at': item.startTime.toIso8601String(),
+          'finish_plan_at': item.endTime.toIso8601String(),
+        },
+      ),
     );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: current.hour, minute: current.minute),
+    if (changed != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Занятие перенесено')),
     );
-    if (time == null || !mounted) return;
-    final target = tz.TZDateTime(
-      CenterTime.location,
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
-    final duration = item.endTime.difference(item.startTime).inMinutes;
-    try {
-      await ApiService.rescheduleTrainingLesson(
-        item.id,
-        startAt: target.toUtc().toIso8601String(),
-        durationMinutes: duration,
-        reasonCode: LessonRescheduleReasons.admin,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Занятие перенесено')),
-      );
-      ref.invalidate(scheduleProvider(widget.userId));
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      final data = error.data;
-      final conflicts = data is Map && data['conflicts'] is List
-          ? (data['conflicts'] as List).length
-          : 0;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            conflicts > 0
-                ? 'Новое время занято: конфликтов $conflicts'
-                : 'Не удалось перенести занятие: ${error.message}',
-          ),
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось перенести занятие: $error')),
-      );
-    }
+    await ref.read(scheduleProvider(widget.userId).notifier).refresh();
   }
 
   Future<void> _openLesson(ScheduleItem item) async {
-    final changed = await showDialog<bool>(
+    await showDialog<bool>(
       context: context,
       builder: (context) => _LessonDetailsDialog(item: item),
     );
-    if (changed == true) {
-      ref.invalidate(scheduleProvider(widget.userId));
-    }
   }
 
   Widget _buildCard(BuildContext context, ScheduleItem item, DateTime now) {
