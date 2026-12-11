@@ -264,7 +264,7 @@ class _SlotSummary extends StatelessWidget {
         runSpacing: 4,
         children: [
           Text(formatLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
-          Text('Создан: ${_slotDate(slot['created_at'])}'),
+          Text('Слот создан: ${_slotDate(slot['created_at'])}'),
           Text('Изменён: ${_slotDate(slot['updated_at'])}'),
           Text(trainerName ?? 'Тренер не назначен'),
           Text(roomName ?? 'Место не указано'),
