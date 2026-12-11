@@ -19,6 +19,8 @@ class ScheduleItem with _$ScheduleItem {
     String? zoneName,
     String? groupName,
     String? instructorName,
+    String? clientName,
+    @Default([]) List<String> participantNames,
     @Default(0) int participantsCount,
     @Default(false) bool isDraft,
     String? cancelReasonTitle,

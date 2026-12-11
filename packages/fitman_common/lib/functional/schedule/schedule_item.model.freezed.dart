@@ -34,6 +34,8 @@ mixin _$ScheduleItem {
   String? get zoneName => throw _privateConstructorUsedError;
   String? get groupName => throw _privateConstructorUsedError;
   String? get instructorName => throw _privateConstructorUsedError;
+  String? get clientName => throw _privateConstructorUsedError;
+  List<String> get participantNames => throw _privateConstructorUsedError;
   int get participantsCount => throw _privateConstructorUsedError;
   bool get isDraft => throw _privateConstructorUsedError;
   String? get cancelReasonTitle => throw _privateConstructorUsedError;
@@ -69,6 +71,8 @@ abstract class $ScheduleItemCopyWith<$Res> {
     String? zoneName,
     String? groupName,
     String? instructorName,
+    String? clientName,
+    List<String> participantNames,
     int participantsCount,
     bool isDraft,
     String? cancelReasonTitle,
@@ -103,6 +107,8 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
     Object? zoneName = freezed,
     Object? groupName = freezed,
     Object? instructorName = freezed,
+    Object? clientName = freezed,
+    Object? participantNames = null,
     Object? participantsCount = null,
     Object? isDraft = null,
     Object? cancelReasonTitle = freezed,
@@ -161,6 +167,14 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
                 ? _value.instructorName
                 : instructorName // ignore: cast_nullable_to_non_nullable
                       as String?,
+            clientName: freezed == clientName
+                ? _value.clientName
+                : clientName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            participantNames: null == participantNames
+                ? _value.participantNames
+                : participantNames // ignore: cast_nullable_to_non_nullable
+                      as List<String>,
             participantsCount: null == participantsCount
                 ? _value.participantsCount
                 : participantsCount // ignore: cast_nullable_to_non_nullable
@@ -202,6 +216,8 @@ abstract class _$$ScheduleItemImplCopyWith<$Res>
     String? zoneName,
     String? groupName,
     String? instructorName,
+    String? clientName,
+    List<String> participantNames,
     int participantsCount,
     bool isDraft,
     String? cancelReasonTitle,
@@ -235,6 +251,8 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
     Object? zoneName = freezed,
     Object? groupName = freezed,
     Object? instructorName = freezed,
+    Object? clientName = freezed,
+    Object? participantNames = null,
     Object? participantsCount = null,
     Object? isDraft = null,
     Object? cancelReasonTitle = freezed,
@@ -293,6 +311,14 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
             ? _value.instructorName
             : instructorName // ignore: cast_nullable_to_non_nullable
                   as String?,
+        clientName: freezed == clientName
+            ? _value.clientName
+            : clientName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        participantNames: null == participantNames
+            ? _value._participantNames
+            : participantNames // ignore: cast_nullable_to_non_nullable
+                  as List<String>,
         participantsCount: null == participantsCount
             ? _value.participantsCount
             : participantsCount // ignore: cast_nullable_to_non_nullable
@@ -327,10 +353,12 @@ class _$ScheduleItemImpl implements _ScheduleItem {
     this.zoneName,
     this.groupName,
     this.instructorName,
+    this.clientName,
+    final List<String> participantNames = const [],
     this.participantsCount = 0,
     this.isDraft = false,
     this.cancelReasonTitle,
-  });
+  }) : _participantNames = participantNames;
 
   factory _$ScheduleItemImpl.fromJson(Map<String, dynamic> json) =>
       _$$ScheduleItemImplFromJson(json);
@@ -365,6 +393,18 @@ class _$ScheduleItemImpl implements _ScheduleItem {
   @override
   final String? instructorName;
   @override
+  final String? clientName;
+  final List<String> _participantNames;
+  @override
+  @JsonKey()
+  List<String> get participantNames {
+    if (_participantNames is EqualUnmodifiableListView)
+      return _participantNames;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_participantNames);
+  }
+
+  @override
   @JsonKey()
   final int participantsCount;
   @override
@@ -375,7 +415,7 @@ class _$ScheduleItemImpl implements _ScheduleItem {
 
   @override
   String toString() {
-    return 'ScheduleItem(id: $id, trainingPlanName: $trainingPlanName, startTime: $startTime, endTime: $endTime, status: $status, trainerName: $trainerName, format: $format, formatTitle: $formatTitle, statusTitle: $statusTitle, roomName: $roomName, zoneName: $zoneName, groupName: $groupName, instructorName: $instructorName, participantsCount: $participantsCount, isDraft: $isDraft, cancelReasonTitle: $cancelReasonTitle)';
+    return 'ScheduleItem(id: $id, trainingPlanName: $trainingPlanName, startTime: $startTime, endTime: $endTime, status: $status, trainerName: $trainerName, format: $format, formatTitle: $formatTitle, statusTitle: $statusTitle, roomName: $roomName, zoneName: $zoneName, groupName: $groupName, instructorName: $instructorName, clientName: $clientName, participantNames: $participantNames, participantsCount: $participantsCount, isDraft: $isDraft, cancelReasonTitle: $cancelReasonTitle)';
   }
 
   @override
@@ -405,6 +445,12 @@ class _$ScheduleItemImpl implements _ScheduleItem {
                 other.groupName == groupName) &&
             (identical(other.instructorName, instructorName) ||
                 other.instructorName == instructorName) &&
+            (identical(other.clientName, clientName) ||
+                other.clientName == clientName) &&
+            const DeepCollectionEquality().equals(
+              other._participantNames,
+              _participantNames,
+            ) &&
             (identical(other.participantsCount, participantsCount) ||
                 other.participantsCount == participantsCount) &&
             (identical(other.isDraft, isDraft) || other.isDraft == isDraft) &&
@@ -429,6 +475,8 @@ class _$ScheduleItemImpl implements _ScheduleItem {
     zoneName,
     groupName,
     instructorName,
+    clientName,
+    const DeepCollectionEquality().hash(_participantNames),
     participantsCount,
     isDraft,
     cancelReasonTitle,
@@ -463,6 +511,8 @@ abstract class _ScheduleItem implements ScheduleItem {
     final String? zoneName,
     final String? groupName,
     final String? instructorName,
+    final String? clientName,
+    final List<String> participantNames,
     final int participantsCount,
     final bool isDraft,
     final String? cancelReasonTitle,
@@ -497,6 +547,10 @@ abstract class _ScheduleItem implements ScheduleItem {
   String? get groupName;
   @override
   String? get instructorName;
+  @override
+  String? get clientName;
+  @override
+  List<String> get participantNames;
   @override
   int get participantsCount;
   @override

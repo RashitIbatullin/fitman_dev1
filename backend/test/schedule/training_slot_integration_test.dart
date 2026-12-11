@@ -1079,6 +1079,12 @@ void main() {
       );
       expect(schedule, hasLength(1));
       expect(schedule.first['format'], 2);
+      expect(
+        (schedule.first['participant_names'] as List).length,
+        2,
+      );
+      expect(schedule.first['participants_count'], 2);
+      expect(schedule.first['client_name'], isNotNull);
     });
 
     test('черновик не виден клиенту, но виден тренеру', () async {

@@ -21,6 +21,12 @@ _$ScheduleItemImpl _$$ScheduleItemImplFromJson(Map<String, dynamic> json) =>
       zoneName: json['zone_name'] as String?,
       groupName: json['group_name'] as String?,
       instructorName: json['instructor_name'] as String?,
+      clientName: json['client_name'] as String?,
+      participantNames:
+          (json['participant_names'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
       participantsCount: (json['participants_count'] as num?)?.toInt() ?? 0,
       isDraft: json['is_draft'] as bool? ?? false,
       cancelReasonTitle: json['cancel_reason_title'] as String?,
@@ -41,6 +47,8 @@ Map<String, dynamic> _$$ScheduleItemImplToJson(_$ScheduleItemImpl instance) =>
       'zone_name': instance.zoneName,
       'group_name': instance.groupName,
       'instructor_name': instance.instructorName,
+      'client_name': instance.clientName,
+      'participant_names': instance.participantNames,
       'participants_count': instance.participantsCount,
       'is_draft': instance.isDraft,
       'cancel_reason_title': instance.cancelReasonTitle,

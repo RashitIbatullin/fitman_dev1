@@ -4,6 +4,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 /// Провайдер расписания текущего пользователя.
 final scheduleProvider = FutureProvider<List<ScheduleItem>>((ref) async {
@@ -133,6 +134,16 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
     );
   }
 
+  Future<void> _openLesson(ScheduleItem item) async {
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (context) => _LessonDetailsDialog(item: item),
+    );
+    if (changed == true) {
+      ref.invalidate(scheduleProvider);
+    }
+  }
+
   Widget _buildCard(BuildContext context, ScheduleItem item, DateTime now) {
     final canceled = item.status == 'canceled';
     final completed = item.status == 'completed';
@@ -144,7 +155,10 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Padding(
+      child: InkWell(
+        onTap: () => _openLesson(item),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,7 +203,9 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
                 if (item.zoneName != null) item.zoneName!,
                 'Тренер: ${item.trainerName}',
                 if (item.groupName != null) 'Группа: ${item.groupName}',
-                if (item.participantsCount > 0)
+                if (item.format == 1)
+                  'Клиент: ${item.clientName ?? (item.participantNames.isNotEmpty ? item.participantNames.first : 'не указан')}'
+                else if (item.participantsCount > 0)
                   'участников: ${item.participantsCount}',
               ].join(' · '),
               style: TextStyle(color: Colors.grey.shade700),
@@ -210,6 +226,7 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
             ],
           ],
         ),
+      ),
       ),
     );
   }
@@ -236,6 +253,288 @@ class _Badge extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(text, style: TextStyle(color: color, fontSize: 11)),
+    );
+  }
+}
+
+class _LessonDetailsDialog extends StatefulWidget {
+  const _LessonDetailsDialog({required this.item});
+
+  final ScheduleItem item;
+
+  @override
+  State<_LessonDetailsDialog> createState() => _LessonDetailsDialogState();
+}
+
+class _LessonDetailsDialogState extends State<_LessonDetailsDialog> {
+  bool _busy = false;
+  String? _error;
+
+  ScheduleItem get item => widget.item;
+
+  bool get _canAct => item.status == 'scheduled';
+
+  Future<void> _cancel() async {
+    final reason = await showDialog<({String code, String? comment})>(
+      context: context,
+      builder: (context) => const _CancelReasonDialog(),
+    );
+    if (reason == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ApiService.cancelTrainingLesson(
+        item.id,
+        reasonCode: reason.code,
+        comment: reason.comment,
+      );
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'Не удалось отменить занятие: $error';
+      });
+    }
+  }
+
+  Future<void> _reschedule() async {
+    final current = CenterTime.from(item.startTime);
+    final date = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      locale: const Locale('ru'),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: current.hour, minute: current.minute),
+    );
+    if (time == null || !mounted) return;
+    final target = tz.TZDateTime(
+      CenterTime.location,
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    final duration = item.endTime.difference(item.startTime).inMinutes;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ApiService.rescheduleTrainingLesson(
+        item.id,
+        startAt: target.toUtc().toIso8601String(),
+        durationMinutes: duration,
+        reasonCode: LessonRescheduleReasons.admin,
+      );
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      final data = error.data;
+      final conflicts = data is Map && data['conflicts'] is List
+          ? (data['conflicts'] as List).length
+          : 0;
+      setState(() {
+        _busy = false;
+        _error = conflicts > 0
+            ? 'Новое время занято: конфликтов $conflicts'
+            : 'Не удалось перенести занятие: ${error.message}';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'Не удалось перенести занятие: $error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final participants = item.participantNames.isNotEmpty
+        ? item.participantNames
+        : [
+            if (item.clientName != null) item.clientName!,
+          ];
+    return AlertDialog(
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${CenterTime.format(item.startTime, 'dd.MM.yyyy HH:mm')}–'
+              '${CenterTime.format(item.endTime, 'HH:mm')}',
+            ),
+          ),
+          if (_canAct)
+            PopupMenuButton<String>(
+              tooltip: 'Действия',
+              enabled: !_busy,
+              onSelected: (value) {
+                if (value == 'cancel') _cancel();
+                if (value == 'reschedule') _reschedule();
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'reschedule',
+                  child: Text('Перенести'),
+                ),
+                const PopupMenuItem(
+                  value: 'cancel',
+                  child: Text('Отменить'),
+                ),
+              ],
+            ),
+        ],
+      ),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _field('Формат', item.formatTitle),
+              _field('Программа', item.trainingPlanName),
+              _field('Статус', item.isDraft ? 'Черновик' : item.statusTitle),
+              _field(
+                'Место',
+                [
+                  if (item.roomName != null) item.roomName!,
+                  if (item.zoneName != null) item.zoneName!,
+                ].join(' · '),
+              ),
+              _field('Тренер', item.trainerName),
+              if (item.instructorName != null)
+                _field('Инструктор', item.instructorName!),
+              if (item.groupName != null) _field('Группа', item.groupName!),
+              if (item.cancelReasonTitle != null)
+                _field('Причина отмены', item.cancelReasonTitle!),
+              const SizedBox(height: 8),
+              Text(
+                item.format == 1
+                    ? 'Клиент'
+                    : 'Участники (${participants.length})',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 4),
+              if (participants.isEmpty)
+                const Text('Участники не указаны')
+              else
+                for (final name in participants)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.person_outline, size: 16),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text(name)),
+                      ],
+                    ),
+                  ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('Закрыть'),
+        ),
+      ],
+    );
+  }
+
+  Widget _field(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Text('$label: $value'),
+    );
+  }
+}
+
+class _CancelReasonDialog extends StatefulWidget {
+  const _CancelReasonDialog();
+
+  @override
+  State<_CancelReasonDialog> createState() => _CancelReasonDialogState();
+}
+
+class _CancelReasonDialogState extends State<_CancelReasonDialog> {
+  String _reason = LessonCancelReasons.clientRequest;
+  final _commentController = TextEditingController();
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Отменить занятие?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _reason,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Причина'),
+            items: [
+              for (final option in LessonCancelReasons.options)
+                DropdownMenuItem(
+                  value: option.code,
+                  child: Text(option.label),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _reason = value);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _commentController,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Комментарий',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Назад'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final comment = _commentController.text.trim();
+            Navigator.pop(
+              context,
+              (code: _reason, comment: comment.isEmpty ? null : comment),
+            );
+          },
+          child: const Text('Отменить занятие'),
+        ),
+      ],
     );
   }
 }

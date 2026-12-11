@@ -49,6 +49,16 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
                         COALESCE(tr.last_name, '')), '') AS trainer_name,
             NULLIF(TRIM(COALESCE(ins.first_name, '') || ' ' ||
                         COALESCE(ins.last_name, '')), '') AS instructor_name,
+            NULLIF(TRIM(COALESCE(cl.first_name, '') || ' ' ||
+                        COALESCE(cl.last_name, '')), '') AS client_name,
+            ARRAY(
+              SELECT TRIM(COALESCE(pu.last_name, '') || ' ' ||
+                          COALESCE(pu.first_name, ''))
+              FROM lesson_participants lp
+              JOIN users pu ON pu.id = lp.client_id
+              WHERE lp.lesson_id = l.id AND lp.status <> 3
+              ORDER BY pu.last_name, pu.first_name
+            ) AS participant_names,
             (SELECT COUNT(*)::int FROM lesson_participants lp
               WHERE lp.lesson_id = l.id) AS participants_count
           FROM lessons l
@@ -61,6 +71,7 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
           LEFT JOIN room_zones rz ON rz.id = l.room_zone_id
           LEFT JOIN users tr ON tr.id = l.trainer_id
           LEFT JOIN users ins ON ins.id = l.instructor_id
+          LEFT JOIN users cl ON cl.id = l.client_id
           WHERE l.archived_at IS NULL
             AND l.start_plan_at >= CAST(@from AS timestamptz)
             AND l.start_plan_at < CAST(@to AS timestamptz)
@@ -111,6 +122,11 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
           'group_name': map['group_name'],
           'trainer_name': map['trainer_name'] ?? 'Не назначен',
           'instructor_name': map['instructor_name'],
+          'client_name': map['client_name'],
+          'participant_names': [
+            for (final name in (map['participant_names'] as List? ?? const []))
+              name.toString(),
+          ],
           'participants_count': (map['participants_count'] as num?)?.toInt() ?? 0,
           'is_draft': map['published_at'] == null,
           'cancel_reason_title': map['cancel_reason_code'] == null
