@@ -152,13 +152,13 @@ class GroupSeeder {
                   format, trainer_id, instructor_id, venue_type, room_id,
                   capacity_min, capacity_max, duration_minutes,
                   group_id, plan_id, is_active, group_schedule_rule_id,
-                  created_by, updated_by
+                  status, created_by, updated_by
                 ) VALUES (
                   3, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
                   @venueType, CAST(@roomId AS uuid),
                   1, @capacityMax, @durationMinutes,
                   CAST(@groupId AS uuid), CAST(@planId AS uuid), TRUE,
-                  CAST(@ruleId AS uuid), CAST(@createdBy AS uuid),
+                  CAST(@ruleId AS uuid), 2, CAST(@createdBy AS uuid),
                   CAST(@createdBy AS uuid)
                 ) RETURNING id
               '''),

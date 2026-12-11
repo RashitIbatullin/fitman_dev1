@@ -313,6 +313,32 @@ class DatabaseSeeder {
     await _groupSeeder.createGroupSchedule(groupId: pilatesGroup, dayOfWeek: 3, startTime: '18:00', endTime: '19:00');
     appLog.info('   🧘‍♀️ Created Pilates group');
 
+    // Демо-группа тренера «Тренеров Тренер» — чтобы у тестового
+    // аккаунта был слот каждого формата.
+    final staticTrainerGroup = await _groupSeeder.createTrainingGroup(
+      name: 'Группа Тренерова',
+      description: 'Демонстрационная группа тренера Тренерова.',
+      trainingGroupTypeId: groupTypes['group']!,
+      primaryTrainerId: trainerIdStatic,
+      primaryRoomId: rooms['group']!,
+      responsibleManagerId: managerIds[0],
+      maxParticipants: 12,
+      createdBy: adminId,
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: staticTrainerGroup,
+      dayOfWeek: 2,
+      startTime: '20:00',
+      endTime: '21:00',
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: staticTrainerGroup,
+      dayOfWeek: 4,
+      startTime: '20:00',
+      endTime: '21:00',
+    );
+    appLog.info('   👤 Created Trainer group');
+
     // 5. Assign members to groups
     appLog.info('   Assigning members to groups...');
     // Distribute 80 clients among 5 groups
@@ -372,6 +398,26 @@ class DatabaseSeeder {
       capacityMax: 1,
       weekdays: const [6],
       startTime: '11:00',
+      createdBy: adminId,
+    );
+    await _createTrainingSlot(
+      format: 1,
+      trainerId: trainerIdStatic,
+      roomId: rooms['strength']!,
+      capacityMin: 1,
+      capacityMax: 1,
+      weekdays: const [1],
+      startTime: '10:00',
+      createdBy: adminId,
+    );
+    await _createTrainingSlot(
+      format: 2,
+      trainerId: trainerIdStatic,
+      roomId: rooms['strength']!,
+      capacityMin: 2,
+      capacityMax: 4,
+      weekdays: const [3],
+      startTime: '12:00',
       createdBy: adminId,
     );
 
@@ -605,12 +651,12 @@ class DatabaseSeeder {
         INSERT INTO training_slots (
           format, trainer_id, instructor_id, venue_type, room_id,
           capacity_min, capacity_max, duration_minutes,
-          group_id, plan_id, created_by, updated_by
+          group_id, plan_id, status, created_by, updated_by
         ) VALUES (
           @format, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
           1, CAST(@roomId AS uuid), @capacityMin, @capacityMax,
           @durationMinutes, CAST(@groupId AS uuid), CAST(@planId AS uuid),
-          CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
+          2, CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
         ) RETURNING id
       '''),
       parameters: {
