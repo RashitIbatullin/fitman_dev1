@@ -6,7 +6,9 @@ import 'package:fitman_backend/modules/notifications/services/notification_servi
 import 'package:fitman_backend/modules/schedule/models/center_closure_input.dart';
 import 'package:fitman_backend/modules/schedule/repositories/center_closure_repository.dart';
 import 'package:fitman_backend/modules/schedule/repositories/training_slot_repository.dart';
+import 'package:fitman_backend/modules/schedule/services/training_slot_service.dart';
 import 'package:fitman_common/fitman_common.dart';
+import 'package:postgres/postgres.dart';
 
 /// Бизнес-правила разовых закрытий центра.
 ///
@@ -18,14 +20,16 @@ class CenterClosureService {
   CenterClosureService(
     this._repository,
     this._slotRepository,
+    this._slotService,
     this._db, {
     AuditService auditService = const AuditService(),
     NotificationService? notifications,
-  })  : _auditService = auditService,
-        _notifications = notifications;
+  }) : _auditService = auditService,
+       _notifications = notifications;
 
   final CenterClosureRepository _repository;
   final TrainingSlotRepository _slotRepository;
+  final TrainingSlotService _slotService;
   final Database _db;
   final AuditService _auditService;
   final NotificationService? _notifications;
@@ -71,7 +75,11 @@ class CenterClosureService {
   ) async {
     final userId = audit.actorId ?? '';
     return _db.runTx((session) async {
-      final closureId = await _repository.insert(input, userId, session: session);
+      final closureId = await _repository.insert(
+        input,
+        userId,
+        session: session,
+      );
       final reason = 'Центр закрыт: ${input.title}. ${input.reason}'.trim();
       final cancelled = <Map<String, dynamic>>[];
 
@@ -197,6 +205,161 @@ class CenterClosureService {
   }
 
   // ---------------------------------------------------------------------------
+  // Восстановление занятий после снятия закрытия
+  // ---------------------------------------------------------------------------
+
+  /// Отменённые закрытием будущие занятия и возможность их восстановления.
+  Future<List<Map<String, dynamic>>> previewRestore(String id) async {
+    final conn = await _db.connection;
+    final closure = await _repository.get(id, session: conn);
+    if (closure == null) {
+      throw const NotFoundException('Закрытие не найдено');
+    }
+    if ((closure['status'] as num).toInt() != 2) {
+      throw const ConflictException('Сначала отмените закрытие');
+    }
+    final rows = await _repository.cancelledLessons(id, session: conn);
+    final result = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      result.add(await _restoreJson(row, conn));
+    }
+    return result;
+  }
+
+  /// Восстанавливает занятия закрытия: только те, у которых нет конфликтов.
+  ///
+  /// Занятие, прошедшее время, занятый тренер или помещение, истёкшая услуга
+  /// и занятое оборудование попадают в `skipped` с причиной; остальные
+  /// занятия возвращаются в расписание.
+  Future<Map<String, dynamic>> restore(
+    String id, {
+    List<String>? lessonIds,
+    String? comment,
+    required AuditContext audit,
+  }) async {
+    final conn = await _db.connection;
+    final closure = await _repository.get(id, session: conn);
+    if (closure == null) {
+      throw const NotFoundException('Закрытие не найдено');
+    }
+    if ((closure['status'] as num).toInt() != 2) {
+      throw const ConflictException('Сначала отмените закрытие');
+    }
+    final candidates = await _repository.cancelledLessons(id, session: conn);
+    final selected = lessonIds == null || lessonIds.isEmpty
+        ? candidates
+        : [
+            for (final row in candidates)
+              if (lessonIds.contains(row['id'].toString())) row,
+          ];
+    final restored = <Map<String, dynamic>>[];
+    final skipped = <Map<String, dynamic>>[];
+
+    await _db.runTx((session) async {
+      for (final row in selected) {
+        final lessonId = row['id'].toString();
+        final conflicts = await _slotService.restoreConflicts(
+          lessonId,
+          session: session,
+        );
+        if (conflicts.isNotEmpty) {
+          skipped.add({
+            ..._affectedJson(row),
+            'client_name': _clientName(row),
+            'group_name': row['group_name'],
+            'conflicts': [
+              for (final conflict in conflicts) _conflictMessage(conflict),
+            ],
+          });
+          continue;
+        }
+        try {
+          await _slotService.restoreCancelledLesson(
+            lessonId,
+            session: session,
+            audit: audit,
+            comment: comment,
+          );
+          restored.add({
+            ..._affectedJson(row),
+            'client_name': _clientName(row),
+            'group_name': row['group_name'],
+          });
+        } on ConflictException catch (error) {
+          skipped.add({
+            ..._affectedJson(row),
+            'client_name': _clientName(row),
+            'group_name': row['group_name'],
+            'conflicts': [error.message],
+          });
+        }
+      }
+    });
+
+    final updated = await _repository.get(id);
+    return {
+      'closure': _closureJson(updated!),
+      'restored': restored,
+      'skipped': skipped,
+    };
+  }
+
+  Future<Map<String, dynamic>> _restoreJson(
+    Map<String, dynamic> row,
+    Session session,
+  ) async {
+    final conflicts = await _slotService.restoreConflicts(
+      row['id'].toString(),
+      session: session,
+    );
+    final messages = [
+      for (final conflict in conflicts) _conflictMessage(conflict),
+    ];
+    return {
+      ..._affectedJson(row),
+      'client_name': _clientName(row),
+      'group_name': row['group_name'],
+      'can_restore': messages.isEmpty,
+      'conflicts': messages,
+    };
+  }
+
+  static String? _clientName(Map<String, dynamic> row) {
+    final lastName = row['client_last_name']?.toString() ?? '';
+    final firstName = row['client_first_name']?.toString() ?? '';
+    final name = '$lastName $firstName'.trim();
+    return name.isEmpty ? null : name;
+  }
+
+  /// Понятный текст конфликта для диалога восстановления.
+  static String _conflictMessage(Map<String, dynamic> conflict) {
+    final message = conflict['message']?.toString();
+    if (message != null && message.isNotEmpty) return message;
+    final kind = conflict['kind']?.toString();
+    final reason = conflict['reason']?.toString();
+    return switch (kind) {
+      'trainer' => 'Тренер занят в это время',
+      'instructor' => 'Инструктор занят в это время',
+      'client' => 'У клиента уже есть занятие в это время',
+      'room' ||
+      'room_limit' ||
+      'room_capacity' ||
+      'zone' ||
+      'zone_capacity' => 'Помещение занято в это время',
+      'closure' => conflict['name']?.toString() ?? 'Центр закрыт',
+      'room_closure' =>
+        '${conflict['name'] ?? 'Помещение'} закрыто в это время',
+      'center' =>
+        reason == 'day_off'
+            ? 'Центр не работает в этот день'
+            : 'Занятие вне часов работы центра',
+      'group' => 'Пересечение с групповым занятием',
+      'slot' => 'Слот расписания архивирован',
+      _ => 'Конфликт расписания',
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Проверки и JSON
   // ---------------------------------------------------------------------------
 
@@ -240,6 +403,8 @@ class CenterClosureService {
       'cancel_reason': row['cancel_reason'],
       'cancelled_lessons_count':
           (row['cancelled_lessons_count'] as num?)?.toInt() ?? 0,
+      'restored_lessons_count':
+          (row['restored_lessons_count'] as num?)?.toInt() ?? 0,
     };
   }
 
@@ -272,7 +437,8 @@ class CenterClosureService {
       'room_id': row['room_id']?.toString(),
       'trainer_id': row['trainer_id']?.toString(),
       'participants': [
-        for (final participant in participants) participant['client_id'].toString(),
+        for (final participant in participants)
+          participant['client_id'].toString(),
       ],
     };
   }

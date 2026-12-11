@@ -145,6 +145,7 @@ final _centerClosureRepository = CenterClosureRepository(_db);
 final _centerClosureService = CenterClosureService(
   _centerClosureRepository,
   _trainingSlotRepository,
+  _trainingSlotService,
   _db,
   notifications: _notificationService,
 );
@@ -153,6 +154,7 @@ final _roomClosureRepository = RoomClosureRepository(_db);
 final _roomClosureService = RoomClosureService(
   _roomClosureRepository,
   _trainingSlotRepository,
+  _trainingSlotService,
   _db,
   notifications: _notificationService,
 );
@@ -618,6 +620,18 @@ final Router router = Router()
       (Request req) => _centerClosureController.cancel(req, id),
     )(request),
   )
+  ..get(
+    '/api/center-closures/<id>/restore-preview',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _centerClosureController.restorePreview(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/center-closures/<id>/restore-lessons',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _centerClosureController.restore(req, id),
+    )(request),
+  )
   // Разовые закрытия помещений: приостановка и техзакрытие.
   ..get(
     '/api/room-closures',
@@ -638,6 +652,18 @@ final Router router = Router()
     '/api/room-closures/<id>/cancel',
     (Request request, String id) => _guardByPath(
       (Request req) => _roomClosureController.cancel(req, id),
+    )(request),
+  )
+  ..get(
+    '/api/room-closures/<id>/restore-preview',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _roomClosureController.restorePreview(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/room-closures/<id>/restore-lessons',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _roomClosureController.restore(req, id),
     )(request),
   )
   // Manager routes
