@@ -93,7 +93,10 @@ class GroupRepository {
 
     final rawQuery =
         '''
-      SELECT tg.*, COUNT(tgm.id)::int AS current_participants
+      SELECT tg.*, COUNT(tgm.id)::int AS current_participants,
+             (SELECT COUNT(*)::int FROM group_announcements a
+               WHERE a.group_id = tg.id AND a.archived_at IS NULL)
+               AS announcements_count
       FROM training_groups tg
       LEFT JOIN training_group_members tgm ON tg.id = tgm.training_group_id
       $whereString
@@ -120,7 +123,10 @@ class GroupRepository {
     final archiveFilter = includeArchived ? '' : 'AND tg.archived_at IS NULL';
     final results = await conn.execute(
       Sql.named('''
-        SELECT tg.*, COUNT(tgm.id)::int AS current_participants
+        SELECT tg.*, COUNT(tgm.id)::int AS current_participants,
+               (SELECT COUNT(*)::int FROM group_announcements a
+                 WHERE a.group_id = tg.id AND a.archived_at IS NULL)
+                 AS announcements_count
         FROM training_groups tg
         LEFT JOIN training_group_members tgm ON tg.id = tgm.training_group_id
         WHERE tg.id = @id $archiveFilter

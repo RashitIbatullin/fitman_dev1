@@ -11,6 +11,7 @@ class TrainingGroupCard extends ConsumerWidget {
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onAnnouncements;
   final bool canEdit;
   final bool canArchive;
 
@@ -20,6 +21,7 @@ class TrainingGroupCard extends ConsumerWidget {
     required this.onTap,
     required this.onEdit,
     required this.onDelete,
+    required this.onAnnouncements,
     this.canEdit = false,
     this.canArchive = false,
   });
@@ -108,6 +110,15 @@ class TrainingGroupCard extends ConsumerWidget {
                       group.name,
                       style: Theme.of(context).textTheme.titleLarge,
                       overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Объявления группы',
+                    onPressed: onAnnouncements,
+                    icon: Badge.count(
+                      count: group.announcementsCount,
+                      isLabelVisible: group.announcementsCount > 0,
+                      child: const Icon(Icons.notifications_outlined, size: 20),
                     ),
                   ),
                   if (canEdit || canArchive)

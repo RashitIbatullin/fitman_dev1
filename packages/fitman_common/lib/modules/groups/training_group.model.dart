@@ -16,6 +16,9 @@ class TrainingGroup extends Equatable {
   /// Публичные URL фотографий группы (карусель в карточке).
   final List<String> photoUrls;
 
+  /// Число опубликованных объявлений группы (для колокольчика в списке).
+  final int announcementsCount;
+
   // ПЕРСОНАЛ (обязательные для тренировочного процесса)
   final String? primaryTrainerId; // Основной тренер группы (обязательно)
   final String? primaryInstructorId; // Основной инструктор группы
@@ -68,6 +71,7 @@ class TrainingGroup extends Equatable {
     this.description,
     required this.trainingGroupTypeId,
     this.photoUrls = const [],
+    this.announcementsCount = 0,
     this.primaryTrainerId,
     this.primaryInstructorId,
     this.primaryRoomId,
@@ -102,6 +106,7 @@ class TrainingGroup extends Equatable {
         description,
         trainingGroupTypeId,
         photoUrls,
+        announcementsCount,
         primaryTrainerId,
         primaryInstructorId,
         primaryRoomId,
@@ -131,6 +136,7 @@ class TrainingGroup extends Equatable {
     Object? description = _copyWithUnset,
     String? trainingGroupTypeId,
     List<String>? photoUrls,
+    int? announcementsCount,
     Object? primaryTrainerId = _copyWithUnset,
     Object? primaryInstructorId = _copyWithUnset,
     Object? primaryRoomId = _copyWithUnset,
@@ -161,6 +167,7 @@ class TrainingGroup extends Equatable {
           : description as String?,
       trainingGroupTypeId: trainingGroupTypeId ?? this.trainingGroupTypeId,
       photoUrls: photoUrls ?? this.photoUrls,
+      announcementsCount: announcementsCount ?? this.announcementsCount,
       primaryTrainerId: identical(primaryTrainerId, _copyWithUnset)
           ? this.primaryTrainerId
           : primaryTrainerId as String?,
