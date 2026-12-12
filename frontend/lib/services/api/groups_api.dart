@@ -7,6 +7,7 @@ import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:fitman_common/modules/groups/training_group_type.model.dart';
 import 'package:fitman_common/modules/groups/group_movement.model.dart';
 import 'package:fitman_common/modules/groups/group_announcement.model.dart';
+import 'package:http/http.dart' as http;
 import 'base_api.dart';
 
 /// Service class for group-related APIs (Training, Analytic, Schedules, Members).
@@ -330,5 +331,33 @@ class GroupsApiService extends BaseApiService {
       body: const {},
     );
     return GroupAnnouncement.fromJson(data);
+  }
+
+  Future<String> uploadGroupPhoto({
+    required String groupId,
+    required List<int> photoBytes,
+    required String fileName,
+  }) async {
+    final file = http.MultipartFile.fromBytes(
+      'photo',
+      photoBytes,
+      filename: fileName,
+    );
+    final response = await multipartPost(
+      '/api/training_groups/$groupId/photos',
+      fields: {},
+      file: file,
+    );
+    return response['url'] as String;
+  }
+
+  Future<void> removeGroupPhoto({
+    required String groupId,
+    required String photoUrl,
+  }) async {
+    await post(
+      '/api/training_groups/$groupId/photos/remove',
+      body: {'photoUrl': photoUrl},
+    );
   }
 }

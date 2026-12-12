@@ -4,6 +4,7 @@ import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/logging/app_logger.dart';
 import 'package:fitman_backend/modules/groups/repositories/group_repository.dart';
+import 'package:fitman_backend/services/photo_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:postgres/postgres.dart';
@@ -22,6 +23,7 @@ class GroupService {
   final GroupRepository _groupRepository;
   final Database _database;
   final AuditService _auditService;
+  final PhotoService _photoService = const PhotoService();
 
   /// Создаёт группу и пишет аудит в той же транзакции.
   Future<TrainingGroup> createGroup(
@@ -366,11 +368,88 @@ class GroupService {
     );
   }
 
+  /// Фото группы: администратор, ответственный менеджер, тренер,
+  /// инструктор группы.
+  void _ensureCanManagePhotos(TrainingGroup group, AuditContext audit) {
+    final actorId = audit.actorId;
+    if (actorId == null || actorId.isEmpty) {
+      throw const ForbiddenException('Требуется авторизация');
+    }
+    if (_isAdmin(audit)) return;
+    if (group.responsibleManagerId == actorId) return;
+    if (group.primaryTrainerId == actorId ||
+        group.primaryInstructorId == actorId) {
+      return;
+    }
+    throw const ForbiddenException(
+      'Управлять фото может администратор, менеджер, тренер или '
+      'инструктор группы',
+    );
+  }
+
   bool _isAdmin(AuditContext audit) {
     return (audit.actorRole ?? '')
         .split(',')
         .map((role) => role.trim())
         .contains('admin');
+  }
+
+  /// Загружает фото группы. Доступно сотрудникам, причастным к группе.
+  Future<String> uploadPhoto({
+    required String groupId,
+    required String fileName,
+    required List<int> fileBytes,
+    required AuditContext audit,
+  }) async {
+    late String publicUrl;
+    await _database.runTx((session) async {
+      final old = await _requireGroup(groupId, session);
+      _ensureCanManagePhotos(old, audit);
+      publicUrl = await _photoService.savePhoto(
+        subDirectory: 'group_photos',
+        fileName: fileName,
+        fileBytes: fileBytes,
+      );
+      await _groupRepository.addPhotoUrl(groupId, publicUrl, session: session);
+      final updated = await _requireGroup(groupId, session);
+      await _auditService.record(
+        session: session,
+        tableName: 'training_groups',
+        rowPk: groupId,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: old.toJson(),
+        newValues: updated.toJson(),
+      );
+    });
+    return publicUrl;
+  }
+
+  Future<void> removePhoto(
+    String groupId,
+    String photoUrl, {
+    required AuditContext audit,
+  }) async {
+    await _database.runTx((session) async {
+      final old = await _requireGroup(groupId, session);
+      _ensureCanManagePhotos(old, audit);
+      await _groupRepository.removePhotoUrl(
+        groupId,
+        photoUrl,
+        session: session,
+      );
+      final updated = await _requireGroup(groupId, session);
+      await _auditService.record(
+        session: session,
+        tableName: 'training_groups',
+        rowPk: groupId,
+        action: 'UPDATE',
+        context: audit,
+        oldValues: old.toJson(),
+        newValues: updated.toJson(),
+      );
+    });
+    await _photoService.deletePhotoFile(photoUrl);
   }
 
   Future<TrainingGroup> _requireGroup(String id, Session session) async {

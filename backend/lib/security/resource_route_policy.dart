@@ -75,6 +75,19 @@ abstract final class ResourceRoutePolicy {
       '*',
       'announcements',
     ], 'group_announcements'),
+    ResourceRouteRule([
+      'api',
+      'training_groups',
+      '*',
+      'photos',
+      'remove',
+    ], 'group_photos'),
+    ResourceRouteRule([
+      'api',
+      'training_groups',
+      '*',
+      'photos',
+    ], 'group_photos'),
     ResourceRouteRule(['api', 'training_groups'], 'training_groups'),
     ResourceRouteRule(['api', 'analytic_groups'], 'analytic_groups'),
     ResourceRouteRule(['api', 'group_schedules'], 'group_schedules'),
@@ -150,8 +163,10 @@ ResourceAction actionFor(String method, String lastSegment, int remaining) {
   if (const {'archive', 'unarchive', 'restore', 'delete'}.contains(segment)) {
     return ResourceAction.archive;
   }
-  // Скрытие — изменение записи, а не архивация и не создание.
-  if (segment == 'hide') return ResourceAction.edit;
+  // Скрытие и удаление вложения — изменение записи, а не создание.
+  if (segment == 'hide' || segment == 'remove') {
+    return ResourceAction.edit;
+  }
   if (verb == 'POST') {
     const collectionActions = {'private', 'group'};
     if (remaining == 0 || collectionActions.contains(segment)) {

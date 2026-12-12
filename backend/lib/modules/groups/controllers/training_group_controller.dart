@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
+import 'package:shelf_multipart/shelf_multipart.dart';
 import '../../../audit/audit_context.dart';
 import '../../../config/database.dart';
 import 'package:fitman_common/fitman_common.dart';
@@ -51,6 +52,10 @@ class TrainingGroupsController {
     router.get('/<id>/announcements', _getAnnouncements);
     router.post('/<id>/announcements', _createAnnouncement);
     router.post('/<id>/announcements/<announcementId>/hide', _hideAnnouncement);
+
+    // Фотографии группы.
+    router.post('/<id>/photos', _uploadPhoto);
+    router.post('/<id>/photos/remove', _removePhoto);
 
     return router;
   }
@@ -399,6 +404,76 @@ class TrainingGroupsController {
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
+  }
+
+  Future<Response> _uploadPhoto(Request request, String id) async {
+    try {
+      final user = _user(request);
+      String? fileName;
+      List<int>? fileBytes;
+      if (request.formData() case final form?) {
+        await for (final formData in form.formData) {
+          if (formData.name == 'photo' && fileBytes == null) {
+            fileName = formData.filename;
+            fileBytes = await formData.part.readBytes();
+          }
+        }
+      } else {
+        throw const ValidationException('Ожидается multipart/form-data');
+      }
+      if (fileName == null || fileBytes == null) {
+        throw const ValidationException('В запросе нет части "photo"');
+      }
+      final url = await _groupService.uploadPhoto(
+        groupId: id,
+        fileName: fileName,
+        fileBytes: fileBytes,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return Response.ok(
+        jsonEncode({'url': url}),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> _removePhoto(Request request, String id) async {
+    try {
+      final user = _user(request);
+      final data = jsonDecode(await request.readAsString());
+      if (data is! Map<String, dynamic>) {
+        throw const ValidationException('Ожидается JSON-объект');
+      }
+      final photoUrl = data['photoUrl']?.toString();
+      if (photoUrl == null || photoUrl.isEmpty) {
+        throw const ValidationException('Укажите photoUrl');
+      }
+      await _groupService.removePhoto(
+        id,
+        photoUrl,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return Response.ok(
+        jsonEncode({'message': 'Фото удалено'}),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  static User _user(Request request) {
+    final user = request.context['user'] as User?;
+    if (user == null) {
+      throw const UnauthorizedException('Требуется авторизация');
+    }
+    return user;
   }
 
   Future<Response> _getAnnouncements(Request request, String id) async {

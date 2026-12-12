@@ -1,0 +1,219 @@
+import 'package:carousel_slider/carousel_slider.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+
+import '../../../../services/api_service.dart';
+
+/// Вкладка «Фото» карточки группы: карусель и загрузка.
+class GroupPhotosTab extends StatefulWidget {
+  const GroupPhotosTab({
+    super.key,
+    required this.groupId,
+    required this.photoUrls,
+    required this.canEdit,
+    required this.onChanged,
+  });
+
+  final String groupId;
+  final List<String> photoUrls;
+  final bool canEdit;
+
+  /// Вызывается после загрузки/удаления, чтобы перечитать карточку.
+  final Future<void> Function() onChanged;
+
+  @override
+  State<GroupPhotosTab> createState() => _GroupPhotosTabState();
+}
+
+class _GroupPhotosTabState extends State<GroupPhotosTab> {
+  bool _busy = false;
+
+  String _fullUrl(String photoUrl) {
+    if (photoUrl.startsWith('http')) return photoUrl;
+    final base = ApiService.baseUrl;
+    return '$base/${photoUrl.startsWith('/') ? photoUrl.substring(1) : photoUrl}';
+  }
+
+  Future<void> _pickAndUpload() async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    final file = result?.files.single;
+    if (file == null || file.bytes == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Выбор фото отменён или файл недоступен')),
+      );
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await ApiService.uploadGroupPhoto(
+        groupId: widget.groupId,
+        photoBytes: file.bytes!,
+        fileName: file.name,
+      );
+      await widget.onChanged();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Фото загружено')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Ошибка загрузки фото: $error')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _remove(String photoUrl) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Удалить фото?'),
+        content: const Text('Вы уверены, что хотите удалить это фото?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ApiService.removeGroupPhoto(
+        groupId: widget.groupId,
+        photoUrl: photoUrl,
+      );
+      await widget.onChanged();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Фото удалено')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Ошибка удаления фото: $error')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.photoUrls.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.photo_library_outlined,
+              size: 56,
+              color: Colors.grey,
+            ),
+            const SizedBox(height: 12),
+            const Text('Нет фотографий'),
+            if (widget.canEdit) ...[
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: _busy ? null : _pickAndUpload,
+                icon: const Icon(Icons.add_a_photo),
+                label: const Text('Добавить фото'),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Stack(
+      children: [
+        ListView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          children: [
+            CarouselSlider(
+              items: [
+                for (final photoUrl in widget.photoUrls)
+                  Builder(
+                    builder: (context) => Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.network(
+                            _fullUrl(photoUrl),
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                                  color: Colors.grey.shade200,
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.broken_image,
+                                    size: 48,
+                                  ),
+                                ),
+                          ),
+                        ),
+                        if (widget.canEdit)
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: IconButton(
+                              onPressed: _busy ? null : () => _remove(photoUrl),
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.black.withAlpha(120),
+                              ),
+                              icon: const Icon(
+                                Icons.delete,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+              options: CarouselOptions(
+                height: 400,
+                enlargeCenterPage: true,
+                autoPlay: widget.photoUrls.length > 1,
+                aspectRatio: 16 / 9,
+                autoPlayCurve: Curves.fastOutSlowIn,
+                enableInfiniteScroll: widget.photoUrls.length > 1,
+                autoPlayAnimationDuration: const Duration(milliseconds: 800),
+                viewportFraction: 0.8,
+              ),
+            ),
+            const SizedBox(height: 20),
+            if (widget.canEdit)
+              Center(
+                child: ElevatedButton.icon(
+                  onPressed: _busy ? null : _pickAndUpload,
+                  icon: const Icon(Icons.add_a_photo),
+                  label: const Text('Добавить фото'),
+                ),
+              ),
+          ],
+        ),
+        if (_busy)
+          const Positioned.fill(
+            child: ColoredBox(
+              color: Color(0x22000000),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ),
+      ],
+    );
+  }
+}

@@ -15,6 +15,7 @@ import '../../../schedule/screens/slot_lessons_screen.dart';
 import '../../../../utils/center_time.dart';
 import '../../widgets/training/group_announcements_tab.dart';
 import '../../widgets/training/group_history_tab.dart';
+import '../../widgets/training/group_photos_tab.dart';
 import 'training_group_edit_screen.dart';
 
 /// Карточка просмотра тренировочной группы.
@@ -126,7 +127,7 @@ class _TrainingGroupDetailScreenState
     }
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: Text(group?.name ?? 'Группа', overflow: TextOverflow.ellipsis),
@@ -143,6 +144,7 @@ class _TrainingGroupDetailScreenState
             tabAlignment: TabAlignment.start,
             tabs: [
               Tab(text: 'Основное'),
+              Tab(text: 'Фото'),
               Tab(text: 'Расписание'),
               Tab(text: 'Объявления'),
               Tab(text: 'История'),
@@ -195,6 +197,12 @@ class _TrainingGroupDetailScreenState
     return TabBarView(
       children: [
         _buildOverview(group, userById, typeTitle, roomTitle),
+        GroupPhotosTab(
+          groupId: widget.groupId,
+          photoUrls: group.photoUrls,
+          canEdit: canAnnounce,
+          onChanged: _load,
+        ),
         _buildSchedule(group, userById),
         GroupAnnouncementsTab(
           groupId: widget.groupId,

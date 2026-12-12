@@ -1916,3 +1916,32 @@
 ### Проверка
 
 - `dart analyze` во frontend — без замечаний.
+
+## Дополнение: вкладка «Фото» в карточке группы
+
+**Дата:** 12.12.2026  
+**Ветка:** `feature/group-photos`
+
+- миграция `0033_group_photos.sql`: `training_groups.photo_urls` (JSONB,
+  как у помещений) и права `group_photos`;
+- API: `POST /api/training_groups/<id>/photos` (multipart, часть `photo`)
+  и `POST /api/training_groups/<id>/photos/remove` (`photoUrl`);
+- фото хранятся в `uploads/group_photos`, старый файл удаляется вместе
+  с записью;
+- загрузка и удаление пишут аудит `training_groups` `UPDATE`;
+- отдельная сущность прав `group_photos`: администратор, ответственный
+  менеджер, тренер и инструктор группы; проверка конкретной группы —
+  в `GroupService`;
+- UI: вкладка «Фото» с каруселью (`carousel_slider`) и выбором файла
+  (`file_picker`), по образцу карточки помещения; добавлена в карточку
+  просмотра и редактирования группы;
+- вкладки карточки: «Основное», «Фото», «Расписание», «Объявления»,
+  «История».
+
+### Проверка
+
+- вручную на отдельном сервере: тренер K-pop фитнес загружает фото —
+  `200`, группа отдаёт `photo_urls`, удаление — `200`, массив пуст;
+- `RUN_DB_TESTS=true dart test test/groups test/security` — 34 теста,
+  проходят;
+- `dart analyze` в backend, frontend и `fitman_common` — без замечаний.

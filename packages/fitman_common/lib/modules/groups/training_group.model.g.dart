@@ -12,6 +12,11 @@ TrainingGroup _$TrainingGroupFromJson(Map<String, dynamic> json) =>
       name: json['name'] as String,
       description: json['description'] as String?,
       trainingGroupTypeId: json['training_group_type_id'] as String,
+      photoUrls:
+          (json['photo_urls'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
       primaryTrainerId: json['primary_trainer_id'] as String?,
       primaryInstructorId: json['primary_instructor_id'] as String?,
       primaryRoomId: json['primary_room_id'] as String?,
@@ -56,6 +61,7 @@ Map<String, dynamic> _$TrainingGroupToJson(
   'name': instance.name,
   'description': instance.description,
   'training_group_type_id': instance.trainingGroupTypeId,
+  'photo_urls': instance.photoUrls,
   'primary_trainer_id': instance.primaryTrainerId,
   'primary_instructor_id': instance.primaryInstructorId,
   'primary_room_id': instance.primaryRoomId,

@@ -82,6 +82,12 @@ abstract final class AccessPolicy {
       'trainer': _vce,
       'instructor': _vce,
     },
+    'group_photos': {
+      'admin': _all,
+      'manager': _vce,
+      'trainer': _vce,
+      'instructor': _vce,
+    },
     'analytic_groups': {'admin': _all, 'manager': _vce},
     'group_schedules': {
       'admin': _all,
