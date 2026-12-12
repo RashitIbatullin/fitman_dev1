@@ -93,18 +93,20 @@ class _TrainingGroupEditScreenState
       }
       if (!mounted) return;
       _allUsers = ref.read(usersProvider).users;
-      _trainers =
-          _allUsers.where((u) => u.roles.any((r) => r.name == 'trainer')).toList();
+      _trainers = _allUsers
+          .where((u) => u.roles.any((r) => r.name == 'trainer'))
+          .toList();
       _instructors = _allUsers
           .where((u) => u.roles.any((r) => r.name == 'instructor'))
           .toList();
-      _managers =
-          _allUsers.where((u) => u.roles.any((r) => r.name == 'manager')).toList();
+      _managers = _allUsers
+          .where((u) => u.roles.any((r) => r.name == 'manager'))
+          .toList();
     } catch (e) {
       print('Failed to fetch users: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to fetch users: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to fetch users: $e')));
     }
   }
 
@@ -130,13 +132,14 @@ class _TrainingGroupEditScreenState
       _chatId = group.chatId;
 
       // Populate local members list
-      _members =
-          _allUsers.where((user) => memberIds.contains(user.id)).toList();
+      _members = _allUsers
+          .where((user) => memberIds.contains(user.id))
+          .toList();
     } catch (e) {
       print('Failed to load group data: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to load group: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to load group: $e')));
     }
   }
 
@@ -222,7 +225,9 @@ class _TrainingGroupEditScreenState
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(labelText: 'Новый сотрудник'),
+                  decoration: const InputDecoration(
+                    labelText: 'Новый сотрудник',
+                  ),
                   items: availableUsers.map((user) {
                     return DropdownMenuItem(
                       value: user.id,
@@ -230,11 +235,14 @@ class _TrainingGroupEditScreenState
                     );
                   }).toList(),
                   onChanged: (value) => selectedUserId = value,
-                  validator: (value) => value == null ? 'Выберите сотрудника' : null,
+                  validator: (value) =>
+                      value == null ? 'Выберите сотрудника' : null,
                 ),
                 TextFormField(
                   controller: reasonController,
-                  decoration: const InputDecoration(labelText: 'Причина замены'),
+                  decoration: const InputDecoration(
+                    labelText: 'Причина замены',
+                  ),
                   validator: (value) {
                     if (value == null || value.length < 5) {
                       return 'Причина не менее 5 символов';
@@ -246,10 +254,15 @@ class _TrainingGroupEditScreenState
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Отмена')),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Отмена'),
+            ),
             ElevatedButton(
               onPressed: () {
-                if (dialogFormKey.currentState!.validate()) Navigator.of(context).pop(true);
+                if (dialogFormKey.currentState!.validate()) {
+                  Navigator.of(context).pop(true);
+                }
               },
               child: const Text('Подтвердить'),
             ),
@@ -270,9 +283,18 @@ class _TrainingGroupEditScreenState
   }) async {
     final reasonController = TextEditingController();
     final dialogFormKey = GlobalKey<FormState>();
-    
-    final staffName = staffId != null 
-        ? _allUsers.firstWhere((u) => u.id == staffId, orElse: () => User.fromJson({'id': staffId, 'first_name': 'Неизвестный', 'last_name': 'Сотрудник'})).fullName 
+
+    final staffName = staffId != null
+        ? _allUsers
+              .firstWhere(
+                (u) => u.id == staffId,
+                orElse: () => User.fromJson({
+                  'id': staffId,
+                  'first_name': 'Неизвестный',
+                  'last_name': 'Сотрудник',
+                }),
+              )
+              .fullName
         : 'сотрудника';
 
     String roleName = 'сотрудника';
@@ -297,7 +319,9 @@ class _TrainingGroupEditScreenState
                 Text("Удалить '$staffName' из группы?"),
                 TextFormField(
                   controller: reasonController,
-                  decoration: const InputDecoration(labelText: 'Причина удаления'),
+                  decoration: const InputDecoration(
+                    labelText: 'Причина удаления',
+                  ),
                   validator: (value) {
                     if (value == null || value.length < 5) {
                       return 'Причина не менее 5 символов';
@@ -309,10 +333,15 @@ class _TrainingGroupEditScreenState
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Отмена')),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Отмена'),
+            ),
             ElevatedButton(
               onPressed: () {
-                if (dialogFormKey.currentState!.validate()) Navigator.of(context).pop(true);
+                if (dialogFormKey.currentState!.validate()) {
+                  Navigator.of(context).pop(true);
+                }
               },
               child: const Text('Удалить'),
             ),
@@ -339,8 +368,10 @@ class _TrainingGroupEditScreenState
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(title, style: Theme.of(context).textTheme.labelMedium),
-      subtitle: Text(selectedUser?.fullName ?? 'Не назначен',
-          style: Theme.of(context).textTheme.bodySmall),
+      subtitle: Text(
+        selectedUser?.fullName ?? 'Не назначен',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
       trailing: PopupMenuButton<String>(
         onSelected: (value) async {
           if (value == 'add') {
@@ -352,7 +383,9 @@ class _TrainingGroupEditScreenState
           } else if (value == 'move') {
             _showReplaceStaffDialog(
               roleTitle: title.toLowerCase(),
-              availableUsers: availableUsers.where((u) => u.id != selectedUserId).toList(),
+              availableUsers: availableUsers
+                  .where((u) => u.id != selectedUserId)
+                  .toList(),
               onConfirm: (userId, reason) async {
                 if (_groupId != null && selectedUserId != null) {
                   try {
@@ -364,7 +397,7 @@ class _TrainingGroupEditScreenState
                     } else if (title.contains('менеджер')) {
                       role = 'manager';
                     }
-                    
+
                     await ApiService.replaceStaff(
                       groupId: _groupId,
                       oldStaffId: selectedUserId,
@@ -375,13 +408,17 @@ class _TrainingGroupEditScreenState
                     if (!mounted) return;
                     ref.invalidate(groupReplacementsProvider(_groupId));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Сотрудник успешно заменен')),
+                      const SnackBar(
+                        content: Text('Сотрудник успешно заменен'),
+                      ),
                     );
                     onUserChanged(userId);
                   } catch (e) {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Ошибка при замене сотрудника: $e')),
+                      SnackBar(
+                        content: Text('Ошибка при замене сотрудника: $e'),
+                      ),
                     );
                   }
                 }
@@ -402,7 +439,7 @@ class _TrainingGroupEditScreenState
                     } else if (title.contains('менеджер')) {
                       role = 'manager';
                     }
-                    
+
                     await ApiService.removeStaff(
                       groupId: _groupId,
                       staffId: selectedUserId,
@@ -418,7 +455,9 @@ class _TrainingGroupEditScreenState
                   } catch (e) {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Ошибка при удалении сотрудника: $e')),
+                      SnackBar(
+                        content: Text('Ошибка при удалении сотрудника: $e'),
+                      ),
                     );
                   }
                 }
@@ -444,10 +483,11 @@ class _TrainingGroupEditScreenState
     _maxParticipantsController.dispose();
     super.dispose();
   }
+
   void _handleSaveSuccess() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Группа успешно сохранена!')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Группа успешно сохранена!')));
     // После создания возвращаемся к списку. При редактировании остаёмся
     // в карточке, чтобы можно было продолжить настройку (расписание и т. п.).
     if (_groupId == null) {
@@ -456,10 +496,11 @@ class _TrainingGroupEditScreenState
   }
 
   void _handleSaveError(dynamic e) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Ошибка сохранения группы: $e')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Ошибка сохранения группы: $e')));
   }
+
   Future<void> _saveForm() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -500,10 +541,13 @@ class _TrainingGroupEditScreenState
               ? null
               : _descriptionController.text,
           trainingGroupTypeId: _selectedGroupTypeId!,
-          primaryTrainerId: _selectedPrimaryTrainerId, // Pass null if it was cleared
-          primaryInstructorId: _selectedPrimaryInstructorId, // Pass null if it was cleared
+          primaryTrainerId:
+              _selectedPrimaryTrainerId, // Pass null if it was cleared
+          primaryInstructorId:
+              _selectedPrimaryInstructorId, // Pass null if it was cleared
           primaryRoomId: _selectedPrimaryRoomId,
-          responsibleManagerId: _selectedResponsibleManagerId, // Pass null if it was cleared
+          responsibleManagerId:
+              _selectedResponsibleManagerId, // Pass null if it was cleared
           maxParticipants: int.parse(_maxParticipantsController.text),
           startDate: _startDate,
           endDate: _endDate,
@@ -515,12 +559,17 @@ class _TrainingGroupEditScreenState
       }
 
       // After saving the group, update members
-      final memberNotifier = ref.read(groupMembersProvider(groupToSave.id!).notifier);
+      final memberNotifier = ref.read(
+        groupMembersProvider(groupToSave.id!).notifier,
+      );
       await Future.wait([
-        ..._membersToAdd.map((userId) => memberNotifier.addMember(groupToSave.id!, userId)),
-        ..._membersToRemove.map((userId) => memberNotifier.removeMember(groupToSave.id!, userId)),
+        ..._membersToAdd.map(
+          (userId) => memberNotifier.addMember(groupToSave.id!, userId),
+        ),
+        ..._membersToRemove.map(
+          (userId) => memberNotifier.removeMember(groupToSave.id!, userId),
+        ),
       ]);
-
 
       if (!mounted) return;
       _initialGroup = groupToSave;
@@ -529,15 +578,17 @@ class _TrainingGroupEditScreenState
       if (!mounted) return;
       _handleSaveError(e);
     } finally {
-      if(context.mounted) {
+      if (context.mounted) {
         setState(() => _isLoading = false);
       }
     }
   }
 
   Future<void> _handleRemoveMember(String userId, String reason) async {
-    print('[DEBUG] _handleRemoveMember called with userId: $userId, reason: $reason');
-    
+    print(
+      '[DEBUG] _handleRemoveMember called with userId: $userId, reason: $reason',
+    );
+
     // Call API to log removal
     try {
       await ApiService.moveClient(
@@ -563,7 +614,7 @@ class _TrainingGroupEditScreenState
       _members.removeWhere((user) => user.id == userId);
       if (_membersToAdd.contains(userId)) {
         _membersToAdd.remove(userId);
-      } else if (!_membersToRemove.contains(userId)){
+      } else if (!_membersToRemove.contains(userId)) {
         _membersToRemove.add(userId);
       }
     });
@@ -576,11 +627,11 @@ class _TrainingGroupEditScreenState
 
   Future<void> _showMoveMemberDialog(User member) async {
     final allGroups = await ref.read(trainingGroupsProvider().future);
-    
+
     if (!context.mounted) return;
 
     final otherGroups = allGroups.where((g) => g.id != _groupId).toList();
-    
+
     String? destinationGroupId;
     final reasonController = TextEditingController();
     final dialogFormKey = GlobalKey<FormState>();
@@ -607,11 +658,14 @@ class _TrainingGroupEditScreenState
                   onChanged: (value) {
                     destinationGroupId = value;
                   },
-                  validator: (value) => value == null ? 'Выберите группу' : null,
+                  validator: (value) =>
+                      value == null ? 'Выберите группу' : null,
                 ),
                 TextFormField(
                   controller: reasonController,
-                  decoration: const InputDecoration(labelText: 'Причина перемещения'),
+                  decoration: const InputDecoration(
+                    labelText: 'Причина перемещения',
+                  ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
                       return 'Укажите причину';
@@ -646,7 +700,7 @@ class _TrainingGroupEditScreenState
     if (confirmed == true && destinationGroupId != null) {
       if (!mounted) return;
       setState(() => _isLoading = true);
-      
+
       final logData = {
         'clientId': member.id,
         'fromGroupId': _groupId,
@@ -657,12 +711,12 @@ class _TrainingGroupEditScreenState
 
       try {
         await ApiService.moveClient(
-              clientId: member.id,
-              fromGroupId: _groupId!,
-              toGroupId: destinationGroupId!,
-              reason: reasonController.text,
-            );
-        
+          clientId: member.id,
+          fromGroupId: _groupId!,
+          toGroupId: destinationGroupId!,
+          reason: reasonController.text,
+        );
+
         print('[MOVE CLIENT] API call successful.');
 
         if (!mounted) return;
@@ -752,14 +806,15 @@ class _TrainingGroupEditScreenState
                                 final user = filteredClients[index];
                                 return ListTile(
                                   title: Text(user.fullName),
-                                  subtitle:
-                                      Text(user.phone ?? 'Нет телефона'),
+                                  subtitle: Text(user.phone ?? 'Нет телефона'),
                                   onTap: () {
                                     setState(() {
                                       _members.add(user);
                                       if (_membersToRemove.contains(user.id)) {
                                         _membersToRemove.remove(user.id);
-                                      } else if (!_membersToAdd.contains(user.id)) {
+                                      } else if (!_membersToAdd.contains(
+                                        user.id,
+                                      )) {
                                         _membersToAdd.add(user.id);
                                       }
                                     });
@@ -787,20 +842,18 @@ class _TrainingGroupEditScreenState
 
   @override
   Widget build(BuildContext context) {
-     final isEditing = _groupId != null;
+    final isEditing = _groupId != null;
 
-     // В карточке тренировочной группы остался один формат — «Группа».
-     // Подставляем его сразу, чтобы не заставлять выбирать из одного пункта.
-     ref.listen(trainingGroupTypesProvider, (_, next) {
-       final types = next.valueOrNull;
-       if (_selectedGroupTypeId == null &&
-           types != null &&
-           types.isNotEmpty) {
-         setState(() => _selectedGroupTypeId = types.first.id);
-       }
-     });
+    // В карточке тренировочной группы остался один формат — «Группа».
+    // Подставляем его сразу, чтобы не заставлять выбирать из одного пункта.
+    ref.listen(trainingGroupTypesProvider, (_, next) {
+      final types = next.valueOrNull;
+      if (_selectedGroupTypeId == null && types != null && types.isNotEmpty) {
+        setState(() => _selectedGroupTypeId = types.first.id);
+      }
+    });
 
-     return DefaultTabController(
+    return DefaultTabController(
       length: isEditing ? 3 : 1,
       child: Scaffold(
         appBar: AppBar(
@@ -835,250 +888,295 @@ class _TrainingGroupEditScreenState
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : TabBarView(
-              children: [
-                SingleChildScrollView(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        TextFormField(
-                          controller: _nameController,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                          decoration: InputDecoration(labelText: 'Название группы *', labelStyle: Theme.of(context).textTheme.labelMedium),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Пожалуйста, введите название';
-                            }
-                            return null;
-                          },
-                        ),
-                        TextFormField(
-                          controller: _descriptionController,
-                          style: Theme.of(context).textTheme.bodySmall,
-                          decoration: InputDecoration(labelText: 'Описание', labelStyle: Theme.of(context).textTheme.labelMedium),
-                          maxLines: 1,
-                        ),
-                        ref.watch(trainingGroupTypesProvider).when(
-                          data: (types) {
-                            if (types.isEmpty) {
-                              return const SizedBox.shrink();
-                            }
-                            if (types.length == 1) {
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                child: Text(
-                                  'Тип группы: ${types.first.title}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              );
-                            }
-                            return DropdownButtonFormField<String>(
-                              initialValue: _selectedGroupTypeId,
-                              style: Theme.of(context).textTheme.bodySmall,
-                              decoration: InputDecoration(
-                                labelText: 'Тип группы',
-                                labelStyle:
-                                    Theme.of(context).textTheme.labelMedium,
-                              ),
-                              items: types.map((type) {
-                                return DropdownMenuItem(
-                                  value: type.id,
-                                  child: Text(
-                                    type.title,
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall,
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (value) {
-                                setState(() {
-                                  _selectedGroupTypeId = value;
-                                });
-                              },
-                              validator: (value) {
-                                if (value == null) {
-                                  return 'Пожалуйста, выберите тип группы';
-                                }
-                                return null;
-                              },
-                            );
-                          },
-                          loading: () => const SizedBox.shrink(),
-                          error: (err, stack) =>
-                              Center(child: Text('Ошибка: $err')),
-                        ),
-                        _buildUserSelectionTile(
-                          title: 'Основной тренер',
-                          selectedUserId: _selectedPrimaryTrainerId,
-                          availableUsers: _trainers,
-                          onUserChanged: (value) => setState(() {
-                            _selectedPrimaryTrainerId = value;
-                            _initialGroup =
-                                _initialGroup?.copyWith(primaryTrainerId: value);
-                          }),
-                        ),
-                        _buildUserSelectionTile(
-                          title: 'Основной инструктор (опционально)',
-                          selectedUserId: _selectedPrimaryInstructorId,
-                          availableUsers: _instructors,
-                          onUserChanged: (value) => setState(() {
-                            _selectedPrimaryInstructorId = value;
-                            _initialGroup = _initialGroup
-                                ?.copyWith(primaryInstructorId: value);
-                          }),
-                        ),
-                        _buildUserSelectionTile(
-                          title: 'Ответственный менеджер (опционально)',
-                          selectedUserId: _selectedResponsibleManagerId,
-                          availableUsers: _managers,
-                          onUserChanged: (value) => setState(() {
-                            _selectedResponsibleManagerId = value;
-                            _initialGroup = _initialGroup
-                                ?.copyWith(responsibleManagerId: value);
-                          }),
-                        ),
-                        ref.watch(allRoomsProvider).when(
-                              data: (rooms) {
-                                final hasCurrent = _selectedPrimaryRoomId !=
-                                        null &&
-                                    !rooms.any(
-                                      (room) =>
-                                          room.id == _selectedPrimaryRoomId,
-                                    );
-                                return DropdownButtonFormField<String?>(
-                                  initialValue: _selectedPrimaryRoomId,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Основное помещение',
-                                    labelStyle: TextStyle(fontSize: 12),
-                                  ),
-                                  items: [
-                                    const DropdownMenuItem<String?>(
-                                      value: null,
-                                      child: Text('Не выбрано'),
-                                    ),
-                                    if (hasCurrent)
-                                      DropdownMenuItem<String?>(
-                                        value: _selectedPrimaryRoomId,
-                                        child: const Text(
-                                          'Текущее помещение',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    for (final room in rooms)
-                                      DropdownMenuItem<String?>(
-                                        value: room.id,
-                                        child: Text(
-                                          room.name,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                                  onChanged: (value) => setState(() {
-                                    _selectedPrimaryRoomId = value;
-                                    _initialGroup = _initialGroup
-                                        ?.copyWith(primaryRoomId: value);
-                                  }),
-                                );
-                              },
-                              loading: () => const LinearProgressIndicator(),
-                              error: (error, stackTrace) => Text(
-                                'Не удалось загрузить помещения: $error',
-                              ),
-                            ),
-                        TextFormField(
-                          controller: _maxParticipantsController,
-                          style: Theme.of(context).textTheme.bodySmall,
-                          decoration: InputDecoration(labelText: 'Макс. участников', labelStyle: Theme.of(context).textTheme.labelMedium),
-                          keyboardType: TextInputType.number,
-                          validator: (value) {
-                            if (value == null || int.tryParse(value) == null) {
-                              return 'Пожалуйста, введите число';
-                            }
-                            return null;
-                          },
-                        ),
-                        ListTile(
-                          title: Text('Дата начала: ${DateFormat('dd.MM.yyyy').format(_startDate)}', style: Theme.of(context).textTheme.bodySmall),
-                          trailing: const Icon(Icons.calendar_today),
-                          onTap: () async {
-                            final pickedDate = await showDatePicker(
-                              context: context,
-                              initialDate: _startDate,
-                              firstDate: DateTime(2000),
-                              lastDate: DateTime(2100),
-                            );
-                            if (pickedDate != null) {
-                              setState(() {
-                                _startDate = pickedDate;
-                              });
-                            }
-                          },
-                        ),
-                        ListTile(
-                          title: Text('Дата окончания: ${_endDate != null ? DateFormat('dd.MM.yyyy').format(_endDate!) : 'Не указана'}', style: Theme.of(context).textTheme.bodySmall),
-                          trailing: const Icon(Icons.calendar_today),
-                          onTap: () async {
-                            final pickedDate = await showDatePicker(
-                              context: context,
-                              initialDate: _endDate ?? _startDate.add(const Duration(days: 365)),
-                              firstDate: _startDate,
-                              lastDate: DateTime(2100),
-                            );
-                            if (pickedDate != null) {
-                              setState(() {
-                                _endDate = pickedDate;
-                              });
-                            }
-                          },
-                        ),
-                        SwitchListTile(
-                          title: Text('Активна', style: Theme.of(context).textTheme.bodySmall),
-                          value: _isActive,
-                          onChanged: (value) {
-                            setState(() {
-                              _isActive = value;
-                            });
-                          },
-                        ),
-                        const Divider(),
-                        Text('Члены группы', style: Theme.of(context).textTheme.titleMedium),
-                        
-                        GroupMemberList(
-                          members: _members,
-                          onAdd: () => _showAddMemberDialog(),
-                          onRemove: (userId, reason) => _handleRemoveMember(userId, reason),
-                          onMove: (userId) => _handleMoveMember(userId),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (isEditing) ...[
+                children: [
                   SingleChildScrollView(
                     padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Расписание группы',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        _GroupScheduleEditor(
-                          groupId: _groupId,
-                          trainerName: _selectedTrainerName,
-                        ),
-                      ],
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextFormField(
+                            controller: _nameController,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                            decoration: InputDecoration(
+                              labelText: 'Название группы *',
+                              labelStyle: Theme.of(
+                                context,
+                              ).textTheme.labelMedium,
+                            ),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Пожалуйста, введите название';
+                              }
+                              return null;
+                            },
+                          ),
+                          TextFormField(
+                            controller: _descriptionController,
+                            style: Theme.of(context).textTheme.bodySmall,
+                            decoration: InputDecoration(
+                              labelText: 'Описание',
+                              labelStyle: Theme.of(
+                                context,
+                              ).textTheme.labelMedium,
+                            ),
+                            maxLines: 1,
+                          ),
+                          ref
+                              .watch(trainingGroupTypesProvider)
+                              .when(
+                                data: (types) {
+                                  if (types.isEmpty) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  if (types.length == 1) {
+                                    return Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                      ),
+                                      child: Text(
+                                        'Тип группы: ${types.first.title}',
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
+                                      ),
+                                    );
+                                  }
+                                  return DropdownButtonFormField<String>(
+                                    initialValue: _selectedGroupTypeId,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                    decoration: InputDecoration(
+                                      labelText: 'Тип группы',
+                                      labelStyle: Theme.of(
+                                        context,
+                                      ).textTheme.labelMedium,
+                                    ),
+                                    items: types.map((type) {
+                                      return DropdownMenuItem(
+                                        value: type.id,
+                                        child: Text(
+                                          type.title,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.bodySmall,
+                                        ),
+                                      );
+                                    }).toList(),
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _selectedGroupTypeId = value;
+                                      });
+                                    },
+                                    validator: (value) {
+                                      if (value == null) {
+                                        return 'Пожалуйста, выберите тип группы';
+                                      }
+                                      return null;
+                                    },
+                                  );
+                                },
+                                loading: () => const SizedBox.shrink(),
+                                error: (err, stack) =>
+                                    Center(child: Text('Ошибка: $err')),
+                              ),
+                          _buildUserSelectionTile(
+                            title: 'Основной тренер',
+                            selectedUserId: _selectedPrimaryTrainerId,
+                            availableUsers: _trainers,
+                            onUserChanged: (value) => setState(() {
+                              _selectedPrimaryTrainerId = value;
+                              _initialGroup = _initialGroup?.copyWith(
+                                primaryTrainerId: value,
+                              );
+                            }),
+                          ),
+                          _buildUserSelectionTile(
+                            title: 'Основной инструктор (опционально)',
+                            selectedUserId: _selectedPrimaryInstructorId,
+                            availableUsers: _instructors,
+                            onUserChanged: (value) => setState(() {
+                              _selectedPrimaryInstructorId = value;
+                              _initialGroup = _initialGroup?.copyWith(
+                                primaryInstructorId: value,
+                              );
+                            }),
+                          ),
+                          _buildUserSelectionTile(
+                            title: 'Ответственный менеджер (опционально)',
+                            selectedUserId: _selectedResponsibleManagerId,
+                            availableUsers: _managers,
+                            onUserChanged: (value) => setState(() {
+                              _selectedResponsibleManagerId = value;
+                              _initialGroup = _initialGroup?.copyWith(
+                                responsibleManagerId: value,
+                              );
+                            }),
+                          ),
+                          ref
+                              .watch(allRoomsProvider)
+                              .when(
+                                data: (rooms) {
+                                  final hasCurrent =
+                                      _selectedPrimaryRoomId != null &&
+                                      !rooms.any(
+                                        (room) =>
+                                            room.id == _selectedPrimaryRoomId,
+                                      );
+                                  return DropdownButtonFormField<String?>(
+                                    initialValue: _selectedPrimaryRoomId,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Основное помещение',
+                                      labelStyle: TextStyle(fontSize: 12),
+                                    ),
+                                    items: [
+                                      const DropdownMenuItem<String?>(
+                                        value: null,
+                                        child: Text('Не выбрано'),
+                                      ),
+                                      if (hasCurrent)
+                                        DropdownMenuItem<String?>(
+                                          value: _selectedPrimaryRoomId,
+                                          child: const Text(
+                                            'Текущее помещение',
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      for (final room in rooms)
+                                        DropdownMenuItem<String?>(
+                                          value: room.id,
+                                          child: Text(
+                                            room.name,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                    ],
+                                    onChanged: (value) => setState(() {
+                                      _selectedPrimaryRoomId = value;
+                                      _initialGroup = _initialGroup?.copyWith(
+                                        primaryRoomId: value,
+                                      );
+                                    }),
+                                  );
+                                },
+                                loading: () => const LinearProgressIndicator(),
+                                error: (error, stackTrace) => Text(
+                                  'Не удалось загрузить помещения: $error',
+                                ),
+                              ),
+                          TextFormField(
+                            controller: _maxParticipantsController,
+                            style: Theme.of(context).textTheme.bodySmall,
+                            decoration: InputDecoration(
+                              labelText: 'Макс. участников',
+                              labelStyle: Theme.of(
+                                context,
+                              ).textTheme.labelMedium,
+                            ),
+                            keyboardType: TextInputType.number,
+                            validator: (value) {
+                              if (value == null ||
+                                  int.tryParse(value) == null) {
+                                return 'Пожалуйста, введите число';
+                              }
+                              return null;
+                            },
+                          ),
+                          ListTile(
+                            title: Text(
+                              'Дата начала: ${DateFormat('dd.MM.yyyy').format(_startDate)}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            trailing: const Icon(Icons.calendar_today),
+                            onTap: () async {
+                              final pickedDate = await showDatePicker(
+                                context: context,
+                                initialDate: _startDate,
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime(2100),
+                              );
+                              if (pickedDate != null) {
+                                setState(() {
+                                  _startDate = pickedDate;
+                                });
+                              }
+                            },
+                          ),
+                          ListTile(
+                            title: Text(
+                              'Дата окончания: ${_endDate != null ? DateFormat('dd.MM.yyyy').format(_endDate!) : 'Не указана'}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            trailing: const Icon(Icons.calendar_today),
+                            onTap: () async {
+                              final pickedDate = await showDatePicker(
+                                context: context,
+                                initialDate:
+                                    _endDate ??
+                                    _startDate.add(const Duration(days: 365)),
+                                firstDate: _startDate,
+                                lastDate: DateTime(2100),
+                              );
+                              if (pickedDate != null) {
+                                setState(() {
+                                  _endDate = pickedDate;
+                                });
+                              }
+                            },
+                          ),
+                          SwitchListTile(
+                            title: Text(
+                              'Активна',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            value: _isActive,
+                            onChanged: (value) {
+                              setState(() {
+                                _isActive = value;
+                              });
+                            },
+                          ),
+                          const Divider(),
+                          Text(
+                            'Члены группы',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+
+                          GroupMemberList(
+                            members: _members,
+                            onAdd: () => _showAddMemberDialog(),
+                            onRemove: (userId, reason) =>
+                                _handleRemoveMember(userId, reason),
+                            onMove: (userId) => _handleMoveMember(userId),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  _GroupHistoryTab(groupId: _groupId),
+                  if (isEditing) ...[
+                    SingleChildScrollView(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Расписание группы',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          _GroupScheduleEditor(
+                            groupId: _groupId,
+                            trainerName: _selectedTrainerName,
+                          ),
+                        ],
+                      ),
+                    ),
+                    _GroupHistoryTab(groupId: _groupId),
+                  ],
                 ],
-              ],
-            ),
+              ),
       ),
     );
   }
@@ -1132,10 +1230,7 @@ class _GroupHistoryTabState extends State<_GroupHistoryTab> {
 }
 
 class _GroupScheduleEditor extends ConsumerStatefulWidget {
-  const _GroupScheduleEditor({
-    required this.groupId,
-    this.trainerName,
-  });
+  const _GroupScheduleEditor({required this.groupId, this.trainerName});
 
   final String groupId;
   final String? trainerName;
@@ -1235,12 +1330,29 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
               ? null
               : (value) => _setActive(context, ref, rule, value),
         ),
-        if (rule.isActive && view.dates.isNotEmpty) ...[
+        if (rule.isActive && view.lessons.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
-            view.periodOpen
-                ? 'Ближайшие даты (предпросмотр)'
-                : 'Ближайшие занятия',
+            'Ближайшие занятия',
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          const SizedBox(height: 4),
+          for (final lesson in view.lessons.take(6))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text(
+                CenterTime.format(lesson.startAt, 'dd.MM.yyyy HH:mm'),
+              ),
+            ),
+        ] else if (rule.isActive && view.dates.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          const Text(
+            'Занятия ещё не созданы',
+            style: TextStyle(color: Colors.orange),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Ближайшие даты (предпросмотр)',
             style: Theme.of(context).textTheme.labelLarge,
           ),
           const SizedBox(height: 4),
@@ -1248,12 +1360,11 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text(
-                '${DateFormat('dd.MM.yyyy').format(date)}, '
+                '${CenterTime.format(date, 'dd.MM.yyyy')}, '
                 '${_timeText(rule.startTime)}',
               ),
             ),
-          if (view.dates.length > 6)
-            Text('… и ещё ${view.dates.length - 6}'),
+          if (view.dates.length > 6) Text('… и ещё ${view.dates.length - 6}'),
         ],
         const SizedBox(height: 8),
         Wrap(
@@ -1285,7 +1396,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
                       },
                       trainerName: _trainerName,
                       roomName: view.roomName,
-               seriesLabel: 'По дням недели',
+                      seriesLabel: 'По дням недели',
                       title: 'Занятия группы',
                     ),
                   ),
@@ -1346,10 +1457,8 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
   ) async {
     final result = await showDialog<GroupScheduleRule>(
       context: context,
-      builder: (context) => _GroupScheduleRuleDialog(
-        groupId: groupId,
-        initial: view.rule,
-      ),
+      builder: (context) =>
+          _GroupScheduleRuleDialog(groupId: groupId, initial: view.rule),
     );
     if (result == null) return;
     try {
@@ -1423,7 +1532,8 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
     var slotPublished = true;
     try {
       final slot = await ApiService.getTrainingSlot(slotId);
-      slotPublished = (slot['status'] as num?)?.toInt() ==
+      slotPublished =
+          (slot['status'] as num?)?.toInt() ==
           TrainingSlotStatus.published.value;
     } catch (_) {
       // Если статус не загрузился, предупреждаем как для опубликованного.
@@ -1479,9 +1589,9 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
         );
         if (resolved != true || !context.mounted) return;
         ref.invalidate(groupScheduleRuleProvider(groupId));
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Занятия созданы')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Занятия созданы')));
         return;
       }
       ref.invalidate(groupScheduleRuleProvider(groupId));
@@ -1571,9 +1681,7 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(
-        widget.initial == null
-            ? 'Настроить расписание'
-            : 'Изменить расписание',
+        widget.initial == null ? 'Настроить расписание' : 'Изменить расписание',
       ),
       content: SizedBox(
         width: 460,
@@ -1681,7 +1789,14 @@ class _MovementHistoryView extends ConsumerWidget {
     final allGroupsAsync = ref.watch(trainingGroupsProvider());
 
     String getUserName(String userId) {
-      final user = allUsers.firstWhere((u) => u.id == userId, orElse: () => User.fromJson({'id': userId, 'first_name': 'Неизвестный', 'last_name': 'Пользователь'}));
+      final user = allUsers.firstWhere(
+        (u) => u.id == userId,
+        orElse: () => User.fromJson({
+          'id': userId,
+          'first_name': 'Неизвестный',
+          'last_name': 'Пользователь',
+        }),
+      );
       return user.fullName;
     }
 
@@ -1689,7 +1804,16 @@ class _MovementHistoryView extends ConsumerWidget {
       data: (allGroups) {
         String getGroupName(String? groupId) {
           if (groupId == null) return 'N/A';
-          final group = allGroups.firstWhere((g) => g.id == groupId, orElse: () => TrainingGroup(id: groupId, name: 'Неизвестная группа', trainingGroupTypeId: '', maxParticipants: 0, startDate: DateTime.now()));
+          final group = allGroups.firstWhere(
+            (g) => g.id == groupId,
+            orElse: () => TrainingGroup(
+              id: groupId,
+              name: 'Неизвестная группа',
+              trainingGroupTypeId: '',
+              maxParticipants: 0,
+              startDate: DateTime.now(),
+            ),
+          );
           return group.name;
         }
 
@@ -1708,36 +1832,41 @@ class _MovementHistoryView extends ConsumerWidget {
                 final String title;
                 final String subtitle;
 
-                if (movement.fromGroupId != null && movement.toGroupId != null) {
+                if (movement.fromGroupId != null &&
+                    movement.toGroupId != null) {
                   title = 'Клиент: $movedUser перемещен';
-                  subtitle = 'Из: ${getGroupName(movement.fromGroupId)}\nВ: ${getGroupName(movement.toGroupId)}'
-                             '\nДата: ${DateFormat('dd.MM.yyyy HH:mm').format(movement.movementDate.toCenter())}'
-                             '${(movement.reason != null && movement.reason!.isNotEmpty) ? '\nПричина: ${movement.reason}' : ''}'
-                             '\nИнициатор: $movedBy';
+                  subtitle =
+                      'Из: ${getGroupName(movement.fromGroupId)}\nВ: ${getGroupName(movement.toGroupId)}'
+                      '\nДата: ${DateFormat('dd.MM.yyyy HH:mm').format(movement.movementDate.toCenter())}'
+                      '${(movement.reason != null && movement.reason!.isNotEmpty) ? '\nПричина: ${movement.reason}' : ''}'
+                      '\nИнициатор: $movedBy';
                 } else {
                   title = 'Клиент: $movedUser добавлен в группу';
-                  subtitle = 'В: ${getGroupName(movement.toGroupId)}'
-                             '\nДата: ${DateFormat('dd.MM.yyyy HH:mm').format(movement.movementDate.toCenter())}'
-                             '${(movement.reason != null && movement.reason!.isNotEmpty) ? '\nПричина: ${movement.reason}' : ''}'
-                             '\nИнициатор: $movedBy';
+                  subtitle =
+                      'В: ${getGroupName(movement.toGroupId)}'
+                      '\nДата: ${DateFormat('dd.MM.yyyy HH:mm').format(movement.movementDate.toCenter())}'
+                      '${(movement.reason != null && movement.reason!.isNotEmpty) ? '\nПричина: ${movement.reason}' : ''}'
+                      '\nИнициатор: $movedBy';
                 }
 
                 return Card(
-                  margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  child: ListTile(
-                    title: Text(title),
-                    subtitle: Text(subtitle),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
                   ),
+                  child: ListTile(title: Text(title), subtitle: Text(subtitle)),
                 );
               },
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stack) => Center(child: Text('Ошибка загрузки истории: $error')),
+          error: (error, stack) =>
+              Center(child: Text('Ошибка загрузки истории: $error')),
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) => Center(child: Text('Ошибка загрузки групп: $error')),
+      error: (error, stack) =>
+          Center(child: Text('Ошибка загрузки групп: $error')),
     );
   }
 }

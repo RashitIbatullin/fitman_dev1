@@ -1310,6 +1310,27 @@ class GroupRepository {
     return id;
   }
 
+  /// Ближайшие реальные занятия группы (не отменённые и не архивные).
+  Future<List<Map<String, dynamic>>> upcomingGroupLessons(
+    String slotId, {
+    int limit = 5,
+  }) async {
+    final conn = await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT id, start_plan_at, complete FROM lessons
+         WHERE training_slot_id = CAST(@slotId AS uuid)
+           AND archived_at IS NULL
+           AND COALESCE(complete, 0) <> 2
+           AND start_plan_at >= NOW()
+         ORDER BY start_plan_at
+         LIMIT @limit
+      '''),
+      parameters: {'slotId': slotId, 'limit': limit},
+    );
+    return result.map((row) => row.toColumnMap()).toList();
+  }
+
   Future<String?> getGroupRuleSlotId(String groupId) async {
     final conn = await _db.connection;
     final rows = await conn.execute(

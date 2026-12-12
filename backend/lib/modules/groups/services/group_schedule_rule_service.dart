@@ -7,10 +7,7 @@ import 'package:fitman_common/fitman_common.dart';
 
 /// Правило серии группы и генерация занятий по нему.
 class GroupScheduleRuleService {
-  const GroupScheduleRuleService(
-    this._repository,
-    this._trainingSlotService,
-  );
+  const GroupScheduleRuleService(this._repository, this._trainingSlotService);
 
   final GroupRepository _repository;
   final TrainingSlotService _trainingSlotService;
@@ -27,7 +24,9 @@ class GroupScheduleRuleService {
         ? null
         : _dateOnly(context['end_date'] as DateTime);
     final periodOpen = end == null;
-    final from = DateTime.now().isAfter(start) ? _dateOnly(DateTime.now()) : start;
+    final from = DateTime.now().isAfter(start)
+        ? _dateOnly(DateTime.now())
+        : start;
     // Для открытого периода показываем ближайший месяц как предпросмотр,
     // но сама генерация потребует явную дату окончания.
     final previewEnd = end ?? from.add(const Duration(days: 30));
@@ -39,6 +38,11 @@ class GroupScheduleRuleService {
             to: previewEnd,
             limit: 30,
           );
+    // Реальные созданные занятия: предпросмотр по правилу и список занятий
+    // в карточке группы — разные вещи, их нельзя смешивать.
+    final lessons = slotId == null
+        ? const <Map<String, dynamic>>[]
+        : await _repository.upcomingGroupLessons(slotId);
     return {
       if (rule != null) 'rule': rule.toJson(),
       'slot_id': slotId,
@@ -49,6 +53,15 @@ class GroupScheduleRuleService {
       'period_end': end?.toIso8601String(),
       'period_open': periodOpen,
       'dates': [for (final date in dates) date.toIso8601String()],
+      'lessons': [
+        for (final lesson in lessons)
+          {
+            'id': lesson['id'].toString(),
+            'start_plan_at': (lesson['start_plan_at'] as DateTime)
+                .toUtc()
+                .toIso8601String(),
+          },
+      ],
     };
   }
 
@@ -145,22 +158,17 @@ class GroupScheduleRuleService {
 
     final generatedDates = dates == null
         ? rule
-            .occurrences(
-              anchor: groupStart,
-              from: start,
-              to: end,
-              limit: 365,
-            )
-            .map(
-              (date) => DateTime(
-                date.year,
-                date.month,
-                date.day,
-                rule.startTime.hour,
-                rule.startTime.minute,
-              ),
-            )
-            .toList()
+              .occurrences(anchor: groupStart, from: start, to: end, limit: 365)
+              .map(
+                (date) => DateTime(
+                  date.year,
+                  date.month,
+                  date.day,
+                  rule.startTime.hour,
+                  rule.startTime.minute,
+                ),
+              )
+              .toList()
         : (dates..sort());
     final datesToCreate = generatedDates;
     if (datesToCreate.isEmpty) {
@@ -194,7 +202,8 @@ class GroupScheduleRuleService {
           lesson['start_plan_at']?.toString() ?? '',
         );
         if (start == null) continue;
-        final source = moves[start.millisecondsSinceEpoch] ??
+        final source =
+            moves[start.millisecondsSinceEpoch] ??
             moves[start.toLocal().millisecondsSinceEpoch];
         if (source == null) continue;
         await _trainingSlotService.markRescheduled(
@@ -207,6 +216,7 @@ class GroupScheduleRuleService {
     }
     return result;
   }
+
   void _validate(GroupScheduleRule rule) {
     if (!GroupScheduleStep.all.contains(rule.step)) {
       throw const ValidationException('Неизвестный шаг расписания');
