@@ -1331,6 +1331,23 @@ class GroupRepository {
     return result.map((row) => row.toColumnMap()).toList();
   }
 
+  /// Идентификаторы участников группы, которым адресуются объявления.
+  Future<List<String>> groupMemberIds(
+    String groupId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT user_id FROM training_group_members
+         WHERE training_group_id = CAST(@groupId AS uuid)
+           AND left_at IS NULL
+      '''),
+      parameters: {'groupId': groupId},
+    );
+    return [for (final row in result) row[0].toString()];
+  }
+
   Future<String?> getGroupRuleSlotId(String groupId) async {
     final conn = await _db.connection;
     final rows = await conn.execute(

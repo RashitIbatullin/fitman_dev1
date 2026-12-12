@@ -5,6 +5,8 @@ import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/groups/repositories/group_repository.dart';
 import 'package:fitman_backend/modules/groups/services/group_announcement_service.dart';
+import 'package:fitman_backend/modules/notifications/repositories/notification_repository.dart';
+import 'package:fitman_backend/modules/notifications/services/notification_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
@@ -60,7 +62,11 @@ void main() {
     );
     database = _TestDatabase(connection);
     repository = GroupRepository(database);
-    service = GroupAnnouncementService(repository, database);
+    service = GroupAnnouncementService(
+      repository,
+      database,
+      notifications: NotificationService(NotificationRepositoryImpl(database)),
+    );
 
     trainerId = const Uuid().v4();
     managerId = const Uuid().v4();
@@ -115,6 +121,21 @@ void main() {
         'typeId': typeId,
         'trainerId': trainerId,
         'managerId': managerId,
+      },
+    );
+    await connection.execute(
+      Sql.named('''
+        INSERT INTO training_group_members (
+          training_group_id, user_id, added_by
+        ) VALUES (
+          CAST(@groupId AS uuid), CAST(@clientId AS uuid),
+          CAST(@trainerId AS uuid)
+        )
+      '''),
+      parameters: {
+        'groupId': groupId,
+        'clientId': clientId,
+        'trainerId': trainerId,
       },
     );
   });
@@ -174,6 +195,16 @@ void main() {
         auditRows.map((row) => row[0]),
         containsAll(<String>['INSERT', 'UPDATE']),
       );
+
+      final notifications = await connection.execute(
+        Sql.named('''
+          SELECT user_id FROM notifications
+           WHERE type = 'group_announcement'
+        '''),
+      );
+      final recipients = {for (final row in notifications) row[0].toString()};
+      expect(recipients, containsAll(<String>[trainerId, clientId]));
+      expect(recipients, isNot(contains(managerId)));
     });
 
     test('тренер группы публикует объявление', () async {

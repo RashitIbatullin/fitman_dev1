@@ -137,6 +137,7 @@ class NotificationsScreen extends ConsumerWidget {
         NotificationType.lessonRescheduled => Icons.schedule,
         NotificationType.lessonRoomChanged => Icons.meeting_room_outlined,
         NotificationType.closureCancelled => Icons.storefront_outlined,
+        NotificationType.groupAnnouncement => Icons.campaign_outlined,
         NotificationType.other => Icons.notifications_outlined,
       };
 }

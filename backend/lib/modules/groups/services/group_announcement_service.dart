@@ -3,23 +3,27 @@ import 'package:fitman_backend/audit/audit_service.dart';
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/groups/repositories/group_repository.dart';
+import 'package:fitman_backend/modules/notifications/services/notification_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 
 /// Объявления тренировочной группы.
 ///
-/// Публикуют администратор, менеджер, а также тренер и инструктор этой
-/// группы. Скрыть объявление может автор, тренер/инструктор группы,
+/// Публикуют администратор, менеджер группы, а также тренер и инструктор
+/// этой группы. Скрыть объявление может автор, тренер/инструктор группы,
 /// менеджер или администратор.
 class GroupAnnouncementService {
   GroupAnnouncementService(
     this._repository,
-    this._database, [
-    this._auditService = const AuditService(),
-  ]);
+    this._database, {
+    AuditService auditService = const AuditService(),
+    NotificationService? notifications,
+  }) : _auditService = auditService,
+       _notifications = notifications;
 
   final GroupRepository _repository;
   final Database _database;
   final AuditService _auditService;
+  final NotificationService? _notifications;
 
   Future<List<GroupAnnouncement>> list(
     String groupId, {
@@ -74,6 +78,28 @@ class GroupAnnouncementService {
         action: 'INSERT',
         context: audit,
         newValues: announcement.toJson(),
+      );
+
+      final memberIds = await _repository.groupMemberIds(
+        groupId,
+        session: session,
+      );
+      await _notifications?.notifyUsers(
+        session,
+        userIds: {
+          ...memberIds,
+          if (group['primary_trainer_id'] != null)
+            group['primary_trainer_id'].toString(),
+          if (group['primary_instructor_id'] != null)
+            group['primary_instructor_id'].toString(),
+        },
+        type: NotificationType.groupAnnouncement,
+        title: 'Объявление группы «${group['name']}»',
+        body: [
+          if (announcement.title != null) announcement.title!,
+          announcement.body,
+        ].join('\n'),
+        excludeUserId: user.id,
       );
       return announcement;
     });
