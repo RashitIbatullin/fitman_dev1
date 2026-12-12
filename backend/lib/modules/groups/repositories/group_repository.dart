@@ -1197,6 +1197,45 @@ class GroupRepository {
     return rows.isEmpty ? null : rows.first.toColumnMap();
   }
 
+  Future<void> addPhotoUrl(
+    String groupId,
+    String photoUrl, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE training_groups SET
+          photo_urls = COALESCE(photo_urls, '[]'::jsonb)
+            || to_jsonb(CAST(@photoUrl AS text)),
+          updated_at = NOW()
+        WHERE id = CAST(@groupId AS uuid) AND archived_at IS NULL
+      '''),
+      parameters: {'groupId': groupId, 'photoUrl': photoUrl},
+    );
+  }
+
+  Future<void> removePhotoUrl(
+    String groupId,
+    String photoUrl, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    await conn.execute(
+      Sql.named('''
+        UPDATE training_groups SET
+          photo_urls = COALESCE((
+            SELECT jsonb_agg(value)
+              FROM jsonb_array_elements(COALESCE(photo_urls, '[]'::jsonb))
+             WHERE value <> to_jsonb(CAST(@photoUrl AS text))
+          ), '[]'::jsonb),
+          updated_at = NOW()
+        WHERE id = CAST(@groupId AS uuid) AND archived_at IS NULL
+      '''),
+      parameters: {'groupId': groupId, 'photoUrl': photoUrl},
+    );
+  }
+
   // --- Group announcements ---
 
   /// Объявления группы: закреплённые сверху, затем по дате публикации.

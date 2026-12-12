@@ -88,6 +88,21 @@ void main() {
       );
     });
 
+    test('фото группы — отдельная сущность прав', () {
+      expect(
+        _resolve('POST', '/api/training_groups/42/photos')?.resource,
+        'group_photos',
+      );
+      expect(
+        _resolve('POST', '/api/training_groups/42/photos')?.action,
+        ResourceAction.create,
+      );
+      expect(
+        _resolve('POST', '/api/training_groups/42/photos/remove')?.action,
+        ResourceAction.edit,
+      );
+    });
+
     test('создание и изменение различаются по остатку пути', () {
       expect(_resolve('POST', '/api/services')?.action, ResourceAction.create);
       expect(_resolve('POST', '/api/services/42')?.action, ResourceAction.edit);

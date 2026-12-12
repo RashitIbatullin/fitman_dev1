@@ -486,6 +486,21 @@ class ApiService {
     String announcementId,
   ) => _groupsApi.hideGroupAnnouncement(groupId, announcementId);
 
+  static Future<String> uploadGroupPhoto({
+    required String groupId,
+    required List<int> photoBytes,
+    required String fileName,
+  }) => _groupsApi.uploadGroupPhoto(
+    groupId: groupId,
+    photoBytes: photoBytes,
+    fileName: fileName,
+  );
+
+  static Future<void> removeGroupPhoto({
+    required String groupId,
+    required String photoUrl,
+  }) => _groupsApi.removeGroupPhoto(groupId: groupId, photoUrl: photoUrl);
+
   static Future<void> replaceStaff({
     required String groupId,
     required String oldStaffId,

@@ -13,6 +13,7 @@ import 'lesson_conflicts_screen.dart';
 import '../../widgets/common/group_member_list.dart';
 import '../../widgets/training/group_announcements_tab.dart';
 import '../../widgets/training/group_history_tab.dart';
+import '../../widgets/training/group_photos_tab.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:intl/intl.dart';
@@ -862,7 +863,7 @@ class _TrainingGroupEditScreenState
     });
 
     return DefaultTabController(
-      length: isEditing ? 4 : 1,
+      length: isEditing ? 5 : 1,
       child: Scaffold(
         appBar: AppBar(
           title: isEditing
@@ -889,6 +890,7 @@ class _TrainingGroupEditScreenState
                   tabAlignment: TabAlignment.start,
                   tabs: [
                     Tab(text: 'Основное'),
+                    Tab(text: 'Фото'),
                     Tab(text: 'Расписание'),
                     Tab(text: 'Объявления'),
                     Tab(text: 'История'),
@@ -1167,6 +1169,12 @@ class _TrainingGroupEditScreenState
                     ),
                   ),
                   if (isEditing) ...[
+                    GroupPhotosTab(
+                      groupId: _groupId,
+                      photoUrls: _initialGroup?.photoUrls ?? const [],
+                      canEdit: canAnnounce,
+                      onChanged: _loadGroupData,
+                    ),
                     SingleChildScrollView(
                       padding: const EdgeInsets.all(16.0),
                       child: Column(

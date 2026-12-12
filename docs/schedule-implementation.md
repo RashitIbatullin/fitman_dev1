@@ -35,6 +35,8 @@
   `group_schedule_rule_id`;
 - `group_announcements` — объявления группы: заголовок, текст, закрепление,
   автор и дата публикации; список и публикация — в карточке группы;
+- `training_groups.photo_urls` — JSONB-массив публичных URL фотографий
+  группы (`0033_group_photos.sql`), как у помещений;
 - `training_group_members.left_at` — задел под интервалы членства;
 - `center_settings.buffer_minutes` — буфер между занятиями; применяется к тренеру, инструктору, помещению и оборудованию.
 
@@ -46,7 +48,7 @@
 `0020_group_primary_room.sql`, `0021_lesson_complete_event.sql`,
 `0028_lesson_restore.sql`, `0029_service_usage_per_client.sql`,
 `0030_lesson_slot_start_unique.sql`, `0031_group_edit_permissions.sql`,
-`0032_group_announcement_permissions.sql`.
+`0032_group_announcement_permissions.sql`, `0033_group_photos.sql`.
 
 ### Backend
 
@@ -71,6 +73,8 @@ TrainingSlotRepository`; транзакция принадлежит серви�
 | GET | `/api/training_groups/<id>/announcements` | объявления группы (закреплённые сверху) |
 | POST | `/api/training_groups/<id>/announcements` | опубликовать объявление группы |
 | POST | `/api/training_groups/<id>/announcements/<announcementId>/hide` | скрыть объявление |
+| POST | `/api/training_groups/<id>/photos` | загрузить фото группы (multipart, часть `photo`) |
+| POST | `/api/training_groups/<id>/photos/remove` | удалить фото группы (`photoUrl`) |
 | GET | `/api/lessons/<id>` | карточка занятия с участниками и историей |
 | POST | `/api/lessons/<id>/cancel` | отмена одного занятия |
 | POST | `/api/lessons/<id>/reschedule` | перенос занятия |
@@ -235,6 +239,10 @@ advisory-блокировками ресурсов (`pg_advisory_xact_lock`): т
 - при публикации участники группы, тренер, инструктор и ответственный
   менеджер получают in-app уведомление `group_announcement`; автор
   действия — нет;
+- UI — карточка группы: вкладки «Основное», «Фото», «Расписание»,
+  «Объявления», «История»; «Фото» — карусель с загрузкой и удалением,
+  доступна администратору, ответственному менеджеру, тренеру и инструктору
+  группы;
 - UI — карточка группы: блок «Объявления», добавление и скрытие; добавление
   видят администратор, ответственный менеджер, тренер и инструктор группы;
   скрытие — они же, а также автор объявления;

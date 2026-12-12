@@ -122,6 +122,11 @@ abstract final class ResourceCatalog {
       group: 'Группы',
     ),
     ResourceInfo(
+      code: 'group_photos',
+      title: 'Фотографии групп',
+      group: 'Группы',
+    ),
+    ResourceInfo(
       code: 'analytic_groups',
       title: 'Группы анализа',
       group: 'Группы',

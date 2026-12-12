@@ -4,6 +4,8 @@ import 'package:uuid/uuid.dart';
 import 'package:fitman_backend/logging/app_logger.dart';
 
 class PhotoService {
+  const PhotoService();
+
   // Saves the file and returns the public URL.
   Future<String> savePhoto({
     required String subDirectory,
