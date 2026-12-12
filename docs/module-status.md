@@ -1945,3 +1945,5 @@
 - `RUN_DB_TESTS=true dart test test/groups test/security` — 34 теста,
   проходят;
 - `dart analyze` в backend, frontend и `fitman_common` — без замечаний.
+- фото в карусели показываются целиком (`BoxFit.contain`), без обрезки
+  сверху и снизу; поля заполняются нейтральным фоном.

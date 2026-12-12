@@ -149,19 +149,25 @@ class _GroupPhotosTabState extends State<GroupPhotosTab> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            _fullUrl(photoUrl),
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                                  color: Colors.grey.shade200,
-                                  alignment: Alignment.center,
-                                  child: const Icon(
-                                    Icons.broken_image,
-                                    size: 48,
+                          child: ColoredBox(
+                            color: Colors.black12,
+                            child: Image.network(
+                              _fullUrl(photoUrl),
+                              // contain, а не cover: фото не обрезается
+                              // сверху и снизу, поля заполняются фоном.
+                              fit: BoxFit.contain,
+                              width: double.infinity,
+                              height: double.infinity,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Container(
+                                    color: Colors.grey.shade200,
+                                    alignment: Alignment.center,
+                                    child: const Icon(
+                                      Icons.broken_image,
+                                      size: 48,
+                                    ),
                                   ),
-                                ),
+                            ),
                           ),
                         ),
                         if (widget.canEdit)
