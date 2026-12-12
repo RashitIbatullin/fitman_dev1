@@ -326,18 +326,43 @@ class _TrainingGroupDetailScreenState
                                     style: TextStyle(color: Colors.orange),
                                   ),
                                 ),
-                              if (rule.isActive && view.dates.isNotEmpty) ...[
+                              if (view.lessons.isNotEmpty) ...[
                                 const SizedBox(height: 8),
                                 Text(
                                   'Ближайшие занятия',
+                                  style: Theme.of(context).textTheme.labelLarge,
+                                ),
+                                for (final lesson in view.lessons.take(5))
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Text(
+                                      CenterTime.format(
+                                        lesson.startAt,
+                                        'dd.MM.yyyy HH:mm',
+                                      ),
+                                    ),
+                                  ),
+                              ] else if (rule.isActive &&
+                                  view.dates.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Занятия ещё не созданы',
+                                  style: TextStyle(color: Colors.orange),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Ближайшие даты по правилу',
                                   style: Theme.of(context).textTheme.labelLarge,
                                 ),
                                 for (final date in view.dates.take(5))
                                   Padding(
                                     padding: const EdgeInsets.only(top: 2),
                                     child: Text(
-                                      '${DateFormat('dd.MM.yyyy').format(date)}, '
+                                      '${CenterTime.format(date, 'dd.MM.yyyy')}, '
                                       '${_timeText(rule.startTime)}',
+                                      style: TextStyle(
+                                        color: Colors.grey.shade600,
+                                      ),
                                     ),
                                   ),
                               ],

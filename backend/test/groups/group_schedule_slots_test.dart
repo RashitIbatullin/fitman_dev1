@@ -20,7 +20,7 @@ void main() {
   final skipReason = enabled
       ? null
       : 'Нужна тестовая БД: RUN_DB_TESTS=true dart test '
-          'test/groups/group_schedule_slots_test.dart';
+            'test/groups/group_schedule_slots_test.dart';
 
   late Connection connection;
   late _TestDatabase database;
@@ -202,6 +202,10 @@ void main() {
       );
       expect(result.conflicts, isEmpty);
       expect(result.lessons, hasLength(1));
+
+      final view = await scheduleService.get(groupId);
+      expect(view['dates'], isNotEmpty);
+      expect(view['lessons'], hasLength(1));
 
       await expectLater(
         scheduleService.generate(

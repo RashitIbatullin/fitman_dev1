@@ -279,6 +279,21 @@ Future<List<GroupMovement>> userMovements(
   return ApiService.getUserMovements(userId);
 }
 
+/// Реальное созданное занятие группы.
+class GroupScheduleLessonView {
+  const GroupScheduleLessonView({required this.id, required this.startAt});
+
+  final String id;
+  final DateTime startAt;
+
+  factory GroupScheduleLessonView.fromJson(Map<String, dynamic> json) {
+    return GroupScheduleLessonView(
+      id: json['id'].toString(),
+      startAt: DateTime.parse(json['start_plan_at'].toString()),
+    );
+  }
+}
+
 /// Правило серии группы и ближайшие даты, посчитанные сервером.
 class GroupScheduleRuleView {
   const GroupScheduleRuleView({
@@ -291,6 +306,7 @@ class GroupScheduleRuleView {
     required this.periodEnd,
     required this.periodOpen,
     required this.dates,
+    this.lessons = const [],
   });
 
   final GroupScheduleRule? rule;
@@ -302,6 +318,9 @@ class GroupScheduleRuleView {
   final DateTime? periodEnd;
   final bool periodOpen;
   final List<DateTime> dates;
+
+  /// Реальные созданные занятия; пусто — занятия ещё не создавались.
+  final List<GroupScheduleLessonView> lessons;
 
   factory GroupScheduleRuleView.fromJson(Map<String, dynamic> json) {
     final rawRule = json['rule'];
@@ -321,6 +340,12 @@ class GroupScheduleRuleView {
       dates: [
         for (final value in (json['dates'] as List? ?? const []))
           DateTime.parse(value.toString()),
+      ],
+      lessons: [
+        for (final value in (json['lessons'] as List? ?? const []))
+          GroupScheduleLessonView.fromJson(
+            Map<String, dynamic>.from(value as Map),
+          ),
       ],
     );
   }
