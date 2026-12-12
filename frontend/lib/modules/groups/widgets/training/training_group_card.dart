@@ -11,6 +11,8 @@ class TrainingGroupCard extends ConsumerWidget {
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final bool canEdit;
+  final bool canArchive;
 
   const TrainingGroupCard({
     super.key,
@@ -18,6 +20,8 @@ class TrainingGroupCard extends ConsumerWidget {
     required this.onTap,
     required this.onEdit,
     required this.onDelete,
+    this.canEdit = false,
+    this.canArchive = false,
   });
 
   @override
@@ -86,7 +90,7 @@ class TrainingGroupCard extends ConsumerWidget {
         ],
       );
     }
-    
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: InkWell(
@@ -106,31 +110,35 @@ class TrainingGroupCard extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  PopupMenuButton<String>(
-                    padding: EdgeInsets.zero,
-                    onSelected: (value) {
-                      if (value == 'edit') {
-                        onEdit();
-                      } else if (value == 'archive') {
-                        onDelete();
-                      }
-                    },
-                    itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                      const PopupMenuItem<String>(
-                        value: 'edit',
-                        child: Text('Редактировать'),
+                  if (canEdit || canArchive)
+                    PopupMenuButton<String>(
+                      padding: EdgeInsets.zero,
+                      onSelected: (value) {
+                        if (value == 'edit') {
+                          onEdit();
+                        } else if (value == 'archive') {
+                          onDelete();
+                        }
+                      },
+                      itemBuilder: (BuildContext context) =>
+                          <PopupMenuEntry<String>>[
+                            if (canEdit)
+                              const PopupMenuItem<String>(
+                                value: 'edit',
+                                child: Text('Редактировать'),
+                              ),
+                            if (canArchive)
+                              const PopupMenuItem<String>(
+                                value: 'archive',
+                                child: Text('Архивировать'),
+                              ),
+                          ],
+                      child: const SizedBox(
+                        width: 36,
+                        height: 32,
+                        child: Icon(Icons.more_vert),
                       ),
-                      const PopupMenuItem<String>(
-                        value: 'archive',
-                        child: Text('Архивировать'),
-                      ),
-                    ],
-                    child: const SizedBox(
-                      width: 36,
-                      height: 32,
-                      child: Icon(Icons.more_vert),
                     ),
-                  ),
                 ],
               ),
               const SizedBox(height: 6.0),
@@ -140,9 +148,7 @@ class TrainingGroupCard extends ConsumerWidget {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        buildPersonnelInfo(),
-                      ],
+                      children: [buildPersonnelInfo()],
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -150,16 +156,28 @@ class TrainingGroupCard extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        buildCombinedRow(Icons.calendar_today, 'Начало: ${DateFormat('dd.MM.yyyy').format(group.startDate)}'),
+                        buildCombinedRow(
+                          Icons.calendar_today,
+                          'Начало: ${DateFormat('dd.MM.yyyy').format(group.startDate)}',
+                        ),
                         if (group.endDate != null)
-                          buildCombinedRow(Icons.calendar_today, 'Окончание: ${DateFormat('dd.MM.yyyy').format(group.endDate!)}'),
-                        buildCombinedRow(Icons.check_circle, 'Активна: ${(group.isActive ?? false) ? 'Да' : 'Нет'}'),
-                        buildCombinedRow(Icons.people, 'Участники: ${group.currentParticipants ?? 0}/${group.maxParticipants}'),
+                          buildCombinedRow(
+                            Icons.calendar_today,
+                            'Окончание: ${DateFormat('dd.MM.yyyy').format(group.endDate!)}',
+                          ),
+                        buildCombinedRow(
+                          Icons.check_circle,
+                          'Активна: ${(group.isActive ?? false) ? 'Да' : 'Нет'}',
+                        ),
+                        buildCombinedRow(
+                          Icons.people,
+                          'Участники: ${group.currentParticipants ?? 0}/${group.maxParticipants}',
+                        ),
                       ],
                     ),
                   ),
                 ],
-              )
+              ),
             ],
           ),
         ),

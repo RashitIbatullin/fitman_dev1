@@ -43,19 +43,18 @@ abstract final class ResourceRoutePolicy {
     ResourceRouteRule(['api', 'employees'], 'competencies'),
 
     // Каталоги.
-    ResourceRouteRule(
-      ['api', 'catalogs', 'goals-training'],
-      'catalog.goals_training',
-    ),
-    ResourceRouteRule(
-      ['api', 'catalogs', 'levels-training'],
-      'catalog.levels_training',
-    ),
+    ResourceRouteRule([
+      'api',
+      'catalogs',
+      'goals-training',
+    ], 'catalog.goals_training'),
+    ResourceRouteRule([
+      'api',
+      'catalogs',
+      'levels-training',
+    ], 'catalog.levels_training'),
     ResourceRouteRule(['api', 'training', 'plans'], 'catalog.training_plans'),
-    ResourceRouteRule(
-      ['api', 'training', 'exercises'],
-      'catalog.exercises',
-    ),
+    ResourceRouteRule(['api', 'training', 'exercises'], 'catalog.exercises'),
     ResourceRouteRule(['api', 'work-schedules'], 'catalog.work_schedule'),
 
     // Группы и расписание.
@@ -66,14 +65,8 @@ abstract final class ResourceRoutePolicy {
     ResourceRouteRule(['api', 'schedule'], 'schedule'),
     ResourceRouteRule(['api', 'training-slots'], 'training_slots'),
     ResourceRouteRule(['api', 'lessons'], 'training_slots'),
-    ResourceRouteRule(
-      ['api', 'center-closures'],
-      'catalog.work_schedule',
-    ),
-    ResourceRouteRule(
-      ['api', 'room-closures'],
-      'catalog.work_schedule',
-    ),
+    ResourceRouteRule(['api', 'center-closures'], 'catalog.work_schedule'),
+    ResourceRouteRule(['api', 'room-closures'], 'catalog.work_schedule'),
     ResourceRouteRule(['api', 'appointments'], 'appointments'),
 
     // Коммуникации.
@@ -93,14 +86,8 @@ abstract final class ResourceRoutePolicy {
 
     // Клиенты и связи сотрудников.
     ResourceRouteRule(['api', 'admin', 'clients'], 'anthropometry'),
-    ResourceRouteRule(
-      ['api', 'clients', '*', 'preferences'],
-      'clients',
-    ),
-    ResourceRouteRule(
-      ['api', 'clients', '*', 'services'],
-      'service_purchases',
-    ),
+    ResourceRouteRule(['api', 'clients', '*', 'preferences'], 'clients'),
+    ResourceRouteRule(['api', 'clients', '*', 'services'], 'service_purchases'),
     ResourceRouteRule(['api', 'manager', 'clients'], 'clients'),
     ResourceRouteRule(['api', 'manager', 'instructors'], 'staff'),
     ResourceRouteRule(['api', 'manager', 'trainers'], 'staff'),
@@ -136,11 +123,7 @@ abstract final class ResourceRoutePolicy {
 ///
 /// `POST` в коллекцию — создание, `POST` к элементу — изменение,
 /// `DELETE` и `/archive`, `/unarchive`, `/restore` — архивирование.
-ResourceAction actionFor(
-  String method,
-  String lastSegment,
-  int remaining,
-) {
+ResourceAction actionFor(String method, String lastSegment, int remaining) {
   final verb = method.toUpperCase();
   if (verb == 'GET' || verb == 'HEAD' || verb == 'OPTIONS') {
     return ResourceAction.view;
@@ -162,8 +145,13 @@ ResourceAction actionFor(
 }
 
 /// Действие для запроса; `null`, если маршрут не описан.
+///
+/// Путь берётся из `requestedUri`, а не из `request.url`: у вложенных
+/// маршрутов после `Router.mount` в `url` остаётся только хвост пути
+/// (`/`, `/<id>`), и проверка прав ошибочно считала маршрут неизвестным.
+/// Из-за этого, например, тренер получал `403` на `/api/training_groups`.
 ({String resource, ResourceAction action})? resolveRequest(Request request) {
-  final segments = request.url.pathSegments;
+  final segments = request.requestedUri.pathSegments;
   final matched = ResourceRoutePolicy.match(segments);
   if (matched == null) return null;
   final last = segments.isEmpty ? '' : segments.last;

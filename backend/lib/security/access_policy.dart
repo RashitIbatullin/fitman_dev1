@@ -14,7 +14,12 @@ abstract final class RoleGroups {
   static const Set<String> manager = {'admin', 'manager'};
   static const Set<String> trainer = {'admin', 'trainer'};
   static const Set<String> instructor = {'admin', 'instructor'};
-  static const Set<String> staff = {'admin', 'manager', 'trainer', 'instructor'};
+  static const Set<String> staff = {
+    'admin',
+    'manager',
+    'trainer',
+    'instructor',
+  };
   static const Set<String> servicesStaff = {
     'admin',
     'manager',
@@ -60,17 +65,13 @@ abstract final class AccessPolicy {
       'trainer': _v,
       'instructor': _v,
     },
-    'anthropometry': {
-      'admin': _all,
-      'manager': _v,
-      'instructor': _vce,
-    },
+    'anthropometry': {'admin': _all, 'manager': _v, 'instructor': _vce},
     'staff': {'admin': _all, 'manager': _v, 'trainer': _v, 'instructor': _v},
     'competencies': {'admin': _all},
     'training_groups': {
       'admin': _all,
       'manager': _vce,
-      'trainer': _vce,
+      'trainer': _v,
       'instructor': _v,
     },
     'analytic_groups': {'admin': _all, 'manager': _vce},
@@ -212,9 +213,7 @@ abstract final class AccessPolicy {
         for (final entry in _staffDefaults.entries) {
           final actions = entry.value[role];
           if (actions == null) continue;
-          result.addAll(
-            actions.map((action) => '${entry.key}.${action.name}'),
-          );
+          result.addAll(actions.map((action) => '${entry.key}.${action.name}'));
         }
       } else {
         result.addAll(_fixedRolePermissions[role] ?? const <String>{});
@@ -281,7 +280,10 @@ abstract final class AccessPolicy {
     if (rolesCsv == null || rolesCsv.isEmpty) {
       return false;
     }
-    return allowsRoles(rolesCsv.split(',').map((role) => role.trim()), permission);
+    return allowsRoles(
+      rolesCsv.split(',').map((role) => role.trim()),
+      permission,
+    );
   }
 
   static bool hasAnyRole(User user, Set<String> roles) {
@@ -292,14 +294,12 @@ abstract final class AccessPolicy {
     if (rolesCsv == null || rolesCsv.isEmpty) {
       return false;
     }
-    return rolesCsv
-        .split(',')
-        .map((role) => role.trim())
-        .any(roles.contains);
+    return rolesCsv.split(',').map((role) => role.trim()).any(roles.contains);
   }
 
   static bool isAdmin(User user) => hasAnyRole(user, RoleGroups.admin);
-  static bool isManagerOrAdmin(User user) => hasAnyRole(user, RoleGroups.manager);
+  static bool isManagerOrAdmin(User user) =>
+      hasAnyRole(user, RoleGroups.manager);
   static bool isStaff(User user) => hasAnyRole(user, RoleGroups.staff);
   static bool isClientsViewer(User user) =>
       hasAnyRole(user, RoleGroups.clientsView);

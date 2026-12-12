@@ -191,7 +191,10 @@ class GroupsApiService extends BaseApiService {
   }
 
   Future<void> removeTrainingGroupMember(String groupId, String userId) async {
-    await delete('/api/training_groups/$groupId/members/$userId');
+    await post(
+      '/api/training_groups/$groupId/members/$userId/remove',
+      body: const {},
+    );
   }
 
   Future<List<TrainingGroupReplacementEmployee>> getReplacementsForGroup(

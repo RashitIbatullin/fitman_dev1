@@ -124,14 +124,13 @@ class _TrainingGroupDetailScreenState
     }
   }
 
-  bool _canPublish(User? user, TrainingGroup? group) {
+  bool _canManageGroup(User? user, TrainingGroup? group) {
     if (user == null || group == null) return false;
-    if (AppAccess.isManagerOrAdmin(user)) return true;
-    return user.id == group.primaryTrainerId ||
-        user.id == group.primaryInstructorId;
+    if (AppAccess.isAdmin(user)) return true;
+    return group.responsibleManagerId == user.id;
   }
 
-  Widget _buildAnnouncements({required User? user, required bool canPublish}) {
+  Widget _buildAnnouncements({required bool canPublish}) {
     return ref
         .watch(groupAnnouncementsProvider(widget.groupId))
         .when(
@@ -154,7 +153,7 @@ class _TrainingGroupDetailScreenState
                   for (final announcement in announcements)
                     _AnnouncementTile(
                       announcement: announcement,
-                      canHide: canPublish || announcement.authorId == user?.id,
+                      canHide: canPublish,
                       onHide: () => _hideAnnouncement(announcement),
                     ),
               ],
@@ -186,7 +185,7 @@ class _TrainingGroupDetailScreenState
         .toList();
     final typeTitle = typeMatches.isEmpty ? null : typeMatches.first.title;
     final currentUser = ref.watch(authProvider).value?.user;
-    final canPublish = _canPublish(currentUser, group);
+    final canManage = _canManageGroup(currentUser, group);
 
     User? userById(String? id) {
       if (id == null) return null;
@@ -200,7 +199,7 @@ class _TrainingGroupDetailScreenState
       appBar: AppBar(
         title: Text(group?.name ?? 'Группа', overflow: TextOverflow.ellipsis),
         actions: [
-          if (group != null)
+          if (group != null && canManage)
             IconButton(
               tooltip: 'Редактировать',
               icon: const Icon(Icons.edit),
@@ -391,12 +390,7 @@ class _TrainingGroupDetailScreenState
               const SizedBox(height: 12),
               _DetailCard(
                 title: 'Объявления',
-                children: [
-                  _buildAnnouncements(
-                    user: currentUser,
-                    canPublish: canPublish,
-                  ),
-                ],
+                children: [_buildAnnouncements(canPublish: canManage)],
               ),
               const SizedBox(height: 12),
               _DetailCard(

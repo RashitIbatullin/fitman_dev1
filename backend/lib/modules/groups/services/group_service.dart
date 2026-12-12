@@ -63,6 +63,7 @@ class GroupService {
       if (old == null) {
         throw const NotFoundException('Группа не найдена');
       }
+      _ensureCanEditGroup(old, audit);
 
       final target = group.copyWith(id: id);
       final updated = await _groupRepository.updateTrainingGroup(
@@ -87,10 +88,12 @@ class GroupService {
   }
 
   /// Архивная запись остаётся в истории; аудит — с причиной, если передана.
-  Future<TrainingGroup> archiveGroup(
-    String id, {
-    required AuditContext audit,
-  }) {
+  Future<TrainingGroup> archiveGroup(String id, {required AuditContext audit}) {
+    if (!_isAdmin(audit)) {
+      throw const ForbiddenException(
+        'Архивировать группу может только администратор',
+      );
+    }
     return _database.runTx((session) async {
       final old = await _groupRepository.getTrainingGroupById(
         id,
@@ -137,7 +140,7 @@ class GroupService {
     required AuditContext audit,
   }) {
     return _database.runTx((session) async {
-      await _requireGroup(groupId, session);
+      await _ensureCanEdit(groupId, audit, session: session);
       final membershipId = await _groupRepository.addTrainingGroupMember(
         groupId,
         userId,
@@ -173,7 +176,7 @@ class GroupService {
     required AuditContext audit,
   }) {
     return _database.runTx((session) async {
-      await _requireGroup(groupId, session);
+      await _ensureCanEdit(groupId, audit, session: session);
       final membershipId = await _groupRepository.removeTrainingGroupMember(
         groupId,
         userId,
@@ -189,10 +192,7 @@ class GroupService {
         rowPk: membershipId,
         action: 'DELETE',
         context: audit,
-        oldValues: {
-          'training_group_id': groupId,
-          'user_id': userId,
-        },
+        oldValues: {'training_group_id': groupId, 'user_id': userId},
       );
 
       _logChange('Участник удалён из группы', groupId, audit);
@@ -215,6 +215,12 @@ class GroupService {
     }
 
     return _database.runTx((session) async {
+      if (fromGroupId != null) {
+        await _ensureCanEdit(fromGroupId, audit, session: session);
+      }
+      if (toGroupId != null) {
+        await _ensureCanEdit(toGroupId, audit, session: session);
+      }
       final entry = await _groupRepository.moveClient(
         clientId: clientId,
         fromGroupId: fromGroupId,
@@ -254,6 +260,7 @@ class GroupService {
 
     return _database.runTx((session) async {
       final old = await _requireGroup(groupId, session);
+      _ensureCanEditGroup(old, audit);
 
       await _groupRepository.replaceStaff(
         groupId: groupId,
@@ -296,6 +303,7 @@ class GroupService {
 
     return _database.runTx((session) async {
       final old = await _requireGroup(groupId, session);
+      _ensureCanEditGroup(old, audit);
 
       await _groupRepository.removeStaff(
         groupId: groupId,
@@ -328,6 +336,41 @@ class GroupService {
 
   Future<List<GroupMovement>> getMovementsForGroup(String groupId) async {
     return _groupRepository.getMovementsForGroup(groupId);
+  }
+
+  Future<void> _ensureCanEdit(
+    String groupId,
+    AuditContext audit, {
+    Session? session,
+  }) async {
+    final group = await _groupRepository.getTrainingGroupById(
+      groupId,
+      session: session,
+      includeArchived: true,
+    );
+    if (group == null) {
+      throw const NotFoundException('Группа не найдена');
+    }
+    _ensureCanEditGroup(group, audit);
+  }
+
+  /// Редактируют администратор и ответственный менеджер конкретной группы.
+  void _ensureCanEditGroup(TrainingGroup group, AuditContext audit) {
+    if (_isAdmin(audit)) return;
+    if (group.responsibleManagerId != null &&
+        group.responsibleManagerId == audit.actorId) {
+      return;
+    }
+    throw const ForbiddenException(
+      'Редактировать группу может администратор или ответственный менеджер',
+    );
+  }
+
+  bool _isAdmin(AuditContext audit) {
+    return (audit.actorRole ?? '')
+        .split(',')
+        .map((role) => role.trim())
+        .contains('admin');
   }
 
   Future<TrainingGroup> _requireGroup(String id, Session session) async {

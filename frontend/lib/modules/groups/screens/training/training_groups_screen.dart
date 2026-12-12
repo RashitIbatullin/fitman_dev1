@@ -1,4 +1,6 @@
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
+import 'package:fitman_app/modules/users/providers/auth_provider.dart';
+import 'package:fitman_app/modules/users/access_policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/group_providers.dart';
@@ -52,11 +54,7 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
       await _fetchUsersByRole();
 
       if (widget.userId != null && _selectedEmployeeRole != null) {
-        final allUsers = [
-          ..._trainers,
-          ..._instructors,
-          ..._managers,
-        ];
+        final allUsers = [..._trainers, ..._instructors, ..._managers];
         final user = allUsers.firstWhereOrNull((u) => u.id == widget.userId);
         if (user != null) {
           setState(() {
@@ -81,7 +79,9 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
             .where((user) => user.roles.any((role) => role.name == 'trainer'))
             .toList();
         _instructors = allUsers
-            .where((user) => user.roles.any((role) => role.name == 'instructor'))
+            .where(
+              (user) => user.roles.any((role) => role.name == 'instructor'),
+            )
             .toList();
         _managers = allUsers
             .where((user) => user.roles.any((role) => role.name == 'manager'))
@@ -141,9 +141,7 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
         decoration: InputDecoration(
           labelText: 'Поиск по названию',
           prefixIcon: const Icon(Icons.search),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8.0),
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8.0)),
         ),
       ),
     );
@@ -226,12 +224,15 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
   }
 
   Widget _buildGroupList(AsyncValue<List<TrainingGroup>> groupsAsyncValue) {
+    final currentUser = ref.watch(authProvider).value?.user;
+    final isAdmin = AppAccess.isAdmin(currentUser);
     return Expanded(
       child: groupsAsyncValue.when(
         data: (groups) {
           if (groups.isEmpty) {
             return const Center(
-                child: Text('Нет групп, соответствующих фильтру.'));
+              child: Text('Нет групп, соответствующих фильтру.'),
+            );
           }
           return Padding(
             padding: const EdgeInsets.only(bottom: 80.0),
@@ -241,6 +242,11 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
                 final group = groups[index];
                 return TrainingGroupCard(
                   group: group,
+                  canEdit:
+                      isAdmin ||
+                      (currentUser != null &&
+                          group.responsibleManagerId == currentUser.id),
+                  canArchive: isAdmin,
                   onTap: () async {
                     await Navigator.of(context).push(
                       MaterialPageRoute(
@@ -269,7 +275,8 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
                       builder: (context) => AlertDialog(
                         title: const Text('Подтвердите архивацию'),
                         content: Text(
-                            'Вы уверены, что хотите архивировать группу "${group.name}"?'),
+                          'Вы уверены, что хотите архивировать группу "${group.name}"?',
+                        ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(false),
@@ -334,19 +341,28 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
         break;
     }
 
-    final String? trainerId = (_selectedEmployeeRole == 'trainer') ? _selectedEmployee?.id : null;
-    final String? instructorId = (_selectedEmployeeRole == 'instructor') ? _selectedEmployee?.id : null;
-    final String? managerId = (_selectedEmployeeRole == 'manager') ? _selectedEmployee?.id : null;
+    final String? trainerId = (_selectedEmployeeRole == 'trainer')
+        ? _selectedEmployee?.id
+        : null;
+    final String? instructorId = (_selectedEmployeeRole == 'instructor')
+        ? _selectedEmployee?.id
+        : null;
+    final String? managerId = (_selectedEmployeeRole == 'manager')
+        ? _selectedEmployee?.id
+        : null;
 
-    final trainingGroupsAsyncValue = ref.watch(trainingGroupsProvider(
-      searchQuery: _searchQuery,
-      groupTypeId: _selectedGroupTypeId,
-      isActive: isActive,
-      isArchived: isArchived,
-      trainerId: trainerId,
-      instructorId: instructorId,
-      managerId: managerId,
-    ));
+    final trainingGroupsAsyncValue = ref.watch(
+      trainingGroupsProvider(
+        searchQuery: _searchQuery,
+        groupTypeId: _selectedGroupTypeId,
+        isActive: isActive,
+        isArchived: isArchived,
+        trainerId: trainerId,
+        instructorId: instructorId,
+        managerId: managerId,
+      ),
+    );
+    final currentUser = ref.watch(authProvider).value?.user;
 
     return Scaffold(
       appBar: _buildAppBar(),
@@ -358,7 +374,9 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
           _buildGroupList(trainingGroupsAsyncValue),
         ],
       ),
-      floatingActionButton: _buildFloatingActionButton(),
+      floatingActionButton: AppAccess.isManagerOrAdmin(currentUser)
+          ? _buildFloatingActionButton()
+          : null,
     );
   }
 }
@@ -460,23 +478,26 @@ class _EmployeePickerSheetState extends State<_EmployeePickerSheet> {
 
     List<_EmployeeSearchResult> searchResults = [];
     if (hasSearch) {
-      final filteredTrainers = widget.trainers
-          .where((u) =>
-              u.fullName.toLowerCase().contains(_searchQuery.toLowerCase()));
-      searchResults.addAll(filteredTrainers
-          .map((u) => _EmployeeSearchResult(u, 'trainer')));
+      final filteredTrainers = widget.trainers.where(
+        (u) => u.fullName.toLowerCase().contains(_searchQuery.toLowerCase()),
+      );
+      searchResults.addAll(
+        filteredTrainers.map((u) => _EmployeeSearchResult(u, 'trainer')),
+      );
 
-      final filteredInstructors = widget.instructors
-          .where((u) =>
-              u.fullName.toLowerCase().contains(_searchQuery.toLowerCase()));
-      searchResults.addAll(filteredInstructors
-          .map((u) => _EmployeeSearchResult(u, 'instructor')));
+      final filteredInstructors = widget.instructors.where(
+        (u) => u.fullName.toLowerCase().contains(_searchQuery.toLowerCase()),
+      );
+      searchResults.addAll(
+        filteredInstructors.map((u) => _EmployeeSearchResult(u, 'instructor')),
+      );
 
-      final filteredManagers = widget.managers
-          .where((u) =>
-              u.fullName.toLowerCase().contains(_searchQuery.toLowerCase()));
-       searchResults.addAll(filteredManagers
-          .map((u) => _EmployeeSearchResult(u, 'manager')));
+      final filteredManagers = widget.managers.where(
+        (u) => u.fullName.toLowerCase().contains(_searchQuery.toLowerCase()),
+      );
+      searchResults.addAll(
+        filteredManagers.map((u) => _EmployeeSearchResult(u, 'manager')),
+      );
     }
 
     return Padding(
@@ -485,7 +506,10 @@ class _EmployeePickerSheetState extends State<_EmployeePickerSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 16.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 8.0,
+              vertical: 16.0,
+            ),
             child: TextField(
               autofocus: true,
               decoration: const InputDecoration(
@@ -502,28 +526,30 @@ class _EmployeePickerSheetState extends State<_EmployeePickerSheet> {
           ),
           Expanded(
             child: hasSearch
-                ? (searchResults.isEmpty 
-                    ? const Center(child: Text('Сотрудники не найдены.'))
-                    : ListView.builder(
-                        itemCount: searchResults.length,
-                        itemBuilder: (context, index) {
-                          final result = searchResults[index];
-                          return ListTile(
-                            title: Text(result.user.fullName),
-                            subtitle: Text(_roleDisplayName(result.role)),
-                            onTap: () {
-                              widget.onChanged(result.user, result.role);
-                              Navigator.pop(context);
-                            },
-                          );
-                        },
-                      ))
+                ? (searchResults.isEmpty
+                      ? const Center(child: Text('Сотрудники не найдены.'))
+                      : ListView.builder(
+                          itemCount: searchResults.length,
+                          itemBuilder: (context, index) {
+                            final result = searchResults[index];
+                            return ListTile(
+                              title: Text(result.user.fullName),
+                              subtitle: Text(_roleDisplayName(result.role)),
+                              onTap: () {
+                                widget.onChanged(result.user, result.role);
+                                Navigator.pop(context);
+                              },
+                            );
+                          },
+                        ))
                 : ListView(
                     children: [
                       ListTile(
                         leading: const Icon(Icons.clear_all),
-                        title: const Text('Все сотрудники',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        title: const Text(
+                          'Все сотрудники',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
                         onTap: () {
                           widget.onChanged(null, null);
                           Navigator.pop(context);
@@ -532,8 +558,10 @@ class _EmployeePickerSheetState extends State<_EmployeePickerSheet> {
                       if (widget.trainers.isNotEmpty)
                         ExpansionTile(
                           leading: const Icon(Icons.sports_martial_arts),
-                          title: const Text('Тренеры',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
+                          title: const Text(
+                            'Тренеры',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                           children: widget.trainers.map((user) {
                             return ListTile(
                               title: Text(user.fullName),
@@ -547,8 +575,10 @@ class _EmployeePickerSheetState extends State<_EmployeePickerSheet> {
                       if (widget.instructors.isNotEmpty)
                         ExpansionTile(
                           leading: const Icon(Icons.fitness_center),
-                          title: const Text('Инструкторы',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
+                          title: const Text(
+                            'Инструкторы',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                           children: widget.instructors.map((user) {
                             return ListTile(
                               title: Text(user.fullName),
@@ -562,8 +592,10 @@ class _EmployeePickerSheetState extends State<_EmployeePickerSheet> {
                       if (widget.managers.isNotEmpty)
                         ExpansionTile(
                           leading: const Icon(Icons.manage_accounts),
-                          title: const Text('Менеджеры',
-                              style: TextStyle(fontWeight: FontWeight.bold)),
+                          title: const Text(
+                            'Менеджеры',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                           children: widget.managers.map((user) {
                             return ListTile(
                               title: Text(user.fullName),

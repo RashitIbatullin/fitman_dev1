@@ -3,18 +3,28 @@ import 'package:fitman_backend/security/resource_route_policy.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
-({String resource, ResourceAction action})? _resolve(String method, String path) {
+({String resource, ResourceAction action})? _resolve(
+  String method,
+  String path,
+) {
   return resolveRequest(Request(method, Uri.parse('http://localhost$path')));
 }
 
 void main() {
   group('ResourceRoutePolicy: сущность и действие', () {
     test('расписание работы центра — отдельный каталог', () {
-      expect(_resolve('GET', '/api/work-schedules')?.resource,
-          'catalog.work_schedule');
-      expect(_resolve('PUT', '/api/work-schedules')?.action, ResourceAction.edit);
-      expect(_resolve('DELETE', '/api/work-schedules')?.action,
-          ResourceAction.archive);
+      expect(
+        _resolve('GET', '/api/work-schedules')?.resource,
+        'catalog.work_schedule',
+      );
+      expect(
+        _resolve('PUT', '/api/work-schedules')?.action,
+        ResourceAction.edit,
+      );
+      expect(
+        _resolve('DELETE', '/api/work-schedules')?.action,
+        ResourceAction.archive,
+      );
       expect(
         _resolve('GET', '/api/work-schedules/42/conflicts')?.resource,
         'catalog.work_schedule',
@@ -40,6 +50,22 @@ void main() {
       );
     });
 
+    test('вложенный mount сохраняет полный путь для проверки прав', () {
+      final mounted = Request(
+        'GET',
+        Uri.parse('http://localhost/api/training_groups'),
+      ).change(path: 'api/training_groups');
+      expect(resolveRequest(mounted)?.resource, 'training_groups');
+      expect(resolveRequest(mounted)?.action, ResourceAction.view);
+
+      final nested = Request(
+        'POST',
+        Uri.parse('http://localhost/api/training_groups/42/announcements'),
+      ).change(path: 'api/training_groups');
+      expect(resolveRequest(nested)?.resource, 'training_groups');
+      expect(resolveRequest(nested)?.action, ResourceAction.edit);
+    });
+
     test('объявления группы идут через сущность групп', () {
       expect(
         _resolve('GET', '/api/training_groups/42/announcements')?.resource,
@@ -62,7 +88,8 @@ void main() {
       );
     });
 
-    test('создание и изменение различаются по остатку пути', () {      expect(_resolve('POST', '/api/services')?.action, ResourceAction.create);
+    test('создание и изменение различаются по остатку пути', () {
+      expect(_resolve('POST', '/api/services')?.action, ResourceAction.create);
       expect(_resolve('POST', '/api/services/42')?.action, ResourceAction.edit);
       expect(
         _resolve('POST', '/api/appointments/42/complete')?.action,
@@ -85,32 +112,51 @@ void main() {
         'permissions',
       );
       expect(_resolve('PUT', '/api/users/42/roles')?.resource, 'roles');
-      expect(_resolve('GET', '/api/users/42/permissions')?.action,
-          ResourceAction.view);
+      expect(
+        _resolve('GET', '/api/users/42/permissions')?.action,
+        ResourceAction.view,
+      );
     });
 
     test('связи менеджера и инструктора', () {
       expect(_resolve('GET', '/api/manager/clients')?.resource, 'clients');
       expect(_resolve('GET', '/api/manager/trainers')?.resource, 'staff');
       expect(_resolve('GET', '/api/managers/42/clients')?.resource, 'clients');
-      expect(_resolve('GET', '/api/instructors/42/trainers')?.resource, 'staff');
-      expect(_resolve('GET', '/api/employees/42/competencies')?.resource,
-          'competencies');
-      expect(_resolve('GET', '/api/admin/clients/42/anthropometry')?.resource,
-          'anthropometry');
+      expect(
+        _resolve('GET', '/api/instructors/42/trainers')?.resource,
+        'staff',
+      );
+      expect(
+        _resolve('GET', '/api/employees/42/competencies')?.resource,
+        'competencies',
+      );
+      expect(
+        _resolve('GET', '/api/admin/clients/42/anthropometry')?.resource,
+        'anthropometry',
+      );
     });
 
     test('каталоги по путям', () {
-      expect(_resolve('GET', '/api/catalogs/goals-training')?.resource,
-          'catalog.goals_training');
-      expect(_resolve('GET', '/api/catalogs/levels-training')?.resource,
-          'catalog.levels_training');
-      expect(_resolve('GET', '/api/training/plans')?.resource,
-          'catalog.training_plans');
-      expect(_resolve('GET', '/api/training/exercises')?.resource,
-          'catalog.exercises');
-      expect(_resolve('GET', '/api/training_group_types')?.resource,
-          'training_groups');
+      expect(
+        _resolve('GET', '/api/catalogs/goals-training')?.resource,
+        'catalog.goals_training',
+      );
+      expect(
+        _resolve('GET', '/api/catalogs/levels-training')?.resource,
+        'catalog.levels_training',
+      );
+      expect(
+        _resolve('GET', '/api/training/plans')?.resource,
+        'catalog.training_plans',
+      );
+      expect(
+        _resolve('GET', '/api/training/exercises')?.resource,
+        'catalog.exercises',
+      );
+      expect(
+        _resolve('GET', '/api/training_group_types')?.resource,
+        'training_groups',
+      );
     });
 
     test('неизвестный маршрут не получает права', () {
