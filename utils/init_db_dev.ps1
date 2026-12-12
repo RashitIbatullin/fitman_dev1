@@ -20,12 +20,6 @@ param(
 )
 
 # --- Начало изменений ---
-# psql пишет NOTICE (например, «table ... does not exist, skipping») в stderr.
-# При ErrorActionPreference=Stop PowerShell превращает это в
-# NativeCommandError и обрывает инициализацию, хотя psql завершился успешно.
-# Ошибки проверяем по коду возврата psql/createdb, а stderr не считаем сбоем.
-$ErrorActionPreference = 'Continue'
-
 # Определяем корень проекта относительно расположения скрипта
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Write-Host "Корень проекта определен как: $ProjectRoot" -ForegroundColor DarkGray
@@ -69,6 +63,33 @@ $DB_PORT = if ($env:DB_PORT) { $env:DB_PORT } else { "5432" }
 $DB_NAME = if ($env:DB_NAME) { $env:DB_NAME } else { "fitman" }
 $DB_USER = if ($env:DB_USER) { $env:DB_USER } else { "postgres" }
 $DB_PASSWORD = if ($env:DB_PASSWORD) { $env:DB_PASSWORD } else { "postgres" }
+
+# Запускает psql и возвращает вывод и код возврата.
+#
+# psql пишет NOTICE (например, «table ... does not exist, skipping») в stderr.
+# При ErrorActionPreference=Stop PowerShell превращает такой stderr в
+# NativeCommandError и обрывает скрипт, хотя psql завершился успешно.
+# Поэтому ровно на время вызова psql переключаемся на Continue, а успех
+# определяем по коду возврата. Глобальный режим ошибок не меняется.
+function Invoke-Psql {
+    param([string[]]$Arguments)
+
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $env:PGPASSWORD = $DB_PASSWORD
+        $output = & psql @Arguments 2>&1
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $env:PGPASSWORD = $null
+        $ErrorActionPreference = $previousPreference
+    }
+
+    return [pscustomobject]@{
+        Output   = $output
+        ExitCode = $exitCode
+    }
+}
 
 # Пути к файлам SQL (учитывая структуру проекта)
 $USERS_FILE = Join-Path $ProjectRoot "database\users.sql"
@@ -136,33 +157,35 @@ function Execute-SqlFile {
     Write-Host ""
     Write-Host "Выполнение: $Description..." -ForegroundColor Green
     Write-Host "Файл: $File" -ForegroundColor Gray
-    
-    $env:PGPASSWORD = $DB_PASSWORD
-    $result = & psql -v ON_ERROR_STOP=1 -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME -f $File 2>&1
-    $env:PGPASSWORD = $null
-    
-    if ($LASTEXITCODE -eq 0) {
+
+    $result = Invoke-Psql -Arguments @(
+        '-v', 'ON_ERROR_STOP=1', '-h', $DB_HOST, '-p', $DB_PORT,
+        '-U', $DB_USER, '-d', $DB_NAME, '-f', $File
+    )
+
+    if ($result.ExitCode -eq 0) {
         Write-Host "✓ $Description успешно выполнено" -ForegroundColor Green
         return $true
     }
     else {
         Write-Host "✗ Ошибка при выполнении $Description" -ForegroundColor Red
-        Write-Host "Код ошибки: $LASTEXITCODE" -ForegroundColor Red
+        Write-Host "Код ошибки: $($result.ExitCode)" -ForegroundColor Red
         Write-Host "Детали:" -ForegroundColor Yellow
-        Write-Host $result -ForegroundColor Red
+        Write-Host $result.Output -ForegroundColor Red
         return $false
     }
 }
 
 # Проверка подключения к PostgreSQL
 Write-Host "Проверка подключения к PostgreSQL..." -ForegroundColor Yellow
-$env:PGPASSWORD = $DB_PASSWORD
-$testResult = & psql -h $DB_HOST -p $DB_PORT -U $DB_USER -c "SELECT version();" 2>&1
-$env:PGPASSWORD = $null
+$test = Invoke-Psql -Arguments @(
+    '-h', $DB_HOST, '-p', $DB_PORT, '-U', $DB_USER,
+    '-c', 'SELECT version();'
+)
 
-if ($LASTEXITCODE -eq 0) {
+if ($test.ExitCode -eq 0) {
     Write-Host "✓ Подключение к PostgreSQL успешно" -ForegroundColor Green
-    $postgresVersion = ($testResult | Select-String "PostgreSQL").ToString()
+    $postgresVersion = ($test.Output | Select-String "PostgreSQL").ToString()
     Write-Host "Версия: $postgresVersion" -ForegroundColor Gray
 }
 else {
@@ -180,32 +203,50 @@ else {
 # 1. Проверка/создание базы данных
 Write-Host ""
 Write-Host "Проверка базы данных '$DB_NAME'..." -ForegroundColor Yellow
-$env:PGPASSWORD = $DB_PASSWORD
-$dbExists = & psql -h $DB_HOST -p $DB_PORT -U $DB_USER -lqt 2>&1 | ForEach-Object { if ($_ -match "\s+$DB_NAME\s+\|") { $true } }
-$env:PGPASSWORD = $null
+$list = Invoke-Psql -Arguments @('-h', $DB_HOST, '-p', $DB_PORT, '-U', $DB_USER, '-lqt')
+if ($list.ExitCode -ne 0) {
+    Write-Host "✗ Не удалось получить список баз данных" -ForegroundColor Red
+    Write-Host $list.Output -ForegroundColor Red
+    exit 1
+}
+$dbExists = $false
+foreach ($line in $list.Output) {
+    if ($line -match "\s+$DB_NAME\s+\|") {
+        $dbExists = $true
+        break
+    }
+}
 
 if ($dbExists) {
     # Базовые скрипты делают DROP TABLE ... CASCADE и теряют внешние ключи
     # таблиц, созданных миграциями (appointments, audit_log, service_purchases).
     # Поэтому dev-база пересоздаётся целиком.
     Write-Host "Пересоздание базы данных '$DB_NAME'..." -ForegroundColor Yellow
-    $env:PGPASSWORD = $DB_PASSWORD
-    & psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d postgres -q -c "DROP DATABASE `"$DB_NAME`" WITH (FORCE)" 2>&1 | Out-Null
-    $env:PGPASSWORD = $null
+    $drop = Invoke-Psql -Arguments @(
+        '-h', $DB_HOST, '-p', $DB_PORT, '-U', $DB_USER, '-d', 'postgres',
+        '-q', '-c', "DROP DATABASE `"$DB_NAME`" WITH (FORCE)"
+    )
+    if ($drop.ExitCode -ne 0) {
+        Write-Host "✗ Не удалось удалить базу данных '$DB_NAME'" -ForegroundColor Red
+        Write-Host $drop.Output -ForegroundColor Red
+        exit 1
+    }
     $dbExists = $false
 }
 
 if (-not $dbExists) {
     Write-Host "Создание базы данных '$DB_NAME'..." -ForegroundColor Yellow
-    $env:PGPASSWORD = $DB_PASSWORD
-    & createdb -h $DB_HOST -p $DB_PORT -U $DB_USER $DB_NAME 2>&1 | Out-Null
-    $env:PGPASSWORD = $null
+    $create = Invoke-Psql -Arguments @(
+        '-h', $DB_HOST, '-p', $DB_PORT, '-U', $DB_USER, '-d', 'postgres',
+        '-q', '-c', "CREATE DATABASE `"$DB_NAME`""
+    )
 
-    if ($LASTEXITCODE -eq 0) {
+    if ($create.ExitCode -eq 0) {
         Write-Host "✓ База данных '$DB_NAME' создана" -ForegroundColor Green
     }
     else {
         Write-Host "✗ Ошибка при создании базы данных" -ForegroundColor Red
+        Write-Host $create.Output -ForegroundColor Red
         exit 1
     }
 }
@@ -274,7 +315,6 @@ Write-Host ""
 
 # Проверка итоговых данных
 Write-Host "Проверка итоговых данных..." -ForegroundColor Yellow
-$env:PGPASSWORD = $DB_PASSWORD
 $summary = @"
 SELECT 'buildings' as table_name, COUNT(*) as records FROM buildings
 UNION ALL
@@ -290,10 +330,15 @@ SELECT 'specializations', COUNT(*) FROM specializations
 ORDER BY table_name;
 "@
 
-& psql -h $DB_HOST -p $DB_PORT -U $DB_USER -d $DB_NAME -c $summary 2>&1 | ForEach-Object {
-    if ($_ -match "|\s+\d+") {
-        Write-Host $_ -ForegroundColor Gray
-    }
+$summaryResult = Invoke-Psql -Arguments @(
+    '-h', $DB_HOST, '-p', $DB_PORT, '-U', $DB_USER, '-d', $DB_NAME,
+    '-c', $summary
+)
+if ($summaryResult.ExitCode -eq 0) {
+    $summaryResult.Output | ForEach-Object { Write-Host $_ -ForegroundColor Gray }
 }
-$env:PGPASSWORD = $null
+else {
+    Write-Host "✗ Не удалось получить сводку" -ForegroundColor Red
+    Write-Host $summaryResult.Output -ForegroundColor Red
+}
 
