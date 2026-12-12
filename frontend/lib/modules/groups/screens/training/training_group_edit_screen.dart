@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
+import 'package:fitman_app/modules/users/providers/auth_provider.dart';
+import 'package:fitman_app/modules/users/access_policy.dart';
 import 'package:fitman_app/modules/rooms/providers/room/room_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,9 +10,9 @@ import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:fitman_common/custom/time_of_day_custom.dart';
 import '../../../schedule/screens/slot_lessons_screen.dart';
 import 'lesson_conflicts_screen.dart';
-import 'replacement_history_view.dart';
-import 'removal_history_view.dart';
 import '../../widgets/common/group_member_list.dart';
+import '../../widgets/training/group_announcements_tab.dart';
+import '../../widgets/training/group_history_tab.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:intl/intl.dart';
@@ -843,6 +845,12 @@ class _TrainingGroupEditScreenState
   @override
   Widget build(BuildContext context) {
     final isEditing = _groupId != null;
+    final currentUser = ref.watch(authProvider).value?.user;
+    final canAnnounce =
+        currentUser != null &&
+        (AppAccess.isManagerOrAdmin(currentUser) ||
+            currentUser.id == _initialGroup?.primaryTrainerId ||
+            currentUser.id == _initialGroup?.primaryInstructorId);
 
     // В карточке тренировочной группы остался один формат — «Группа».
     // Подставляем его сразу, чтобы не заставлять выбирать из одного пункта.
@@ -854,7 +862,7 @@ class _TrainingGroupEditScreenState
     });
 
     return DefaultTabController(
-      length: isEditing ? 3 : 1,
+      length: isEditing ? 4 : 1,
       child: Scaffold(
         appBar: AppBar(
           title: isEditing
@@ -877,9 +885,12 @@ class _TrainingGroupEditScreenState
           ],
           bottom: isEditing
               ? const TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
                   tabs: [
                     Tab(text: 'Основное'),
                     Tab(text: 'Расписание'),
+                    Tab(text: 'Объявления'),
                     Tab(text: 'История'),
                   ],
                 )
@@ -1173,58 +1184,17 @@ class _TrainingGroupEditScreenState
                         ],
                       ),
                     ),
-                    _GroupHistoryTab(groupId: _groupId),
+                    GroupAnnouncementsTab(
+                      groupId: _groupId,
+                      canPublish: canAnnounce,
+                      canManage: AppAccess.isManagerOrAdmin(currentUser),
+                      currentUserId: currentUser?.id,
+                    ),
+                    GroupHistoryTab(groupId: _groupId),
                   ],
                 ],
               ),
       ),
-    );
-  }
-}
-
-class _GroupHistoryTab extends StatefulWidget {
-  const _GroupHistoryTab({required this.groupId});
-
-  final String groupId;
-
-  @override
-  State<_GroupHistoryTab> createState() => _GroupHistoryTabState();
-}
-
-class _GroupHistoryTabState extends State<_GroupHistoryTab> {
-  int _index = 0;
-
-  static const _labels = ['Перемещения', 'Замены', 'Удаления'];
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Wrap(
-              spacing: 6,
-              children: [
-                for (var index = 0; index < _labels.length; index++)
-                  ChoiceChip(
-                    label: Text(_labels[index]),
-                    selected: _index == index,
-                    onSelected: (_) => setState(() => _index = index),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        Expanded(
-          child: switch (_index) {
-            0 => _MovementHistoryView(groupId: widget.groupId),
-            1 => ReplacementHistoryView(groupId: widget.groupId),
-            _ => RemovalHistoryView(groupId: widget.groupId),
-          },
-        ),
-      ],
     );
   }
 }
@@ -1774,99 +1744,4 @@ String _weekdayName(int day) {
 String _timeText(TimeOfDayCustom time) {
   return '${time.hour.toString().padLeft(2, '0')}:'
       '${time.minute.toString().padLeft(2, '0')}';
-}
-
-class _MovementHistoryView extends ConsumerWidget {
-  final String groupId;
-
-  const _MovementHistoryView({required this.groupId});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final movementsAsync = ref.watch(groupMovementsProvider(groupId));
-    final allUsers = ref.watch(usersProvider).users;
-    // Also watch all groups to resolve names
-    final allGroupsAsync = ref.watch(trainingGroupsProvider());
-
-    String getUserName(String userId) {
-      final user = allUsers.firstWhere(
-        (u) => u.id == userId,
-        orElse: () => User.fromJson({
-          'id': userId,
-          'first_name': 'Неизвестный',
-          'last_name': 'Пользователь',
-        }),
-      );
-      return user.fullName;
-    }
-
-    return allGroupsAsync.when(
-      data: (allGroups) {
-        String getGroupName(String? groupId) {
-          if (groupId == null) return 'N/A';
-          final group = allGroups.firstWhere(
-            (g) => g.id == groupId,
-            orElse: () => TrainingGroup(
-              id: groupId,
-              name: 'Неизвестная группа',
-              trainingGroupTypeId: '',
-              maxParticipants: 0,
-              startDate: DateTime.now(),
-            ),
-          );
-          return group.name;
-        }
-
-        return movementsAsync.when(
-          data: (movements) {
-            if (movements.isEmpty) {
-              return const Center(child: Text('История перемещений пуста.'));
-            }
-            return ListView.builder(
-              itemCount: movements.length,
-              itemBuilder: (context, index) {
-                final movement = movements[index];
-                final movedUser = getUserName(movement.userId);
-                final movedBy = getUserName(movement.movedByUserId);
-
-                final String title;
-                final String subtitle;
-
-                if (movement.fromGroupId != null &&
-                    movement.toGroupId != null) {
-                  title = 'Клиент: $movedUser перемещен';
-                  subtitle =
-                      'Из: ${getGroupName(movement.fromGroupId)}\nВ: ${getGroupName(movement.toGroupId)}'
-                      '\nДата: ${DateFormat('dd.MM.yyyy HH:mm').format(movement.movementDate.toCenter())}'
-                      '${(movement.reason != null && movement.reason!.isNotEmpty) ? '\nПричина: ${movement.reason}' : ''}'
-                      '\nИнициатор: $movedBy';
-                } else {
-                  title = 'Клиент: $movedUser добавлен в группу';
-                  subtitle =
-                      'В: ${getGroupName(movement.toGroupId)}'
-                      '\nДата: ${DateFormat('dd.MM.yyyy HH:mm').format(movement.movementDate.toCenter())}'
-                      '${(movement.reason != null && movement.reason!.isNotEmpty) ? '\nПричина: ${movement.reason}' : ''}'
-                      '\nИнициатор: $movedBy';
-                }
-
-                return Card(
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: ListTile(title: Text(title), subtitle: Text(subtitle)),
-                );
-              },
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stack) =>
-              Center(child: Text('Ошибка загрузки истории: $error')),
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) =>
-          Center(child: Text('Ошибка загрузки групп: $error')),
-    );
-  }
 }
