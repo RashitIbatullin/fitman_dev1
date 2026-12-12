@@ -45,8 +45,9 @@ class ResourceInfo {
   String permission(ResourceAction action) => '$code.${action.name}';
 
   /// Все четыре права сущности в порядке действий.
-  List<String> get permissions =>
-      [for (final action in ResourceAction.values) permission(action)];
+  List<String> get permissions => [
+    for (final action in ResourceAction.values) permission(action),
+  ];
 }
 
 /// Справочник сущностей. Порядок задаёт порядок строк на экране.
@@ -113,6 +114,11 @@ abstract final class ResourceCatalog {
     ResourceInfo(
       code: 'training_groups',
       title: 'Группы тренинга',
+      group: 'Группы',
+    ),
+    ResourceInfo(
+      code: 'group_announcements',
+      title: 'Объявления групп',
       group: 'Группы',
     ),
     ResourceInfo(

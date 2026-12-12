@@ -130,7 +130,18 @@ class _TrainingGroupDetailScreenState
     return group.responsibleManagerId == user.id;
   }
 
-  Widget _buildAnnouncements({required bool canPublish}) {
+  bool _canAnnounce(User? user, TrainingGroup? group) {
+    if (user == null || group == null) return false;
+    if (_canManageGroup(user, group)) return true;
+    return user.id == group.primaryTrainerId ||
+        user.id == group.primaryInstructorId;
+  }
+
+  Widget _buildAnnouncements({
+    required User? user,
+    required bool canPublish,
+    required bool canManage,
+  }) {
     return ref
         .watch(groupAnnouncementsProvider(widget.groupId))
         .when(
@@ -153,7 +164,7 @@ class _TrainingGroupDetailScreenState
                   for (final announcement in announcements)
                     _AnnouncementTile(
                       announcement: announcement,
-                      canHide: canPublish,
+                      canHide: canManage || announcement.authorId == user?.id,
                       onHide: () => _hideAnnouncement(announcement),
                     ),
               ],
@@ -186,6 +197,7 @@ class _TrainingGroupDetailScreenState
     final typeTitle = typeMatches.isEmpty ? null : typeMatches.first.title;
     final currentUser = ref.watch(authProvider).value?.user;
     final canManage = _canManageGroup(currentUser, group);
+    final canAnnounce = _canAnnounce(currentUser, group);
 
     User? userById(String? id) {
       if (id == null) return null;
@@ -416,7 +428,13 @@ class _TrainingGroupDetailScreenState
               const SizedBox(height: 12),
               _DetailCard(
                 title: 'Объявления',
-                children: [_buildAnnouncements(canPublish: canManage)],
+                children: [
+                  _buildAnnouncements(
+                    user: currentUser,
+                    canPublish: canAnnounce,
+                    canManage: canManage,
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               _DetailCard(

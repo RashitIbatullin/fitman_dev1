@@ -176,16 +176,15 @@ void main() {
       );
     });
 
-    test('тренер группы публиковать и скрывать не может', () async {
-      await expectLater(
-        service.create(
-          groupId,
-          user: user(trainerId, 'trainer'),
-          body: 'Объявление тренера',
-          audit: audit(trainerId),
-        ),
-        throwsA(isA<ForbiddenException>()),
+    test('тренер группы публикует объявление', () async {
+      final created = await service.create(
+        groupId,
+        user: user(trainerId, 'trainer'),
+        body: 'Объявление тренера',
+        audit: audit(trainerId),
       );
+      expect(created.authorId, trainerId);
+      expect(created.authorName, 'Объявлений Тренер');
     });
 
     test('менеджер другой группы публиковать не может', () async {
