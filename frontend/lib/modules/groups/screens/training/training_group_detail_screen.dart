@@ -144,9 +144,9 @@ class _TrainingGroupDetailScreenState
             tabAlignment: TabAlignment.start,
             tabs: [
               Tab(text: 'Основное'),
-              Tab(text: 'Фото'),
               Tab(text: 'Расписание'),
               Tab(text: 'Объявления'),
+              Tab(text: 'Фото'),
               Tab(text: 'История'),
             ],
           ),
@@ -197,18 +197,18 @@ class _TrainingGroupDetailScreenState
     return TabBarView(
       children: [
         _buildOverview(group, userById, typeTitle, roomTitle),
-        GroupPhotosTab(
-          groupId: widget.groupId,
-          photoUrls: group.photoUrls,
-          canEdit: canAnnounce,
-          onChanged: _load,
-        ),
         _buildSchedule(group, userById),
         GroupAnnouncementsTab(
           groupId: widget.groupId,
           canPublish: canAnnounce,
           canManage: canManage,
           currentUserId: currentUser?.id,
+        ),
+        GroupPhotosTab(
+          groupId: widget.groupId,
+          photoUrls: group.photoUrls,
+          canEdit: canAnnounce,
+          onChanged: _load,
         ),
         GroupHistoryTab(groupId: widget.groupId),
       ],

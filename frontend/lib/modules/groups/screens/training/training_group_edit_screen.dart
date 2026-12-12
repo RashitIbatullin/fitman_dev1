@@ -890,9 +890,9 @@ class _TrainingGroupEditScreenState
                   tabAlignment: TabAlignment.start,
                   tabs: [
                     Tab(text: 'Основное'),
-                    Tab(text: 'Фото'),
                     Tab(text: 'Расписание'),
                     Tab(text: 'Объявления'),
+                    Tab(text: 'Фото'),
                     Tab(text: 'История'),
                   ],
                 )
@@ -1169,12 +1169,6 @@ class _TrainingGroupEditScreenState
                     ),
                   ),
                   if (isEditing) ...[
-                    GroupPhotosTab(
-                      groupId: _groupId,
-                      photoUrls: _initialGroup?.photoUrls ?? const [],
-                      canEdit: canAnnounce,
-                      onChanged: _loadGroupData,
-                    ),
                     SingleChildScrollView(
                       padding: const EdgeInsets.all(16.0),
                       child: Column(
@@ -1197,6 +1191,12 @@ class _TrainingGroupEditScreenState
                       canPublish: canAnnounce,
                       canManage: AppAccess.isManagerOrAdmin(currentUser),
                       currentUserId: currentUser?.id,
+                    ),
+                    GroupPhotosTab(
+                      groupId: _groupId,
+                      photoUrls: _initialGroup?.photoUrls ?? const [],
+                      canEdit: canAnnounce,
+                      onChanged: _loadGroupData,
                     ),
                     GroupHistoryTab(groupId: _groupId),
                   ],
