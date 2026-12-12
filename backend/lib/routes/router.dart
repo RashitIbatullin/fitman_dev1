@@ -175,7 +175,11 @@ final _employeeCompetencyController = EmployeeCompetencyController(
   _employeeCompetencyService,
 );
 final _groupService = GroupService(_db.groups, _db);
-final _groupAnnouncementService = GroupAnnouncementService(_db.groups, _db);
+final _groupAnnouncementService = GroupAnnouncementService(
+  _db.groups,
+  _db,
+  notifications: _notificationService,
+);
 final _trainingGroupsController = TrainingGroupsController(
   _db,
   _groupService,

@@ -33,6 +33,32 @@ class NotificationService {
     return _repository.markAllRead(userId);
   }
 
+  /// Уведомляет произвольный набор пользователей внутри транзакции.
+  ///
+  /// Нужен для событий без занятия: объявления группы, организационные
+  /// сообщения. Автор действия исключается из получателей.
+  Future<void> notifyUsers(
+    Session session, {
+    required Iterable<String> userIds,
+    required NotificationType type,
+    required String title,
+    required String body,
+    String? excludeUserId,
+  }) async {
+    final recipients = <String>{for (final id in userIds) id}
+      ..removeWhere((id) => id.isEmpty)
+      ..remove(excludeUserId);
+    if (recipients.isEmpty) return;
+
+    await _repository.insertMany(
+      session,
+      userIds: recipients,
+      type: type.code,
+      title: title,
+      body: body,
+    );
+  }
+
   /// Уведомляет участников, тренера и инструктора занятия.
   ///
   /// Вызывается внутри транзакции отмены/переноса: уведомление и изменение
@@ -48,17 +74,19 @@ class NotificationService {
     Iterable<String> extraUserIds = const [],
     DateTime? oldStartAt,
   }) async {
-    final recipients = <String>{
-      for (final participant in participants)
-        if (participant['client_id'] != null)
-          participant['client_id'].toString(),
-      if (lesson['trainer_id'] != null) lesson['trainer_id'].toString(),
-      if (lesson['instructor_id'] != null) lesson['instructor_id'].toString(),
-      if (lesson['client_id'] != null) lesson['client_id'].toString(),
-      ...extraUserIds,
-    }
-      ..removeWhere((id) => id.isEmpty)
-      ..remove(excludeUserId);
+    final recipients =
+        <String>{
+            for (final participant in participants)
+              if (participant['client_id'] != null)
+                participant['client_id'].toString(),
+            if (lesson['trainer_id'] != null) lesson['trainer_id'].toString(),
+            if (lesson['instructor_id'] != null)
+              lesson['instructor_id'].toString(),
+            if (lesson['client_id'] != null) lesson['client_id'].toString(),
+            ...extraUserIds,
+          }
+          ..removeWhere((id) => id.isEmpty)
+          ..remove(excludeUserId);
     if (recipients.isEmpty) return;
 
     await _repository.insertMany(
