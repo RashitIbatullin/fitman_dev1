@@ -5,6 +5,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../utils/training_slot_status_ui.dart';
 
 /// Занятия одного слота: список, карточка, отмена и перенос.
 class SlotLessonsScreen extends StatefulWidget {
@@ -264,6 +265,9 @@ class _SlotSummary extends StatelessWidget {
         ? [seriesLabel!, if (weekdayText.isNotEmpty) weekdayText].join(' · ')
         : (schedule.isEmpty ? 'Разовая серия' : scheduleDetails);
     final zoneName = slot['room_zone_name']?.toString();
+    final status = TrainingSlotStatus.fromValue(
+      (slot['status'] as num?)?.toInt() ?? 1,
+    );
     final formatLabel = switch (format) {
       2 => 'Мини-группа',
       3 => 'Групповой',
@@ -280,6 +284,28 @@ class _SlotSummary extends StatelessWidget {
           Text(
             formatLabel,
             style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: status.color.withAlpha(30),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(status.icon, size: 14, color: status.color),
+                const SizedBox(width: 4),
+                Text(
+                  status.displayName,
+                  style: TextStyle(
+                    color: status.color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
           Text('Слот создан: ${_slotDate(slot['created_at'])}'),
           Text('Изменён: ${_slotDate(slot['updated_at'])}'),
