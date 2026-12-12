@@ -13,11 +13,15 @@ import '../../../rooms/providers/room/room_provider.dart';
 import '../../providers/group_providers.dart';
 import '../../../schedule/screens/slot_lessons_screen.dart';
 import '../../../../utils/center_time.dart';
+import '../../widgets/training/group_announcements_tab.dart';
+import '../../widgets/training/group_history_tab.dart';
 import 'training_group_edit_screen.dart';
 
 /// Карточка просмотра тренировочной группы.
 ///
-/// Тап по строке списка открывает её; редактирование — отдельным действием.
+/// Вкладки совпадают с карточкой редактирования: «Основное», «Расписание»,
+/// «Объявления», «История». Тренер и инструктор группы могут работать
+/// только с объявлениями, остальные вкладки — просмотр.
 class TrainingGroupDetailScreen extends ConsumerStatefulWidget {
   const TrainingGroupDetailScreen({
     super.key,
@@ -82,48 +86,6 @@ class _TrainingGroupDetailScreenState
     if (mounted) await _load();
   }
 
-  Future<void> _createAnnouncement() async {
-    final data = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (context) => const _AnnouncementDialog(),
-    );
-    if (data == null || !mounted) return;
-    try {
-      await ApiService.createGroupAnnouncement(
-        widget.groupId,
-        title: data['title'] as String?,
-        body: data['body'] as String,
-        isPinned: data['is_pinned'] == true,
-      );
-      ref.invalidate(groupAnnouncementsProvider(widget.groupId));
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Объявление опубликовано')));
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось опубликовать объявление: $error')),
-      );
-    }
-  }
-
-  Future<void> _hideAnnouncement(GroupAnnouncement announcement) async {
-    try {
-      await ApiService.hideGroupAnnouncement(widget.groupId, announcement.id);
-      ref.invalidate(groupAnnouncementsProvider(widget.groupId));
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Объявление скрыто')));
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось скрыть объявление: $error')),
-      );
-    }
-  }
-
   bool _canManageGroup(User? user, TrainingGroup? group) {
     if (user == null || group == null) return false;
     if (AppAccess.isAdmin(user)) return true;
@@ -135,50 +97,6 @@ class _TrainingGroupDetailScreenState
     if (_canManageGroup(user, group)) return true;
     return user.id == group.primaryTrainerId ||
         user.id == group.primaryInstructorId;
-  }
-
-  Widget _buildAnnouncements({
-    required User? user,
-    required bool canPublish,
-    required bool canManage,
-  }) {
-    return ref
-        .watch(groupAnnouncementsProvider(widget.groupId))
-        .when(
-          data: (announcements) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (canPublish)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: _createAnnouncement,
-                      icon: const Icon(Icons.campaign_outlined, size: 18),
-                      label: const Text('Добавить объявление'),
-                    ),
-                  ),
-                if (announcements.isEmpty)
-                  const Text('Объявлений пока нет')
-                else
-                  for (final announcement in announcements)
-                    _AnnouncementTile(
-                      announcement: announcement,
-                      canHide: canManage || announcement.authorId == user?.id,
-                      onHide: () => _hideAnnouncement(announcement),
-                    ),
-              ],
-            );
-          },
-          loading: () => const Center(
-            child: Padding(
-              padding: EdgeInsets.all(8),
-              child: CircularProgressIndicator(),
-            ),
-          ),
-          error: (error, stackTrace) =>
-              Text('Не удалось загрузить объявления: $error'),
-        );
   }
 
   @override
@@ -207,262 +125,316 @@ class _TrainingGroupDetailScreenState
       return null;
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(group?.name ?? 'Группа', overflow: TextOverflow.ellipsis),
-        actions: [
-          if (group != null && canManage)
-            IconButton(
-              tooltip: 'Редактировать',
-              icon: const Icon(Icons.edit),
-              onPressed: _openEdit,
-            ),
-        ],
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(group?.name ?? 'Группа', overflow: TextOverflow.ellipsis),
+          actions: [
+            if (group != null && canManage)
+              IconButton(
+                tooltip: 'Редактировать',
+                icon: const Icon(Icons.edit),
+                onPressed: _openEdit,
+              ),
+          ],
+          bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: [
+              Tab(text: 'Основное'),
+              Tab(text: 'Расписание'),
+              Tab(text: 'Объявления'),
+              Tab(text: 'История'),
+            ],
+          ),
+        ),
+        body: _buildBody(
+          group: group,
+          userById: userById,
+          typeTitle: typeTitle,
+          roomTitle: roomTitle,
+          currentUser: currentUser,
+          canManage: canManage,
+          canAnnounce: canAnnounce,
+        ),
       ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (_error != null)
-              Card(
-                color: Colors.red.shade50,
-                child: ListTile(
-                  leading: const Icon(Icons.error_outline, color: Colors.red),
-                  title: Text('Не удалось загрузить группу: $_error'),
-                  trailing: TextButton(
-                    onPressed: _load,
-                    child: const Text('Повторить'),
-                  ),
-                ),
-              ),
-            if (group == null && _loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 48),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            if (group != null) ...[
-              _DetailCard(
-                title: group.name,
-                children: [
-                  if (group.description != null &&
-                      group.description!.isNotEmpty)
-                    Text(group.description!),
-                  const SizedBox(height: 8),
-                  _InfoRow(label: 'Тип', value: typeTitle ?? '—'),
-                  _InfoRow(
-                    label: 'Помещение',
-                    value: roomTitle ?? 'Не указано',
-                  ),
-                  _InfoRow(
-                    label: 'Участников',
-                    value: '${_members.length} из ${group.maxParticipants}',
-                  ),
-                  _InfoRow(
-                    label: 'Период',
-                    value: [
-                      DateFormat('dd.MM.yyyy').format(group.startDate),
-                      if (group.endDate != null)
-                        DateFormat('dd.MM.yyyy').format(group.endDate!),
-                    ].join(' — '),
-                  ),
-                  _InfoRow(
-                    label: 'Статус',
-                    value: group.isActive == true ? 'Активна' : 'Неактивна',
-                  ),
-                ],
+    );
+  }
+
+  Widget _buildBody({
+    required TrainingGroup? group,
+    required User? Function(String?) userById,
+    required String? typeTitle,
+    required String? roomTitle,
+    required User? currentUser,
+    required bool canManage,
+    required bool canAnnounce,
+  }) {
+    if (group == null && _loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (group == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Не удалось загрузить группу: $_error',
+                textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
-              _DetailCard(
-                title: 'Персонал',
-                children: [
-                  _InfoRow(
-                    label: 'Тренер',
-                    value: userById(group.primaryTrainerId)?.fullName ?? '—',
-                  ),
-                  _InfoRow(
-                    label: 'Инструктор',
-                    value: userById(group.primaryInstructorId)?.fullName ?? '—',
-                  ),
-                  _InfoRow(
-                    label: 'Менеджер',
-                    value:
-                        userById(group.responsibleManagerId)?.fullName ?? '—',
-                  ),
-                ],
+              FilledButton(onPressed: _load, child: const Text('Повторить')),
+            ],
+          ),
+        ),
+      );
+    }
+    return TabBarView(
+      children: [
+        _buildOverview(group, userById, typeTitle, roomTitle),
+        _buildSchedule(group, userById),
+        GroupAnnouncementsTab(
+          groupId: widget.groupId,
+          canPublish: canAnnounce,
+          canManage: canManage,
+          currentUserId: currentUser?.id,
+        ),
+        GroupHistoryTab(groupId: widget.groupId),
+      ],
+    );
+  }
+
+  Widget _buildOverview(
+    TrainingGroup group,
+    User? Function(String?) userById,
+    String? typeTitle,
+    String? roomTitle,
+  ) {
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _DetailCard(
+            title: group.name,
+            children: [
+              if (group.description != null && group.description!.isNotEmpty)
+                Text(group.description!),
+              const SizedBox(height: 8),
+              _InfoRow(label: 'Тип', value: typeTitle ?? '—'),
+              _InfoRow(label: 'Помещение', value: roomTitle ?? 'Не указано'),
+              _InfoRow(
+                label: 'Участников',
+                value: '${_members.length} из ${group.maxParticipants}',
               ),
-              const SizedBox(height: 12),
-              _DetailCard(
-                title: 'Расписание',
-                children: [
-                  ref
-                      .watch(groupScheduleRuleProvider(widget.groupId))
-                      .when(
-                        data: (view) {
-                          final rule = view.rule;
-                          if (rule == null) {
-                            return const Text('Расписание не задано');
-                          }
-                          final weekdays =
-                              GroupScheduleStep.usesWeekdays(rule.step)
-                              ? rule.weekdays.map(_weekdayName).join(', ')
-                              : null;
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _InfoRow(
-                                label: 'Периодичность',
-                                value: GroupScheduleStep.label(rule.step),
-                              ),
-                              _InfoRow(
-                                label: 'Время',
-                                value:
-                                    '${_timeText(rule.startTime)} · '
-                                    '${rule.durationMinutes} мин',
-                              ),
-                              if (weekdays != null)
-                                _InfoRow(label: 'Дни', value: weekdays),
-                              _InfoRow(
-                                label: 'Период',
-                                value: view.periodEnd == null
-                                    ? 'с ${DateFormat('dd.MM.yyyy').format(view.periodStart)}, '
-                                          'без окончания'
-                                    : '${DateFormat('dd.MM.yyyy').format(view.periodStart)} — '
-                                          '${DateFormat('dd.MM.yyyy').format(view.periodEnd!)}',
-                              ),
-                              if (!rule.isActive)
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    'Расписание отключено',
-                                    style: TextStyle(color: Colors.orange),
-                                  ),
-                                ),
-                              if (view.lessons.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Ближайшие занятия',
-                                  style: Theme.of(context).textTheme.labelLarge,
-                                ),
-                                for (final lesson in view.lessons.take(5))
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
-                                    child: Text(
-                                      CenterTime.format(
-                                        lesson.startAt,
-                                        'dd.MM.yyyy HH:mm',
-                                      ),
-                                    ),
-                                  ),
-                              ] else if (rule.isActive &&
-                                  view.dates.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                const Text(
-                                  'Занятия ещё не созданы',
-                                  style: TextStyle(color: Colors.orange),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Ближайшие даты по правилу',
-                                  style: Theme.of(context).textTheme.labelLarge,
-                                ),
-                                for (final date in view.dates.take(5))
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
-                                    child: Text(
-                                      '${CenterTime.format(date, 'dd.MM.yyyy')}, '
-                                      '${_timeText(rule.startTime)}',
-                                      style: TextStyle(
-                                        color: Colors.grey.shade600,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                              if (view.slotId != null &&
-                                  view.lessons.isNotEmpty)
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: TextButton.icon(
-                                    onPressed: () => Navigator.push<void>(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => SlotLessonsScreen(
-                                          slot: {
-                                            'id': view.slotId,
-                                            'format': 3,
-                                            'group_id': widget.groupId,
-                                            'duration_minutes':
-                                                rule.durationMinutes,
-                                          },
-                                          trainerName:
-                                              userById(
-                                                group.primaryTrainerId,
-                                              )?.fullName ??
-                                              view.trainerName,
-                                          roomName: view.roomName,
-                                          seriesLabel: GroupScheduleStep.label(
-                                            rule.step,
-                                          ),
-                                          title: 'Занятия группы',
-                                        ),
-                                      ),
-                                    ),
-                                    icon: const Icon(Icons.list_alt),
-                                    label: const Text('Все занятия группы'),
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
-                        loading: () => const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(8),
-                            child: CircularProgressIndicator(),
-                          ),
-                        ),
-                        error: (error, stackTrace) =>
-                            Text('Не удалось загрузить расписание: $error'),
-                      ),
-                ],
+              _InfoRow(
+                label: 'Период',
+                value: [
+                  DateFormat('dd.MM.yyyy').format(group.startDate),
+                  if (group.endDate != null)
+                    DateFormat('dd.MM.yyyy').format(group.endDate!),
+                ].join(' — '),
               ),
-              const SizedBox(height: 12),
-              _DetailCard(
-                title: 'Объявления',
-                children: [
-                  _buildAnnouncements(
-                    user: currentUser,
-                    canPublish: canAnnounce,
-                    canManage: canManage,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _DetailCard(
-                title: 'Участники (${_members.length})',
-                children: [
-                  if (_members.isEmpty)
-                    const Text('В группе пока нет участников')
-                  else
-                    for (final memberId in _members)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.person_outline, size: 18),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                userById(memberId)?.fullName ?? memberId,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                ],
+              _InfoRow(
+                label: 'Статус',
+                value: group.isActive == true ? 'Активна' : 'Неактивна',
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          _DetailCard(
+            title: 'Персонал',
+            children: [
+              _InfoRow(
+                label: 'Тренер',
+                value: userById(group.primaryTrainerId)?.fullName ?? '—',
+              ),
+              _InfoRow(
+                label: 'Инструктор',
+                value: userById(group.primaryInstructorId)?.fullName ?? '—',
+              ),
+              _InfoRow(
+                label: 'Менеджер',
+                value: userById(group.responsibleManagerId)?.fullName ?? '—',
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _DetailCard(
+            title: 'Участники (${_members.length})',
+            children: [
+              if (_members.isEmpty)
+                const Text('В группе пока нет участников')
+              else
+                for (final memberId in _members)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.person_outline, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(userById(memberId)?.fullName ?? memberId),
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              color: Colors.red.shade50,
+              child: ListTile(
+                leading: const Icon(Icons.error_outline, color: Colors.red),
+                title: Text('Не удалось обновить группу: $_error'),
+              ),
+            ),
           ],
-        ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSchedule(TrainingGroup group, User? Function(String?) userById) {
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _DetailCard(
+            title: 'Расписание',
+            children: [
+              ref
+                  .watch(groupScheduleRuleProvider(widget.groupId))
+                  .when(
+                    data: (view) {
+                      final rule = view.rule;
+                      if (rule == null) {
+                        return const Text('Расписание не задано');
+                      }
+                      final weekdays = GroupScheduleStep.usesWeekdays(rule.step)
+                          ? rule.weekdays.map(_weekdayName).join(', ')
+                          : null;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _InfoRow(
+                            label: 'Периодичность',
+                            value: GroupScheduleStep.label(rule.step),
+                          ),
+                          _InfoRow(
+                            label: 'Время',
+                            value:
+                                '${_timeText(rule.startTime)} · '
+                                '${rule.durationMinutes} мин',
+                          ),
+                          if (weekdays != null)
+                            _InfoRow(label: 'Дни', value: weekdays),
+                          _InfoRow(
+                            label: 'Период',
+                            value: view.periodEnd == null
+                                ? 'с ${DateFormat('dd.MM.yyyy').format(view.periodStart)}, '
+                                      'без окончания'
+                                : '${DateFormat('dd.MM.yyyy').format(view.periodStart)} — '
+                                      '${DateFormat('dd.MM.yyyy').format(view.periodEnd!)}',
+                          ),
+                          if (!rule.isActive)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 4),
+                              child: Text(
+                                'Расписание отключено',
+                                style: TextStyle(color: Colors.orange),
+                              ),
+                            ),
+                          if (view.lessons.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              'Ближайшие занятия',
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
+                            for (final lesson in view.lessons.take(5))
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  CenterTime.format(
+                                    lesson.startAt,
+                                    'dd.MM.yyyy HH:mm',
+                                  ),
+                                ),
+                              ),
+                          ] else if (rule.isActive &&
+                              view.dates.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Занятия ещё не созданы',
+                              style: TextStyle(color: Colors.orange),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Ближайшие даты по правилу',
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
+                            for (final date in view.dates.take(5))
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  '${CenterTime.format(date, 'dd.MM.yyyy')}, '
+                                  '${_timeText(rule.startTime)}',
+                                  style: TextStyle(color: Colors.grey.shade600),
+                                ),
+                              ),
+                          ],
+                          if (view.slotId != null && view.lessons.isNotEmpty)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: () => Navigator.push<void>(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => SlotLessonsScreen(
+                                      slot: {
+                                        'id': view.slotId,
+                                        'format': 3,
+                                        'group_id': widget.groupId,
+                                        'duration_minutes':
+                                            rule.durationMinutes,
+                                      },
+                                      trainerName:
+                                          userById(
+                                            group.primaryTrainerId,
+                                          )?.fullName ??
+                                          view.trainerName,
+                                      roomName: view.roomName,
+                                      seriesLabel: GroupScheduleStep.label(
+                                        rule.step,
+                                      ),
+                                      title: 'Занятия группы',
+                                    ),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.list_alt),
+                                label: const Text('Все занятия группы'),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                    loading: () => const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(8),
+                        child: CircularProgressIndicator(),
+                      ),
+                    ),
+                    error: (error, stackTrace) =>
+                        Text('Не удалось загрузить расписание: $error'),
+                  ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -533,152 +505,4 @@ String _weekdayName(int day) {
 String _timeText(TimeOfDayCustom time) {
   return '${time.hour.toString().padLeft(2, '0')}:'
       '${time.minute.toString().padLeft(2, '0')}';
-}
-
-class _AnnouncementTile extends StatelessWidget {
-  const _AnnouncementTile({
-    required this.announcement,
-    required this.canHide,
-    required this.onHide,
-  });
-
-  final GroupAnnouncement announcement;
-  final bool canHide;
-  final VoidCallback onHide;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = announcement.title?.trim();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (announcement.isPinned)
-                const Padding(
-                  padding: EdgeInsets.only(top: 2, right: 4),
-                  child: Icon(Icons.push_pin, size: 16, color: Colors.orange),
-                ),
-              Expanded(
-                child: Text(
-                  title == null || title.isEmpty ? 'Объявление' : title,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-              if (canHide)
-                PopupMenuButton<String>(
-                  padding: EdgeInsets.zero,
-                  icon: const Icon(Icons.more_vert, size: 18),
-                  onSelected: (_) => onHide(),
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'hide', child: Text('Скрыть')),
-                  ],
-                ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(announcement.body),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              [
-                if (announcement.authorName != null) announcement.authorName!,
-                CenterTime.format(announcement.publishedAt, 'dd.MM.yyyy HH:mm'),
-              ].join(' · '),
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AnnouncementDialog extends StatefulWidget {
-  const _AnnouncementDialog();
-
-  @override
-  State<_AnnouncementDialog> createState() => _AnnouncementDialogState();
-}
-
-class _AnnouncementDialogState extends State<_AnnouncementDialog> {
-  final _titleController = TextEditingController();
-  final _bodyController = TextEditingController();
-  bool _isPinned = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _bodyController.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final body = _bodyController.text.trim();
-    if (body.isEmpty) {
-      setState(() => _error = 'Введите текст объявления');
-      return;
-    }
-    Navigator.pop(context, {
-      'title': _titleController.text.trim(),
-      'body': body,
-      'is_pinned': _isPinned,
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    return AlertDialog(
-      title: const Text('Новое объявление'),
-      content: SizedBox(
-        width: width > 640 ? 520 : width - 48,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: _titleController,
-                maxLength: 255,
-                decoration: const InputDecoration(
-                  labelText: 'Заголовок',
-                  helperText: 'Необязательно',
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _bodyController,
-                maxLines: 5,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: 'Текст объявления',
-                  errorText: _error,
-                ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _isPinned,
-                onChanged: (value) => setState(() => _isPinned = value),
-                title: const Text('Закрепить сверху'),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Назад'),
-        ),
-        FilledButton(onPressed: _submit, child: const Text('Опубликовать')),
-      ],
-    );
-  }
 }
