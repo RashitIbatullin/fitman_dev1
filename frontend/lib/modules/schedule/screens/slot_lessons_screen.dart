@@ -29,6 +29,7 @@ class SlotLessonsScreen extends StatefulWidget {
 
 class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
   List<Map<String, dynamic>> _lessons = [];
+  late Map<String, dynamic> _slot;
   bool _isLoading = true;
   String? _error;
 
@@ -37,6 +38,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
   @override
   void initState() {
     super.initState();
+    _slot = Map<String, dynamic>.from(widget.slot);
     _load();
   }
 
@@ -47,6 +49,14 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
     });
     try {
       final rows = await ApiService.getTrainingSlotLessons(_slotId);
+      // Экран могут открыть из карточки группы с краткой картой слота:
+      // догружаем даты создания, расписание и зону отдельным запросом.
+      try {
+        final details = await ApiService.getTrainingSlot(_slotId);
+        _slot = {..._slot, ...details};
+      } catch (_) {
+        // Слот мог быть архивирован — показываем то, что передали.
+      }
       if (!mounted) return;
       setState(() {
         _lessons = [
@@ -73,8 +83,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
           lesson: full,
           trainerName: widget.trainerName,
           roomName: widget.roomName,
-          showParticipants:
-              (widget.slot['format'] as int? ?? 1) != 3,
+          showParticipants: (widget.slot['format'] as int? ?? 1) != 3,
         ),
       );
       if (!mounted) return;
@@ -134,7 +143,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final format = widget.slot['format'] as int? ?? 1;
+    final format = _slot['format'] as int? ?? 1;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title ?? 'Занятия по расписанию'),
@@ -145,7 +154,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
       body: Column(
         children: [
           _SlotSummary(
-            slot: widget.slot,
+            slot: _slot,
             trainerName: widget.trainerName,
             roomName: widget.roomName,
             format: format,
@@ -205,15 +214,14 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
         itemBuilder: (context, index) {
           final lesson = _lessons[index];
           return _LessonCard(
-          lesson: lesson,
-          trainerName: widget.trainerName,
-          roomName: widget.roomName,
-          showParticipants:
-              (widget.slot['format'] as int? ?? 1) != 3,
-          onOpen: () => _openDetails(lesson),
-          onCancel: () => _cancel(lesson),
-          onReschedule: () => _reschedule(lesson),
-        );
+            lesson: lesson,
+            trainerName: widget.trainerName,
+            roomName: widget.roomName,
+            showParticipants: (widget.slot['format'] as int? ?? 1) != 3,
+            onOpen: () => _openDetails(lesson),
+            onCancel: () => _cancel(lesson),
+            onReschedule: () => _reschedule(lesson),
+          );
         },
       ),
     );
@@ -239,17 +247,23 @@ class _SlotSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final schedule = (slot['schedule'] as List? ?? const []).whereType<Map>();
     const days = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-    final scheduleText = seriesLabel ??
-        (schedule.isEmpty
-            ? 'Разовая серия'
-            : schedule
-                .map(
-                  (item) =>
-                      '${days[item['day_of_week'] as int? ?? 0]} '
-                      '${item['start_time']?.toString().substring(0, 5)}–'
-                      '${item['end_time']?.toString().substring(0, 5)}',
-                )
-                .join(', '));
+    final weekdayText = schedule
+        .map((item) => days[item['day_of_week'] as int? ?? 0])
+        .where((day) => day.isNotEmpty)
+        .toSet()
+        .join(', ');
+    final scheduleDetails = schedule
+        .map(
+          (item) =>
+              '${days[item['day_of_week'] as int? ?? 0]} '
+              '${item['start_time']?.toString().substring(0, 5)}–'
+              '${item['end_time']?.toString().substring(0, 5)}',
+        )
+        .join(', ');
+    final scheduleText = seriesLabel != null
+        ? [seriesLabel!, if (weekdayText.isNotEmpty) weekdayText].join(' · ')
+        : (schedule.isEmpty ? 'Разовая серия' : scheduleDetails);
+    final zoneName = slot['room_zone_name']?.toString();
     final formatLabel = switch (format) {
       2 => 'Мини-группа',
       3 => 'Групповой',
@@ -263,11 +277,15 @@ class _SlotSummary extends StatelessWidget {
         spacing: 16,
         runSpacing: 4,
         children: [
-          Text(formatLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(
+            formatLabel,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
           Text('Слот создан: ${_slotDate(slot['created_at'])}'),
           Text('Изменён: ${_slotDate(slot['updated_at'])}'),
           Text(trainerName ?? 'Тренер не назначен'),
           Text(roomName ?? 'Место не указано'),
+          if (zoneName != null && zoneName.isNotEmpty) Text('Зона: $zoneName'),
           Text('Длительность: ${slot['duration_minutes'] ?? 60} мин'),
           Text(scheduleText),
         ],
@@ -303,8 +321,9 @@ class _LessonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final start = DateTime.tryParse(lesson['start_plan_at']?.toString() ?? '');
-    final finish =
-        DateTime.tryParse(lesson['finish_plan_at']?.toString() ?? '');
+    final finish = DateTime.tryParse(
+      lesson['finish_plan_at']?.toString() ?? '',
+    );
     final status = lesson['status']?.toString() ?? 'scheduled';
     final style = _statusStyle(status);
     final participants = (lesson['participants'] as List? ?? const [])
@@ -324,8 +343,7 @@ class _LessonCard extends StatelessWidget {
       if (lesson['reschedule_reason'] != null)
         lesson['reschedule_reason'].toString(),
     ].join(': ');
-    final lessonTrainer =
-        lesson['trainer_name']?.toString() ?? trainerName;
+    final lessonTrainer = lesson['trainer_name']?.toString() ?? trainerName;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -346,11 +364,12 @@ class _LessonCard extends StatelessWidget {
                       start == null
                           ? 'Время не указано'
                           : '${CenterTime.format(start, 'dd.MM.yyyy HH:mm')}'
-                              '${finish == null ? '' : '–${CenterTime.format(finish, 'HH:mm')}'}',
+                                '${finish == null ? '' : '–${CenterTime.format(finish, 'HH:mm')}'}',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        decoration:
-                            canceled ? TextDecoration.lineThrough : null,
+                        decoration: canceled
+                            ? TextDecoration.lineThrough
+                            : null,
                       ),
                     ),
                   ),
@@ -372,8 +391,10 @@ class _LessonCard extends StatelessWidget {
                     const SizedBox(width: 6),
                   ],
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: style.color.withAlpha(28),
                       borderRadius: BorderRadius.circular(12),
@@ -477,8 +498,9 @@ class _LessonDetailsDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final start = DateTime.tryParse(lesson['start_plan_at']?.toString() ?? '');
-    final finish =
-        DateTime.tryParse(lesson['finish_plan_at']?.toString() ?? '');
+    final finish = DateTime.tryParse(
+      lesson['finish_plan_at']?.toString() ?? '',
+    );
     final participants = (lesson['participants'] as List? ?? const [])
         .whereType<Map>()
         .toList();
@@ -500,13 +522,12 @@ class _LessonDetailsDialog extends StatelessWidget {
                 value: start == null
                     ? '—'
                     : '${CenterTime.format(start, 'dd.MM.yyyy HH:mm')}'
-                        '${finish == null ? '' : '–${CenterTime.format(finish, 'HH:mm')}'}',
+                          '${finish == null ? '' : '–${CenterTime.format(finish, 'HH:mm')}'}',
               ),
               _Field(label: 'Помещение', value: roomName ?? '—'),
               _Field(
                 label: 'Тренер',
-                value:
-                    lesson['trainer_name']?.toString() ?? trainerName ?? '—',
+                value: lesson['trainer_name']?.toString() ?? trainerName ?? '—',
               ),
               if (showParticipants) ...[
                 const Divider(height: 24),
@@ -537,10 +558,7 @@ class _LessonDetailsDialog extends StatelessWidget {
               ],
               if (events.isNotEmpty) ...[
                 const Divider(height: 24),
-                Text(
-                  'История',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+                Text('История', style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 4),
                 for (final event in events)
                   ListTile(
@@ -585,10 +603,7 @@ class _LessonDetailsDialog extends StatelessWidget {
     );
   }
 
-  Future<void> _complete(
-    BuildContext context,
-    List<Map> participants,
-  ) async {
+  Future<void> _complete(BuildContext context, List<Map> participants) async {
     final attendance = await showDialog<Map<String, int>>(
       context: context,
       builder: (context) => _CompleteLessonDialog(participants: participants),
@@ -652,10 +667,7 @@ class _Field extends StatelessWidget {
         children: [
           SizedBox(
             width: 130,
-            child: Text(
-              label,
-              style: TextStyle(color: Colors.grey.shade600),
-            ),
+            child: Text(label, style: TextStyle(color: Colors.grey.shade600)),
           ),
           Expanded(child: Text(value)),
         ],
@@ -716,13 +728,10 @@ class _CompleteLessonDialogState extends State<_CompleteLessonDialog> {
           child: const Text('Отмена'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(
-            context,
-            {
-              for (final entry in _attended.entries)
-                entry.key: entry.value ? 1 : 2,
-            },
-          ),
+          onPressed: () => Navigator.pop(context, {
+            for (final entry in _attended.entries)
+              entry.key: entry.value ? 1 : 2,
+          }),
           child: const Text('Завершить'),
         ),
       ],
@@ -756,22 +765,17 @@ class _CancelLessonDialogState extends State<_CancelLessonDialog> {
       setState(() => _error = 'Для причины «Другое» укажите комментарий');
       return;
     }
-    Navigator.pop(
-      context,
-      (
-        code: _reasonCode,
-        comment: comment.isEmpty ? null : comment,
-      ),
-    );
+    Navigator.pop(context, (
+      code: _reasonCode,
+      comment: comment.isEmpty ? null : comment,
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(
-        widget.isDraft
-            ? 'Удалить занятие из черновика?'
-            : 'Отменить занятие?',
+        widget.isDraft ? 'Удалить занятие из черновика?' : 'Отменить занятие?',
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -780,7 +784,7 @@ class _CancelLessonDialogState extends State<_CancelLessonDialog> {
           Text(
             widget.isDraft
                 ? 'Занятие будет удалено. Резерв услуги и брони оборудования '
-                    'освободятся, уведомлений не будет.'
+                      'освободятся, уведомлений не будет.'
                 : 'Отменяется только это занятие, серия не меняется.',
           ),
           if (!widget.isDraft) ...[
@@ -834,14 +838,12 @@ class _CancelLessonDialogState extends State<_CancelLessonDialog> {
         ),
         FilledButton(
           onPressed: widget.isDraft
-              ? () => Navigator.pop(
-                    context,
-                    (code: LessonCancelReasons.admin, comment: null),
-                  )
+              ? () => Navigator.pop(context, (
+                  code: LessonCancelReasons.admin,
+                  comment: null,
+                ))
               : _submit,
-          child: Text(
-            widget.isDraft ? 'Удалить' : 'Отменить занятие',
-          ),
+          child: Text(widget.isDraft ? 'Удалить' : 'Отменить занятие'),
         ),
       ],
     );
@@ -854,8 +856,7 @@ class RescheduleLessonDialog extends StatefulWidget {
   final Map<String, dynamic> lesson;
 
   @override
-  State<RescheduleLessonDialog> createState() =>
-      RescheduleLessonDialogState();
+  State<RescheduleLessonDialog> createState() => RescheduleLessonDialogState();
 }
 
 class RescheduleLessonDialogState extends State<RescheduleLessonDialog> {
@@ -873,15 +874,17 @@ class RescheduleLessonDialogState extends State<RescheduleLessonDialog> {
     super.initState();
     final start =
         DateTime.tryParse(widget.lesson['start_plan_at']?.toString() ?? '') ??
-            CenterTime.now();
+        CenterTime.now();
     final center = CenterTime.from(start);
     _date = DateTime(center.year, center.month, center.day);
     _time = TimeOfDay(hour: center.hour, minute: center.minute);
-    final finish =
-        DateTime.tryParse(widget.lesson['finish_plan_at']?.toString() ?? '');
+    final finish = DateTime.tryParse(
+      widget.lesson['finish_plan_at']?.toString() ?? '',
+    );
     final minutes = finish == null ? 60 : finish.difference(start).inMinutes;
-    _durationController =
-        TextEditingController(text: '${minutes <= 0 ? 60 : minutes}');
+    _durationController = TextEditingController(
+      text: '${minutes <= 0 ? 60 : minutes}',
+    );
   }
 
   @override
@@ -949,8 +952,8 @@ class RescheduleLessonDialogState extends State<RescheduleLessonDialog> {
       final data = error.data;
       final conflicts = data is Map && data['conflicts'] is List
           ? (data['conflicts'] as List)
-              .map((item) => (item as Map).cast<String, dynamic>())
-              .toList()
+                .map((item) => (item as Map).cast<String, dynamic>())
+                .toList()
           : <Map<String, dynamic>>[];
       setState(() {
         _isSubmitting = false;
@@ -1056,8 +1059,10 @@ class RescheduleLessonDialogState extends State<RescheduleLessonDialog> {
                 const Divider(height: 24),
                 Row(
                   children: [
-                    const Icon(Icons.warning_amber_rounded,
-                        color: Colors.redAccent),
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      color: Colors.redAccent,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       'Новое время занято',
@@ -1107,9 +1112,10 @@ class RescheduleLessonDialogState extends State<RescheduleLessonDialog> {
       'instructor' => 'Инструктор занят',
       'room' => 'Помещение занято',
       'client' => 'У клиента другое занятие',
-      'center' => conflict['reason'] == 'day_off'
-          ? 'Центр не работает'
-          : 'Вне часов работы центра',
+      'center' =>
+        conflict['reason'] == 'day_off'
+            ? 'Центр не работает'
+            : 'Вне часов работы центра',
       'group' => 'Пересечение с групповым занятием',
       'equipment' => 'Оборудование занято',
       'closure' => 'Центр закрыт в это время',
@@ -1130,21 +1136,15 @@ class _StatusStyle {
 _StatusStyle _statusStyle(String status) {
   return switch (status) {
     'completed' => const _StatusStyle(
-        'Завершено',
-        Icons.check_circle_outline,
-        Colors.green,
-      ),
+      'Завершено',
+      Icons.check_circle_outline,
+      Colors.green,
+    ),
     'canceled' => const _StatusStyle(
-        'Отменено',
-        Icons.cancel_outlined,
-        Colors.redAccent,
-      ),
-    _ => const _StatusStyle(
-        'Запланировано',
-        Icons.schedule,
-        Colors.blue,
-      ),
+      'Отменено',
+      Icons.cancel_outlined,
+      Colors.redAccent,
+    ),
+    _ => const _StatusStyle('Запланировано', Icons.schedule, Colors.blue),
   };
 }
-
-
