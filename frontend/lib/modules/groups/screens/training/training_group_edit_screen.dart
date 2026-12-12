@@ -1382,7 +1382,7 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
               icon: const Icon(Icons.event_available),
               label: const Text('Создать занятия'),
             ),
-            if (view.slotId != null)
+            if (view.slotId != null && view.lessons.isNotEmpty)
               TextButton.icon(
                 onPressed: () => Navigator.push<void>(
                   context,

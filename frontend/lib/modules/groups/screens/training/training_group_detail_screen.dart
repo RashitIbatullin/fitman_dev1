@@ -366,7 +366,8 @@ class _TrainingGroupDetailScreenState
                                     ),
                                   ),
                               ],
-                              if (view.slotId != null)
+                              if (view.slotId != null &&
+                                  view.lessons.isNotEmpty)
                                 Align(
                                   alignment: Alignment.centerLeft,
                                   child: TextButton.icon(
