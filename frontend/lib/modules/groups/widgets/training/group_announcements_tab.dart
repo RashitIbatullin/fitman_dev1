@@ -2,6 +2,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fitman_app/modules/notifications/providers/notification_providers.dart';
 import '../../../../services/api_service.dart';
 import '../../../../utils/center_time.dart';
 import '../../providers/group_providers.dart';
@@ -34,6 +35,25 @@ class GroupAnnouncementsTab extends ConsumerStatefulWidget {
 }
 
 class _GroupAnnouncementsTabState extends ConsumerState<GroupAnnouncementsTab> {
+  @override
+  void initState() {
+    super.initState();
+    _markRead();
+  }
+
+  /// Открытие вкладки считается прочтением объявлений этой группы.
+  Future<void> _markRead() async {
+    try {
+      await ApiService.markGroupAnnouncementsRead(widget.groupId);
+      if (!mounted) return;
+      ref.invalidate(unreadNotificationsCountProvider);
+      ref.invalidate(notificationsProvider);
+      ref.invalidate(trainingGroupsProvider);
+    } catch (_) {
+      // Не критично: счётчики обновятся при следующем открытии.
+    }
+  }
+
   Future<void> _createAnnouncement() async {
     final data = await showDialog<Map<String, dynamic>>(
       context: context,

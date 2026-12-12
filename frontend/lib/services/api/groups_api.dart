@@ -360,4 +360,12 @@ class GroupsApiService extends BaseApiService {
       body: {'photoUrl': photoUrl},
     );
   }
+
+  /// Отмечает уведомления об объявлениях группы прочитанными.
+  Future<void> markGroupAnnouncementsRead(String groupId) async {
+    await post(
+      '/api/training_groups/$groupId/announcements/read',
+      body: const {},
+    );
+  }
 }

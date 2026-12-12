@@ -27,6 +27,12 @@ abstract class NotificationRepository {
   Future<bool> markRead(String id, String userId, {Session? session});
 
   Future<int> markAllRead(String userId, {Session? session});
+
+  Future<int> markGroupAnnouncementsRead({
+    required String userId,
+    required String groupId,
+    Session? session,
+  });
 }
 
 class NotificationRepositoryImpl implements NotificationRepository {
@@ -157,6 +163,28 @@ class NotificationRepositoryImpl implements NotificationRepository {
         RETURNING id
       '''),
       parameters: {'userId': userId},
+    );
+    return result.length;
+  }
+
+  @override
+  Future<int> markGroupAnnouncementsRead({
+    required String userId,
+    required String groupId,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        UPDATE notifications
+           SET read_at = NOW()
+         WHERE user_id = CAST(@userId AS uuid)
+           AND group_id = CAST(@groupId AS uuid)
+           AND type = 'group_announcement'
+           AND read_at IS NULL
+         RETURNING id
+      '''),
+      parameters: {'userId': userId, 'groupId': groupId},
     );
     return result.length;
   }
