@@ -33,6 +33,13 @@ class NotificationService {
     return _repository.markAllRead(userId);
   }
 
+  Future<int> markGroupAnnouncementsRead(String userId, String groupId) {
+    return _repository.markGroupAnnouncementsRead(
+      userId: userId,
+      groupId: groupId,
+    );
+  }
+
   /// Уведомляет произвольный набор пользователей внутри транзакции.
   ///
   /// Нужен для событий без занятия: объявления группы, организационные

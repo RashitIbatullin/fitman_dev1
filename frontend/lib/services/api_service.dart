@@ -501,6 +501,9 @@ class ApiService {
     required String photoUrl,
   }) => _groupsApi.removeGroupPhoto(groupId: groupId, photoUrl: photoUrl);
 
+  static Future<void> markGroupAnnouncementsRead(String groupId) =>
+      _groupsApi.markGroupAnnouncementsRead(groupId);
+
   static Future<void> replaceStaff({
     required String groupId,
     required String oldStaffId,

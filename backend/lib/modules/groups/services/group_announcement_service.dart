@@ -157,6 +157,15 @@ class GroupAnnouncementService {
     });
   }
 
+  /// Отмечает уведомления об объявлениях группы прочитанными.
+  ///
+  /// Вызывается, когда сотрудник открыл вкладку «Объявления».
+  Future<int> markRead(String groupId, {required User user}) async {
+    final notifications = _notifications;
+    if (notifications == null) return 0;
+    return notifications.markGroupAnnouncementsRead(user.id, groupId);
+  }
+
   void _ensureCanPublish(User user, Map<String, dynamic> group) {
     final roles = user.roles.map((role) => role.name).toSet();
     if (roles.contains('admin')) return;

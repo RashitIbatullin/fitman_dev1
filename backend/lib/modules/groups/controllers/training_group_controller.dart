@@ -52,6 +52,7 @@ class TrainingGroupsController {
     router.get('/<id>/announcements', _getAnnouncements);
     router.post('/<id>/announcements', _createAnnouncement);
     router.post('/<id>/announcements/<announcementId>/hide', _hideAnnouncement);
+    router.post('/<id>/announcements/read', _markAnnouncementsRead);
 
     // Фотографии группы.
     router.post('/<id>/photos', _uploadPhoto);
@@ -402,6 +403,21 @@ class TrainingGroupsController {
 
       final movements = await _db.groups.getMovementsForUser(userId);
       return Response.ok(jsonEncode(movements.map((e) => e.toJson()).toList()));
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> _markAnnouncementsRead(Request request, String id) async {
+    try {
+      final user = _user(request);
+      final marked = await _announcementService.markRead(id, user: user);
+      return Response.ok(
+        jsonEncode({'marked': marked}),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
