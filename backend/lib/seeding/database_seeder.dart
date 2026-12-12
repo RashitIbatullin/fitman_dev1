@@ -39,9 +39,11 @@ class DatabaseSeeder {
       username: dbConfig.dbUser,
       password: dbConfig.dbPass,
     );
-    _connection = await Connection.open(endpoint,
-        settings: ConnectionSettings(sslMode: SslMode.disable));
-    
+    _connection = await Connection.open(
+      endpoint,
+      settings: ConnectionSettings(sslMode: SslMode.disable),
+    );
+
     _staticDataSeeder = StaticDataSeeder(_connection);
     _userSeeder = UserSeeder(_connection, _faker);
     _infrastructureSeeder = InfrastructureSeeder(_connection);
@@ -63,8 +65,14 @@ class DatabaseSeeder {
     await _staticDataSeeder.seed();
 
     appLog.info('🏢 Seeding infrastructure (buildings, rooms)...');
-    final building1Id = await _infrastructureSeeder.createBuilding(name: 'Главный корпус', address: 'ул. Спортивная, д. 1');
-    final building2Id = await _infrastructureSeeder.createBuilding(name: 'Водный комплекс', address: 'ул. Спортивная, д. 1, стр. 2');
+    final building1Id = await _infrastructureSeeder.createBuilding(
+      name: 'Главный корпус',
+      address: 'ул. Спортивная, д. 1',
+    );
+    final building2Id = await _infrastructureSeeder.createBuilding(
+      name: 'Водный комплекс',
+      address: 'ул. Спортивная, д. 1, стр. 2',
+    );
 
     final rooms = await _seedRooms(building1Id, building2Id);
     appLog.info('🏡 Created ${rooms.length} rooms in 2 buildings.');
@@ -74,47 +82,143 @@ class DatabaseSeeder {
     final levels = await getIdsForTable('levels_training', keyColumn: 'name');
     final goals = await getIdsForTable('goals_training', keyColumn: 'name');
 
-    final adminId = await _userSeeder.createUser(email: 'admin@fitman.ru', firstName: 'Админ', lastName: 'Администраторов', phone: '+70000000000', password: 'admin123');
+    final adminId = await _userSeeder.createUser(
+      email: 'admin@fitman.ru',
+      firstName: 'Админ',
+      lastName: 'Администраторов',
+      phone: '+70000000000',
+      password: 'admin123',
+    );
     await _userSeeder.assignRole(adminId, roles['admin']!);
-    await _connection.execute(Sql.named('INSERT INTO admin_profiles (user_id) VALUES (@user_id)'), parameters: {'user_id': adminId});
+    await _connection.execute(
+      Sql.named('INSERT INTO admin_profiles (user_id) VALUES (@user_id)'),
+      parameters: {'user_id': adminId},
+    );
     appLog.info('   👤 Created Admin');
 
-    final managerId = await _userSeeder.createUser(email: 'manager@fitman.ru', firstName: 'Менеджер', lastName: 'Менеджеров', phone: '+70000000003', password: 'manager123');
+    final managerId = await _userSeeder.createUser(
+      email: 'manager@fitman.ru',
+      firstName: 'Менеджер',
+      lastName: 'Менеджеров',
+      phone: '+70000000003',
+      password: 'manager123',
+    );
     await _userSeeder.assignRole(managerId, roles['manager']!);
-    await _userSeeder.createEmployeeProfile(managerId, specialization: 'Управление', workExperience: 3, createdBy: adminId);
-    await _connection.execute(Sql.named('INSERT INTO manager_profiles (user_id, created_by) VALUES (@user_id, @created_by)'), parameters: {'user_id': managerId, 'created_by': adminId});
+    await _userSeeder.createEmployeeProfile(
+      managerId,
+      specialization: 'Управление',
+      workExperience: 3,
+      createdBy: adminId,
+    );
+    await _connection.execute(
+      Sql.named(
+        'INSERT INTO manager_profiles (user_id, created_by) VALUES (@user_id, @created_by)',
+      ),
+      parameters: {'user_id': managerId, 'created_by': adminId},
+    );
     appLog.info('   👤 Created Manager');
 
-    final trainerId = await _userSeeder.createUser(email: 'trainer@fitman.ru', firstName: 'Тренер', lastName: 'Тренеров', phone: '+70000000002', password: 'trainer123');
+    final trainerId = await _userSeeder.createUser(
+      email: 'trainer@fitman.ru',
+      firstName: 'Тренер',
+      lastName: 'Тренеров',
+      phone: '+70000000002',
+      password: 'trainer123',
+    );
     await _userSeeder.assignRole(trainerId, roles['trainer']!);
-    await _userSeeder.createEmployeeProfile(trainerId, specialization: 'Силовой тренинг', workExperience: 5, createdBy: adminId);
-    await _connection.execute(Sql.named('INSERT INTO trainer_profiles (user_id, created_by) VALUES (@user_id, @created_by)'), parameters: {'user_id': trainerId, 'created_by': adminId});
+    await _userSeeder.createEmployeeProfile(
+      trainerId,
+      specialization: 'Силовой тренинг',
+      workExperience: 5,
+      createdBy: adminId,
+    );
+    await _connection.execute(
+      Sql.named(
+        'INSERT INTO trainer_profiles (user_id, created_by) VALUES (@user_id, @created_by)',
+      ),
+      parameters: {'user_id': trainerId, 'created_by': adminId},
+    );
     appLog.info('   👤 Created Trainer');
 
-    final instructorId = await _userSeeder.createUser(email: 'instructor@fitman.ru', firstName: 'Инструктор', lastName: 'Инструкторова', phone: '+70000000001', gender: 1, password: 'instructor123');
+    final instructorId = await _userSeeder.createUser(
+      email: 'instructor@fitman.ru',
+      firstName: 'Инструктор',
+      lastName: 'Инструкторова',
+      phone: '+70000000001',
+      gender: 1,
+      password: 'instructor123',
+    );
     await _userSeeder.assignRole(instructorId, roles['instructor']!);
-    await _userSeeder.createEmployeeProfile(instructorId, specialization: 'Групповые занятия', workExperience: 2, createdBy: adminId);
-    await _connection.execute(Sql.named('INSERT INTO instructor_profiles (user_id, created_by) VALUES (@user_id, @created_by)'), parameters: {'user_id': instructorId, 'created_by': adminId});
+    await _userSeeder.createEmployeeProfile(
+      instructorId,
+      specialization: 'Групповые занятия',
+      workExperience: 2,
+      createdBy: adminId,
+    );
+    await _connection.execute(
+      Sql.named(
+        'INSERT INTO instructor_profiles (user_id, created_by) VALUES (@user_id, @created_by)',
+      ),
+      parameters: {'user_id': instructorId, 'created_by': adminId},
+    );
     appLog.info('   👤 Created Instructor');
 
-    final clientId = await _userSeeder.createUser(email: 'client@fitman.ru', firstName: 'Клиент', lastName: 'Клиентов', phone: '+70000000004', gender: 0, password: 'client123');
+    final clientId = await _userSeeder.createUser(
+      email: 'client@fitman.ru',
+      firstName: 'Клиент',
+      lastName: 'Клиентов',
+      phone: '+70000000004',
+      gender: 0,
+      password: 'client123',
+    );
     await _userSeeder.assignRole(clientId, roles['client']!);
-    await _connection.execute(Sql.named('''
+    await _connection.execute(
+      Sql.named('''
       INSERT INTO client_profiles (user_id, goal_training_id, level_training_id, created_by)
       VALUES (@user_id, @goal, @level, @created_by)
-      '''), parameters: {'user_id': clientId, 'goal': goals['Набор мышечной массы и силы'], 'level': levels['Новичок'], 'created_by': adminId});
+      '''),
+      parameters: {
+        'user_id': clientId,
+        'goal': goals['Набор мышечной массы и силы'],
+        'level': levels['Новичок'],
+        'created_by': adminId,
+      },
+    );
     appLog.info('   👤 Created Client');
 
     await _clientPreferenceSeeder.seed([clientId], createdBy: adminId);
 
-    await _userSeeder.assign(managerId, 'manager_trainers', 'trainer_id', trainerId);
-    await _userSeeder.assign(managerId, 'manager_instructors', 'instructor_id', instructorId);
-    await _userSeeder.assign(managerId, 'manager_clients', 'client_id', clientId);
-    await _userSeeder.assign(instructorId, 'instructor_clients', 'client_id', clientId);
+    await _userSeeder.assign(
+      managerId,
+      'manager_trainers',
+      'trainer_id',
+      trainerId,
+    );
+    await _userSeeder.assign(
+      managerId,
+      'manager_instructors',
+      'instructor_id',
+      instructorId,
+    );
+    await _userSeeder.assign(
+      managerId,
+      'manager_clients',
+      'client_id',
+      clientId,
+    );
+    await _userSeeder.assign(
+      instructorId,
+      'instructor_clients',
+      'client_id',
+      clientId,
+    );
     appLog.info('🔗 Created relationships between users');
 
     appLog.info('💆 Seeding studio services and executors...');
-    await _serviceSeeder.seedStudioDirection(buildingId: building1Id, createdBy: adminId);
+    await _serviceSeeder.seedStudioDirection(
+      buildingId: building1Id,
+      createdBy: adminId,
+    );
 
     appLog.info('📖 Seeding recommendation data...');
     await _recommendationSeeder.seedBodyShapeRecommendations(goals, levels);
@@ -127,48 +231,148 @@ class DatabaseSeeder {
     await _staticDataSeeder.seed();
 
     appLog.info('🏢 Seeding infrastructure (buildings, rooms)...');
-    final building1Id = await _infrastructureSeeder.createBuilding(name: 'Главный корпус', address: 'ул. Спортивная, д. 1');
-    final building2Id = await _infrastructureSeeder.createBuilding(name: 'Водный комплекс', address: 'ул. Спортивная, д. 1, стр. 2');
+    final building1Id = await _infrastructureSeeder.createBuilding(
+      name: 'Главный корпус',
+      address: 'ул. Спортивная, д. 1',
+    );
+    final building2Id = await _infrastructureSeeder.createBuilding(
+      name: 'Водный комплекс',
+      address: 'ул. Спортивная, д. 1, стр. 2',
+    );
 
     final rooms = await _seedRooms(building1Id, building2Id);
     appLog.info('🏡 Created ${rooms.length} rooms in 2 buildings.');
-    
+
     appLog.info('🔩 Seeding equipment...');
     final equipmentTypes = await _infrastructureSeeder.seedEquipmentTypes();
-    
+
     // Cardio
-    for (var i = 1; i <= 5; i++) { await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['treadmill']!, inventoryNumber: 'ТРЕД-00$i', roomId: rooms['cardio']!); }
-    for (var i = 1; i <= 3; i++) { await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['elliptical']!, inventoryNumber: 'ЭЛЛ-00$i', roomId: rooms['cardio']!); }
-    for (var i = 1; i <= 2; i++) { await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['bike']!, inventoryNumber: 'ВЕЛО-00$i', roomId: rooms['cardio']!); }
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['rower']!, inventoryNumber: 'ГРЕБ-001', roomId: rooms['cardio']!);
-    
+    for (var i = 1; i <= 5; i++) {
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['treadmill']!,
+        inventoryNumber: 'ТРЕД-00$i',
+        roomId: rooms['cardio']!,
+      );
+    }
+    for (var i = 1; i <= 3; i++) {
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['elliptical']!,
+        inventoryNumber: 'ЭЛЛ-00$i',
+        roomId: rooms['cardio']!,
+      );
+    }
+    for (var i = 1; i <= 2; i++) {
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['bike']!,
+        inventoryNumber: 'ВЕЛО-00$i',
+        roomId: rooms['cardio']!,
+      );
+    }
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['rower']!,
+      inventoryNumber: 'ГРЕБ-001',
+      roomId: rooms['cardio']!,
+    );
+
     // Strength Machines
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['leg_press']!, inventoryNumber: 'ЖИМ-НОГ-001', roomId: rooms['strength']!);
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['leg_extension']!, inventoryNumber: 'РАЗГ-НОГ-001', roomId: rooms['strength']!);
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['leg_curl']!, inventoryNumber: 'СГИБ-НОГ-001', roomId: rooms['strength']!);
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['lat_pulldown']!, inventoryNumber: 'В-ТЯГА-001', roomId: rooms['strength']!);
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['seated_row']!, inventoryNumber: 'Г-ТЯГА-001', roomId: rooms['strength']!);
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['chest_press']!, inventoryNumber: 'ЖИМ-ГР-001', roomId: rooms['strength']!);
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['shoulder_press']!, inventoryNumber: 'ЖИМ-ПЛ-001', roomId: rooms['strength']!);
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['crossover']!, inventoryNumber: 'КРОСС-001', roomId: rooms['strength']!);
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['smith_machine']!, inventoryNumber: 'СМИТ-001', roomId: rooms['strength']!);
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['power_rack']!, inventoryNumber: 'РАМА-001', roomId: rooms['strength']!);
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['power_rack']!, inventoryNumber: 'РАМА-002', roomId: rooms['strength']!);
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['leg_press']!,
+      inventoryNumber: 'ЖИМ-НОГ-001',
+      roomId: rooms['strength']!,
+    );
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['leg_extension']!,
+      inventoryNumber: 'РАЗГ-НОГ-001',
+      roomId: rooms['strength']!,
+    );
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['leg_curl']!,
+      inventoryNumber: 'СГИБ-НОГ-001',
+      roomId: rooms['strength']!,
+    );
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['lat_pulldown']!,
+      inventoryNumber: 'В-ТЯГА-001',
+      roomId: rooms['strength']!,
+    );
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['seated_row']!,
+      inventoryNumber: 'Г-ТЯГА-001',
+      roomId: rooms['strength']!,
+    );
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['chest_press']!,
+      inventoryNumber: 'ЖИМ-ГР-001',
+      roomId: rooms['strength']!,
+    );
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['shoulder_press']!,
+      inventoryNumber: 'ЖИМ-ПЛ-001',
+      roomId: rooms['strength']!,
+    );
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['crossover']!,
+      inventoryNumber: 'КРОСС-001',
+      roomId: rooms['strength']!,
+    );
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['smith_machine']!,
+      inventoryNumber: 'СМИТ-001',
+      roomId: rooms['strength']!,
+    );
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['power_rack']!,
+      inventoryNumber: 'РАМА-001',
+      roomId: rooms['strength']!,
+    );
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['power_rack']!,
+      inventoryNumber: 'РАМА-002',
+      roomId: rooms['strength']!,
+    );
 
     // Benches & Barbells
-    for (var i = 1; i <= 4; i++) { await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['adjustable_bench']!, inventoryNumber: 'СКАМ-РЕГ-00$i', roomId: rooms['strength']!); }
-    await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['flat_bench']!, inventoryNumber: 'СКАМ-ГОР-001', roomId: rooms['strength']!);
-    for (var i = 1; i <= 4; i++) { await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['barbell']!, inventoryNumber: 'ШТАНГА-00$i', roomId: rooms['strength']!); }
+    for (var i = 1; i <= 4; i++) {
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['adjustable_bench']!,
+        inventoryNumber: 'СКАМ-РЕГ-00$i',
+        roomId: rooms['strength']!,
+      );
+    }
+    await _infrastructureSeeder.createEquipmentItem(
+      typeId: equipmentTypes['flat_bench']!,
+      inventoryNumber: 'СКАМ-ГОР-001',
+      roomId: rooms['strength']!,
+    );
+    for (var i = 1; i <= 4; i++) {
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['barbell']!,
+        inventoryNumber: 'ШТАНГА-00$i',
+        roomId: rooms['strength']!,
+      );
+    }
 
     // Free Weights - Dumbbells & Kettlebells
     for (var i = 4; i <= 30; i += 2) {
       final weight = i.toString().padLeft(2, '0');
-      await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['dumbbell']!, inventoryNumber: 'ГАН-$weight-01', roomId: rooms['strength']!);
-      await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['dumbbell']!, inventoryNumber: 'ГАН-$weight-02', roomId: rooms['strength']!);
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['dumbbell']!,
+        inventoryNumber: 'ГАН-$weight-01',
+        roomId: rooms['strength']!,
+      );
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['dumbbell']!,
+        inventoryNumber: 'ГАН-$weight-02',
+        roomId: rooms['strength']!,
+      );
     }
     final kettlebellWeights = [8, 12, 16, 20, 24, 32];
     for (final weight in kettlebellWeights) {
-      await _infrastructureSeeder.createEquipmentItem(typeId: equipmentTypes['kettlebell']!, inventoryNumber: 'ГИРЯ-$weight', roomId: rooms['strength']!);
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['kettlebell']!,
+        inventoryNumber: 'ГИРЯ-$weight',
+        roomId: rooms['strength']!,
+      );
     }
 
     appLog.info('🔧 Created a full set of equipment items.');
@@ -177,60 +381,171 @@ class DatabaseSeeder {
     final roles = await getIdsForTable('roles', keyColumn: 'name');
     final levels = await getIdsForTable('levels_training', keyColumn: 'name');
     final goals = await getIdsForTable('goals_training', keyColumn: 'name');
-    final groupTypes = await getIdsForTable('training_group_types', keyColumn: 'name');
+    final groupTypes = await getIdsForTable(
+      'training_group_types',
+      keyColumn: 'name',
+    );
 
     // 1. Create Staff
-    final adminId = await _userSeeder.createUser(email: 'admin@fitman.ru', firstName: 'Админ', lastName: 'Администраторов', phone: '+70000000000', password: 'admin123');
+    final adminId = await _userSeeder.createUser(
+      email: 'admin@fitman.ru',
+      firstName: 'Админ',
+      lastName: 'Администраторов',
+      phone: '+70000000000',
+      password: 'admin123',
+    );
     await _userSeeder.assignRole(adminId, roles['admin']!);
-    await _connection.execute(Sql.named('INSERT INTO admin_profiles (user_id) VALUES (@user_id)'), parameters: {'user_id': adminId});
+    await _connection.execute(
+      Sql.named('INSERT INTO admin_profiles (user_id) VALUES (@user_id)'),
+      parameters: {'user_id': adminId},
+    );
     appLog.info('   👤 Created Admin');
 
     // --- Static test users from login screen ---
-    final managerIdStatic = await _userSeeder.createUser(email: 'manager@fitman.ru', firstName: 'Менеджер', lastName: 'Менеджеров', phone: '+70000000003', password: 'manager123');
+    final managerIdStatic = await _userSeeder.createUser(
+      email: 'manager@fitman.ru',
+      firstName: 'Менеджер',
+      lastName: 'Менеджеров',
+      phone: '+70000000003',
+      password: 'manager123',
+    );
     await _userSeeder.assignRole(managerIdStatic, roles['manager']!);
-    await _userSeeder.createEmployeeProfile(managerIdStatic, specialization: 'Управление', workExperience: 3, createdBy: adminId);
-    await _connection.execute(Sql.named('INSERT INTO manager_profiles (user_id, created_by) VALUES (@user_id, @created_by)'), parameters: {'user_id': managerIdStatic, 'created_by': adminId});
+    await _userSeeder.createEmployeeProfile(
+      managerIdStatic,
+      specialization: 'Управление',
+      workExperience: 3,
+      createdBy: adminId,
+    );
+    await _connection.execute(
+      Sql.named(
+        'INSERT INTO manager_profiles (user_id, created_by) VALUES (@user_id, @created_by)',
+      ),
+      parameters: {'user_id': managerIdStatic, 'created_by': adminId},
+    );
     appLog.info('   👤 Created Manager (static)');
 
-    final trainerIdStatic = await _userSeeder.createUser(email: 'trainer@fitman.ru', firstName: 'Тренер', lastName: 'Тренеров', phone: '+70000000002', password: 'trainer123');
+    final trainerIdStatic = await _userSeeder.createUser(
+      email: 'trainer@fitman.ru',
+      firstName: 'Тренер',
+      lastName: 'Тренеров',
+      phone: '+70000000002',
+      password: 'trainer123',
+    );
     await _userSeeder.assignRole(trainerIdStatic, roles['trainer']!);
-    await _userSeeder.createEmployeeProfile(trainerIdStatic, specialization: 'Силовой тренинг', workExperience: 5, createdBy: adminId);
-    await _connection.execute(Sql.named('INSERT INTO trainer_profiles (user_id, created_by) VALUES (@user_id, @created_by)'), parameters: {'user_id': trainerIdStatic, 'created_by': adminId});
+    await _userSeeder.createEmployeeProfile(
+      trainerIdStatic,
+      specialization: 'Силовой тренинг',
+      workExperience: 5,
+      createdBy: adminId,
+    );
+    await _connection.execute(
+      Sql.named(
+        'INSERT INTO trainer_profiles (user_id, created_by) VALUES (@user_id, @created_by)',
+      ),
+      parameters: {'user_id': trainerIdStatic, 'created_by': adminId},
+    );
     appLog.info('   👤 Created Trainer (static)');
 
-    final instructorIdStatic = await _userSeeder.createUser(email: 'instructor@fitman.ru', firstName: 'Инструктор', lastName: 'Инструкторова', phone: '+70000000001', gender: 1, password: 'instructor123');
+    final instructorIdStatic = await _userSeeder.createUser(
+      email: 'instructor@fitman.ru',
+      firstName: 'Инструктор',
+      lastName: 'Инструкторова',
+      phone: '+70000000001',
+      gender: 1,
+      password: 'instructor123',
+    );
     await _userSeeder.assignRole(instructorIdStatic, roles['instructor']!);
-    await _userSeeder.createEmployeeProfile(instructorIdStatic, specialization: 'Групповые занятия', workExperience: 2, createdBy: adminId);
-    await _connection.execute(Sql.named('INSERT INTO instructor_profiles (user_id, created_by) VALUES (@user_id, @created_by)'), parameters: {'user_id': instructorIdStatic, 'created_by': adminId});
+    await _userSeeder.createEmployeeProfile(
+      instructorIdStatic,
+      specialization: 'Групповые занятия',
+      workExperience: 2,
+      createdBy: adminId,
+    );
+    await _connection.execute(
+      Sql.named(
+        'INSERT INTO instructor_profiles (user_id, created_by) VALUES (@user_id, @created_by)',
+      ),
+      parameters: {'user_id': instructorIdStatic, 'created_by': adminId},
+    );
     appLog.info('   👤 Created Instructor (static)');
 
-    final clientIdStatic = await _userSeeder.createUser(email: 'client@fitman.ru', firstName: 'Клиент', lastName: 'Клиентов', phone: '+70000000004', gender: 0, password: 'client123');
+    final clientIdStatic = await _userSeeder.createUser(
+      email: 'client@fitman.ru',
+      firstName: 'Клиент',
+      lastName: 'Клиентов',
+      phone: '+70000000004',
+      gender: 0,
+      password: 'client123',
+    );
     await _userSeeder.assignRole(clientIdStatic, roles['client']!);
-    await _connection.execute(Sql.named('''
+    await _connection.execute(
+      Sql.named('''
       INSERT INTO client_profiles (user_id, goal_training_id, level_training_id, created_by)
       VALUES (@user_id, @goal, @level, @created_by)
-      '''), parameters: {'user_id': clientIdStatic, 'goal': goals['Набор мышечной массы и силы'], 'level': levels['Новичок'], 'created_by': adminId});
+      '''),
+      parameters: {
+        'user_id': clientIdStatic,
+        'goal': goals['Набор мышечной массы и силы'],
+        'level': levels['Новичок'],
+        'created_by': adminId,
+      },
+    );
     appLog.info('   👤 Created Client (static)');
     // --- End of static test users ---
 
-    final managerIds = [managerIdStatic]; // Use the static manager ID for assignments
+    final managerIds = [
+      managerIdStatic,
+    ]; // Use the static manager ID for assignments
 
     final trainerIds = <String>[];
     for (int i = 1; i <= 5; i++) {
-      final trainerId = await _userSeeder.createUser(email: 'trainer$i@fitman.ru', firstName: 'Тренер-$i', lastName: 'Наставников', phone: '+700000001${10 + i}', password: 'trainer123');
+      final trainerId = await _userSeeder.createUser(
+        email: 'trainer$i@fitman.ru',
+        firstName: 'Тренер-$i',
+        lastName: 'Наставников',
+        phone: '+700000001${10 + i}',
+        password: 'trainer123',
+      );
       await _userSeeder.assignRole(trainerId, roles['trainer']!);
-      await _userSeeder.createEmployeeProfile(trainerId, specialization: 'Силовой тренинг', workExperience: i, createdBy: adminId);
-      await _connection.execute(Sql.named('INSERT INTO trainer_profiles (user_id, created_by) VALUES (@user_id, @created_by)'), parameters: {'user_id': trainerId, 'created_by': adminId});
+      await _userSeeder.createEmployeeProfile(
+        trainerId,
+        specialization: 'Силовой тренинг',
+        workExperience: i,
+        createdBy: adminId,
+      );
+      await _connection.execute(
+        Sql.named(
+          'INSERT INTO trainer_profiles (user_id, created_by) VALUES (@user_id, @created_by)',
+        ),
+        parameters: {'user_id': trainerId, 'created_by': adminId},
+      );
       trainerIds.add(trainerId);
       appLog.info('   👤 Created Trainer $i');
     }
 
     final instructorIds = <String>[];
     for (int i = 1; i <= 4; i++) {
-      final instructorId = await _userSeeder.createUser(email: 'instructor$i@fitman.ru', firstName: 'Инструктор-$i', lastName: 'Проводникова', gender: 1, phone: '+700000002${10 + i}', password: 'instructor123');
+      final instructorId = await _userSeeder.createUser(
+        email: 'instructor$i@fitman.ru',
+        firstName: 'Инструктор-$i',
+        lastName: 'Проводникова',
+        gender: 1,
+        phone: '+700000002${10 + i}',
+        password: 'instructor123',
+      );
       await _userSeeder.assignRole(instructorId, roles['instructor']!);
-      await _userSeeder.createEmployeeProfile(instructorId, specialization: 'Групповые программы', workExperience: i, createdBy: adminId);
-      await _connection.execute(Sql.named('INSERT INTO instructor_profiles (user_id, created_by) VALUES (@user_id, @created_by)'), parameters: {'user_id': instructorId, 'created_by': adminId});
+      await _userSeeder.createEmployeeProfile(
+        instructorId,
+        specialization: 'Групповые программы',
+        workExperience: i,
+        createdBy: adminId,
+      );
+      await _connection.execute(
+        Sql.named(
+          'INSERT INTO instructor_profiles (user_id, created_by) VALUES (@user_id, @created_by)',
+        ),
+        parameters: {'user_id': instructorId, 'created_by': adminId},
+      );
       instructorIds.add(instructorId);
       appLog.info('   👤 Created Instructor $i');
     }
@@ -239,7 +554,7 @@ class DatabaseSeeder {
     final clientIds = <String>[];
     appLog.info('   Creating 100 clients...');
     for (int i = 1; i <= 100; i++) {
-            final gender = _random.nextInt(2);
+      final gender = _random.nextInt(2);
       final isMale = gender == 0;
       final clientId = await _userSeeder.createUser(
         email: 'client$i@fitman.ru',
@@ -250,67 +565,231 @@ class DatabaseSeeder {
         phone: '+7${9000000000 + i}',
       );
       await _userSeeder.assignRole(clientId, roles['client']!);
-      await _connection.execute(Sql.named('''
+      await _connection.execute(
+        Sql.named('''
         INSERT INTO client_profiles (user_id, goal_training_id, level_training_id, created_by)
         VALUES (@user_id, @goal, @level, @created_by)
-      '''), parameters: {
-        'user_id': clientId,
-        'goal': goals.values.elementAt(_faker.datatype.number(min: 0, max:goals.length)),
-        'level': levels.values.elementAt(_faker.datatype.number(min: 0, max:levels.length)),
-        'created_by': adminId,
-      });
+      '''),
+        parameters: {
+          'user_id': clientId,
+          'goal': goals.values.elementAt(
+            _faker.datatype.number(min: 0, max: goals.length),
+          ),
+          'level': levels.values.elementAt(
+            _faker.datatype.number(min: 0, max: levels.length),
+          ),
+          'created_by': adminId,
+        },
+      );
       clientIds.add(clientId);
       if (i % 20 == 0) stdout.write('.');
     }
     appLog.info('');
     appLog.info('   Created 100 clients.');
 
-    await _clientPreferenceSeeder.seed(
-      [...clientIds, clientIdStatic],
+    await _clientPreferenceSeeder.seed([
+      ...clientIds,
+      clientIdStatic,
+    ], createdBy: adminId);
+
+    appLog.info('💆 Seeding studio services and executors...');
+    await _serviceSeeder.seedStudioDirection(
+      buildingId: building1Id,
       createdBy: adminId,
     );
 
-    appLog.info('💆 Seeding studio services and executors...');
-    await _serviceSeeder.seedStudioDirection(buildingId: building1Id, createdBy: adminId);
-    
     // 3. Seeding support staff and competencies
     appLog.info('🛠️ Seeding support staff and competencies...');
-    final supportStaffId1 = await _userSeeder.createSupportStaff(firstName: 'Петр', lastName: 'Сергеев', phone: '+79991112233', email: 'p.sergeev@techservice.com', employmentType: 2, category: 0, canMaintainEquipment: true, companyName: 'ООО "ТехСервис"', createdBy: adminId);
-    await _userSeeder.createCompetency(competentId: supportStaffId1, executorType: 1, name: 'Обслуживание кардио-тренажеров Matrix', level: 3, verifiedBy: adminId, createdBy: adminId);
-    
-    final supportStaffId2 = await _userSeeder.createSupportStaff(firstName: 'Иван', lastName: 'Золотов', phone: '+79992223344', email: 'i.zolotov@clean.com', employmentType: 1, category: 1, canMaintainEquipment: false, createdBy: adminId);
-    await _userSeeder.createCompetency(competentId: supportStaffId2, executorType: 1, name: 'Уборка помещений', level: 2, verifiedBy: adminId, createdBy: adminId);
+    final supportStaffId1 = await _userSeeder.createSupportStaff(
+      firstName: 'Петр',
+      lastName: 'Сергеев',
+      phone: '+79991112233',
+      email: 'p.sergeev@techservice.com',
+      employmentType: 2,
+      category: 0,
+      canMaintainEquipment: true,
+      companyName: 'ООО "ТехСервис"',
+      createdBy: adminId,
+    );
+    await _userSeeder.createCompetency(
+      competentId: supportStaffId1,
+      executorType: 1,
+      name: 'Обслуживание кардио-тренажеров Matrix',
+      level: 3,
+      verifiedBy: adminId,
+      createdBy: adminId,
+    );
 
-    await _userSeeder.createCompetency(competentId: trainerIds[0], executorType: 0, name: 'Базовое обслуживание силовых тренажеров', level: 2, verifiedBy: adminId, createdBy: adminId);
-    await _userSeeder.createCompetency(competentId: trainerIds[1], executorType: 0, name: 'TRX-тренировки', level: 3, verifiedBy: adminId, createdBy: adminId);
-    await _userSeeder.createCompetency(competentId: instructorIds[0], executorType: 0, name: 'Проведение занятий по Йоге', level: 3, verifiedBy: adminId, createdBy: adminId);
+    final supportStaffId2 = await _userSeeder.createSupportStaff(
+      firstName: 'Иван',
+      lastName: 'Золотов',
+      phone: '+79992223344',
+      email: 'i.zolotov@clean.com',
+      employmentType: 1,
+      category: 1,
+      canMaintainEquipment: false,
+      createdBy: adminId,
+    );
+    await _userSeeder.createCompetency(
+      competentId: supportStaffId2,
+      executorType: 1,
+      name: 'Уборка помещений',
+      level: 2,
+      verifiedBy: adminId,
+      createdBy: adminId,
+    );
+
+    await _userSeeder.createCompetency(
+      competentId: trainerIds[0],
+      executorType: 0,
+      name: 'Базовое обслуживание силовых тренажеров',
+      level: 2,
+      verifiedBy: adminId,
+      createdBy: adminId,
+    );
+    await _userSeeder.createCompetency(
+      competentId: trainerIds[1],
+      executorType: 0,
+      name: 'TRX-тренировки',
+      level: 3,
+      verifiedBy: adminId,
+      createdBy: adminId,
+    );
+    await _userSeeder.createCompetency(
+      competentId: instructorIds[0],
+      executorType: 0,
+      name: 'Проведение занятий по Йоге',
+      level: 3,
+      verifiedBy: adminId,
+      createdBy: adminId,
+    );
     appLog.info('   🛠️ Created support staff and competencies.');
 
     // 4. Create Training Groups
     appLog.info('🤸 Seeding training groups...');
-    final yogaGroup = await _groupSeeder.createTrainingGroup(name: 'Утренняя Йога', description: 'Группа для тех, кто хочет начать день с бодрости и гибкости.', trainingGroupTypeId: groupTypes['group']!, primaryTrainerId: trainerIds[0], primaryInstructorId: instructorIds[0], primaryRoomId: rooms['yoga']!, responsibleManagerId: managerIds[0], createdBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: yogaGroup, dayOfWeek: 2, startTime: '08:00', endTime: '09:00');
-    await _groupSeeder.createGroupSchedule(groupId: yogaGroup, dayOfWeek: 4, startTime: '08:00', endTime: '09:00');
+    final yogaGroup = await _groupSeeder.createTrainingGroup(
+      name: 'Утренняя Йога',
+      description:
+          'Группа для тех, кто хочет начать день с бодрости и гибкости.',
+      trainingGroupTypeId: groupTypes['group']!,
+      primaryTrainerId: trainerIds[0],
+      primaryInstructorId: instructorIds[0],
+      primaryRoomId: rooms['yoga']!,
+      responsibleManagerId: managerIds[0],
+      maxParticipants: 12,
+      createdBy: adminId,
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: yogaGroup,
+      dayOfWeek: 2,
+      startTime: '10:00',
+      endTime: '11:00',
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: yogaGroup,
+      dayOfWeek: 4,
+      startTime: '10:00',
+      endTime: '11:00',
+    );
     appLog.info('   🧘 Created Yoga group');
 
-    final strengthGroup = await _groupSeeder.createTrainingGroup(name: 'Силовой Пауэрлифтинг', description: 'Для тех, кто хочет стать сильнее. Работа с большими весами.', trainingGroupTypeId: groupTypes['group']!, primaryTrainerId: trainerIds[1], primaryRoomId: rooms['strength']!, responsibleManagerId: managerIds[0], createdBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: strengthGroup, dayOfWeek: 1, startTime: '19:00', endTime: '20:30');
-    await _groupSeeder.createGroupSchedule(groupId: strengthGroup, dayOfWeek: 3, startTime: '19:00', endTime: '20:30');
-    await _groupSeeder.createGroupSchedule(groupId: strengthGroup, dayOfWeek: 5, startTime: '19:00', endTime: '20:30');
+    final strengthGroup = await _groupSeeder.createTrainingGroup(
+      name: 'Силовой Пауэрлифтинг',
+      description:
+          'Для тех, кто хочет стать сильнее. Работа с большими весами.',
+      trainingGroupTypeId: groupTypes['group']!,
+      primaryTrainerId: trainerIds[1],
+      primaryRoomId: rooms['strength']!,
+      responsibleManagerId: managerIds[0],
+      createdBy: adminId,
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: strengthGroup,
+      dayOfWeek: 1,
+      startTime: '19:00',
+      endTime: '20:30',
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: strengthGroup,
+      dayOfWeek: 3,
+      startTime: '19:00',
+      endTime: '20:30',
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: strengthGroup,
+      dayOfWeek: 5,
+      startTime: '19:00',
+      endTime: '20:30',
+    );
     appLog.info('   🏋️ Created Powerlifting group');
-    
-    final crossfitGroup = await _groupSeeder.createTrainingGroup(name: 'CrossFit для всех', description: 'Интенсивные функциональные тренировки.', trainingGroupTypeId: groupTypes['group']!, primaryTrainerId: trainerIds[2], primaryInstructorId: instructorIds[1], primaryRoomId: rooms['group']!, responsibleManagerId: managerIds[0], createdBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: crossfitGroup, dayOfWeek: 2, startTime: '18:00', endTime: '19:00');
-    await _groupSeeder.createGroupSchedule(groupId: crossfitGroup, dayOfWeek: 4, startTime: '18:00', endTime: '19:00');
+
+    final crossfitGroup = await _groupSeeder.createTrainingGroup(
+      name: 'CrossFit для всех',
+      description: 'Интенсивные функциональные тренировки.',
+      trainingGroupTypeId: groupTypes['group']!,
+      primaryTrainerId: trainerIds[2],
+      primaryInstructorId: instructorIds[1],
+      primaryRoomId: rooms['group']!,
+      responsibleManagerId: managerIds[0],
+      maxParticipants: 20,
+      createdBy: adminId,
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: crossfitGroup,
+      dayOfWeek: 2,
+      startTime: '18:00',
+      endTime: '19:00',
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: crossfitGroup,
+      dayOfWeek: 4,
+      startTime: '18:00',
+      endTime: '19:00',
+    );
     appLog.info('   🤸 Created CrossFit group');
 
-    final boxingGroup = await _groupSeeder.createTrainingGroup(name: 'Бокс для начинающих', description: 'Основы бокса, постановка удара и защита.', trainingGroupTypeId: groupTypes['group']!, primaryTrainerId: trainerIds[3], primaryInstructorId: instructorIds[2], primaryRoomId: rooms['group']!, responsibleManagerId: managerIds[0], createdBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: boxingGroup, dayOfWeek: 1, startTime: '20:00', endTime: '21:30');
-    await _groupSeeder.createGroupSchedule(groupId: boxingGroup, dayOfWeek: 5, startTime: '20:00', endTime: '21:30');
+    final boxingGroup = await _groupSeeder.createTrainingGroup(
+      name: 'Бокс для начинающих',
+      description: 'Основы бокса, постановка удара и защита.',
+      trainingGroupTypeId: groupTypes['group']!,
+      primaryTrainerId: trainerIds[3],
+      primaryInstructorId: instructorIds[2],
+      primaryRoomId: rooms['group']!,
+      responsibleManagerId: managerIds[0],
+      maxParticipants: 15,
+      createdBy: adminId,
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: boxingGroup,
+      dayOfWeek: 1,
+      startTime: '20:00',
+      endTime: '21:00',
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: boxingGroup,
+      dayOfWeek: 5,
+      startTime: '20:00',
+      endTime: '21:00',
+    );
     appLog.info('   🥊 Created Boxing group');
-    
-    final pilatesGroup = await _groupSeeder.createTrainingGroup(name: 'Пилатес', description: 'Укрепление мышечного корсета и улучшение осанки.', trainingGroupTypeId: groupTypes['group']!, primaryTrainerId: trainerIds[4], primaryInstructorId: instructorIds[3], primaryRoomId: rooms['yoga']!, responsibleManagerId: managerIds[0], createdBy: adminId);
-    await _groupSeeder.createGroupSchedule(groupId: pilatesGroup, dayOfWeek: 3, startTime: '18:00', endTime: '19:00');
+
+    final pilatesGroup = await _groupSeeder.createTrainingGroup(
+      name: 'Пилатес',
+      description: 'Укрепление мышечного корсета и улучшение осанки.',
+      trainingGroupTypeId: groupTypes['group']!,
+      primaryTrainerId: trainerIds[4],
+      primaryInstructorId: instructorIds[3],
+      primaryRoomId: rooms['yoga']!,
+      responsibleManagerId: managerIds[0],
+      maxParticipants: 12,
+      createdBy: adminId,
+    );
+    await _groupSeeder.createGroupSchedule(
+      groupId: pilatesGroup,
+      dayOfWeek: 3,
+      startTime: '18:00',
+      endTime: '19:00',
+    );
     appLog.info('   🧘‍♀️ Created Pilates group');
 
     // Демо-группа тренера «Тренеров Тренер» — чтобы у тестового
@@ -339,23 +818,92 @@ class DatabaseSeeder {
     );
     appLog.info('   👤 Created Trainer group');
 
+    // K-pop фитнес: демо-группа в функциональной зоне зала групповых
+    // программ. Тренер и менеджер — статические тестовые сотрудники.
+    final functionalZoneRows = await _connection.execute(
+      Sql.named('''
+        SELECT id FROM room_zones
+         WHERE room_id = CAST(@roomId AS uuid)
+           AND name = 'Функциональная зона'
+         LIMIT 1
+      '''),
+      parameters: {'roomId': rooms['group']},
+    );
+    final functionalZoneId = functionalZoneRows.isEmpty
+        ? null
+        : functionalZoneRows.first.first.toString();
+    final kpopGroup = await _groupSeeder.createTrainingGroup(
+      name: 'K-pop фитнес',
+      description: 'Танцевальный фитнес под музыку K-pop.',
+      trainingGroupTypeId: groupTypes['group']!,
+      primaryTrainerId: trainerIdStatic,
+      primaryRoomId: rooms['group']!,
+      responsibleManagerId: managerIds[0],
+      maxParticipants: 10,
+      createdBy: adminId,
+    );
+    for (final day in const [1, 3, 5]) {
+      await _groupSeeder.createGroupSchedule(
+        groupId: kpopGroup,
+        dayOfWeek: day,
+        startTime: '18:00',
+        endTime: '19:00',
+        roomZoneId: functionalZoneId,
+      );
+    }
+    appLog.info('   🎵 Created K-pop fitness group');
+
     // 5. Assign members to groups
     appLog.info('   Assigning members to groups...');
-    // Distribute 80 clients among 5 groups
-    for (var i = 0; i < 15; i++) {
-      await _groupSeeder.addMemberToTrainingGroup(groupId: yogaGroup, userId: clientIds[i], addedBy: adminId);
+    // Распределяем клиентов по группам с учётом вместимости помещений.
+    for (var i = 0; i < 12; i++) {
+      await _groupSeeder.addMemberToTrainingGroup(
+        groupId: yogaGroup,
+        userId: clientIds[i],
+        addedBy: adminId,
+      );
     }
     for (var i = 15; i < 30; i++) {
-      await _groupSeeder.addMemberToTrainingGroup(groupId: strengthGroup, userId: clientIds[i], addedBy: adminId);
+      await _groupSeeder.addMemberToTrainingGroup(
+        groupId: strengthGroup,
+        userId: clientIds[i],
+        addedBy: adminId,
+      );
     }
     for (var i = 30; i < 50; i++) {
-      await _groupSeeder.addMemberToTrainingGroup(groupId: crossfitGroup, userId: clientIds[i], addedBy: adminId);
+      await _groupSeeder.addMemberToTrainingGroup(
+        groupId: crossfitGroup,
+        userId: clientIds[i],
+        addedBy: adminId,
+      );
     }
     for (var i = 50; i < 65; i++) {
-      await _groupSeeder.addMemberToTrainingGroup(groupId: boxingGroup, userId: clientIds[i], addedBy: adminId);
+      await _groupSeeder.addMemberToTrainingGroup(
+        groupId: boxingGroup,
+        userId: clientIds[i],
+        addedBy: adminId,
+      );
     }
-    for (var i = 65; i < 80; i++) {
-      await _groupSeeder.addMemberToTrainingGroup(groupId: pilatesGroup, userId: clientIds[i], addedBy: adminId);
+    for (var i = 65; i < 77; i++) {
+      await _groupSeeder.addMemberToTrainingGroup(
+        groupId: pilatesGroup,
+        userId: clientIds[i],
+        addedBy: adminId,
+      );
+    }
+
+    // K-pop фитнес: 10 участников, включая статического клиента.
+    await _groupSeeder.addMemberToTrainingGroup(
+      groupId: kpopGroup,
+      userId: clientIdStatic,
+      addedBy: adminId,
+    );
+    for (var i = 90; i < 99; i++) {
+      await _groupSeeder.addMemberToTrainingGroup(
+        groupId: kpopGroup,
+        userId: clientIds[i],
+        addedBy: adminId,
+      );
     }
 
     // Мини-группы и индивидуальные занятия — обобщённые слоты,
@@ -457,8 +1005,9 @@ class DatabaseSeeder {
     final hasAuditLog = auditLogExists.first[0] as bool;
 
     if (hasAuditLog) {
-      await _connection
-          .execute('ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_truncate');
+      await _connection.execute(
+        'ALTER TABLE audit_log DISABLE TRIGGER audit_log_no_truncate',
+      );
     }
 
     try {
@@ -474,7 +1023,6 @@ class DatabaseSeeder {
       }
     }
   }
-
 
   /// Помещения демо-клуба: разная вместимость, метраж и политика
   /// совместного использования. В зале групповых — три зоны.
@@ -598,16 +1146,8 @@ class DatabaseSeeder {
         'sat': '10:00-20:00',
         'sun': '10:00-20:00',
       },
-      'yoga': {
-        'week': '10:00-21:00',
-        'sat': '10:00-18:00',
-        'sun': null,
-      },
-      'pool': {
-        'week': '07:00-22:00',
-        'sat': '08:00-21:00',
-        'sun': null,
-      },
+      'yoga': {'week': '10:00-21:00', 'sat': '10:00-18:00', 'sun': null},
+      'pool': {'week': '07:00-22:00', 'sat': '08:00-21:00', 'sun': null},
     };
 
     for (final entry in configs.entries) {
@@ -695,9 +1235,14 @@ class DatabaseSeeder {
     return slotId;
   }
 
-  Future<Map<String, String>> getIdsForTable(String tableName, {String idColumn = 'id', required String keyColumn}) async {
-    final results = await _connection.execute('SELECT $idColumn, $keyColumn FROM $tableName');
+  Future<Map<String, String>> getIdsForTable(
+    String tableName, {
+    String idColumn = 'id',
+    required String keyColumn,
+  }) async {
+    final results = await _connection.execute(
+      'SELECT $idColumn, $keyColumn FROM $tableName',
+    );
     return {for (var row in results) row[1] as String: row[0].toString()};
   }
 }
-

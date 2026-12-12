@@ -15,22 +15,25 @@ class GroupSeeder {
     int maxParticipants = 15,
     required String createdBy,
   }) async {
-    final result = await _connection.execute(Sql.named(r'''
+    final result = await _connection.execute(
+      Sql.named(r'''
       INSERT INTO training_groups (name, description, training_group_type_id, primary_trainer_id, primary_instructor_id, primary_room_id, responsible_manager_id, max_participants, start_date, created_by, updated_by)
       VALUES (@name, @description, @typeId, @primary_trainer_id, @primary_instructor_id, CAST(@primary_room_id AS uuid), @responsible_manager_id, @max_participants, @start_date, @created_by, @created_by)
       RETURNING id;
-    '''), parameters: {
-      'name': name,
-      'description': description,
-      'typeId': trainingGroupTypeId,
-      'primary_trainer_id': primaryTrainerId,
-      'primary_instructor_id': primaryInstructorId,
-      'primary_room_id': primaryRoomId,
-      'responsible_manager_id': responsibleManagerId,
-      'max_participants': maxParticipants,
-      'start_date': DateTime.now(),
-      'created_by': createdBy,
-    });
+    '''),
+      parameters: {
+        'name': name,
+        'description': description,
+        'typeId': trainingGroupTypeId,
+        'primary_trainer_id': primaryTrainerId,
+        'primary_instructor_id': primaryInstructorId,
+        'primary_room_id': primaryRoomId,
+        'responsible_manager_id': responsibleManagerId,
+        'max_participants': maxParticipants,
+        'start_date': DateTime.now(),
+        'created_by': createdBy,
+      },
+    );
     return result.first[0].toString();
   }
 
@@ -39,15 +42,14 @@ class GroupSeeder {
     required String userId,
     required String addedBy,
   }) async {
-    await _connection.execute(Sql.named(r'''
+    await _connection.execute(
+      Sql.named(r'''
       INSERT INTO training_group_members (training_group_id, user_id, added_by)
       VALUES (@group_id, @user_id, @added_by)
       ON CONFLICT (training_group_id, user_id) DO NOTHING;
-    '''), parameters: {
-      'group_id': groupId,
-      'user_id': userId,
-      'added_by': addedBy,
-    });
+    '''),
+      parameters: {'group_id': groupId, 'user_id': userId, 'added_by': addedBy},
+    );
   }
 
   Future<void> createGroupSchedule({
@@ -55,6 +57,7 @@ class GroupSeeder {
     required int dayOfWeek,
     required String startTime,
     required String endTime,
+    String? roomZoneId,
   }) async {
     await _connection.runTx((tx) async {
       final groupRows = await tx.execute(
@@ -141,21 +144,22 @@ class GroupSeeder {
         '''),
         parameters: {'ruleId': ruleId},
       );
-      final capacityMax =
-          ((group['max_participants'] as num?)?.toInt() ?? 2)
-              .clamp(2, 100)
-              .toInt();
+      final capacityMax = ((group['max_participants'] as num?)?.toInt() ?? 2)
+          .clamp(2, 100)
+          .toInt();
       final slotId = slotRows.isEmpty
           ? (await tx.execute(
               Sql.named(r'''
                 INSERT INTO training_slots (
                   format, trainer_id, instructor_id, venue_type, room_id,
+                  room_zone_id,
                   capacity_min, capacity_max, duration_minutes,
                   group_id, plan_id, is_active, group_schedule_rule_id,
                   status, created_by, updated_by
                 ) VALUES (
                   3, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
                   @venueType, CAST(@roomId AS uuid),
+                  CAST(@roomZoneId AS uuid),
                   1, @capacityMax, @durationMinutes,
                   CAST(@groupId AS uuid), CAST(@planId AS uuid), TRUE,
                   CAST(@ruleId AS uuid), 2, CAST(@createdBy AS uuid),
@@ -167,6 +171,7 @@ class GroupSeeder {
                 'instructorId': group['primary_instructor_id'],
                 'venueType': group['primary_room_id'] == null ? 2 : 1,
                 'roomId': group['primary_room_id'],
+                'roomZoneId': roomZoneId,
                 'capacityMax': capacityMax,
                 'durationMinutes': duration,
                 'groupId': groupId,
@@ -174,10 +179,7 @@ class GroupSeeder {
                 'ruleId': ruleId,
                 'createdBy': group['created_by'],
               },
-            ))
-              .first
-              .first
-              .toString()
+            )).first.first.toString()
           : slotRows.first.first.toString();
 
       await tx.execute(
@@ -186,6 +188,8 @@ class GroupSeeder {
              SET trainer_id = CAST(@trainerId AS uuid),
                  instructor_id = CAST(@instructorId AS uuid),
                  room_id = CAST(@roomId AS uuid),
+                 room_zone_id = COALESCE(CAST(@roomZoneId AS uuid),
+                                        room_zone_id),
                  capacity_max = @capacityMax,
                  duration_minutes = @durationMinutes,
                  is_active = TRUE,
@@ -196,6 +200,7 @@ class GroupSeeder {
           'trainerId': group['primary_trainer_id'],
           'instructorId': group['primary_instructor_id'],
           'roomId': group['primary_room_id'],
+          'roomZoneId': roomZoneId,
           'capacityMax': capacityMax,
           'durationMinutes': duration,
           'slotId': slotId,

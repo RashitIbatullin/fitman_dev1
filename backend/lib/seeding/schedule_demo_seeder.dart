@@ -1,6 +1,9 @@
 import 'package:fitman_backend/audit/audit_context.dart';
 import 'package:fitman_backend/config/database.dart';
+import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/logging/app_logger.dart';
+import 'package:fitman_backend/modules/groups/repositories/group_repository.dart';
+import 'package:fitman_backend/modules/groups/services/group_schedule_rule_service.dart';
 import 'package:fitman_backend/modules/schedule/models/center_closure_input.dart';
 import 'package:fitman_backend/modules/schedule/models/room_closure_input.dart';
 import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
@@ -34,10 +37,15 @@ class ScheduleDemoSeeder {
   /// Маркер демо-данных: по нему повторный запуск удаляет прошлый набор.
   static const String marker = 'Демо-расписание: проверка восстановления';
 
+  /// Маркер занятий групп: по нему удаляются только занятия, созданные
+  /// дополнением, а технические слоты групп не трогаются.
+  static const String groupLessonMarker = 'Демо-расписание: занятие группы';
+
   late final TrainingSlotRepository _slotRepository;
   late final TrainingSlotService _slotService;
   late final CenterClosureService _centerClosureService;
   late final RoomClosureService _roomClosureService;
+  late final GroupScheduleRuleService _groupRuleService;
 
   Future<Map<String, Object?>> run({bool reset = true}) async {
     await _db.connect();
@@ -55,6 +63,10 @@ class ScheduleDemoSeeder {
       _slotRepository,
       _slotService,
       _db,
+    );
+    _groupRuleService = GroupScheduleRuleService(
+      GroupRepository(_db),
+      _slotService,
     );
 
     await _ensureSchema(conn);
@@ -259,6 +271,10 @@ class ScheduleDemoSeeder {
     );
     _ensureCreated(cardioLessons, 'кардио-слот');
 
+    // Расписание и занятия всех групп: K-pop фитнес и «Группа Тренерова»
+    // идут вместе с остальными группами центра.
+    final groupLessons = await _seedGroupLessons(conn, audit);
+
     // Сценарий 1: активное закрытие центра на +3 день. В UI его можно
     // снять и сразу восстановить отменённые занятия.
     final activeClosure = await _centerClosureService.create(
@@ -333,14 +349,17 @@ class ScheduleDemoSeeder {
     );
     _ensureCreated(replacement, 'занятие-замена для конфликта');
 
+    final demoLessons =
+        individualLessons.lessons.length +
+        miniGroupLessons.lessons.length +
+        cardioLessons.lessons.length;
+
     appLog.info(
       'Демо-расписание для проверки восстановления готово',
       fields: {
         'slots': 3,
-        'lessons':
-            individualLessons.lessons.length +
-            miniGroupLessons.lessons.length +
-            cardioLessons.lessons.length,
+        'lessons': demoLessons,
+        'group_lessons': groupLessons,
         'active_center_closure': activeClosure.cancelledLessons.length,
         'cancelled_center_closure': cancelledClosure.cancelledLessons.length,
         'active_room_closure': activeRoomClosure.cancelledLessons.length,
@@ -351,16 +370,92 @@ class ScheduleDemoSeeder {
 
     return {
       'slots': 3,
-      'lessons':
-          individualLessons.lessons.length +
-          miniGroupLessons.lessons.length +
-          cardioLessons.lessons.length,
+      'lessons': demoLessons,
+      'group_lessons': groupLessons,
       'active_center_closure_lessons': activeClosure.cancelledLessons.length,
       'cancelled_center_closure_lessons':
           cancelledClosure.cancelledLessons.length,
       'active_room_closure_lessons': activeRoomClosure.cancelledLessons.length,
       'conflict_closure_lessons': conflictClosure.cancelledLessons.length,
     };
+  }
+
+  /// Создаёт занятия по правилам всех активных групп на две недели.
+  ///
+  /// Технический слот группы помечается [groupLessonMarker], чтобы
+  /// повторный запуск удалил только занятия дополнения, но не сами слоты
+  /// и не занятия, созданные вручную.
+  Future<int> _seedGroupLessons(Connection conn, AuditContext audit) async {
+    final groups = await conn.execute(
+      Sql.named('''
+        SELECT id, name FROM training_groups
+         WHERE archived_at IS NULL
+         ORDER BY name
+      '''),
+    );
+    final from = DateTime.now();
+    final to = from.add(const Duration(days: 14));
+    var total = 0;
+    for (final row in groups) {
+      final groupId = row[0].toString();
+      final groupName = row[1]?.toString() ?? groupId;
+      try {
+        final view = await _groupRuleService.get(groupId);
+        final rule = view['rule'];
+        if (rule is! Map || rule['is_active'] == false) continue;
+        final members = await conn.execute(
+          Sql.named('''
+            SELECT COUNT(*)::int FROM training_group_members
+             WHERE training_group_id = CAST(@groupId AS uuid)
+               AND left_at IS NULL
+          '''),
+          parameters: {'groupId': groupId},
+        );
+        if ((members.first[0] as num).toInt() == 0) {
+          appLog.warning(
+            'Занятия группы не созданы: нет участников',
+            fields: {'group': groupName},
+          );
+          continue;
+        }
+        final slotId = view['slot_id']?.toString();
+        if (slotId != null && slotId.isNotEmpty) {
+          await conn.execute(
+            Sql.named('''
+              UPDATE training_slots SET location_note = @marker
+               WHERE id = CAST(@id AS uuid)
+            '''),
+            parameters: {'marker': groupLessonMarker, 'id': slotId},
+          );
+        }
+        final result = await _groupRuleService.generate(
+          groupId,
+          from: from,
+          to: to,
+          audit: audit,
+        );
+        total += result.lessons.length;
+        if (result.lessons.isEmpty) {
+          appLog.warning(
+            'Занятия группы не созданы: период занят',
+            fields: {
+              'group': groupName,
+              'conflicts': [
+                for (final conflict in result.conflicts)
+                  conflict['kind']?.toString() ?? 'unknown',
+              ].toSet().join(','),
+            },
+          );
+        }
+      } on AppException catch (error) {
+        appLog.warning(
+          'Занятия группы не созданы',
+          fields: {'group': groupName, 'reason': error.message},
+        );
+      }
+    }
+    appLog.info('Занятия групп созданы', fields: {'lessons': total});
+    return total;
   }
 
   Future<void> close() async {
@@ -410,32 +505,34 @@ class ScheduleDemoSeeder {
   Future<void> _resetDemoData(Connection conn) async {
     const lessonFilter = '''
       SELECT id FROM lessons
-       WHERE training_slot_id IN (
-         SELECT id FROM training_slots WHERE location_note = @marker
-       )
+       WHERE location_note IN (@marker, @groupMarker)
+          OR training_slot_id IN (
+            SELECT id FROM training_slots WHERE location_note = @marker
+          )
     ''';
+    final resetParameters = {
+      'marker': marker,
+      'groupMarker': groupLessonMarker,
+    };
     await conn.execute(
       Sql.named('DELETE FROM notifications WHERE lesson_id IN ($lessonFilter)'),
-      parameters: {'marker': marker},
+      parameters: resetParameters,
     );
     await conn.execute(
       Sql.named(
         'DELETE FROM service_usages WHERE lesson_id IN ($lessonFilter)',
       ),
-      parameters: {'marker': marker},
+      parameters: resetParameters,
     );
     await conn.execute(
       Sql.named(
         'DELETE FROM equipment_bookings WHERE lesson_id IN ($lessonFilter)',
       ),
-      parameters: {'marker': marker},
+      parameters: resetParameters,
     );
     await conn.execute(
-      Sql.named(
-        'DELETE FROM lessons WHERE training_slot_id IN '
-        '(SELECT id FROM training_slots WHERE location_note = @marker)',
-      ),
-      parameters: {'marker': marker},
+      Sql.named('DELETE FROM lessons WHERE id IN ($lessonFilter)'),
+      parameters: resetParameters,
     );
     await conn.execute(
       Sql.named('DELETE FROM training_slots WHERE location_note = @marker'),
