@@ -62,14 +62,14 @@ void main() {
         'POST',
         Uri.parse('http://localhost/api/training_groups/42/announcements'),
       ).change(path: 'api/training_groups');
-      expect(resolveRequest(nested)?.resource, 'training_groups');
-      expect(resolveRequest(nested)?.action, ResourceAction.edit);
+      expect(resolveRequest(nested)?.resource, 'group_announcements');
+      expect(resolveRequest(nested)?.action, ResourceAction.create);
     });
 
-    test('объявления группы идут через сущность групп', () {
+    test('объявления группы — отдельная сущность прав', () {
       expect(
         _resolve('GET', '/api/training_groups/42/announcements')?.resource,
-        'training_groups',
+        'group_announcements',
       );
       expect(
         _resolve('GET', '/api/training_groups/42/announcements')?.action,
@@ -77,7 +77,7 @@ void main() {
       );
       expect(
         _resolve('POST', '/api/training_groups/42/announcements')?.action,
-        ResourceAction.edit,
+        ResourceAction.create,
       );
       expect(
         _resolve(

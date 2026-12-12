@@ -135,8 +135,14 @@ class GroupAnnouncementService {
         group['responsible_manager_id']?.toString() == user.id) {
       return;
     }
+    // Тренер и инструктор группы не редактируют группу, но объявления
+    // публиковать могут.
+    final trainerId = group['primary_trainer_id']?.toString();
+    final instructorId = group['primary_instructor_id']?.toString();
+    if (user.id == trainerId || user.id == instructorId) return;
     throw const ForbiddenException(
-      'Публиковать объявления может администратор или ответственный менеджер группы',
+      'Публиковать объявления может администратор, ответственный менеджер, '
+      'тренер или инструктор группы',
     );
   }
 }

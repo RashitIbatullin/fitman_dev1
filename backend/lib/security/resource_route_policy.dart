@@ -59,6 +59,22 @@ abstract final class ResourceRoutePolicy {
 
     // Группы и расписание.
     ResourceRouteRule(['api', 'training_group_types'], 'training_groups'),
+    // Объявления — отдельная сущность прав: тренер/инструктор группы могут
+    // публиковать их, хотя саму группу редактировать не могут.
+    ResourceRouteRule([
+      'api',
+      'training_groups',
+      '*',
+      'announcements',
+      '*',
+      'hide',
+    ], 'group_announcements'),
+    ResourceRouteRule([
+      'api',
+      'training_groups',
+      '*',
+      'announcements',
+    ], 'group_announcements'),
     ResourceRouteRule(['api', 'training_groups'], 'training_groups'),
     ResourceRouteRule(['api', 'analytic_groups'], 'analytic_groups'),
     ResourceRouteRule(['api', 'group_schedules'], 'group_schedules'),
@@ -134,6 +150,8 @@ ResourceAction actionFor(String method, String lastSegment, int remaining) {
   if (const {'archive', 'unarchive', 'restore', 'delete'}.contains(segment)) {
     return ResourceAction.archive;
   }
+  // Скрытие — изменение записи, а не архивация и не создание.
+  if (segment == 'hide') return ResourceAction.edit;
   if (verb == 'POST') {
     const collectionActions = {'private', 'group'};
     if (remaining == 0 || collectionActions.contains(segment)) {

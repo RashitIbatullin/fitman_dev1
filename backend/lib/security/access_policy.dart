@@ -74,6 +74,14 @@ abstract final class AccessPolicy {
       'trainer': _v,
       'instructor': _v,
     },
+    // Объявления группы: тренер и инструктор группы могут писать,
+    // хотя саму группу не редактируют.
+    'group_announcements': {
+      'admin': _all,
+      'manager': _vce,
+      'trainer': _vce,
+      'instructor': _vce,
+    },
     'analytic_groups': {'admin': _all, 'manager': _vce},
     'group_schedules': {
       'admin': _all,
