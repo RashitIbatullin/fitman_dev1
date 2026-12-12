@@ -49,7 +49,8 @@
 `0028_lesson_restore.sql`, `0029_service_usage_per_client.sql`,
 `0030_lesson_slot_start_unique.sql`, `0031_group_edit_permissions.sql`,
 `0032_group_announcement_permissions.sql`, `0033_group_photos.sql`,
-`0034_notification_group.sql`, `0035_backfill_notification_group.sql`.
+`0034_notification_group.sql`, `0035_backfill_notification_group.sql`,
+`0036_backfill_group_announcement_notifications.sql`.
 
 ### Backend
 
