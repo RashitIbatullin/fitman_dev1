@@ -44,6 +44,7 @@ class NotificationService {
     required String title,
     required String body,
     String? excludeUserId,
+    String? groupId,
   }) async {
     final recipients = <String>{for (final id in userIds) id}
       ..removeWhere((id) => id.isEmpty)
@@ -56,6 +57,7 @@ class NotificationService {
       type: type.code,
       title: title,
       body: body,
+      groupId: groupId,
     );
   }
 

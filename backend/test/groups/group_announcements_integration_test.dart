@@ -208,6 +208,16 @@ void main() {
     });
 
     test('тренер группы публикует объявление', () async {
+      // Снимаем непрочитанные уведомления от предыдущих объявлений,
+      // чтобы проверить только собственное объявление тренера.
+      await connection.execute(
+        Sql.named('''
+          UPDATE notifications SET read_at = NOW()
+           WHERE user_id = CAST(@userId AS uuid)
+             AND group_id = CAST(@groupId AS uuid)
+        '''),
+        parameters: {'userId': trainerId, 'groupId': groupId},
+      );
       final created = await service.create(
         groupId,
         user: user(trainerId, 'trainer'),
@@ -220,11 +230,28 @@ void main() {
         Sql.named('''
           SELECT COUNT(*)::int FROM notifications
            WHERE type = 'group_announcement'
+             AND group_id = CAST(@groupId AS uuid)
              AND user_id = CAST(@managerId AS uuid)
         '''),
-        parameters: {'managerId': managerId},
+        parameters: {'groupId': groupId, 'managerId': managerId},
       );
       expect((managerNotices.first[0] as num).toInt(), greaterThan(0));
+
+      final trainerGroups = await repository.getAllTrainingGroups(
+        userId: trainerId,
+      );
+      final trainerGroup = trainerGroups.firstWhere(
+        (group) => group.id == groupId,
+      );
+      expect(trainerGroup.announcementsCount, 0);
+
+      final clientGroups = await repository.getAllTrainingGroups(
+        userId: clientId,
+      );
+      final clientGroup = clientGroups.firstWhere(
+        (group) => group.id == groupId,
+      );
+      expect(clientGroup.announcementsCount, greaterThan(0));
     });
 
     test('менеджер другой группы публиковать не может', () async {

@@ -157,6 +157,7 @@ class TrainingGroupsController {
         trainerId: trainerId,
         instructorId: instructorId,
         managerId: managerId,
+        userId: user.id,
       );
       return Response.ok(jsonEncode(groups.map((g) => g.toJson()).toList()));
     } catch (error, stackTrace) {
