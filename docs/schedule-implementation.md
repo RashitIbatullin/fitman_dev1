@@ -48,7 +48,8 @@
 `0020_group_primary_room.sql`, `0021_lesson_complete_event.sql`,
 `0028_lesson_restore.sql`, `0029_service_usage_per_client.sql`,
 `0030_lesson_slot_start_unique.sql`, `0031_group_edit_permissions.sql`,
-`0032_group_announcement_permissions.sql`, `0033_group_photos.sql`.
+`0032_group_announcement_permissions.sql`, `0033_group_photos.sql`,
+`0034_notification_group.sql`, `0035_backfill_notification_group.sql`.
 
 ### Backend
 
@@ -243,7 +244,7 @@ advisory-блокировками ресурсов (`pg_advisory_xact_lock`): т
   «Фото», «История»; «Фото» — карусель с загрузкой и удалением,
   доступна администратору, ответственному менеджеру, тренеру и инструктору
   группы;
-- UI — список групп: у каждой записи колокольчик с числом объявлений;
+- UI — список групп: у каждой записи колокольчик с числом непрочитанных объявлений;
   нажатие открывает карточку сразу на вкладке «Объявления»;
 - UI — карточка группы: блок «Объявления», добавление и скрытие; добавление
   видят администратор, ответственный менеджер, тренер и инструктор группы;

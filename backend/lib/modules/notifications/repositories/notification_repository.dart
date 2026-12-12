@@ -12,6 +12,7 @@ abstract class NotificationRepository {
     String? lessonId,
     DateTime? lessonStartAt,
     DateTime? oldStartAt,
+    String? groupId,
   });
 
   Future<List<Map<String, dynamic>>> list(
@@ -23,11 +24,7 @@ abstract class NotificationRepository {
 
   Future<int> unreadCount(String userId, {Session? session});
 
-  Future<bool> markRead(
-    String id,
-    String userId, {
-    Session? session,
-  });
+  Future<bool> markRead(String id, String userId, {Session? session});
 
   Future<int> markAllRead(String userId, {Session? session});
 }
@@ -43,7 +40,12 @@ class NotificationRepositoryImpl implements NotificationRepository {
     for (final field in ['lesson_id']) {
       if (result[field] != null) result[field] = result[field].toString();
     }
-    for (final field in ['lesson_start_at', 'old_start_at', 'read_at', 'created_at']) {
+    for (final field in [
+      'lesson_start_at',
+      'old_start_at',
+      'read_at',
+      'created_at',
+    ]) {
       final value = result[field];
       if (value is DateTime) {
         result[field] = value.toUtc().toIso8601String();
@@ -62,17 +64,18 @@ class NotificationRepositoryImpl implements NotificationRepository {
     String? lessonId,
     DateTime? lessonStartAt,
     DateTime? oldStartAt,
+    String? groupId,
   }) async {
     for (final userId in userIds) {
       await session.execute(
         Sql.named('''
           INSERT INTO notifications (
             user_id, type, title, body, lesson_id, lesson_start_at,
-            old_start_at
+            old_start_at, group_id
           ) VALUES (
             CAST(@userId AS uuid), @type, @title, @body,
             CAST(@lessonId AS uuid), CAST(@lessonStartAt AS timestamptz),
-            CAST(@oldStartAt AS timestamptz)
+            CAST(@oldStartAt AS timestamptz), CAST(@groupId AS uuid)
           )
         '''),
         parameters: {
@@ -83,6 +86,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
           'lessonId': lessonId,
           'lessonStartAt': lessonStartAt,
           'oldStartAt': oldStartAt,
+          'groupId': groupId,
         },
       );
     }
@@ -125,11 +129,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
   }
 
   @override
-  Future<bool> markRead(
-    String id,
-    String userId, {
-    Session? session,
-  }) async {
+  Future<bool> markRead(String id, String userId, {Session? session}) async {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''

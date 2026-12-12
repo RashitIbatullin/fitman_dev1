@@ -41,10 +41,12 @@ class GroupRepository {
     String? trainerId,
     String? instructorId,
     String? managerId,
+    String? userId,
   }) async {
     final conn = await _db.connection;
     final List<String> whereClauses = [];
     final Map<String, dynamic> parameters = {};
+    if (userId != null) parameters['userId'] = userId;
 
     if (searchQuery != null && searchQuery.isNotEmpty) {
       whereClauses.add('name ILIKE @searchQuery');
@@ -94,9 +96,11 @@ class GroupRepository {
     final rawQuery =
         '''
       SELECT tg.*, COUNT(tgm.id)::int AS current_participants,
-             (SELECT COUNT(*)::int FROM group_announcements a
-               WHERE a.group_id = tg.id AND a.archived_at IS NULL)
-               AS announcements_count
+             (SELECT COUNT(*)::int FROM notifications n
+               WHERE n.group_id = tg.id
+                 AND n.user_id = CAST(@userId AS uuid)
+                 AND n.type = 'group_announcement'
+                 AND n.read_at IS NULL) AS announcements_count
       FROM training_groups tg
       LEFT JOIN training_group_members tgm ON tg.id = tgm.training_group_id
       $whereString

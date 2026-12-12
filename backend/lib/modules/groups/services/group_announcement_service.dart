@@ -102,6 +102,7 @@ class GroupAnnouncementService {
           announcement.body,
         ].join('\n'),
         excludeUserId: user.id,
+        groupId: groupId,
       );
       return announcement;
     });
