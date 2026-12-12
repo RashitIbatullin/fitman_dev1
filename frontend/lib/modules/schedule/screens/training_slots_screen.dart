@@ -85,10 +85,9 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         ApiService.getTrainingSlotEquipmentTypes(),
         ApiService.getAllTrainingGroups(isArchived: false),
       ]);
-      final slots = results[0]
-          .map((e) => (e as Map).cast<String, dynamic>())
-          .toList()
-        ..sort(_compareSlots);
+      final slots =
+          results[0].map((e) => (e as Map).cast<String, dynamic>()).toList()
+            ..sort(_compareSlots);
       final trainers = results[1];
       final rooms = results[2];
       final equipment = results[3];
@@ -161,9 +160,9 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         await ApiService.updateTrainingSlot(slot['id'].toString(), result);
         final hasActive =
             (slot['lessons_active'] as int? ??
-                    slot['lessons_total'] as int? ??
-                    0) >
-                0;
+                slot['lessons_total'] as int? ??
+                0) >
+            0;
         if (hasActive) {
           if (!mounted) return;
           final apply = await showDialog<bool>(
@@ -191,8 +190,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
               slot['id'].toString(),
             );
             final moved = (data['moved'] as num?)?.toInt() ?? 0;
-            final conflicts =
-                (data['conflicts'] as List? ?? const []).length;
+            final conflicts = (data['conflicts'] as List? ?? const []).length;
             if (!mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -233,9 +231,9 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       );
       await _load();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Удалено занятий: $count')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Удалено занятий: $count')));
     } catch (error) {
       if (!mounted) return;
       final colors = Theme.of(context).colorScheme;
@@ -277,9 +275,9 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       await ApiService.publishTrainingSlot(slot['id'].toString());
       await _load();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Слот опубликован')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Слот опубликован')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -293,9 +291,9 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       await ApiService.unpublishTrainingSlot(slot['id'].toString());
       await _load();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Слот снят с публикации')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Слот снят с публикации')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -317,9 +315,9 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       );
       await _load();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Слот перенесён в архив')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Слот перенесён в архив')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -333,9 +331,9 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       await ApiService.restoreTrainingSlot(slot['id'].toString());
       await _load();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Слот восстановлен')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Слот восстановлен')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -460,10 +458,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _load,
-          ),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
       floatingActionButton: canEdit
@@ -479,17 +474,14 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
 
   /// Старый backend может не отдавать расписание и клиентов в карточке слота.
   /// Достраиваем их из созданных занятий, чтобы UI не зависел от перезапуска.
-  Future<void> _enrichMissingSlotData(
-    List<Map<String, dynamic>> slots,
-  ) async {
+  Future<void> _enrichMissingSlotData(List<Map<String, dynamic>> slots) async {
     for (final slot in slots) {
       final format = slot['format'] as int? ?? 1;
       if (format == 3) continue;
       final lessonsTotal = slot['lessons_total'] as int? ?? 0;
       final countsMissing =
           slot['lessons_active'] == null || slot['lessons_cancelled'] == null;
-      final scheduleMissing =
-          (slot['schedule'] as List? ?? const []).isEmpty;
+      final scheduleMissing = (slot['schedule'] as List? ?? const []).isEmpty;
       final clientsMissing =
           (slot['client_names'] as List? ?? const []).isEmpty;
       if (lessonsTotal == 0 ||
@@ -520,17 +512,18 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
           if (start != null && finish != null) {
             final centerStart = CenterTime.from(start);
             final centerFinish = CenterTime.from(finish);
-            final key = '${centerStart.weekday}|'
+            final key =
+                '${centerStart.weekday}|'
                 '${centerStart.hour}:${centerStart.minute}|'
                 '${centerFinish.hour}:${centerFinish.minute}';
             schedule[key] = {
               'day_of_week': centerStart.weekday,
               'start_time':
                   '${centerStart.hour.toString().padLeft(2, '0')}:'
-                      '${centerStart.minute.toString().padLeft(2, '0')}:00',
+                  '${centerStart.minute.toString().padLeft(2, '0')}:00',
               'end_time':
                   '${centerFinish.hour.toString().padLeft(2, '0')}:'
-                      '${centerFinish.minute.toString().padLeft(2, '0')}:00',
+                  '${centerFinish.minute.toString().padLeft(2, '0')}:00',
               'is_active': true,
             };
           }
@@ -579,8 +572,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         )
         .where(
           (slot) =>
-              _roomFilter == null ||
-              slot['room_id']?.toString() == _roomFilter,
+              _roomFilter == null || slot['room_id']?.toString() == _roomFilter,
         )
         .where(
           (slot) =>
@@ -624,8 +616,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                     ),
                     DropdownMenuItem<int?>(value: 3, child: Text('Групповые')),
                   ],
-                  onChanged: (value) =>
-                      setState(() => _formatFilter = value),
+                  onChanged: (value) => setState(() => _formatFilter = value),
                 ),
               ),
               const SizedBox(width: 8),
@@ -634,15 +625,13 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                 children: [
                   Switch(
                     value: _onlyEmpty,
-                    onChanged: (value) =>
-                        setState(() => _onlyEmpty = value),
+                    onChanged: (value) => setState(() => _onlyEmpty = value),
                   ),
                   const Text('Без занятий'),
                   const SizedBox(width: 4),
                   Switch(
                     value: _showArchived,
-                    onChanged: (value) =>
-                        setState(() => _showArchived = value),
+                    onChanged: (value) => setState(() => _showArchived = value),
                   ),
                   const Text('Архив'),
                 ],
@@ -668,8 +657,9 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                       value: null,
                       child: Text('Все тренеры'),
                     ),
-                    for (final entry in _trainerNames.entries.toList()
-                      ..sort((a, b) => a.value.compareTo(b.value)))
+                    for (final entry
+                        in _trainerNames.entries.toList()
+                          ..sort((a, b) => a.value.compareTo(b.value)))
                       DropdownMenuItem<String?>(
                         value: entry.key,
                         child: Text(
@@ -678,8 +668,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                         ),
                       ),
                   ],
-                  onChanged: (value) =>
-                      setState(() => _trainerFilter = value),
+                  onChanged: (value) => setState(() => _trainerFilter = value),
                 ),
               ),
               const SizedBox(width: 8),
@@ -697,8 +686,9 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                       value: null,
                       child: Text('Все помещения'),
                     ),
-                    for (final entry in _roomNames.entries.toList()
-                      ..sort((a, b) => a.value.compareTo(b.value)))
+                    for (final entry
+                        in _roomNames.entries.toList()
+                          ..sort((a, b) => a.value.compareTo(b.value)))
                       DropdownMenuItem<String?>(
                         value: entry.key,
                         child: Text(
@@ -707,8 +697,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                         ),
                       ),
                   ],
-                  onChanged: (value) =>
-                      setState(() => _roomFilter = value),
+                  onChanged: (value) => setState(() => _roomFilter = value),
                 ),
               ),
             ],
@@ -724,8 +713,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                     itemCount: filtered.length,
                     itemBuilder: (context, index) => _SlotCard(
                       slot: filtered[index],
-                      trainerName:
-                          _trainerNames[filtered[index]['trainer_id']],
+                      trainerName: _trainerNames[filtered[index]['trainer_id']],
                       groupName: _groupNames[filtered[index]['group_id']],
                       clientNames: [
                         for (final name
@@ -734,21 +722,18 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                           if (name is String && name.isNotEmpty) name,
                       ],
                       roomName: _roomNames[filtered[index]['room_id']],
-                      zoneName:
-                          filtered[index]['room_zone_name']?.toString(),
+                      zoneName: filtered[index]['room_zone_name']?.toString(),
                       equipmentNames: _equipmentNames,
                       canEdit: canEdit,
                       canArchive: canArchive,
-                      onSchedule: () =>
-                          _openScheduleDialog(filtered[index]),
+                      onSchedule: () => _openScheduleDialog(filtered[index]),
                       onLessons: () => _openLessons(filtered[index]),
                       onEdit: () => _openSlotDialog(slot: filtered[index]),
                       onArchive: () => _archiveSlot(filtered[index]),
                       onRestore: () => _restoreSlot(filtered[index]),
                       onPublish: () => _publishSlot(filtered[index]),
                       onUnpublish: () => _unpublishSlot(filtered[index]),
-                      onCancelAll: () =>
-                          _cancelAllLessons(filtered[index]),
+                      onCancelAll: () => _cancelAllLessons(filtered[index]),
                     ),
                   ),
                 ),
@@ -832,217 +817,215 @@ class _SlotCard extends StatelessWidget {
           child: Opacity(
             opacity: archived ? 0.65 : 1,
             child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: style.color.withAlpha(30),
-                    child: Icon(style.icon, color: style.color),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              style.label,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            if (archived) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.grey.shade300,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: const Text(
-                                  'Архив',
-                                  style: TextStyle(fontSize: 11),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        Wrap(
-                          spacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              'Изменён: ${_slotDate(slot['updated_at'])}',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                            const Text('·'),
-                            Text(
-                              'Тренер: ${trainerName ?? 'не назначен'}',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                            if (isGroup)
-                              Text(
-                                '· Группа: ${groupName ?? 'Не указана'}',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              )
-                            else if (clientNames.isNotEmpty)
-                              Text(
-                                '· Клиент: ${clientNames.take(2).join(', ')}'
-                                '${clientNames.length > 2 ? '…' : ''}',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                          ],
-                        ),
-                      ],
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: style.color.withAlpha(30),
+                      child: Icon(style.icon, color: style.color),
                     ),
-                  ),
-                  if (archived ? canArchive : (canEdit || canArchive))
-                    PopupMenuButton<String>(
-                      tooltip: 'Действия',
-                      onSelected: (value) {
-                        switch (value) {
-                          case 'schedule':
-                            onSchedule();
-                          case 'lessons':
-                            onLessons();
-                          case 'edit':
-                            onEdit();
-                          case 'archive':
-                            onArchive();
-                          case 'restore':
-                            onRestore();
-                          case 'cancel_all':
-                            onCancelAll();
-                          case 'publish':
-                            onPublish();
-                          case 'unpublish':
-                            onUnpublish();
-                        }
-                      },
-                      itemBuilder: (context) => archived
-                          ? [
-                              const PopupMenuItem(
-                                value: 'restore',
-                                child: Text('Вернуть из архива'),
-                              ),
-                            ]
-                          : [
-                              if (canEdit)
-                                const PopupMenuItem(
-                                  value: 'schedule',
-                                  child: Text('Запланировать'),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                style.label,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
                                 ),
-                              const PopupMenuItem(
-                                value: 'lessons',
-                                child: Text('Занятия'),
                               ),
-                              if (canEdit && !isGroup)
-                                const PopupMenuItem(
-                                  value: 'edit',
-                                  child: Text('Изменить'),
-                                ),
-                              if (canEdit)
-                                PopupMenuItem(
-                                  value: slotStatus == TrainingSlotStatus.draft
-                                      ? 'publish'
-                                      : 'unpublish',
-                                  child: Text(
-                                    slotStatus == TrainingSlotStatus.draft
-                                        ? 'Опубликовать'
-                                        : 'Снять с публикации',
+                              if (archived) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade300,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Text(
+                                    'Архив',
+                                    style: TextStyle(fontSize: 11),
                                   ),
                                 ),
-                              if (canEdit && lessonsActive > 0)
-                                PopupMenuItem(
-                                  value: 'cancel_all',
-                                  enabled:
-                                      slotStatus == TrainingSlotStatus.draft,
-                                  child: const Text('Удалить все занятия'),
-                                ),
-                              if (canArchive && !isGroup)
-                                const PopupMenuItem(
-                                  value: 'archive',
-                                  child: Text('Архивировать'),
+                              ],
+                            ],
+                          ),
+                          Wrap(
+                            spacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                'Изменён: ${_slotDate(slot['updated_at'])}',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              const Text('·'),
+                              Text(
+                                'Тренер: ${trainerName ?? 'не назначен'}',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              if (isGroup)
+                                Text(
+                                  '· Группа: ${groupName ?? 'Не указана'}',
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                )
+                              else if (clientNames.isNotEmpty)
+                                Text(
+                                  '· Клиент: ${clientNames.take(2).join(', ')}'
+                                  '${clientNames.length > 2 ? '…' : ''}',
+                                  style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                             ],
+                          ),
+                        ],
+                      ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 16,
-                runSpacing: 6,
-                children: [
-                  _Meta(
-                    icon: slotStatus.icon,
-                    text: slotStatus.displayName,
-                  ),
-                  _Meta(
-                    icon: Icons.place_outlined,
-                    text: roomName ?? 'Место не указано',
-                  ),
-                  if (zoneName != null && zoneName!.isNotEmpty)
+                    if (archived ? canArchive : (canEdit || canArchive))
+                      PopupMenuButton<String>(
+                        tooltip: 'Действия',
+                        onSelected: (value) {
+                          switch (value) {
+                            case 'schedule':
+                              onSchedule();
+                            case 'lessons':
+                              onLessons();
+                            case 'edit':
+                              onEdit();
+                            case 'archive':
+                              onArchive();
+                            case 'restore':
+                              onRestore();
+                            case 'cancel_all':
+                              onCancelAll();
+                            case 'publish':
+                              onPublish();
+                            case 'unpublish':
+                              onUnpublish();
+                          }
+                        },
+                        itemBuilder: (context) => archived
+                            ? [
+                                const PopupMenuItem(
+                                  value: 'restore',
+                                  child: Text('Вернуть из архива'),
+                                ),
+                              ]
+                            : [
+                                if (canEdit)
+                                  const PopupMenuItem(
+                                    value: 'schedule',
+                                    child: Text('Запланировать'),
+                                  ),
+                                const PopupMenuItem(
+                                  value: 'lessons',
+                                  child: Text('Занятия'),
+                                ),
+                                if (canEdit && !isGroup)
+                                  const PopupMenuItem(
+                                    value: 'edit',
+                                    child: Text('Изменить'),
+                                  ),
+                                if (canEdit)
+                                  PopupMenuItem(
+                                    value:
+                                        slotStatus == TrainingSlotStatus.draft
+                                        ? 'publish'
+                                        : 'unpublish',
+                                    child: Text(
+                                      slotStatus == TrainingSlotStatus.draft
+                                          ? 'Опубликовать'
+                                          : 'Снять с публикации',
+                                    ),
+                                  ),
+                                if (canEdit && lessonsActive > 0)
+                                  PopupMenuItem(
+                                    value: 'cancel_all',
+                                    enabled:
+                                        slotStatus == TrainingSlotStatus.draft,
+                                    child: const Text('Удалить все занятия'),
+                                  ),
+                                if (canArchive && !isGroup)
+                                  const PopupMenuItem(
+                                    value: 'archive',
+                                    child: Text('Архивировать'),
+                                  ),
+                              ],
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 6,
+                  children: [
+                    _Meta(icon: slotStatus.icon, text: slotStatus.displayName),
                     _Meta(
-                      icon: Icons.crop_free,
-                      text: zoneName!,
+                      icon: Icons.place_outlined,
+                      text: roomName ?? 'Место не указано',
                     ),
-                  if (equipment.isNotEmpty)
+                    if (zoneName != null && zoneName!.isNotEmpty)
+                      _Meta(icon: Icons.crop_free, text: zoneName!),
+                    if (equipment.isNotEmpty)
+                      _Meta(
+                        icon: Icons.fitness_center,
+                        text: equipment.join(', '),
+                      ),
                     _Meta(
-                      icon: Icons.fitness_center,
-                      text: equipment.join(', '),
+                      icon: Icons.event_note_outlined,
+                      text:
+                          'Активных занятий: $lessonsActive · '
+                          'Отменено: $lessonsCancelled',
                     ),
-                  _Meta(
-                    icon: Icons.event_note_outlined,
-                    text: 'Активных занятий: $lessonsActive · '
-                        'Отменено: $lessonsCancelled',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 16,
-                runSpacing: 4,
-                children: [
-                  _Meta(
-                    icon: Icons.timer_outlined,
-                    text:
-                        'Длительность: ${slot['duration_minutes'] ?? 60} мин',
-                  ),
-                  if (schedule.isNotEmpty)
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 4,
+                  children: [
                     _Meta(
-                      icon: Icons.event_repeat,
-                      text: _scheduleText(schedule),
-                    )
-                  else if (isGroup)
-                    const _Meta(
-                      icon: Icons.event_repeat_outlined,
-                      text: 'Серия группы',
+                      icon: Icons.timer_outlined,
+                      text:
+                          'Длительность: ${slot['duration_minutes'] ?? 60} мин',
                     ),
-                ],
-              ),
-              const SizedBox(height: 8),
-            ],
+                    if (schedule.isNotEmpty)
+                      _Meta(
+                        icon: Icons.event_repeat,
+                        text: _scheduleText(schedule),
+                      )
+                    else if (isGroup)
+                      const _Meta(
+                        icon: Icons.event_repeat_outlined,
+                        text: 'Серия группы',
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
 
   String _scheduleText(List<Map> schedule) {
     const days = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-    return schedule.map((item) {
-      final day = item['day_of_week'] as int? ?? 0;
-      final start = item['start_time']?.toString().substring(0, 5) ?? '';
-      final end = item['end_time']?.toString().substring(0, 5) ?? '';
-      return '${day >= 1 && day <= 7 ? days[day] : '?'} $start–$end';
-    }).join(', ');
+    return schedule
+        .map((item) {
+          final day = item['day_of_week'] as int? ?? 0;
+          final start = item['start_time']?.toString().substring(0, 5) ?? '';
+          final end = item['end_time']?.toString().substring(0, 5) ?? '';
+          return '${day >= 1 && day <= 7 ? days[day] : '?'} $start–$end';
+        })
+        .join(', ');
   }
 }
 
@@ -1092,8 +1075,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
     final slot = widget.initialSlot;
     _format = slot?['format'] as int? ?? widget.initialFormat ?? 1;
     _groupId = slot?['group_id']?.toString();
-    if (_format == 3 &&
-        !widget.groupNames.containsKey(_groupId)) {
+    if (_format == 3 && !widget.groupNames.containsKey(_groupId)) {
       _groupId = widget.groupNames.isEmpty
           ? null
           : widget.groupNames.keys.first;
@@ -1135,8 +1117,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       }
     }
     if (_format == 3 && _groupId != null) {
-      _capacityController.text =
-          '${widget.groupCapacities[_groupId] ?? 1}';
+      _capacityController.text = '${widget.groupCapacities[_groupId] ?? 1}';
     }
   }
 
@@ -1178,8 +1159,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
         _groupId ??= widget.groupNames.isEmpty
             ? null
             : widget.groupNames.keys.first;
-        _capacityController.text =
-            '${widget.groupCapacities[_groupId] ?? 1}';
+        _capacityController.text = '${widget.groupCapacities[_groupId] ?? 1}';
       }
       _error = null;
     });
@@ -1380,7 +1360,8 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                   isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Зона',
-                    helperText: '«Весь зал» — занятие занимает помещение целиком',
+                    helperText:
+                        '«Весь зал» — занятие занимает помещение целиком',
                   ),
                   items: [
                     const DropdownMenuItem<String>(
@@ -1390,10 +1371,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                     for (final zone in _zones)
                       DropdownMenuItem<String>(
                         value: zone.id,
-                        child: Text(
-                          zone.name,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        child: Text(zone.name, overflow: TextOverflow.ellipsis),
                       ),
                   ],
                   onChanged: (value) => setState(() {
@@ -1413,10 +1391,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                 ),
               ),
               const SizedBox(height: 12),
-              Text(
-                'Дни недели',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
+              Text('Дни недели', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -1425,7 +1400,16 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                   for (var day = 1; day <= 7; day++)
                     FilterChip(
                       label: Text(
-                        const ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][day],
+                        const [
+                          '',
+                          'Пн',
+                          'Вт',
+                          'Ср',
+                          'Чт',
+                          'Пт',
+                          'Сб',
+                          'Вс',
+                        ][day],
                       ),
                       selected: _weekdays.contains(day),
                       onSelected: (_) => _toggleWeekday(day),
@@ -1456,7 +1440,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                   child: Text(
                     _format == 3
                         ? 'Вместимость: ${_capacityController.text} '
-                            'чел. (из настроек группы)'
+                              'чел. (из настроек группы)'
                         : 'Вместимость: 1 клиент',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -1466,14 +1450,9 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                 DropdownButtonFormField<int>(
                   initialValue: _programMode,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Программа',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Программа'),
                   items: const [
-                    DropdownMenuItem(
-                      value: 1,
-                      child: Text('У каждого своя'),
-                    ),
+                    DropdownMenuItem(value: 1, child: Text('У каждого своя')),
                     DropdownMenuItem(
                       value: 2,
                       child: Text('Общая для мини-группы'),
@@ -1647,7 +1626,10 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
           _ => 7,
         };
       }
-      time = TimeOfDay(hour: rule.startTime.hour, minute: rule.startTime.minute);
+      time = TimeOfDay(
+        hour: rule.startTime.hour,
+        minute: rule.startTime.minute,
+      );
     } else {
       _mode = _RecurrenceMode.weekdays;
       _weekdays = slotWeekdays;
@@ -1656,18 +1638,19 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
         time = _parseSlotTime(slotSchedule.first['start_time']);
       }
     }
-    _intervalController =
-        TextEditingController(text: '$_intervalDays');
+    _intervalController = TextEditingController(text: '$_intervalDays');
     _time = time ?? const TimeOfDay(hour: 10, minute: 0);
-    _duration = rule?.durationMinutes ??
-        widget.slot['duration_minutes'] as int? ??
-        60;
+    _duration =
+        rule?.durationMinutes ?? widget.slot['duration_minutes'] as int? ?? 60;
     _durationController = TextEditingController(text: '$_duration');
     _countController = TextEditingController(text: '$_count');
     _editDataFocusNode = FocusNode(debugLabel: 'editSeriesData');
     final center = CenterTime.now();
-    var startDate = DateTime(center.year, center.month, center.day)
-        .add(const Duration(days: 1));
+    var startDate = DateTime(
+      center.year,
+      center.month,
+      center.day,
+    ).add(const Duration(days: 1));
     if (_mode == _RecurrenceMode.weekdays && _weekdays.isNotEmpty) {
       for (var i = 0; i < 7; i++) {
         if (_weekdays.contains(startDate.weekday)) break;
@@ -1805,6 +1788,39 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
     return purchase.remainingUses == null || purchase.remainingUses! > 0;
   }
 
+  /// Лучшая услуга для автоподбора: сначала с ближайшим сроком действия,
+  /// затем с меньшим остатком, затем по названию.
+  ServicePurchase? _pickBestPurchase(List<ServicePurchase> purchases) {
+    if (purchases.isEmpty) return null;
+    final sorted = [...purchases]
+      ..sort((a, b) {
+        final aExpiry = a.actualExpiryDate ?? a.expiryDate;
+        final bExpiry = b.actualExpiryDate ?? b.expiryDate;
+        if (aExpiry != null && bExpiry != null) {
+          final byExpiry = aExpiry.compareTo(bExpiry);
+          if (byExpiry != 0) return byExpiry;
+        } else if (aExpiry != null) {
+          return -1;
+        } else if (bExpiry != null) {
+          return 1;
+        }
+
+        final aRemaining = a.remainingUses;
+        final bRemaining = b.remainingUses;
+        if (aRemaining != null && bRemaining != null) {
+          final byRemaining = aRemaining.compareTo(bRemaining);
+          if (byRemaining != 0) return byRemaining;
+        } else if (aRemaining != null) {
+          return -1;
+        } else if (bRemaining != null) {
+          return 1;
+        }
+
+        return a.serviceName.compareTo(b.serviceName);
+      });
+    return sorted.first;
+  }
+
   Future<void> _loadClientServices(String clientId) async {
     if (_servicesLoading[clientId] == true ||
         _clientServices.containsKey(clientId)) {
@@ -1819,8 +1835,15 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
         _clientServices[clientId] = suitable;
         _servicesLoading[clientId] = false;
         _servicesError.remove(clientId);
-        if (suitable.length == 1) {
-          _selectedService[clientId] = suitable.first.id;
+        final current = _selectedService[clientId];
+        final currentValid = suitable.any((purchase) => purchase.id == current);
+        if (!currentValid) {
+          final preferred = _pickBestPurchase(suitable);
+          if (preferred == null) {
+            _selectedService.remove(clientId);
+          } else {
+            _selectedService[clientId] = preferred.id;
+          }
         }
       });
     } catch (error) {
@@ -1853,9 +1876,8 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
         style: TextStyle(color: Colors.orange.shade800, fontSize: 12),
       );
     }
-    final selectedId = purchases.any(
-      (purchase) => purchase.id == _selectedService[clientId],
-    )
+    final selectedId =
+        purchases.any((purchase) => purchase.id == _selectedService[clientId])
         ? _selectedService[clientId]
         : null;
     return DropdownButtonFormField<String?>(
@@ -1864,13 +1886,10 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       isExpanded: true,
       decoration: const InputDecoration(
         labelText: 'Услуга',
-        helperText: 'Остаток уменьшится при создании занятия',
+        helperText: 'По умолчанию — с ближайшим сроком и меньшим остатком',
       ),
       items: [
-        const DropdownMenuItem<String?>(
-          value: null,
-          child: Text('Без услуги'),
-        ),
+        const DropdownMenuItem<String?>(value: null, child: Text('Без услуги')),
         for (final purchase in purchases)
           DropdownMenuItem<String?>(
             value: purchase.id,
@@ -1880,8 +1899,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
             ),
           ),
       ],
-      onChanged: (value) =>
-          setState(() => _selectedService[clientId] = value),
+      onChanged: (value) => setState(() => _selectedService[clientId] = value),
     );
   }
 
@@ -2028,8 +2046,8 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
       final data = error.data;
       final conflicts = data is Map && data['conflicts'] is List
           ? (data['conflicts'] as List)
-              .map((e) => (e as Map).cast<String, dynamic>())
-              .toList()
+                .map((e) => (e as Map).cast<String, dynamic>())
+                .toList()
           : <Map<String, dynamic>>[];
       setState(() {
         _isSubmitting = false;
@@ -2053,7 +2071,8 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
   Widget _buildConflicts() {
     if (_conflicts.isEmpty) return const SizedBox.shrink();
     final clientNames = {
-      for (final client in widget.clients) client.id.toString(): client.fullName,
+      for (final client in widget.clients)
+        client.id.toString(): client.fullName,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2095,24 +2114,26 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
               final conflict = _conflicts[index];
               final kind = conflict['kind']?.toString();
               final who = switch (kind) {
-                'client' => clientNames[conflict['client_id']?.toString()] ??
-                    'клиент',
+                'client' =>
+                  clientNames[conflict['client_id']?.toString()] ?? 'клиент',
                 'trainer' => widget.trainerName ?? 'тренер',
                 'instructor' => 'инструктор',
-                'room' => conflict['name']?.toString() ??
-                    widget.roomName ??
-                    'помещение',
+                'room' =>
+                  conflict['name']?.toString() ??
+                      widget.roomName ??
+                      'помещение',
                 'zone' => 'Зона занята',
                 'room_limit' => 'Лимит одновременных занятий',
                 'room_capacity' => 'Вместимость зала',
                 'zone_capacity' => 'Вместимость зоны',
                 'center' => conflict['name']?.toString() ?? 'Центр',
-                'group' => 'Группа: ${conflict['name']?.toString() ?? 'Групповое занятие'}',
+                'group' =>
+                  'Группа: ${conflict['name']?.toString() ?? 'Групповое занятие'}',
                 'equipment' => conflict['name']?.toString() ?? 'Оборудование',
-                'service' => clientNames[conflict['client_id']?.toString()] ??
-                    'клиент',
-                'medical' => clientNames[conflict['client_id']?.toString()] ??
-                    'клиент',
+                'service' =>
+                  clientNames[conflict['client_id']?.toString()] ?? 'клиент',
+                'medical' =>
+                  clientNames[conflict['client_id']?.toString()] ?? 'клиент',
                 'capacity' => 'Вместимость',
                 'closure' => conflict['name']?.toString() ?? 'Центр закрыт',
                 'room_closure' =>
@@ -2128,25 +2149,22 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
               return ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  switch (kind) {
-                    'client' => Icons.person_outline,
-                    'room' => Icons.meeting_room_outlined,
-                    'zone' => Icons.crop_free,
-                    'room_limit' => Icons.pause_circle_outline,
-                    'room_capacity' => Icons.groups_2_outlined,
-                    'zone_capacity' => Icons.groups_2_outlined,
-                    'center' => Icons.storefront_outlined,
-                    'group' => Icons.groups_outlined,
-                    'equipment' => Icons.fitness_center,
-                    'service' => Icons.card_membership,
-                    'medical' => Icons.medical_information_outlined,
-                    'closure' => Icons.event_busy,
-                    'room_closure' => Icons.meeting_room_outlined,
-                    _ => Icons.fitness_center,
-                  },
-                  color: Colors.redAccent,
-                ),
+                leading: Icon(switch (kind) {
+                  'client' => Icons.person_outline,
+                  'room' => Icons.meeting_room_outlined,
+                  'zone' => Icons.crop_free,
+                  'room_limit' => Icons.pause_circle_outline,
+                  'room_capacity' => Icons.groups_2_outlined,
+                  'zone_capacity' => Icons.groups_2_outlined,
+                  'center' => Icons.storefront_outlined,
+                  'group' => Icons.groups_outlined,
+                  'equipment' => Icons.fitness_center,
+                  'service' => Icons.card_membership,
+                  'medical' => Icons.medical_information_outlined,
+                  'closure' => Icons.event_busy,
+                  'room_closure' => Icons.meeting_room_outlined,
+                  _ => Icons.fitness_center,
+                }, color: Colors.redAccent),
                 title: Text(who),
                 subtitle: Text(
                   reason.isEmpty ? '$start–$finish' : '$reason\n$start–$finish',
@@ -2245,9 +2263,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                     child: TextField(
                       controller: _countController,
                       keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                      ],
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: const InputDecoration(
                         labelText: 'Занятий',
                         helperText: 'От 1 до 60',
@@ -2396,9 +2412,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                 TextField(
                   controller: _intervalController,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                  ],
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: const InputDecoration(
                     labelText: 'Каждые N дней',
                     helperText: 'От 1 до 365',
@@ -2419,10 +2433,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                 _buildConflicts(),
               ] else if (!isGroup) ...[
                 const Divider(height: 24),
-                Text(
-                  'Клиенты',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+                Text('Клиенты', style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 6),
                 if (widget.clients.isEmpty)
                   const Text('Нет доступных клиентов')
@@ -2432,8 +2443,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                     borderRadius: BorderRadius.circular(4),
                     child: InputDecorator(
                       decoration: InputDecoration(
-                        labelText:
-                            _format == 1 ? 'Клиент' : 'Клиенты',
+                        labelText: _format == 1 ? 'Клиент' : 'Клиенты',
                         border: const OutlineInputBorder(),
                       ),
                       child: Row(
@@ -2444,8 +2454,9 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                                   ? 'Выберите из списка'
                                   : [
                                       for (final client in widget.clients)
-                                        if (_selectedClients
-                                            .contains(client.id))
+                                        if (_selectedClients.contains(
+                                          client.id,
+                                        ))
                                           client.fullName,
                                     ].join(', '),
                               overflow: TextOverflow.ellipsis,
@@ -2510,8 +2521,8 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
             _isSubmitting
                 ? 'Проверяем…'
                 : _conflicts.isNotEmpty
-                    ? 'Исправьте конфликты'
-                    : 'Создать ${_count > 1 ? 'серию' : 'занятие'}',
+                ? 'Исправьте конфликты'
+                : 'Создать ${_count > 1 ? 'серию' : 'занятие'}',
           ),
         ),
       ],
@@ -2599,9 +2610,7 @@ class _ClientPickerDialogState extends State<_ClientPickerDialog> {
                         ? 'Можно выбрать не больше ${widget.maxCount}'
                         : 'Выбрано ${_selected.length} из ${widget.maxCount}',
                     style: TextStyle(
-                      color: _limitReached
-                          ? Colors.red
-                          : Colors.grey.shade700,
+                      color: _limitReached ? Colors.red : Colors.grey.shade700,
                       fontSize: 12,
                     ),
                   ),
@@ -2628,16 +2637,16 @@ class _ClientPickerDialogState extends State<_ClientPickerDialog> {
                               client.fullName.toString().isEmpty
                                   ? '?'
                                   : client.fullName
-                                      .toString()
-                                      .substring(0, 1)
-                                      .toUpperCase(),
+                                        .toString()
+                                        .substring(0, 1)
+                                        .toUpperCase(),
                             ),
                           ),
                           title: Text(client.fullName.toString()),
                           trailing: widget.single
                               ? (selected
-                                  ? const Icon(Icons.check_circle)
-                                  : null)
+                                    ? const Icon(Icons.check_circle)
+                                    : null)
                               : Checkbox(
                                   value: selected,
                                   onChanged: (_) => _toggle(client.id),
@@ -2860,10 +2869,7 @@ class _CancelAllLessonsDialogState extends State<_CancelAllLessonsDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Отмена'),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text('Удалить все'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Удалить все')),
       ],
     );
   }
@@ -2895,4 +2901,3 @@ _FormatStyle _formatStyle(int format) {
       );
   }
 }
-
