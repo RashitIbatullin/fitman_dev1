@@ -33,6 +33,9 @@ class TrainingGroupsController {
     // Member routes
     router.get('/<id>/members', _getTrainingGroupMembers);
     router.post('/<id>/members', _addTrainingGroupMember);
+    // Удаление участника — изменение группы: POST даёт право edit,
+    // тогда как DELETE маршрутизируется в archive (только администратор).
+    router.post('/<id>/members/<userId>/remove', _removeTrainingGroupMember);
     router.delete('/<id>/members/<userId>', _removeTrainingGroupMember);
 
     // Movement routes

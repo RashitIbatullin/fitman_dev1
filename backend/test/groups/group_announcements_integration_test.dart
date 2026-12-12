@@ -16,7 +16,7 @@ void main() {
   final skipReason = enabled
       ? null
       : 'Нужна тестовая БД: RUN_DB_TESTS=true dart test '
-          'test/groups/group_announcements_integration_test.dart';
+            'test/groups/group_announcements_integration_test.dart';
 
   late Connection connection;
   late _TestDatabase database;
@@ -25,24 +25,25 @@ void main() {
   late String groupId;
   late String trainerId;
   late String managerId;
+  late String foreignManagerId;
   late String clientId;
   final suffix = DateTime.now().microsecondsSinceEpoch.toString();
 
   User user(String id, String role) => User(
-        id: id,
-        passwordHash: '',
-        firstName: 'Тест',
-        lastName: 'Тестов',
-        roles: [Role(id: role, name: role, title: role)],
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      );
+    id: id,
+    passwordHash: '',
+    firstName: 'Тест',
+    lastName: 'Тестов',
+    roles: [Role(id: role, name: role, title: role)],
+    createdAt: DateTime.now(),
+    updatedAt: DateTime.now(),
+  );
 
   AuditContext audit(String actorId) => AuditContext(
-        actorId: actorId,
-        actorRole: 'trainer',
-        requestId: const Uuid().v4(),
-      );
+    actorId: actorId,
+    actorRole: 'trainer',
+    requestId: const Uuid().v4(),
+  );
 
   setUpAll(() async {
     if (!enabled) return;
@@ -63,10 +64,12 @@ void main() {
 
     trainerId = const Uuid().v4();
     managerId = const Uuid().v4();
+    foreignManagerId = const Uuid().v4();
     clientId = const Uuid().v4();
     for (final (id, first, last, phoneIndex) in [
       (trainerId, 'Тренер', 'Объявлений', '1'),
       (managerId, 'Менеджер', 'Объявлений', '2'),
+      (foreignManagerId, 'Чужой', 'Менеджер', '4'),
       (clientId, 'Клиент', 'Объявлений', '3'),
     ]) {
       await connection.execute(
@@ -98,10 +101,12 @@ void main() {
       Sql.named('''
         INSERT INTO training_groups (
           id, name, training_group_type_id, primary_trainer_id,
-          max_participants, start_date, created_by, updated_by
+          responsible_manager_id, max_participants, start_date,
+          created_by, updated_by
         ) VALUES (
           @id, @name, CAST(@typeId AS uuid), CAST(@trainerId AS uuid),
-          10, NOW(), CAST(@trainerId AS uuid), CAST(@trainerId AS uuid)
+          CAST(@managerId AS uuid), 10, NOW(),
+          CAST(@trainerId AS uuid), CAST(@trainerId AS uuid)
         )
       '''),
       parameters: {
@@ -109,6 +114,7 @@ void main() {
         'name': 'Группа объявлений $suffix',
         'typeId': typeId,
         'trainerId': trainerId,
+        'managerId': managerId,
       },
     );
   });
@@ -119,22 +125,22 @@ void main() {
   });
 
   group('Объявления группы', skip: skipReason, () {
-    test('тренер группы публикует, закрепляет и скрывает объявление', () async {
-      final context = audit(trainerId);
+    test('ответственный менеджер публикует, закрепляет и скрывает', () async {
+      final context = audit(managerId);
       final first = await service.create(
         groupId,
-        user: user(trainerId, 'trainer'),
+        user: user(managerId, 'manager'),
         title: 'Первое',
         body: 'Напоминание о переносе',
         audit: context,
       );
-      expect(first.authorName, 'Объявлений Тренер');
+      expect(first.authorName, 'Объявлений Менеджер');
       expect(first.groupName, contains('Группа объявлений'));
       expect(first.isPinned, isFalse);
 
       final pinned = await service.create(
         groupId,
-        user: user(trainerId, 'trainer'),
+        user: user(managerId, 'manager'),
         body: 'Важное объявление',
         isPinned: true,
         audit: context,
@@ -148,15 +154,12 @@ void main() {
 
       final hidden = await service.hide(
         first.id,
-        user: user(trainerId, 'trainer'),
+        user: user(managerId, 'manager'),
         audit: context,
       );
       expect(hidden.isArchived, isTrue);
       expect(await service.list(groupId), hasLength(1));
-      expect(
-        await service.list(groupId, includeArchived: true),
-        hasLength(2),
-      );
+      expect(await service.list(groupId, includeArchived: true), hasLength(2));
 
       final auditRows = await connection.execute(
         Sql.named('''
@@ -173,13 +176,25 @@ void main() {
       );
     });
 
+    test('тренер группы публиковать и скрывать не может', () async {
+      await expectLater(
+        service.create(
+          groupId,
+          user: user(trainerId, 'trainer'),
+          body: 'Объявление тренера',
+          audit: audit(trainerId),
+        ),
+        throwsA(isA<ForbiddenException>()),
+      );
+    });
+
     test('менеджер другой группы публиковать не может', () async {
       await expectLater(
         service.create(
           groupId,
-          user: user(managerId, 'manager'),
+          user: user(foreignManagerId, 'manager'),
           body: 'Чужое объявление',
-          audit: audit(managerId),
+          audit: audit(foreignManagerId),
         ),
         throwsA(isA<ForbiddenException>()),
       );
@@ -189,9 +204,9 @@ void main() {
       await expectLater(
         service.create(
           groupId,
-          user: user(trainerId, 'trainer'),
+          user: user(managerId, 'manager'),
           body: '   ',
-          audit: audit(trainerId),
+          audit: audit(managerId),
         ),
         throwsA(isA<ValidationException>()),
       );

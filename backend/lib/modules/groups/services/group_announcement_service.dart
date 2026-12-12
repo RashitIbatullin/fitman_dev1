@@ -101,10 +101,7 @@ class GroupAnnouncementService {
     if (group == null) {
       throw const NotFoundException('Группа не найдена');
     }
-    final isAuthor = old['author_id'].toString() == user.id;
-    if (!isAuthor) {
-      _ensureCanPublish(user, group);
-    }
+    _ensureCanPublish(user, group);
 
     return _database.runTx((session) async {
       await _repository.archiveGroupAnnouncement(
@@ -138,11 +135,8 @@ class GroupAnnouncementService {
         group['responsible_manager_id']?.toString() == user.id) {
       return;
     }
-    final trainerId = group['primary_trainer_id']?.toString();
-    final instructorId = group['primary_instructor_id']?.toString();
-    if (user.id == trainerId || user.id == instructorId) return;
     throw const ForbiddenException(
-      'Публиковать объявления может тренер, инструктор или менеджер группы',
+      'Публиковать объявления может администратор или ответственный менеджер группы',
     );
   }
 }
