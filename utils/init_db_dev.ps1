@@ -20,6 +20,12 @@ param(
 )
 
 # --- Начало изменений ---
+# psql пишет NOTICE (например, «table ... does not exist, skipping») в stderr.
+# При ErrorActionPreference=Stop PowerShell превращает это в
+# NativeCommandError и обрывает инициализацию, хотя psql завершился успешно.
+# Ошибки проверяем по коду возврата psql/createdb, а stderr не считаем сбоем.
+$ErrorActionPreference = 'Continue'
+
 # Определяем корень проекта относительно расположения скрипта
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Write-Host "Корень проекта определен как: $ProjectRoot" -ForegroundColor DarkGray
