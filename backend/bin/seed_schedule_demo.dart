@@ -36,7 +36,8 @@ Future<void> main(List<String> arguments) async {
     print('');
     print('Готово. Демо-данные для проверки:');
     print('  слотов: ${summary['slots']}');
-    print('  занятий: ${summary['lessons']}');
+    print('  занятий демо-слотов: ${summary['lessons']}');
+    print('  занятий групп: ${summary['group_lessons']}');
     print(
       '  активное закрытие центра, отменено занятий: '
       '${summary['active_center_closure_lessons']}',
