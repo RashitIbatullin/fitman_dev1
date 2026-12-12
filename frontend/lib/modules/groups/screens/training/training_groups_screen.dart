@@ -223,6 +223,23 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
     );
   }
 
+  Future<void> _openGroup(
+    TrainingGroup group, {
+    int initialTabIndex = 0,
+  }) async {
+    if (group.id == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => TrainingGroupDetailScreen(
+          groupId: group.id!.toString(),
+          initialGroup: group,
+          initialTabIndex: initialTabIndex,
+        ),
+      ),
+    );
+    ref.invalidate(trainingGroupsProvider);
+  }
+
   Widget _buildGroupList(AsyncValue<List<TrainingGroup>> groupsAsyncValue) {
     final currentUser = ref.watch(authProvider).value?.user;
     final isAdmin = AppAccess.isAdmin(currentUser);
@@ -247,17 +264,8 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
                       (currentUser != null &&
                           group.responsibleManagerId == currentUser.id),
                   canArchive: isAdmin,
-                  onTap: () async {
-                    await Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => TrainingGroupDetailScreen(
-                          groupId: group.id!.toString(),
-                          initialGroup: group,
-                        ),
-                      ),
-                    );
-                    ref.invalidate(trainingGroupsProvider);
-                  },
+                  onAnnouncements: () => _openGroup(group, initialTabIndex: 2),
+                  onTap: () => _openGroup(group),
                   onEdit: () async {
                     await Navigator.of(context).push(
                       MaterialPageRoute(

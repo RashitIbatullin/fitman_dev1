@@ -28,10 +28,12 @@ class TrainingGroupDetailScreen extends ConsumerStatefulWidget {
     super.key,
     required this.groupId,
     this.initialGroup,
+    this.initialTabIndex = 0,
   });
 
   final String groupId;
   final TrainingGroup? initialGroup;
+  final int initialTabIndex;
 
   @override
   ConsumerState<TrainingGroupDetailScreen> createState() =>
@@ -128,6 +130,7 @@ class _TrainingGroupDetailScreenState
 
     return DefaultTabController(
       length: 5,
+      initialIndex: widget.initialTabIndex,
       child: Scaffold(
         appBar: AppBar(
           title: Text(group?.name ?? 'Группа', overflow: TextOverflow.ellipsis),
