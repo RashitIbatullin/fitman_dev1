@@ -92,6 +92,8 @@ class GroupAnnouncementService {
             group['primary_trainer_id'].toString(),
           if (group['primary_instructor_id'] != null)
             group['primary_instructor_id'].toString(),
+          if (group['responsible_manager_id'] != null)
+            group['responsible_manager_id'].toString(),
         },
         type: NotificationType.groupAnnouncement,
         title: 'Объявление группы «${group['name']}»',

@@ -216,6 +216,15 @@ void main() {
       );
       expect(created.authorId, trainerId);
       expect(created.authorName, 'Объявлений Тренер');
+      final managerNotices = await connection.execute(
+        Sql.named('''
+          SELECT COUNT(*)::int FROM notifications
+           WHERE type = 'group_announcement'
+             AND user_id = CAST(@managerId AS uuid)
+        '''),
+        parameters: {'managerId': managerId},
+      );
+      expect((managerNotices.first[0] as num).toInt(), greaterThan(0));
     });
 
     test('менеджер другой группы публиковать не может', () async {
