@@ -1068,6 +1068,7 @@ class DatabaseSeeder {
         floor: 1,
         maxCapacity: 10,
         area: 50,
+        isLoadTracked: false,
       ),
       'cardio': await _infrastructureSeeder.createRoom(
         name: 'Кардио-зал',
