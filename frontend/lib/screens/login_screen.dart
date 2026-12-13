@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../modules/login_page/providers/login_page_providers.dart';
 import '../modules/login_page/login_page_theme.dart';
 import '../modules/login_page/widgets/login_page_carousel.dart';
+import '../modules/login_page/widgets/login_page_landing_sections.dart';
+import '../modules/leads/screens/trial_lesson_sheet.dart';
 import '../modules/public_info/providers/public_info_providers.dart';
 import '../modules/public_info/screens/today_schedule_screen.dart';
 import '../modules/news/screens/news_list_screen.dart';
@@ -76,6 +78,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               if (constraints.maxWidth >= 900) {
                 return _buildWide(
                   context,
+                  constraints,
                   settings,
                   slides,
                   authState,
@@ -111,39 +114,53 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Widget _buildWide(
     BuildContext context,
+    BoxConstraints constraints,
     LoginPageSettings settings,
     List<PublicLoginPageSlide> slides,
     AsyncValue<AuthState> authState,
     AsyncValue<CenterLoad> centerLoad,
   ) {
-    return Row(
-      children: [
-        Expanded(
-          flex: 6,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          SizedBox(
+            height: constraints.maxHeight,
+            child: Row(
               children: [
-                Expanded(child: _buildCarousel(settings, slides)),
-                const SizedBox(height: 12),
-                _buildHeroActions(context, centerLoad),
+                Expanded(
+                  flex: 6,
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        Expanded(child: _buildCarousel(settings, slides)),
+                        const SizedBox(height: 12),
+                        _buildHeroActions(context, centerLoad),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 5,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 40,
+                        vertical: 24,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 430),
+                        child: _buildLoginCard(context, authState),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-        ),
-        Expanded(
-          flex: 5,
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 430),
-                child: _buildLoginCard(context, authState),
-              ),
-            ),
-          ),
-        ),
-      ],
+          LoginPageLandingSections(settings: settings, onTrial: _openTrial),
+        ],
+      ),
     );
   }
 
@@ -185,6 +202,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: _buildLoginCard(context, authState, mobile: true),
           ),
+          LoginPageLandingSections(settings: settings, onTrial: _openTrial),
         ],
       ),
     );
@@ -272,6 +290,49 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
           const SizedBox(height: 14),
+          Material(
+            color: LoginPageTheme.accentSoft,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _openTrial,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.card_giftcard,
+                      color: LoginPageTheme.ink,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Первое занятие — бесплатно',
+                        style: TextStyle(
+                          color: LoginPageTheme.ink,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'Записаться',
+                      style: TextStyle(
+                        color: LoginPageTheme.ink.withAlpha(190),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
@@ -326,6 +387,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       context,
       MaterialPageRoute<void>(builder: (context) => const NewsListScreen()),
     );
+  }
+
+  Future<void> _openTrial() async {
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => const TrialLessonSheet(),
+    );
+    if (sent == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Заявка отправлена. Администратор свяжется с вами.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
   }
 
   Widget _buildLoginCard(

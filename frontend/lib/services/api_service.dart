@@ -26,6 +26,7 @@ import 'api/notifications_api.dart';
 import 'api/login_page_api.dart';
 import 'api/public_info_api.dart';
 import 'api/news_api.dart';
+import 'api/leads_api.dart';
 import 'package:fitman_common/modules/support_staff/competency.model.dart';
 import 'package:fitman_common/modules/support_staff/support_staff.model.dart';
 import 'package:fitman_common/modules/groups/training_group_replacement_employee.model.dart';
@@ -63,6 +64,7 @@ class ApiService {
   static final LoginPageApiService _loginPageApi = LoginPageApiService();
   static final PublicInfoApiService _publicInfoApi = PublicInfoApiService();
   static final NewsApiService _newsApi = NewsApiService();
+  static final LeadsApiService _leadsApi = LeadsApiService();
 
   // --- Token and Session Management ---
   static Future<void> init() => BaseApiService.init();
@@ -82,10 +84,16 @@ class ApiService {
   static Future<LoginPageAdminData> saveAdminLoginPage({
     required bool isEnabled,
     required String headline,
+    required String contactPhone,
+    required String contactAddress,
+    required String contactHours,
     required List<LoginPageSlide> slides,
   }) => _loginPageApi.saveAdminPage(
     isEnabled: isEnabled,
     headline: headline,
+    contactPhone: contactPhone,
+    contactAddress: contactAddress,
+    contactHours: contactHours,
     slides: slides,
   );
 
@@ -118,6 +126,32 @@ class ApiService {
   );
 
   static Future<void> deleteNews(String id) => _newsApi.deleteNews(id);
+
+  static Future<List<PublicDirection>> getPublicDirections() =>
+      _publicInfoApi.getDirections();
+
+  static Future<List<PublicScheduleLesson>> getPublicUpcomingLessons({
+    int limit = 3,
+  }) => _publicInfoApi.getUpcomingLessons(limit: limit);
+
+  static Future<void> createLead({
+    required String name,
+    required String phone,
+    required String direction,
+    required String comment,
+    required bool consent,
+  }) => _leadsApi.createLead(
+    name: name,
+    phone: phone,
+    direction: direction,
+    comment: comment,
+    consent: consent,
+  );
+
+  static Future<List<LoginLead>> getAdminLeads() => _leadsApi.getAdminLeads();
+
+  static Future<LoginLead> setLeadProcessed(String id, bool processed) =>
+      _leadsApi.setLeadProcessed(id, processed);
 
   // --- Center settings ---
   static Future<Map<String, dynamic>> getPublicConfig() =>

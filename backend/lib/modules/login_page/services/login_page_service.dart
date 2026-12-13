@@ -9,6 +9,9 @@ class LoginPageService {
 
   static const int maxSlides = 5;
   static const int maxHeadlineLength = 120;
+  static const int maxContactPhoneLength = 40;
+  static const int maxContactAddressLength = 200;
+  static const int maxContactHoursLength = 120;
   static const int maxCaptionLength = 200;
 
   final LoginPageRepository _repository;
@@ -45,6 +48,9 @@ class LoginPageService {
     required List<LoginPageSlide> slides,
   }) async {
     final headline = settings.headline.trim();
+    final contactPhone = settings.contactPhone.trim();
+    final contactAddress = settings.contactAddress.trim();
+    final contactHours = settings.contactHours.trim();
     if (headline.isEmpty) {
       throw const ValidationException('Укажите заголовок страницы входа');
     }
@@ -57,6 +63,11 @@ class LoginPageService {
       throw const ValidationException(
         'В карусели может быть не более $maxSlides слайдов',
       );
+    }
+    if (contactPhone.length > maxContactPhoneLength ||
+        contactAddress.length > maxContactAddressLength ||
+        contactHours.length > maxContactHoursLength) {
+      throw const ValidationException('Контакты клуба слишком длинные');
     }
 
     final groups = await _repository.getGroups();
@@ -105,7 +116,12 @@ class LoginPageService {
     }
 
     return _repository.replace(
-      settings.copyWith(headline: headline),
+      settings.copyWith(
+        headline: headline,
+        contactPhone: contactPhone,
+        contactAddress: contactAddress,
+        contactHours: contactHours,
+      ),
       normalized,
     );
   }

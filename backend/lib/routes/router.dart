@@ -87,6 +87,9 @@ import '../modules/public_info/services/public_info_service.dart';
 import '../modules/news/controllers/news_controller.dart';
 import '../modules/news/repositories/news_repository.dart';
 import '../modules/news/services/news_service.dart';
+import '../modules/leads/controllers/login_lead_controller.dart';
+import '../modules/leads/repositories/login_lead_repository.dart';
+import '../modules/leads/services/login_lead_service.dart';
 
 final Database _db = Database();
 
@@ -132,6 +135,9 @@ final _publicInfoController = PublicInfoController(_publicInfoService);
 final _newsRepository = NewsRepositoryImpl(_db);
 final _newsService = NewsService(_newsRepository);
 final _newsController = NewsController(_newsService);
+final _loginLeadRepository = LoginLeadRepositoryImpl(_db);
+final _loginLeadService = LoginLeadService(_loginLeadRepository);
+final _loginLeadController = LoginLeadController(_loginLeadService);
 
 final _supportStaffRepository = SupportStaffRepositoryImpl(
   _db,
@@ -286,7 +292,13 @@ final Router router = Router()
   )
   ..get('/api/public/center-load', _publicInfoController.getCenterLoad)
   ..get('/api/public/schedule', _publicInfoController.getSchedule)
+  ..get('/api/public/directions', _publicInfoController.getDirections)
+  ..get(
+    '/api/public/upcoming-lessons',
+    _publicInfoController.getUpcomingLessons,
+  )
   ..get('/api/public/news', _newsController.getPublic)
+  ..post('/api/public/leads', _loginLeadController.createPublic)
   // Настройка страницы входа — только администратор.
   ..get(
     '/api/admin/login-page',
@@ -316,6 +328,17 @@ final Router router = Router()
     '/api/admin/news/<id>',
     (Request request, String id) => _adminOnlyHandler(
       (Request req) => _newsController.delete(req, id),
+    )(request),
+  )
+  ..get(
+    '/api/admin/leads',
+    (Request request) =>
+        _adminOnlyHandler(_loginLeadController.getAll)(request),
+  )
+  ..put(
+    '/api/admin/leads/<id>/process',
+    (Request request, String id) => _adminOnlyHandler(
+      (Request req) => _loginLeadController.setProcessed(req, id),
     )(request),
   )
   // Protected routes - общие

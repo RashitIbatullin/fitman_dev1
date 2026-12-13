@@ -52,5 +52,7 @@ export 'modules/login_page/login_page_settings.model.dart';
 export 'modules/login_page/login_page_slide.model.dart';
 export 'modules/login_page/login_page_data.model.dart';
 export 'modules/login_page/login_news.model.dart';
+export 'modules/login_page/login_lead.model.dart';
 export 'modules/public_info/center_load.model.dart';
 export 'modules/public_info/public_schedule.model.dart';
+export 'modules/public_info/public_direction.model.dart';

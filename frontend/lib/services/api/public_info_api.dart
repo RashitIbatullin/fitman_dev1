@@ -19,6 +19,25 @@ class PublicInfoApiService extends BaseApiService {
     return PublicSchedule.fromJson(Map<String, dynamic>.from(data as Map));
   }
 
+  Future<List<PublicDirection>> getDirections() async {
+    final data = await get('/api/public/directions');
+    return [
+      for (final item in (data as List))
+        PublicDirection.fromJson(Map<String, dynamic>.from(item as Map)),
+    ];
+  }
+
+  Future<List<PublicScheduleLesson>> getUpcomingLessons({int limit = 3}) async {
+    final data = await get(
+      '/api/public/upcoming-lessons',
+      queryParams: {'limit': '$limit'},
+    );
+    return [
+      for (final item in (data as List))
+        PublicScheduleLesson.fromJson(Map<String, dynamic>.from(item as Map)),
+    ];
+  }
+
   String _dateKey(DateTime date) {
     final month = date.month.toString().padLeft(2, '0');
     final day = date.day.toString().padLeft(2, '0');
