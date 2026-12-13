@@ -10,7 +10,6 @@ class LoginPageSettings extends Equatable {
   final int id;
   final bool isEnabled;
   final String headline;
-  final String subheadline;
 
   @NullableCustomDateTimeConverter()
   final DateTime? updatedAt;
@@ -19,7 +18,6 @@ class LoginPageSettings extends Equatable {
     this.id = 1,
     this.isEnabled = true,
     this.headline = 'Твой фитнес начинается здесь',
-    this.subheadline = 'Войдите, чтобы продолжить',
     this.updatedAt,
   });
 
@@ -32,18 +30,16 @@ class LoginPageSettings extends Equatable {
     int? id,
     bool? isEnabled,
     String? headline,
-    String? subheadline,
     DateTime? updatedAt,
   }) {
     return LoginPageSettings(
       id: id ?? this.id,
       isEnabled: isEnabled ?? this.isEnabled,
       headline: headline ?? this.headline,
-      subheadline: subheadline ?? this.subheadline,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
   @override
-  List<Object?> get props => [id, isEnabled, headline, subheadline, updatedAt];
+  List<Object?> get props => [id, isEnabled, headline, updatedAt];
 }

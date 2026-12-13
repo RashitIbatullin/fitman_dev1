@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../modules/login_page/providers/login_page_providers.dart';
 import '../modules/login_page/widgets/login_page_carousel.dart';
+import '../modules/public_info/providers/public_info_providers.dart';
+import '../modules/public_info/screens/today_schedule_screen.dart';
 import '../modules/users/providers/auth_provider.dart';
 import '../widgets/veyonex_logo.dart';
 import 'register_screen.dart';
@@ -43,6 +45,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final authState = ref.watch(authProvider);
     final publicPage = ref.watch(publicLoginPageProvider);
+    final centerLoad = ref.watch(publicCenterLoadProvider);
     final settings =
         publicPage.valueOrNull?.settings ?? const LoginPageSettings();
     final slides =
@@ -57,10 +60,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             if (constraints.maxWidth >= 900) {
               return _buildWide(
                 context,
-                constraints,
                 settings,
                 slides,
                 authState,
+                centerLoad,
               );
             }
             return _buildNarrow(
@@ -69,6 +72,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               settings,
               slides,
               authState,
+              centerLoad,
             );
           },
         ),
@@ -84,17 +88,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return LoginPageCarousel(
       slides: slides,
       headline: settings.headline,
-      subheadline: settings.subheadline,
       autoPlay: autoPlay,
     );
   }
 
   Widget _buildWide(
     BuildContext context,
-    BoxConstraints constraints,
     LoginPageSettings settings,
     List<PublicLoginPageSlide> slides,
     AsyncValue<AuthState> authState,
+    AsyncValue<CenterLoad> centerLoad,
   ) {
     return Row(
       children: [
@@ -102,9 +105,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           flex: 6,
           child: Padding(
             padding: const EdgeInsets.all(20),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(30),
-              child: _buildCarousel(settings, slides),
+            child: Column(
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(30),
+                    child: _buildCarousel(settings, slides),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _buildHeroActions(context, centerLoad),
+              ],
             ),
           ),
         ),
@@ -130,6 +141,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     LoginPageSettings settings,
     List<PublicLoginPageSlide> slides,
     AsyncValue<AuthState> authState,
+    AsyncValue<CenterLoad> centerLoad,
   ) {
     final height = constraints.maxHeight;
     final carouselHeight = height < 620
@@ -148,14 +160,129 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             width: double.infinity,
             child: _buildCarousel(settings, slides),
           ),
-          Transform.translate(
-            offset: const Offset(0, -24),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: _buildLoginCard(context, authState, mobile: true),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: _buildHeroActions(context, centerLoad),
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: _buildLoginCard(context, authState, mobile: true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeroActions(
+    BuildContext context,
+    AsyncValue<CenterLoad> centerLoad,
+  ) {
+    final percent = centerLoad.valueOrNull?.percent;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF223D31),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(24),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withAlpha(18),
+                ),
+                child: const Icon(
+                  Icons.insights,
+                  color: Color(0xFFB8E986),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Текущая загрузка клуба',
+                      style: TextStyle(
+                        color: Colors.white.withAlpha(190),
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      percent == null ? '—' : '$percent%',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (centerLoad.isLoading)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Color(0xFFB8E986),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: percent == null ? 0 : percent / 100,
+              minHeight: 5,
+              backgroundColor: Colors.white.withAlpha(30),
+              valueColor: const AlwaysStoppedAnimation(Color(0xFFB8E986)),
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _openTodaySchedule,
+              icon: const Icon(Icons.calendar_month_outlined),
+              label: const Text('Расписание на сегодня'),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFF4F6F3),
+                foregroundColor: const Color(0xFF17251D),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _openTodaySchedule() {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (context) => const TodayScheduleScreen(),
       ),
     );
   }

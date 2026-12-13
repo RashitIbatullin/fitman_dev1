@@ -42,7 +42,7 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
   Future<LoginPageSettings> getSettings({Session? session}) async {
     final conn = session ?? await _db.connection;
     final result = await conn.execute('''
-      SELECT id, is_enabled, headline, subheadline, updated_at
+      SELECT id, is_enabled, headline, updated_at
         FROM login_page_settings
        WHERE id = 1
       ''');
@@ -54,7 +54,6 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
       id: (row['id'] as num).toInt(),
       isEnabled: row['is_enabled'] as bool? ?? true,
       headline: row['headline'] as String? ?? '',
-      subheadline: row['subheadline'] as String? ?? '',
       updatedAt: row['updated_at'] as DateTime?,
     );
   }
@@ -124,18 +123,16 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
       await session.execute(
         Sql.named('''
           INSERT INTO login_page_settings
-            (id, is_enabled, headline, subheadline, updated_at)
-          VALUES (1, @enabled, @headline, @subheadline, NOW())
+            (id, is_enabled, headline, updated_at)
+          VALUES (1, @enabled, @headline, NOW())
           ON CONFLICT (id) DO UPDATE SET
             is_enabled = EXCLUDED.is_enabled,
             headline = EXCLUDED.headline,
-            subheadline = EXCLUDED.subheadline,
             updated_at = NOW()
         '''),
         parameters: {
           'enabled': settings.isEnabled,
           'headline': settings.headline,
-          'subheadline': settings.subheadline,
         },
       );
 

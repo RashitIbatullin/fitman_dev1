@@ -81,6 +81,9 @@ import '../controllers/measurements_controller.dart';
 import '../modules/login_page/controllers/login_page_controller.dart';
 import '../modules/login_page/repositories/login_page_repository.dart';
 import '../modules/login_page/services/login_page_service.dart';
+import '../modules/public_info/controllers/public_info_controller.dart';
+import '../modules/public_info/repositories/public_info_repository.dart';
+import '../modules/public_info/services/public_info_service.dart';
 
 final Database _db = Database();
 
@@ -120,6 +123,9 @@ final _permissionController = PermissionController(_permissionService);
 final _loginPageRepository = LoginPageRepositoryImpl(_db);
 final _loginPageService = LoginPageService(_loginPageRepository);
 final _loginPageController = LoginPageController(_loginPageService);
+final _publicInfoRepository = PublicInfoRepositoryImpl(_db);
+final _publicInfoService = PublicInfoService(_publicInfoRepository);
+final _publicInfoController = PublicInfoController(_publicInfoService);
 
 final _supportStaffRepository = SupportStaffRepositoryImpl(
   _db,
@@ -271,6 +277,11 @@ final Router router = Router()
   ..get(
     '/api/public/login-page/slides/<id>/photo',
     _loginPageController.getPublicPhoto,
+  )
+  ..get('/api/public/center-load', _publicInfoController.getCenterLoad)
+  ..get(
+    '/api/public/schedule/today',
+    _publicInfoController.getTodaySchedule,
   )
   // Настройка страницы входа — только администратор.
   ..get(

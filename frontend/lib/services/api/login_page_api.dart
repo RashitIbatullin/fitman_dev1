@@ -19,7 +19,6 @@ class LoginPageApiService extends BaseApiService {
   Future<LoginPageAdminData> saveAdminPage({
     required bool isEnabled,
     required String headline,
-    required String subheadline,
     required List<LoginPageSlide> slides,
   }) async {
     final data = await put(
@@ -27,7 +26,6 @@ class LoginPageApiService extends BaseApiService {
       body: {
         'is_enabled': isEnabled,
         'headline': headline,
-        'subheadline': subheadline,
         'slides': [for (final slide in slides) slide.toJson()],
       },
     );

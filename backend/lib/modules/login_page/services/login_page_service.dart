@@ -9,7 +9,6 @@ class LoginPageService {
 
   static const int maxSlides = 5;
   static const int maxHeadlineLength = 120;
-  static const int maxSubheadlineLength = 240;
   static const int maxCaptionLength = 200;
 
   final LoginPageRepository _repository;
@@ -44,18 +43,12 @@ class LoginPageService {
     required List<LoginPageSlide> slides,
   }) async {
     final headline = settings.headline.trim();
-    final subheadline = settings.subheadline.trim();
     if (headline.isEmpty) {
       throw const ValidationException('Укажите заголовок страницы входа');
     }
     if (headline.length > maxHeadlineLength) {
       throw const ValidationException(
         'Заголовок — не более $maxHeadlineLength символов',
-      );
-    }
-    if (subheadline.length > maxSubheadlineLength) {
-      throw const ValidationException(
-        'Подзаголовок — не более $maxSubheadlineLength символов',
       );
     }
     if (slides.length > maxSlides) {
@@ -110,7 +103,7 @@ class LoginPageService {
     }
 
     return _repository.replace(
-      settings.copyWith(headline: headline, subheadline: subheadline),
+      settings.copyWith(headline: headline),
       normalized,
     );
   }

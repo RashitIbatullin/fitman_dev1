@@ -20,7 +20,6 @@ class _LoginPageSettingsScreenState
   static const _maxSlides = 5;
 
   final _headlineController = TextEditingController();
-  final _subheadlineController = TextEditingController();
   bool _enabled = true;
   bool _saving = false;
   bool _initialized = false;
@@ -32,14 +31,12 @@ class _LoginPageSettingsScreenState
   @override
   void dispose() {
     _headlineController.dispose();
-    _subheadlineController.dispose();
     super.dispose();
   }
 
   void _initialize(LoginPageAdminData data) {
     _enabled = data.settings.isEnabled;
     _headlineController.text = data.settings.headline;
-    _subheadlineController.text = data.settings.subheadline;
     _slides = List.of(data.slides);
     _groups = List.of(data.groups);
     _selectedGroupId = _groups.isEmpty ? null : _groups.first.id;
@@ -198,7 +195,7 @@ class _LoginPageSettingsScreenState
             Text('Оформление', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-              'Заголовок и подзаголовок показываются поверх карусели.',
+              'Заголовок показывается поверх карусели.',
               style: TextStyle(color: Theme.of(context).colorScheme.outline),
             ),
             const SizedBox(height: 12),
@@ -208,17 +205,6 @@ class _LoginPageSettingsScreenState
               textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                 labelText: 'Заголовок',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _subheadlineController,
-              maxLength: 240,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Подзаголовок',
                 border: OutlineInputBorder(),
               ),
               onChanged: (_) => setState(() {}),
@@ -464,7 +450,6 @@ class _LoginPageSettingsScreenState
   Widget _buildPreview() {
     return LoginPagePreview(
       headline: _headlineController.text,
-      subheadline: _subheadlineController.text,
       slides: _slides,
       isEnabled: _enabled,
     );
@@ -487,7 +472,6 @@ class _LoginPageSettingsScreenState
       final saved = await ApiService.saveAdminLoginPage(
         isEnabled: _enabled,
         headline: headline,
-        subheadline: _subheadlineController.text.trim(),
         slides: _slides,
       );
       if (!mounted) return;
@@ -496,7 +480,6 @@ class _LoginPageSettingsScreenState
         _initialized = true;
         _enabled = saved.settings.isEnabled;
         _headlineController.text = saved.settings.headline;
-        _subheadlineController.text = saved.settings.subheadline;
         _slides = List.of(saved.slides);
         _groups = List.of(saved.groups);
         if (_groups.isEmpty) {

@@ -14,13 +14,11 @@ class LoginPageCarousel extends StatefulWidget {
     super.key,
     required this.slides,
     required this.headline,
-    required this.subheadline,
     this.autoPlay = true,
   });
 
   final List<PublicLoginPageSlide> slides;
   final String headline;
-  final String subheadline;
   final bool autoPlay;
 
   @override
@@ -92,10 +90,7 @@ class _LoginPageCarouselState extends State<LoginPageCarousel> {
   @override
   Widget build(BuildContext context) {
     if (widget.slides.isEmpty) {
-      return _LoginPageFallback(
-        headline: widget.headline,
-        subheadline: widget.subheadline,
-      );
+      return _LoginPageFallback(headline: widget.headline);
     }
 
     return Listener(
@@ -119,26 +114,11 @@ class _LoginPageCarouselState extends State<LoginPageCarousel> {
             },
           ),
           Positioned(
-            left: 24,
             right: 24,
             bottom: 20,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.subheadline,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withAlpha(220),
-                      fontSize: 13,
-                      height: 1.35,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                _CarouselDots(count: widget.slides.length, current: _current),
-              ],
+            child: _CarouselDots(
+              count: widget.slides.length,
+              current: _current,
             ),
           ),
         ],
@@ -273,10 +253,9 @@ class _CarouselDots extends StatelessWidget {
 }
 
 class _LoginPageFallback extends StatelessWidget {
-  const _LoginPageFallback({required this.headline, required this.subheadline});
+  const _LoginPageFallback({required this.headline});
 
   final String headline;
-  final String subheadline;
 
   @override
   Widget build(BuildContext context) {
@@ -320,17 +299,6 @@ class _LoginPageFallback extends StatelessWidget {
                     height: 1.08,
                   ),
                 ),
-                if (subheadline.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    subheadline,
-                    style: TextStyle(
-                      color: Colors.white.withAlpha(205),
-                      fontSize: 15,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

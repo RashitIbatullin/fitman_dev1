@@ -9,13 +9,11 @@ class LoginPagePreview extends StatelessWidget {
   const LoginPagePreview({
     super.key,
     required this.headline,
-    required this.subheadline,
     required this.slides,
     required this.isEnabled,
   });
 
   final String headline;
-  final String subheadline;
   final List<LoginPageSlide> slides;
   final bool isEnabled;
 
@@ -127,19 +125,6 @@ class LoginPagePreview extends StatelessWidget {
                         height: 1.08,
                       ),
                     ),
-                    if (subheadline.isNotEmpty) ...[
-                      const SizedBox(height: 5),
-                      Text(
-                        subheadline,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withAlpha(210),
-                          fontSize: 10,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

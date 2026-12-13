@@ -1,0 +1,131 @@
+import 'package:fitman_backend/config/database.dart';
+import 'package:fitman_common/fitman_common.dart';
+import 'package:postgres/postgres.dart';
+
+/// Публичные данные для страницы входа: загрузка центра и группа-расписание
+/// на сегодня. Клиенты, состав групп и служебные поля не выбираются.
+abstract class PublicInfoRepository {
+  Future<CenterLoad> getCenterLoad();
+
+  Future<PublicTodaySchedule> getTodaySchedule();
+}
+
+class PublicInfoRepositoryImpl implements PublicInfoRepository {
+  PublicInfoRepositoryImpl(this._db);
+
+  final Database _db;
+
+  Future<CenterLoad> getCenterLoad() async {
+    final conn = await _db.connection;
+    final result = await conn.execute('''
+      SELECT
+        COALESCE(SUM(current.participants), 0)::int AS participants,
+        (
+          SELECT COALESCE(SUM(max_capacity), 0)::int
+            FROM rooms
+           WHERE archived_at IS NULL
+             AND is_active
+             AND is_load_tracked
+        ) AS capacity
+      FROM (
+        SELECT l.id,
+               (
+                 SELECT COUNT(*)::int
+                   FROM lesson_participants lp
+                  WHERE lp.lesson_id = l.id
+                    AND lp.status <> 3
+               ) AS participants
+          FROM lessons l
+          JOIN rooms r ON r.id = l.room_id
+         WHERE l.archived_at IS NULL
+           AND COALESCE(l.complete, 0) = 0
+           AND l.cancelled_at IS NULL
+           AND l.start_plan_at <= NOW()
+           AND l.finish_plan_at > NOW()
+           AND r.archived_at IS NULL
+           AND r.is_active
+           AND r.is_load_tracked
+      ) current
+    ''');
+
+    final row = result.first;
+    final participants = (row[0] as num?)?.toInt() ?? 0;
+    final capacity = (row[1] as num?)?.toInt() ?? 0;
+    final percent = capacity <= 0
+        ? 0
+        : ((participants * 100) / capacity).round().clamp(0, 100);
+    return CenterLoad(percent: percent, asOf: DateTime.now().toUtc());
+  }
+
+  Future<PublicTodaySchedule> getTodaySchedule() async {
+    final conn = await _db.connection;
+    final zoneResult = await conn.execute('''
+      SELECT COALESCE(
+        (SELECT timezone FROM center_settings LIMIT 1),
+        'Asia/Yekaterinburg'
+      )
+    ''');
+    final timezone = zoneResult.first[0] as String;
+    final dateResult = await conn.execute(
+      Sql.named("SELECT to_char(NOW() AT TIME ZONE @zone, 'YYYY-MM-DD')"),
+      parameters: {'zone': timezone},
+    );
+    final date = dateResult.first[0] as String;
+
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT l.id,
+               COALESCE(g.name, 'Занятие') AS title,
+               COALESCE(g.name, '') AS group_name,
+               r.name AS room_name,
+               NULLIF(TRIM(COALESCE(tr.first_name, '') || ' ' ||
+                           COALESCE(tr.last_name, '')), '') AS trainer_name,
+               l.start_plan_at,
+               l.finish_plan_at,
+               COALESCE(ts.capacity_max, g.max_participants, 0)::int
+                 AS capacity,
+               (
+                 SELECT COUNT(*)::int
+                   FROM lesson_participants lp
+                  WHERE lp.lesson_id = l.id
+                    AND lp.status <> 3
+               ) AS participants
+          FROM lessons l
+          JOIN training_groups g ON g.id = l.group_id
+          LEFT JOIN rooms r ON r.id = l.room_id
+          LEFT JOIN training_slots ts ON ts.id = l.training_slot_id
+          LEFT JOIN users tr
+            ON tr.id = COALESCE(l.trainer_id, l.instructor_id)
+         WHERE l.archived_at IS NULL
+           AND COALESCE(l.complete, 0) <> 2
+           AND l.cancelled_at IS NULL
+           AND l.published_at IS NOT NULL
+           AND g.archived_at IS NULL
+           AND COALESCE(g.is_active, TRUE)
+           AND (l.start_plan_at AT TIME ZONE @zone)::date
+               = (NOW() AT TIME ZONE @zone)::date
+         ORDER BY l.start_plan_at
+      '''),
+      parameters: {'zone': timezone},
+    );
+
+    return PublicTodaySchedule(
+      date: date,
+      timezone: timezone,
+      lessons: [
+        for (final row in result)
+          PublicScheduleLesson(
+            id: row[0].toString(),
+            title: row[1]?.toString() ?? 'Занятие',
+            groupName: row[2]?.toString() ?? '',
+            roomName: row[3]?.toString(),
+            trainerName: row[4]?.toString(),
+            startAt: (row[5] as DateTime).toUtc(),
+            finishAt: (row[6] as DateTime).toUtc(),
+            capacity: (row[7] as num?)?.toInt() ?? 0,
+            participants: (row[8] as num?)?.toInt() ?? 0,
+          ),
+      ],
+    );
+  }
+}

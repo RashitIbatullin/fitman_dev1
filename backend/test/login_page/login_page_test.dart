@@ -81,7 +81,6 @@ void main() {
           body: jsonEncode({
             'is_enabled': true,
             'headline': 'Новый заголовок',
-            'subheadline': 'Новый подзаголовок',
             'slides': [
               _slideJson('g1', _photo(1), caption: 'Третий'),
               _slideJson('g1', _photo(0), caption: 'Первый'),

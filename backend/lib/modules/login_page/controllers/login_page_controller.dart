@@ -80,7 +80,6 @@ class LoginPageController {
       final settings = LoginPageSettings(
         isEnabled: raw['is_enabled'] as bool? ?? true,
         headline: raw['headline']?.toString() ?? '',
-        subheadline: raw['subheadline']?.toString() ?? '',
       );
       final rawSlides = raw['slides'];
       if (rawSlides != null && rawSlides is! List) {

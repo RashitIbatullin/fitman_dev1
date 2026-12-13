@@ -24,6 +24,7 @@ import 'api/support_staff_api.dart';
 import 'api/employee_api.dart';
 import 'api/notifications_api.dart';
 import 'api/login_page_api.dart';
+import 'api/public_info_api.dart';
 import 'package:fitman_common/modules/support_staff/competency.model.dart';
 import 'package:fitman_common/modules/support_staff/support_staff.model.dart';
 import 'package:fitman_common/modules/groups/training_group_replacement_employee.model.dart';
@@ -59,6 +60,7 @@ class ApiService {
   static final CenterApiService _centerApi = CenterApiService();
   static final NotificationsApi _notificationsApi = NotificationsApi();
   static final LoginPageApiService _loginPageApi = LoginPageApiService();
+  static final PublicInfoApiService _publicInfoApi = PublicInfoApiService();
 
   // --- Token and Session Management ---
   static Future<void> init() => BaseApiService.init();
@@ -78,14 +80,18 @@ class ApiService {
   static Future<LoginPageAdminData> saveAdminLoginPage({
     required bool isEnabled,
     required String headline,
-    required String subheadline,
     required List<LoginPageSlide> slides,
   }) => _loginPageApi.saveAdminPage(
     isEnabled: isEnabled,
     headline: headline,
-    subheadline: subheadline,
     slides: slides,
   );
+
+  static Future<CenterLoad> getPublicCenterLoad() =>
+      _publicInfoApi.getCenterLoad();
+
+  static Future<PublicTodaySchedule> getPublicTodaySchedule() =>
+      _publicInfoApi.getTodaySchedule();
 
   // --- Center settings ---
   static Future<Map<String, dynamic>> getPublicConfig() =>
