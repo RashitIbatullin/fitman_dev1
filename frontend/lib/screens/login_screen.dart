@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../modules/login_page/providers/login_page_providers.dart';
 import '../modules/login_page/login_page_theme.dart';
 import '../modules/login_page/widgets/login_page_carousel.dart';
+import '../modules/login_page/widgets/login_page_landing_sections.dart';
 import '../modules/login_page/screens/club_info_screen.dart';
 import '../modules/leads/screens/trial_lesson_sheet.dart';
 import '../modules/public_info/providers/public_info_providers.dart';
@@ -61,7 +62,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      bottomNavigationBar: isMobile ? _buildMobileNav(context) : null,
+      bottomNavigationBar: isMobile ? _buildMobileNav(context, settings) : null,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -95,7 +96,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return LoginPageCarousel(
       slides: slides,
       headline: settings.headline,
-      onAbout: () => _openClubInfo(settings),
       autoPlay: autoPlay,
     );
   }
@@ -146,7 +146,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     AsyncValue<CenterLoad> centerLoad,
   ) {
     final height = constraints.maxHeight;
-    final carouselHeight = height < 700 ? 210.0 : 230.0;
+    final carouselHeight = height < 700 ? 250.0 : 320.0;
 
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -168,6 +168,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: _buildHeroActions(context, centerLoad),
           ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: _buildTrialBanner(context),
+          ),
+          const SizedBox(height: 4),
+          LoginPageLandingSections(settings: settings, onTrial: _openTrial),
         ],
       ),
     );
@@ -257,7 +264,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _buildMobileNav(BuildContext context) {
+  Widget _buildMobileNav(BuildContext context, LoginPageSettings settings) {
     final scheme = Theme.of(context).colorScheme;
     return BottomNavigationBar(
       currentIndex: 0,
@@ -272,11 +279,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       onTap: (index) {
         switch (index) {
           case 1:
-            _openTrial();
-          case 2:
             _openTodaySchedule();
-          case 3:
+          case 2:
             _openNewsList();
+          case 3:
+            _openClubInfo(settings);
           case 4:
             _openLoginForm();
         }
@@ -288,11 +295,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           label: 'Главная',
         ),
         BottomNavigationBarItem(
-          icon: Icon(Icons.card_giftcard_outlined),
-          activeIcon: Icon(Icons.card_giftcard),
-          label: 'Пробное',
-        ),
-        BottomNavigationBarItem(
           icon: Icon(Icons.calendar_month_outlined),
           activeIcon: Icon(Icons.calendar_month),
           label: 'Расписание',
@@ -302,8 +304,67 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           activeIcon: Icon(Icons.newspaper),
           label: 'Новости',
         ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.info_outline),
+          activeIcon: Icon(Icons.info),
+          label: 'О клубе',
+        ),
         BottomNavigationBarItem(icon: Icon(Icons.login), label: 'Вход'),
       ],
+    );
+  }
+
+  Widget _buildTrialBanner(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.card_giftcard,
+                    color: scheme.onSecondaryContainer,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Первое занятие — бесплатно',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Познакомьтесь с клубом, тренером и атмосферой занятий.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: scheme.outline),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _openTrial,
+                child: const Text('Записаться на пробное'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
