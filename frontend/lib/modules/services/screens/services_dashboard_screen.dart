@@ -492,7 +492,9 @@ class _ServiceRow extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      color: archived ? Colors.grey.shade200 : null,
+              color: archived
+                  ? Theme.of(context).colorScheme.surfaceContainerHighest
+                  : null,
       child: ListTile(
         onTap: onTap,
         leading: CircleAvatar(

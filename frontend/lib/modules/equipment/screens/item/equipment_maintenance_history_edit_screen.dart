@@ -665,7 +665,7 @@ class _EquipmentMaintenanceHistoryEditScreenState
                                     Container(
                                         width: 150,
                                         height: 100,
-                                        color: Colors.grey[300],
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                         child: const Icon(Icons.image_not_supported)),
                                   if (canAdd)
                                     Positioned(

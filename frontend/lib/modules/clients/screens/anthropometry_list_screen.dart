@@ -390,7 +390,9 @@ class _AnthropometryListScreenState
                   final measurement = measurements[index];
                   final isArchived = measurement.archivedAt != null;
                   return Card(
-                    color: isArchived ? Colors.grey.shade200 : null,
+                color: isArchived
+                    ? Theme.of(context).colorScheme.surfaceContainerHighest
+                    : null,
                     margin: const EdgeInsets.symmetric(
                         horizontal: 16.0, vertical: 8.0),
                     child: ListTile(
@@ -475,4 +477,3 @@ class _AnthropometryListScreenState
     );
   }
 }
-

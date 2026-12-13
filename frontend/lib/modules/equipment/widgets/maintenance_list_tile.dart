@@ -26,7 +26,9 @@ class MaintenanceListTile extends ConsumerWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      color: isArchived ? Colors.grey.shade200 : null,
+      color: isArchived
+          ? Theme.of(context).colorScheme.surfaceContainerHighest
+          : null,
       child: ListTile(
         onTap: () {
           Navigator.of(context).push(

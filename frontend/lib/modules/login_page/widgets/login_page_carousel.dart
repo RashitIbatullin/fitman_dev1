@@ -169,6 +169,7 @@ class _CarouselSlide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -215,8 +216,8 @@ class _CarouselSlide extends StatelessWidget {
                   slide.groupName.toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: LoginPageTheme.accent,
+                  style: TextStyle(
+                    color: scheme.secondary,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.2,
@@ -270,6 +271,7 @@ class _HeroHeadline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -278,8 +280,8 @@ class _HeroHeadline extends StatelessWidget {
           headline,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: LoginPageTheme.ink,
+          style: TextStyle(
+            color: scheme.onSurface,
             fontSize: 22,
             fontWeight: FontWeight.w800,
             height: 1.15,
@@ -298,6 +300,7 @@ class _CarouselDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -309,7 +312,7 @@ class _CarouselDots extends StatelessWidget {
             height: 6,
             decoration: BoxDecoration(
               color: index == current
-                  ? LoginPageTheme.accent
+                  ? scheme.secondary
                   : Colors.white.withAlpha(140),
               borderRadius: BorderRadius.circular(3),
             ),

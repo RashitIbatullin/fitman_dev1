@@ -53,45 +53,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final slides =
         publicPage.valueOrNull?.slides ?? const <PublicLoginPageSlide>[];
 
-    return Theme(
-      data: Theme.of(context).copyWith(
-        colorScheme: Theme.of(context).colorScheme.copyWith(
-          primary: LoginPageTheme.accent,
-          onPrimary: LoginPageTheme.ink,
-          secondary: LoginPageTheme.accent,
-        ),
-        inputDecorationTheme: const InputDecorationTheme(
-          border: OutlineInputBorder(),
-          focusedBorder: OutlineInputBorder(
-            borderSide: BorderSide(color: LoginPageTheme.accent, width: 2),
-          ),
-        ),
-      ),
-      child: Scaffold(
-        resizeToAvoidBottomInset: false,
-        backgroundColor: LoginPageTheme.background,
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth >= 900) {
-                return _buildWide(
-                  context,
-                  settings,
-                  slides,
-                  authState,
-                  centerLoad,
-                );
-              }
-              return _buildNarrow(
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 900) {
+              return _buildWide(
                 context,
-                constraints,
                 settings,
                 slides,
                 authState,
                 centerLoad,
               );
-            },
-          ),
+            }
+            return _buildNarrow(
+              context,
+              constraints,
+              settings,
+              slides,
+              authState,
+              centerLoad,
+            );
+          },
         ),
       ),
     );
@@ -195,10 +179,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     AsyncValue<CenterLoad> centerLoad,
   ) {
     final percent = centerLoad.valueOrNull?.percent;
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: LoginPageTheme.panel,
+        color: isDark ? scheme.surfaceContainerHighest : LoginPageTheme.panel,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -220,11 +206,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   shape: BoxShape.circle,
                   color: Colors.white.withAlpha(18),
                 ),
-                child: const Icon(
-                  Icons.insights,
-                  color: LoginPageTheme.accent,
-                  size: 20,
-                ),
+                child: Icon(Icons.insights, color: scheme.secondary, size: 20),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -251,12 +233,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
               if (centerLoad.isLoading)
-                const SizedBox(
+                SizedBox(
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: LoginPageTheme.accent,
+                    color: scheme.secondary,
                   ),
                 ),
             ],
@@ -268,7 +250,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               value: percent == null ? 0 : percent / 100,
               minHeight: 5,
               backgroundColor: Colors.white.withAlpha(30),
-              valueColor: const AlwaysStoppedAnimation(LoginPageTheme.accent),
+              valueColor: AlwaysStoppedAnimation(scheme.secondary),
             ),
           ),
           const SizedBox(height: 14),
@@ -280,8 +262,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   icon: const Icon(Icons.calendar_month_outlined, size: 18),
                   label: const Text('Расписание'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: LoginPageTheme.accent,
-                    foregroundColor: LoginPageTheme.ink,
+                    backgroundColor: scheme.secondary,
+                    foregroundColor: scheme.onSecondary,
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -296,8 +278,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   icon: const Icon(Icons.newspaper_outlined, size: 18),
                   label: const Text('Новости'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: LoginPageTheme.accent,
-                    foregroundColor: LoginPageTheme.ink,
+                    backgroundColor: scheme.secondary,
+                    foregroundColor: scheme.onSecondary,
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -333,6 +315,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     AsyncValue<AuthState> authState, {
     bool mobile = false,
   }) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -342,11 +325,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         mobile ? 20 : 32,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: scheme.surface,
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: LoginPageTheme.ink.withAlpha(20),
+            color: scheme.onSurface.withAlpha(20),
             blurRadius: 30,
             offset: const Offset(0, 12),
           ),
@@ -365,13 +348,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 'Вход в систему',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: LoginPageTheme.ink,
+                  color: scheme.onSurface,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 'Введите телефон или email и пароль',
-                style: TextStyle(fontSize: 14, color: LoginPageTheme.inkMuted),
+                style: TextStyle(fontSize: 14, color: scheme.outline),
               ),
               const SizedBox(height: 22),
               TextFormField(
@@ -384,7 +367,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Телефон или email',
                   hintText: '+7 900 000-00-00 или name@example.ru',
-                  border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.person_outline),
                 ),
                 validator: (value) {
@@ -405,7 +387,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onFieldSubmitted: (_) => _handleLogin(),
                 decoration: const InputDecoration(
                   labelText: 'Пароль',
-                  border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.lock_outline),
                 ),
                 validator: (value) {
@@ -423,19 +404,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: FilledButton(
                   onPressed: authState.isLoading ? null : _handleLogin,
                   style: FilledButton.styleFrom(
-                    backgroundColor: LoginPageTheme.ink,
-                    foregroundColor: Colors.white,
+                    backgroundColor: scheme.primary,
+                    foregroundColor: scheme.onPrimary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   child: authState.isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: scheme.onPrimary,
                           ),
                         )
                       : const Text(
@@ -454,7 +435,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Flexible(
                     child: Text(
                       'Нет аккаунта?',
-                      style: TextStyle(color: LoginPageTheme.inkMuted),
+                      style: TextStyle(color: scheme.outline),
                     ),
                   ),
                   TextButton(
@@ -470,7 +451,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: LoginPageTheme.inkMuted,
+                    color: scheme.outline,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -510,8 +491,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         _passwordController.text = password;
         _handleLogin();
       },
-      backgroundColor: LoginPageTheme.accentSoft,
-      labelStyle: const TextStyle(color: LoginPageTheme.ink),
+      backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+      labelStyle: TextStyle(
+        color: Theme.of(context).colorScheme.onSecondaryContainer,
+      ),
       side: BorderSide.none,
     );
   }

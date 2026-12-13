@@ -160,7 +160,9 @@ class _GroupPhotosTabState extends State<GroupPhotosTab> {
                               height: double.infinity,
                               errorBuilder: (context, error, stackTrace) =>
                                   Container(
-                                    color: Colors.grey.shade200,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.surfaceContainerHighest,
                                     alignment: Alignment.center,
                                     child: const Icon(
                                       Icons.broken_image,

@@ -664,7 +664,7 @@ class CenterLoadScreenState extends State<CenterLoadScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(
           color: percent == 0
-              ? Colors.grey.shade100
+                ? Theme.of(context).colorScheme.surfaceContainerHighest
               : color.withAlpha((20 + percent * 0.8).round()),
           borderRadius: BorderRadius.circular(6),
         ),

@@ -17,7 +17,7 @@ import '../modules/permissions/screens/permissions_matrix_screen.dart';
 import '../modules/login_page/screens/login_page_settings_screen.dart';
 import '../modules/news/screens/news_admin_screen.dart';
 import '../widgets/dashboard_welcome.dart';
-import '../theme/theme_mode_dialog.dart';
+import '../theme/theme_mode_tile.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
   final bool showBackButton;
@@ -246,14 +246,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               );
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.palette_outlined),
-            title: const Text('Тема оформления'),
-            onTap: () {
-              Navigator.pop(context);
-              showThemeModeDialog(context);
-            },
-          ),
+          const ThemeModeTile(),
           const Divider(),
           Builder(
             builder: (drawerContext) => ListTile(

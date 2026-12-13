@@ -454,7 +454,9 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
 
                   return Card(
                     margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    color: user.archivedAt != null ? Colors.grey[200] : null,
+                    color: user.archivedAt != null
+                        ? Theme.of(context).colorScheme.surfaceContainerHighest
+                        : null,
                     child: ListTile(
                       dense: true,
                       leading: CircleAvatar(
@@ -565,4 +567,3 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
     );
   }
 }
-

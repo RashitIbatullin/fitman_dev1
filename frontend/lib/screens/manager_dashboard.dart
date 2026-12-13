@@ -16,6 +16,7 @@ import 'package:fitman_app/modules/groups/screens/training/training_groups_scree
 import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
 import 'package:fitman_app/widgets/dashboard_welcome.dart';
+import 'package:fitman_app/theme/theme_mode_tile.dart';
 
 class ManagerDashboard extends ConsumerWidget {
   final User? manager;
@@ -114,6 +115,8 @@ class ManagerDashboard extends ConsumerWidget {
               title: const Text('Профиль'),
               onTap: () => handleDrawerTap(ProfileScreen(user: user)),
             ),
+            const Divider(),
+            const ThemeModeTile(),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.people),

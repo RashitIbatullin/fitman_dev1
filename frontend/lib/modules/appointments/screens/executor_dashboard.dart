@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fitman_app/widgets/logout_button.dart';
+import 'package:fitman_app/theme/theme_mode_dialog.dart';
 
 import '../../../services/api/appointments_api.dart';
 import '../../../utils/center_time.dart';
@@ -93,7 +94,14 @@ class _ExecutorDashboardState extends ConsumerState<ExecutorDashboard> {
       appBar: AppBar(
         title: const Text('Кабинет исполнителя'),
         automaticallyImplyLeading: widget.showBackButton,
-        actions: const [LogoutButton()],
+        actions: [
+          IconButton(
+            tooltip: 'Тема оформления',
+            onPressed: () => showThemeModeDialog(context),
+            icon: const Icon(Icons.palette_outlined),
+          ),
+          const LogoutButton(),
+        ],
       ),
       body: FutureBuilder<List<Appointment>>(
         future: _future,
@@ -299,4 +307,3 @@ class _ErrorView extends StatelessWidget {  const _ErrorView({required this.erro
     );
   }
 }
-

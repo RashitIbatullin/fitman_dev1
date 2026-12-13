@@ -1025,7 +1025,7 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         decoration: BoxDecoration(
           color: people == 0
-              ? Colors.grey.shade100
+                ? Theme.of(context).colorScheme.surfaceContainerHighest
               : color.withAlpha((20 + percent * 0.8).round()),
           borderRadius: BorderRadius.circular(6),
         ),

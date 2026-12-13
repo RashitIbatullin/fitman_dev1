@@ -249,7 +249,9 @@ class _RoomsListViewScreenState extends ConsumerState<RoomsListViewScreen> {
                 final room = filteredRooms[index];
 
               return Card(
-                color: room.archivedAt != null ? Colors.grey[200] : null,
+              color: room.archivedAt != null
+                  ? Theme.of(context).colorScheme.surfaceContainerHighest
+                  : null,
                 margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
                 child: ListTile(
                   leading: Icon(room.type.icon, size: 40),

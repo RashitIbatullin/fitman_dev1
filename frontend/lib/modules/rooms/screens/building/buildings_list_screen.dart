@@ -172,7 +172,9 @@ class _BuildingsListScreenState extends ConsumerState<BuildingsListScreen> {
                 itemBuilder: (context, index) {
                   final building = buildings[index];
                   return Card(
-                    color: building.archivedAt != null ? Colors.grey[200] : null,
+              color: building.archivedAt != null
+                  ? Theme.of(context).colorScheme.surfaceContainerHighest
+                  : null,
                     margin:
                         const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
                     child: ListTile(
@@ -248,5 +250,4 @@ class _BuildingsListScreenState extends ConsumerState<BuildingsListScreen> {
     );
   }
 }
-
 
