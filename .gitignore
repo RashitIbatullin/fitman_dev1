@@ -54,7 +54,7 @@ app.*.map.json
 *.png
 *.apk
 
-# Иконки приложения Veyonex храним в репозитории, несмотря на общий игнор картинок.
+# Иконки приложения ФитСинтез храним в репозитории, несмотря на общий игнор картинок.
 !/android/app/src/main/res/mipmap-*/ic_launcher.png
 !/ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png
 !/web/icons/*.png

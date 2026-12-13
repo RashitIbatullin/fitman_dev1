@@ -41,7 +41,7 @@ class DashboardWelcome extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const VeyonexLogo(height: 36, inverse: true),
+                const FitSintezLogo(height: 36, inverse: true),
                 const SizedBox(height: 24),
                 Text(
                   roleLabel.toUpperCase(),

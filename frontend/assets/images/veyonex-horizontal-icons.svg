@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 200" fill="none">
-  <title>Veyonex — horizontal logo</title>
+  <title>ФитСинтез — horizontal logo</title>
 
   <defs>
     <mask id="bld-horiz">
@@ -45,5 +45,5 @@
 
   <circle cx="100" cy="100" r="17" fill="#00D4FF"/>
 
-  <text x="230" y="128" font-family="Inter, sans-serif" font-weight="700" font-size="78" letter-spacing="-2" fill="#1A2B4C">Veyonex</text>
+  <text x="230" y="128" font-family="Inter, sans-serif" font-weight="700" font-size="66" letter-spacing="-2" fill="#1A2B4C">ФитСинтез</text>
 </svg>

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Логотип Veyonex из фирменного набора SVG.
-class VeyonexLogo extends StatelessWidget {
-  const VeyonexLogo({
+/// Логотип ФитСинтез из фирменного набора SVG.
+class FitSintezLogo extends StatelessWidget {
+  const FitSintezLogo({
     super.key,
     this.height = 48,
     this.inverse = false,
@@ -35,7 +35,7 @@ class VeyonexLogo extends StatelessWidget {
       package: 'fitman_app',
       height: height,
       fit: BoxFit.contain,
-      semanticsLabel: 'Veyonex',
+      semanticsLabel: 'ФитСинтез',
     );
   }
 }

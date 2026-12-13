@@ -36,7 +36,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           child: ListView(
             children: [
               const SizedBox(height: 20),
-              const Center(child: VeyonexLogo(height: 42)),
+              const Center(child: FitSintezLogo(height: 42)),
               const SizedBox(height: 20),
               Text(
                 'Создать аккаунт',

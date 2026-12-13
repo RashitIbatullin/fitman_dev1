@@ -18,11 +18,11 @@ void main() async {
 
   // Load environment from --dart-define, defaulting to 'dev'
   const env = String.fromEnvironment('env', defaultValue: 'dev');
-  print('--- [Veyonex Build] Evironment selected: $env');
+  print('--- [ФитСинтез Build] Evironment selected: $env');
 
   await dotenv.load(fileName: "packages/fitman_app/.env.$env");
-  print('--- [Veyonex Build] Attempted to load .env.$env');
-  print('--- [Veyonex Build] Loaded BASE_URL: ${dotenv.env['BASE_URL']}');
+  print('--- [ФитСинтез Build] Attempted to load .env.$env');
+  print('--- [ФитСинтез Build] Loaded BASE_URL: ${dotenv.env['BASE_URL']}');
 
   await initializeDateFormatting('ru', null);
   await ApiService.init();
@@ -48,7 +48,7 @@ class MyApp extends ConsumerWidget {
         : AppTheme.branded;
 
     return MaterialApp(
-      title: 'Veyonex',
+      title: 'ФитСинтез',
       navigatorKey: navigatorKey, // Assign the global key
       theme: lightTheme,
       darkTheme: AppTheme.dark,

@@ -105,7 +105,7 @@ class _ServicePaymentDialogState extends State<ServicePaymentDialog> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Veyonex не принимает деньги: фиксируется только факт оплаты '
+                'ФитСинтез не принимает деньги: фиксируется только факт оплаты '
                 'и способ.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),

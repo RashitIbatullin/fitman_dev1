@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# Veyonex Frontend Startup Script
+# ФитСинтез Frontend Startup Script
 # Запуск Flutter приложения
 
 set -e  # Выход при ошибке
 
-echo "🚀 Starting Veyonex Frontend..."
+echo "🚀 Starting ФитСинтез Frontend..."
 echo "================================"
 
 # Проверка установки Flutter

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// Три темы Veyonex: брендовая, нейтральная светлая и тёмная.
+/// Три темы ФитСинтез: брендовая, нейтральная светлая и тёмная.
 abstract final class AppTheme {
   static ThemeData get branded => _build(_Tone.branded);
 

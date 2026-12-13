@@ -1,11 +1,11 @@
 {
-    "name": "Veyonex",
-    "short_name": "Veyonex",
+    "name": "ФитСинтез",
+    "short_name": "ФитСинтез",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#1A2B4C",
     "theme_color": "#1A2B4C",
-    "description": "Veyonex — автоматизация фитнес-центра.",
+    "description": "ФитСинтез — автоматизация фитнес-центра.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

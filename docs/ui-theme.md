@@ -1,4 +1,4 @@
-# Единая тема Veyonex
+# Единая тема ФитСинтез
 
 **Ветка:** `feature/login-page-carousel`
 

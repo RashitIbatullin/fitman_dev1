@@ -119,7 +119,7 @@ class LoginPagePreview extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const VeyonexLogo(height: 24),
+                        const FitSintezLogo(height: 24),
                         const SizedBox(height: 10),
                         Text(
                           'Вход в систему',
@@ -199,7 +199,7 @@ class _PreviewHero extends StatelessWidget {
                 ],
               ),
             ),
-            child: Center(child: VeyonexLogo(height: 34, inverse: true)),
+            child: Center(child: FitSintezLogo(height: 34, inverse: true)),
           )
         else
           Image.network(

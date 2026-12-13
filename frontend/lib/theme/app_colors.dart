@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Фирменная палитра Veyonex.
+/// Фирменная палитра ФитСинтез.
 abstract final class AppColors {
   static const Color background = Color(0xFFE9FAFE);
   static const Color surface = Colors.white;

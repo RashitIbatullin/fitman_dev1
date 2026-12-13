@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# Veyonex Database Setup Script
+# ФитСинтез Database Setup Script
 # Настройка PostgreSQL базы данных
 
 set -e  # Выход при ошибке
 
-echo "🗄️  Setting up Veyonex Database..."
+echo "🗄️  Setting up ФитСинтез Database..."
 echo "================================"
 
 # Проверка установки PostgreSQL

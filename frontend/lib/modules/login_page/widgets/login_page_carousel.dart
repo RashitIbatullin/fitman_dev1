@@ -378,7 +378,7 @@ class _LoginPageFallback extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const VeyonexLogo(height: 52, inverse: true),
+                const FitSintezLogo(height: 52, inverse: true),
                 const SizedBox(height: 32),
                 Text(
                   headline,

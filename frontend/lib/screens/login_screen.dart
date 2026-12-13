@@ -409,7 +409,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             children: [
               Row(
                 children: [
-                  VeyonexLogo(height: mobile ? 44 : 48),
+                  FitSintezLogo(height: mobile ? 44 : 48),
                   const Spacer(),
                   if (kDebugMode)
                     IconButton(
