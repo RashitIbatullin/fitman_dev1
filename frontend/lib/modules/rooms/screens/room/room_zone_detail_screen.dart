@@ -369,158 +369,173 @@ class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final archived = _zone.archivedAt != null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_zone.name),
-        actions: [
-          if (!archived)
-            IconButton(
-              icon: const Icon(Icons.edit),
-              tooltip: 'Изменить',
-              onPressed: _busy ? null : _edit,
-            ),
-          if (!archived)
-            IconButton(
-              icon: const Icon(Icons.archive_outlined),
-              tooltip: 'Архивировать',
-              onPressed: _busy ? null : _archive,
-            ),
-        ],
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_zone.name),
+          actions: [
+            if (!archived)
+              IconButton(
+                icon: const Icon(Icons.edit),
+                tooltip: 'Изменить',
+                onPressed: _busy ? null : _edit,
+              ),
+            if (!archived)
+              IconButton(
+                icon: const Icon(Icons.archive_outlined),
+                tooltip: 'Архивировать',
+                onPressed: _busy ? null : _archive,
+              ),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Основное'),
+              Tab(text: 'Инвентарь'),
+            ],
+          ),
+        ),
+        body: _busy
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                children: [_buildInfoTab(), _buildInventoryTab(archived)],
+              ),
       ),
-      body: _busy
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
+    );
+  }
+
+  Widget _buildInfoTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _ZoneHeader(zone: _zone),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
               children: [
-                _ZoneHeader(zone: _zone),
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(
-                      children: [
-                        _row('Помещение', widget.roomName ?? 'Помещение'),
-                        _row('Тип зоны', _zone.zoneType.displayName),
-                        _row(
-                          'Вместимость',
-                          _zone.capacity == null
-                              ? 'не задана'
-                              : '${_zone.capacity} чел.',
-                        ),
-                        _row(
-                          'Площадь',
-                          _zone.area == null
-                              ? 'не задана'
-                              : '${_zone.area!.toStringAsFixed(1)} м²',
-                        ),
-                        _row('Уровень шума', _zone.noiseLevel.noiseLabel),
-                        if (_zone.createdAt != null)
-                          _row('Создана', _formatDate(_zone.createdAt!)),
-                        if (_zone.updatedAt != null)
-                          _row('Изменена', _formatDate(_zone.updatedAt!)),
-                        if (_zone.archivedAt != null)
-                          _row('Архивирована', _formatDate(_zone.archivedAt!)),
-                      ],
-                    ),
-                  ),
+                _row('Помещение', widget.roomName ?? 'Помещение'),
+                _row('Тип зоны', _zone.zoneType.displayName),
+                _row(
+                  'Вместимость',
+                  _zone.capacity == null
+                      ? 'не задана'
+                      : '${_zone.capacity} чел.',
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Инвентарь',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    if (!archived && _inventory.isNotEmpty)
-                      TextButton.icon(
-                        onPressed: _inventoryLoading ? null : _runCheckDialog,
-                        icon: const Icon(Icons.fact_check_outlined),
-                        label: const Text('Проверить'),
-                      ),
-                    if (!archived)
-                      IconButton(
-                        tooltip: 'Добавить инвентарь',
-                        onPressed: _inventoryLoading
-                            ? null
-                            : () => _showInventoryDialog(),
-                        icon: const Icon(Icons.add),
-                      ),
-                  ],
+                _row(
+                  'Площадь',
+                  _zone.area == null
+                      ? 'не задана'
+                      : '${_zone.area!.toStringAsFixed(1)} м²',
                 ),
-                if (_inventoryLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (_inventory.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text('Инвентарь не учтён.'),
-                  )
-                else
-                  for (final item in _inventory)
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.inventory_2_outlined),
-                        title: Text(item.equipmentTypeName ?? 'Инвентарь'),
-                        subtitle: Text(
-                          [
-                            '${item.quantity} шт.',
-                            if (item.notes != null && item.notes!.isNotEmpty)
-                              item.notes!,
-                          ].join(' · '),
-                        ),
-                        trailing: archived
-                            ? null
-                            : PopupMenuButton<String>(
-                                onSelected: (value) {
-                                  if (value == 'edit') {
-                                    _showInventoryDialog(existing: item);
-                                  } else if (value == 'delete') {
-                                    _deleteInventory(item);
-                                  }
-                                },
-                                itemBuilder: (context) => const [
-                                  PopupMenuItem(
-                                    value: 'edit',
-                                    child: Text('Изменить'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text('Удалить'),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ),
-                if (_checks.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    'Проверки',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  for (final check in _checks)
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.history),
-                        title: Text(_discrepancyLabel(check)),
-                        subtitle: Text(
-                          [
-                            if (check.checkedAt != null)
-                              _formatDate(check.checkedAt!.toLocal()),
-                            if (check.checkedByName != null)
-                              check.checkedByName!,
-                            if (check.notes != null && check.notes!.isNotEmpty)
-                              check.notes!,
-                          ].join(' · '),
-                        ),
-                      ),
-                    ),
-                ],
+                _row('Уровень шума', _zone.noiseLevel.noiseLabel),
+                if (_zone.createdAt != null)
+                  _row('Создана', _formatDate(_zone.createdAt!)),
+                if (_zone.updatedAt != null)
+                  _row('Изменена', _formatDate(_zone.updatedAt!)),
+                if (_zone.archivedAt != null)
+                  _row('Архивирована', _formatDate(_zone.archivedAt!)),
               ],
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInventoryTab(bool archived) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Инвентарь',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            if (!archived && _inventory.isNotEmpty)
+              TextButton.icon(
+                onPressed: _inventoryLoading ? null : _runCheckDialog,
+                icon: const Icon(Icons.fact_check_outlined),
+                label: const Text('Проверить'),
+              ),
+            if (!archived)
+              IconButton(
+                tooltip: 'Добавить инвентарь',
+                onPressed: _inventoryLoading
+                    ? null
+                    : () => _showInventoryDialog(),
+                icon: const Icon(Icons.add),
+              ),
+          ],
+        ),
+        if (_inventoryLoading)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_inventory.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('Инвентарь не учтён.'),
+          )
+        else
+          for (final item in _inventory)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.inventory_2_outlined),
+                title: Text(item.equipmentTypeName ?? 'Инвентарь'),
+                subtitle: Text(
+                  [
+                    '${item.quantity} шт.',
+                    if (item.notes != null && item.notes!.isNotEmpty)
+                      item.notes!,
+                  ].join(' · '),
+                ),
+                trailing: archived
+                    ? null
+                    : PopupMenuButton<String>(
+                        onSelected: (value) {
+                          if (value == 'edit') {
+                            _showInventoryDialog(existing: item);
+                          } else if (value == 'delete') {
+                            _deleteInventory(item);
+                          }
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Изменить')),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Удалить'),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+        if (_checks.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text('Проверки', style: Theme.of(context).textTheme.titleMedium),
+          for (final check in _checks)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.history),
+                title: Text(_discrepancyLabel(check)),
+                subtitle: Text(
+                  [
+                    if (check.checkedAt != null)
+                      _formatDate(check.checkedAt!.toLocal()),
+                    if (check.checkedByName != null) check.checkedByName!,
+                    if (check.notes != null && check.notes!.isNotEmpty)
+                      check.notes!,
+                  ].join(' · '),
+                ),
+              ),
+            ),
+        ],
+      ],
     );
   }
 
