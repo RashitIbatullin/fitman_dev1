@@ -9,6 +9,7 @@ import 'package:fitman_backend/modules/rooms/repositories/room_zone_inventory_re
 import 'package:fitman_common/modules/rooms/room_model.dart';
 import 'package:fitman_common/modules/rooms/room_zone.model.dart';
 import 'package:fitman_common/modules/rooms/room_zone_inventory.model.dart';
+import 'package:fitman_common/modules/rooms/room_zone_inventory_check.model.dart';
 
 import 'package:fitman_backend/services/photo_service.dart';
 import 'package:postgres/postgres.dart';
@@ -412,6 +413,117 @@ class RoomService {
       );
 
       return updated;
+    });
+  }
+
+  Future<List<RoomZoneInventoryCheck>> getZoneInventoryChecks(
+    String roomId,
+    String zoneId,
+  ) async {
+    final zone = await _roomZoneRepository.getById(zoneId);
+    if (zone == null || zone.roomId != roomId) {
+      throw const NotFoundException('Зона не найдена');
+    }
+    return _inventoryRepository.getChecks(zoneId);
+  }
+
+  Future<RoomZoneInventoryCheck> checkZoneInventory(
+    String roomId,
+    String zoneId, {
+    required List<RoomZoneInventoryCheckItem> items,
+    String? notes,
+    required AuditContext audit,
+  }) {
+    if (items.isEmpty) {
+      throw const ValidationException('Нет строк для проверки');
+    }
+    return _database.runTx((session) async {
+      final zone = await _roomZoneRepository.getById(zoneId, session: session);
+      if (zone == null || zone.roomId != roomId) {
+        throw const NotFoundException('Зона не найдена');
+      }
+      final inventory = await _inventoryRepository.getByZone(
+        zoneId,
+        session: session,
+      );
+      if (inventory.isEmpty) {
+        throw const ValidationException('В зоне нет инвентаря для проверки');
+      }
+      final byType = {for (final item in inventory) item.equipmentTypeId: item};
+      final checkedItems = <RoomZoneInventoryCheckItem>[];
+      for (final input in items) {
+        final current = byType[input.equipmentTypeId];
+        if (current == null) {
+          throw const ValidationException('В зоне нет такого типа инвентаря');
+        }
+        if (input.actualQuantity < 0) {
+          throw const ValidationException(
+            'Фактическое количество не может быть отрицательным',
+          );
+        }
+        checkedItems.add(
+          RoomZoneInventoryCheckItem(
+            equipmentTypeId: input.equipmentTypeId,
+            equipmentTypeName: current.equipmentTypeName,
+            expectedQuantity: current.quantity,
+            actualQuantity: input.actualQuantity,
+            notes: input.notes,
+          ),
+        );
+      }
+
+      final checkId = await _inventoryRepository.insertCheck(
+        zoneId: zoneId,
+        userId: audit.actorId,
+        notes: notes,
+        items: checkedItems,
+        session: session,
+      );
+
+      for (final item in checkedItems) {
+        final current = byType[item.equipmentTypeId]!;
+        if (current.quantity == item.actualQuantity) continue;
+        await _inventoryRepository.update(
+          id: current.id,
+          quantity: item.actualQuantity,
+          notes: current.notes,
+          userId: audit.actorId,
+          session: session,
+        );
+        await _auditService.record(
+          session: session,
+          tableName: 'room_zone_inventory',
+          rowPk: current.id,
+          action: 'UPDATE',
+          context: audit,
+          oldValues: current.toJson(),
+          newValues: current.copyWith(quantity: item.actualQuantity).toJson(),
+        );
+      }
+
+      final checks = await _inventoryRepository.getChecks(
+        zoneId,
+        session: session,
+      );
+      RoomZoneInventoryCheck? check;
+      for (final item in checks) {
+        if (item.id == checkId) {
+          check = item;
+          break;
+        }
+      }
+      if (check == null) {
+        throw const NotFoundException('Проверка не найдена');
+      }
+      await _auditService.record(
+        session: session,
+        tableName: 'room_zone_inventory_checks',
+        rowPk: checkId,
+        action: 'INSERT',
+        context: audit,
+        newValues: check.toJson(),
+      );
+      return check;
     });
   }
 

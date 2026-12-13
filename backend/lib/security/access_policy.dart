@@ -114,6 +114,12 @@ abstract final class AccessPolicy {
       'instructor': _vce,
     },
     'rooms': {'admin': _all, 'manager': _v, 'trainer': _v, 'instructor': _v},
+    'inventory_checks': {
+      'admin': _all,
+      'manager': _vce,
+      'trainer': _vce,
+      'instructor': _vce,
+    },
     'buildings': {'admin': _all, 'manager': _v},
     'equipment': {'admin': _all, 'manager': _v, 'trainer': _v},
     'maintenance': {'admin': _all, 'manager': _v},

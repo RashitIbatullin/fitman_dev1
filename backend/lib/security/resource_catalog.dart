@@ -177,6 +177,11 @@ abstract final class ResourceCatalog {
 
     // Инфраструктура.
     ResourceInfo(code: 'rooms', title: 'Помещения', group: 'Инфраструктура'),
+    ResourceInfo(
+      code: 'inventory_checks',
+      title: 'Проверки инвентаря',
+      group: 'Инфраструктура',
+    ),
     ResourceInfo(code: 'buildings', title: 'Здания', group: 'Инфраструктура'),
     ResourceInfo(
       code: 'equipment',

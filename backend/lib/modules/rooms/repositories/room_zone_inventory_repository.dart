@@ -1,5 +1,6 @@
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_common/modules/rooms/room_zone_inventory.model.dart';
+import 'package:fitman_common/modules/rooms/room_zone_inventory_check.model.dart';
 import 'package:postgres/postgres.dart';
 
 /// Количественный инвентарь зон: коврики, степы, гантели и т. п.
@@ -27,6 +28,19 @@ abstract class RoomZoneInventoryRepository {
     Session? session,
   });
   Future<void> delete(String id, {Session? session});
+
+  Future<List<RoomZoneInventoryCheck>> getChecks(
+    String zoneId, {
+    Session? session,
+  });
+
+  Future<String> insertCheck({
+    required String zoneId,
+    required String? userId,
+    String? notes,
+    required List<RoomZoneInventoryCheckItem> items,
+    Session? session,
+  });
 }
 
 class RoomZoneInventoryRepositoryImpl implements RoomZoneInventoryRepository {
@@ -173,5 +187,115 @@ class RoomZoneInventoryRepositoryImpl implements RoomZoneInventoryRepository {
       Sql.named('DELETE FROM room_zone_inventory WHERE id = CAST(@id AS uuid)'),
       parameters: {'id': id},
     );
+  }
+
+  @override
+  Future<List<RoomZoneInventoryCheck>> getChecks(
+    String zoneId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT c.id, c.zone_id, c.checked_by, c.checked_at, c.notes,
+               u.first_name, u.last_name,
+               i.equipment_type_id, et.name AS equipment_type_name,
+               i.expected_quantity, i.actual_quantity,
+               i.notes AS item_notes
+          FROM room_zone_inventory_checks c
+          LEFT JOIN users u ON u.id = c.checked_by
+          LEFT JOIN room_zone_inventory_check_items i ON i.check_id = c.id
+          LEFT JOIN equipment_types et ON et.id = i.equipment_type_id
+         WHERE c.zone_id = CAST(@zoneId AS uuid)
+         ORDER BY c.checked_at DESC, et.name
+      '''),
+      parameters: {'zoneId': zoneId},
+    );
+
+    final checks = <String, RoomZoneInventoryCheck>{};
+    final itemsByCheck = <String, List<RoomZoneInventoryCheckItem>>{};
+    for (final row in result) {
+      final map = row.toColumnMap();
+      final id = map['id'].toString();
+      final firstName = map['first_name']?.toString();
+      final lastName = map['last_name']?.toString();
+      final checkedByName = [
+        firstName,
+        lastName,
+      ].whereType<String>().where((part) => part.isNotEmpty).join(' ');
+      checks.putIfAbsent(
+        id,
+        () => RoomZoneInventoryCheck(
+          id: id,
+          zoneId: map['zone_id'].toString(),
+          checkedBy: map['checked_by']?.toString(),
+          checkedByName: checkedByName.isEmpty ? null : checkedByName,
+          checkedAt: map['checked_at'] as DateTime?,
+          notes: map['notes']?.toString(),
+          items: const [],
+        ),
+      );
+      if (map['equipment_type_id'] != null) {
+        itemsByCheck
+            .putIfAbsent(id, () => [])
+            .add(
+              RoomZoneInventoryCheckItem(
+                equipmentTypeId: map['equipment_type_id'].toString(),
+                equipmentTypeName: map['equipment_type_name']?.toString(),
+                expectedQuantity:
+                    (map['expected_quantity'] as num?)?.toInt() ?? 0,
+                actualQuantity: (map['actual_quantity'] as num?)?.toInt() ?? 0,
+                notes: map['item_notes']?.toString(),
+              ),
+            );
+      }
+    }
+    return [
+      for (final check in checks.values)
+        check.copyWith(items: itemsByCheck[check.id] ?? const []),
+    ];
+  }
+
+  @override
+  Future<String> insertCheck({
+    required String zoneId,
+    required String? userId,
+    String? notes,
+    required List<RoomZoneInventoryCheckItem> items,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        INSERT INTO room_zone_inventory_checks (
+          zone_id, checked_by, notes
+        ) VALUES (
+          CAST(@zoneId AS uuid), CAST(@userId AS uuid), @notes
+        ) RETURNING id
+      '''),
+      parameters: {'zoneId': zoneId, 'userId': userId, 'notes': notes},
+    );
+    final checkId = result.first.first.toString();
+    for (final item in items) {
+      await conn.execute(
+        Sql.named('''
+          INSERT INTO room_zone_inventory_check_items (
+            check_id, equipment_type_id, expected_quantity,
+            actual_quantity, notes
+          ) VALUES (
+            CAST(@checkId AS uuid), CAST(@typeId AS uuid),
+            @expected, @actual, @notes
+          )
+        '''),
+        parameters: {
+          'checkId': checkId,
+          'typeId': item.equipmentTypeId,
+          'expected': item.expectedQuantity,
+          'actual': item.actualQuantity,
+          'notes': item.notes,
+        },
+      );
+    }
+    return checkId;
   }
 }

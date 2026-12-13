@@ -27,6 +27,7 @@ class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
   late RoomZone _zone;
   bool _busy = false;
   List<RoomZoneInventory> _inventory = const [];
+  List<RoomZoneInventoryCheck> _checks = const [];
   List<EquipmentType> _equipmentTypes = const [];
   bool _inventoryLoading = true;
 
@@ -43,11 +44,13 @@ class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
       final results = await Future.wait<Object>([
         ApiService.getRoomZoneInventory(widget.roomId, _zone.id),
         ApiService.getAllEquipmentTypes(isArchived: false),
+        ApiService.getRoomZoneInventoryChecks(widget.roomId, _zone.id),
       ]);
       if (!mounted) return;
       setState(() {
         _inventory = (results[0] as List).cast<RoomZoneInventory>();
         _equipmentTypes = (results[1] as List).cast<EquipmentType>();
+        _checks = (results[2] as List).cast<RoomZoneInventoryCheck>();
         _inventoryLoading = false;
       });
     } catch (error) {
@@ -247,6 +250,122 @@ class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
     }
   }
 
+  Future<void> _runCheckDialog() async {
+    final controllers = {
+      for (final item in _inventory)
+        item.equipmentTypeId: TextEditingController(text: '${item.quantity}'),
+    };
+    final notesController = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Проверка инвентаря'),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Укажите фактическое количество. '
+                    'Расхождения сохранятся в истории.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final item in _inventory)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${item.equipmentTypeName ?? 'Инвентарь'} '
+                            '(ожидается ${item.quantity})',
+                          ),
+                        ),
+                        SizedBox(
+                          width: 90,
+                          child: TextField(
+                            controller: controllers[item.equipmentTypeId],
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Факт',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                TextField(
+                  controller: notesController,
+                  decoration: const InputDecoration(
+                    labelText: 'Примечание к проверке',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final items = <RoomZoneInventoryCheckItem>[];
+              for (final item in _inventory) {
+                final actual = int.tryParse(
+                  controllers[item.equipmentTypeId]?.text.trim() ?? '',
+                );
+                if (actual == null || actual < 0) return;
+                items.add(
+                  RoomZoneInventoryCheckItem(
+                    equipmentTypeId: item.equipmentTypeId,
+                    expectedQuantity: item.quantity,
+                    actualQuantity: actual,
+                  ),
+                );
+              }
+              await ApiService.checkRoomZoneInventory(
+                widget.roomId,
+                _zone.id,
+                items: items,
+                notes: notesController.text.trim(),
+              );
+              if (context.mounted) Navigator.pop(context, true);
+            },
+            child: const Text('Сохранить проверку'),
+          ),
+        ],
+      ),
+    );
+    for (final controller in controllers.values) {
+      controller.dispose();
+    }
+    notesController.dispose();
+    if (saved == true) await _loadInventory();
+  }
+
+  String _discrepancyLabel(RoomZoneInventoryCheck check) {
+    final diffs = check.items
+        .where((item) => item.expectedQuantity != item.actualQuantity)
+        .toList();
+    if (diffs.isEmpty) return 'Расхождений нет';
+    return diffs
+        .map(
+          (item) =>
+              '${item.equipmentTypeName ?? 'Инвентарь'}: '
+              '${item.expectedQuantity} → ${item.actualQuantity} '
+              '(${item.actualQuantity > item.expectedQuantity ? 'излишек' : 'недостача'} '
+              '${(item.actualQuantity - item.expectedQuantity).abs()})',
+        )
+        .join('; ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final archived = _zone.archivedAt != null;
@@ -314,6 +433,12 @@ class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
+                    if (!archived && _inventory.isNotEmpty)
+                      TextButton.icon(
+                        onPressed: _inventoryLoading ? null : _runCheckDialog,
+                        icon: const Icon(Icons.fact_check_outlined),
+                        label: const Text('Проверить'),
+                      ),
                     if (!archived)
                       IconButton(
                         tooltip: 'Добавить инвентарь',
@@ -370,6 +495,30 @@ class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
                               ),
                       ),
                     ),
+                if (_checks.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Проверки',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  for (final check in _checks)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.history),
+                        title: Text(_discrepancyLabel(check)),
+                        subtitle: Text(
+                          [
+                            if (check.checkedAt != null)
+                              _formatDate(check.checkedAt!.toLocal()),
+                            if (check.checkedByName != null)
+                              check.checkedByName!,
+                            if (check.notes != null && check.notes!.isNotEmpty)
+                              check.notes!,
+                          ].join(' · '),
+                        ),
+                      ),
+                    ),
+                ],
               ],
             ),
     );

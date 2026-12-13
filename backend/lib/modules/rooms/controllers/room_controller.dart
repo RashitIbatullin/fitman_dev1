@@ -34,6 +34,8 @@ class RoomController {
         '/<id>/zones/<zoneId>/inventory/<inventoryId>',
         _deleteZoneInventory,
       )
+      ..get('/<id>/zones/<zoneId>/inventory/checks', _getInventoryChecks)
+      ..post('/<id>/zones/<zoneId>/inventory/checks', _checkInventory)
       ..post('/<id>/photos', _uploadPhoto)
       ..delete('/<id>/photos', _deletePhoto); // ADDED ROUTE
     return router;
@@ -403,6 +405,83 @@ class RoomController {
         audit: AuditContext.fromRequest(request, user: user),
       );
       return shelf.Response(204);
+    } on AppException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<shelf.Response> _getInventoryChecks(
+    shelf.Request request,
+    String id,
+    String zoneId,
+  ) async {
+    try {
+      final checks = await _roomService.getZoneInventoryChecks(id, zoneId);
+      return shelf.Response.ok(
+        jsonEncode(checks.map((check) => check.toJson()).toList()),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<shelf.Response> _checkInventory(
+    shelf.Request request,
+    String id,
+    String zoneId,
+  ) async {
+    try {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        throw const ForbiddenException('Требуется авторизация');
+      }
+      final data = jsonDecode(await request.readAsString());
+      if (data is! Map<String, dynamic>) {
+        throw const ValidationException('Ожидается JSON-объект');
+      }
+      final rawItems = data['items'];
+      if (rawItems is! List || rawItems.isEmpty) {
+        throw const ValidationException('Передайте items для проверки');
+      }
+      final items = <RoomZoneInventoryCheckItem>[];
+      for (final raw in rawItems) {
+        if (raw is! Map) {
+          throw const ValidationException('Некорректная строка проверки');
+        }
+        final typeId = raw['equipment_type_id']?.toString();
+        final actual = raw['actual_quantity'] is num
+            ? (raw['actual_quantity'] as num).toInt()
+            : int.tryParse(raw['actual_quantity']?.toString() ?? '');
+        if (typeId == null || typeId.isEmpty || actual == null) {
+          throw const ValidationException(
+            'В строке проверки нужны equipment_type_id и actual_quantity',
+          );
+        }
+        items.add(
+          RoomZoneInventoryCheckItem(
+            equipmentTypeId: typeId,
+            expectedQuantity: 0,
+            actualQuantity: actual,
+            notes: raw['notes']?.toString(),
+          ),
+        );
+      }
+      final check = await _roomService.checkZoneInventory(
+        id,
+        zoneId,
+        items: items,
+        notes: data['notes']?.toString(),
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return shelf.Response.ok(
+        jsonEncode(check.toJson()),
+        headers: {'Content-Type': 'application/json'},
+      );
     } on AppException {
       rethrow;
     } on Exception catch (error, stackTrace) {

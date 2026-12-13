@@ -139,6 +139,43 @@ class InfrastructureApiService extends BaseApiService {
     await delete('/api/rooms/$roomId/zones/$zoneId/inventory/$inventoryId');
   }
 
+  Future<List<RoomZoneInventoryCheck>> getRoomZoneInventoryChecks(
+    String roomId,
+    String zoneId,
+  ) async {
+    final data = await get('/api/rooms/$roomId/zones/$zoneId/inventory/checks');
+    return (data as List)
+        .map(
+          (json) => RoomZoneInventoryCheck.fromJson(
+            (json as Map).cast<String, dynamic>(),
+          ),
+        )
+        .toList();
+  }
+
+  Future<RoomZoneInventoryCheck> checkRoomZoneInventory(
+    String roomId,
+    String zoneId, {
+    required List<RoomZoneInventoryCheckItem> items,
+    String? notes,
+  }) async {
+    final data = await post(
+      '/api/rooms/$roomId/zones/$zoneId/inventory/checks',
+      body: {
+        'items': [
+          for (final item in items)
+            {
+              'equipment_type_id': item.equipmentTypeId,
+              'actual_quantity': item.actualQuantity,
+              if (item.notes != null) 'notes': item.notes,
+            },
+        ],
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      },
+    );
+    return RoomZoneInventoryCheck.fromJson(data);
+  }
+
   // --- Building Methods ---
 
   Future<List<Building>> getAllBuildings({bool? isArchived}) async {

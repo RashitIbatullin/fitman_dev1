@@ -211,6 +211,23 @@ class ApiService {
     String inventoryId,
   ) => _infrastructureApi.deleteRoomZoneInventory(roomId, zoneId, inventoryId);
 
+  static Future<List<RoomZoneInventoryCheck>> getRoomZoneInventoryChecks(
+    String roomId,
+    String zoneId,
+  ) => _infrastructureApi.getRoomZoneInventoryChecks(roomId, zoneId);
+
+  static Future<RoomZoneInventoryCheck> checkRoomZoneInventory(
+    String roomId,
+    String zoneId, {
+    required List<RoomZoneInventoryCheckItem> items,
+    String? notes,
+  }) => _infrastructureApi.checkRoomZoneInventory(
+    roomId,
+    zoneId,
+    items: items,
+    notes: notes,
+  );
+
   // --- Уведомления ---
 
   static Future<List<AppNotification>> getNotifications({

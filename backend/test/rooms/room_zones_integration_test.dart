@@ -172,6 +172,60 @@ void main() {
         throwsA(isA<Exception>()),
       );
     });
+    test('проверка фиксирует расхождение и обновляет остаток', () async {
+      final equipmentTypeId = const Uuid().v4();
+      await connection.execute(
+        Sql.named('''
+          INSERT INTO equipment_types (id, name, category)
+          VALUES (CAST(@id AS uuid), @name, 4)
+        '''),
+        parameters: {'id': equipmentTypeId, 'name': 'Мяч тестовый $suffix'},
+      );
+      final zone = await service.createZone(
+        roomId,
+        RoomZone(
+          id: '',
+          roomId: '',
+          name: 'Зона проверки $suffix',
+          zoneType: RoomZoneType.functional,
+          capacity: 8,
+        ),
+        audit: audit(),
+      );
+      await service.saveZoneInventory(
+        roomId,
+        zone.id,
+        equipmentTypeId,
+        15,
+        null,
+        audit: audit(),
+      );
+
+      final check = await service.checkZoneInventory(
+        roomId,
+        zone.id,
+        items: [
+          RoomZoneInventoryCheckItem(
+            equipmentTypeId: equipmentTypeId,
+            expectedQuantity: 0,
+            actualQuantity: 12,
+            notes: 'Два мяча в ремонте',
+          ),
+        ],
+        notes: 'Плановая проверка',
+        audit: audit(),
+      );
+      expect(check.items, hasLength(1));
+      expect(check.items.first.expectedQuantity, 15);
+      expect(check.items.first.actualQuantity, 12);
+
+      final inventory = await service.getZoneInventory(roomId, zone.id);
+      expect(inventory.first.quantity, 12);
+      final checks = await service.getZoneInventoryChecks(roomId, zone.id);
+      expect(checks, hasLength(1));
+      expect(checks.first.notes, 'Плановая проверка');
+    });
+
     test('количественный инвентарь зоны сохраняется и удаляется', () async {
       final equipmentTypeId = const Uuid().v4();
       await connection.execute(
