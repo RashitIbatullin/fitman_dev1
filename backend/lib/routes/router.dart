@@ -140,7 +140,10 @@ final _trainingSlotService = TrainingSlotService(
   notifications: _notificationService,
 );
 final _trainingSlotController = TrainingSlotController(_trainingSlotService);
-final _clientSlotBookingController = ClientSlotBookingController(_db);
+final _clientSlotBookingController = ClientSlotBookingController(
+  _db,
+  notifications: _notificationService,
+);
 final _centerClosureRepository = CenterClosureRepository(_db);
 final _centerClosureService = CenterClosureService(
   _centerClosureRepository,
@@ -802,6 +805,11 @@ final Router router = Router()
     '/api/client/trainer-slots',
     (Request request) =>
         _protectedHandler(_clientSlotBookingController.list)(request),
+  )
+  ..get(
+    '/api/client/trainers',
+    (Request request) =>
+        _protectedHandler(_clientSlotBookingController.trainers)(request),
   )
   ..post(
     '/api/client/trainer-slots/<id>/book',

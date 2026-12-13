@@ -595,6 +595,9 @@ class ApiService {
     String? trainerId,
   }) => _groupsApi.getClientTrainerSlots(trainerId: trainerId);
 
+  static Future<List<Map<String, dynamic>>> getClientTrainers() =>
+      _groupsApi.getClientTrainers();
+
   static Future<Map<String, dynamic>> bookClientTrainerSlot(String slotId) =>
       _groupsApi.bookClientTrainerSlot(slotId);
 
