@@ -92,11 +92,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     LoginPageSettings settings,
     List<PublicLoginPageSlide> slides, {
     bool autoPlay = true,
+    bool showHeadline = true,
   }) {
     return LoginPageCarousel(
       slides: slides,
       headline: settings.headline,
       autoPlay: autoPlay,
+      showHeadline: showHeadline,
     );
   }
 
@@ -146,7 +148,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     AsyncValue<CenterLoad> centerLoad,
   ) {
     final height = constraints.maxHeight;
-    final carouselHeight = height < 700 ? 250.0 : 320.0;
+    final carouselHeight = (height * 0.45).clamp(320.0, 420.0);
 
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -156,25 +158,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       child: Column(
         children: [
           Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Text(
+              settings.headline.isEmpty ? 'ФитСинтез' : settings.headline,
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: SizedBox(
               height: carouselHeight,
               width: double.infinity,
-              child: _buildCarousel(settings, slides),
+              child: _buildCarousel(settings, slides, showHeadline: false),
             ),
           ),
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: _buildHeroActions(context, centerLoad),
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: _buildTrialBanner(context),
           ),
           const SizedBox(height: 4),
-          LoginPageLandingSections(settings: settings, onTrial: _openTrial),
+          LoginPageLandingSections(
+            settings: settings,
+            onTrial: _openTrial,
+            showDirections: false,
+            showContacts: false,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: _buildHeroActions(context, centerLoad),
+          ),
+          const SizedBox(height: 4),
+          LoginPageLandingSections(
+            settings: settings,
+            onTrial: _openTrial,
+            showUpcoming: false,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+          ),
         ],
       ),
     );
@@ -341,7 +365,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Первое занятие — бесплатно',
+                    'Пробное занятие',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
@@ -349,7 +373,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Познакомьтесь с клубом, тренером и атмосферой занятий.',
+              'Первое знакомство с клубом — бесплатно.',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: scheme.outline),

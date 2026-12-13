@@ -15,10 +15,18 @@ class LoginPageLandingSections extends ConsumerWidget {
     super.key,
     required this.settings,
     required this.onTrial,
+    this.showUpcoming = true,
+    this.showDirections = true,
+    this.showContacts = true,
+    this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 32),
   });
 
   final LoginPageSettings settings;
   final VoidCallback onTrial;
+  final bool showUpcoming;
+  final bool showDirections;
+  final bool showContacts;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,23 +37,26 @@ class LoginPageLandingSections extends ConsumerWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1100),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: padding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              upcoming.maybeWhen(
-                data: (items) => items.isEmpty
-                    ? const SizedBox.shrink()
-                    : _UpcomingSection(items: items),
-                orElse: () => const SizedBox.shrink(),
-              ),
-              directions.maybeWhen(
-                data: (items) => items.isEmpty
-                    ? const SizedBox.shrink()
-                    : _DirectionsSection(items: items, onTrial: onTrial),
-                orElse: () => const SizedBox.shrink(),
-              ),
-              if (_hasContacts) _ContactsSection(settings: settings),
+              if (showUpcoming)
+                upcoming.maybeWhen(
+                  data: (items) => items.isEmpty
+                      ? const SizedBox.shrink()
+                      : _UpcomingSection(items: items),
+                  orElse: () => const SizedBox.shrink(),
+                ),
+              if (showDirections)
+                directions.maybeWhen(
+                  data: (items) => items.isEmpty
+                      ? const SizedBox.shrink()
+                      : _DirectionsSection(items: items, onTrial: onTrial),
+                  orElse: () => const SizedBox.shrink(),
+                ),
+              if (showContacts && _hasContacts)
+                _ContactsSection(settings: settings),
             ],
           ),
         ),

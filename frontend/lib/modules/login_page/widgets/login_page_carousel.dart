@@ -20,12 +20,14 @@ class LoginPageCarousel extends StatefulWidget {
     required this.headline,
     this.onAbout,
     this.autoPlay = true,
+    this.showHeadline = true,
   });
 
   final List<PublicLoginPageSlide> slides;
   final String headline;
   final VoidCallback? onAbout;
   final bool autoPlay;
+  final bool showHeadline;
 
   @override
   State<LoginPageCarousel> createState() => _LoginPageCarouselState();
@@ -96,60 +98,67 @@ class _LoginPageCarouselState extends State<LoginPageCarousel> {
   @override
   Widget build(BuildContext context) {
     if (widget.slides.isEmpty) {
-      return _LoginPageFallback(headline: widget.headline);
+      return _LoginPageFallback(
+        headline: widget.headline,
+        showHeadline: widget.showHeadline,
+      );
     }
 
     final current = _current.clamp(0, widget.slides.length - 1);
 
-    return Column(
-      children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(26),
-            child: Listener(
-              onPointerDown: (_) => _pause(),
-              onPointerUp: (_) => _resume(),
-              onPointerCancel: (_) => _resume(),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  PageView.builder(
-                    controller: _controller,
-                    itemCount: widget.slides.length,
-                    onPageChanged: (index) {
-                      setState(() => _current = index);
-                    },
-                    itemBuilder: (context, index) {
-                      final item = widget.slides[index];
-                      return _CarouselSlide(
-                        slide: item,
-                        imageUrl: _fullUrl(widget.slides[index].url),
-                      );
-                    },
-                  ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Color(0x77000000)],
-                        stops: [0.62, 1],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 18,
-                    top: 14,
-                    child: _CarouselDots(
-                      count: widget.slides.length,
-                      current: current,
-                    ),
-                  ),
-                ],
+    final carousel = ClipRRect(
+      borderRadius: BorderRadius.circular(26),
+      child: Listener(
+        onPointerDown: (_) => _pause(),
+        onPointerUp: (_) => _resume(),
+        onPointerCancel: (_) => _resume(),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            PageView.builder(
+              controller: _controller,
+              itemCount: widget.slides.length,
+              onPageChanged: (index) {
+                setState(() => _current = index);
+              },
+              itemBuilder: (context, index) {
+                final item = widget.slides[index];
+                return _CarouselSlide(
+                  slide: item,
+                  imageUrl: _fullUrl(widget.slides[index].url),
+                );
+              },
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0x77000000)],
+                  stops: [0.62, 1],
+                ),
               ),
             ),
-          ),
+            Positioned(
+              right: 18,
+              top: 14,
+              child: _CarouselDots(
+                count: widget.slides.length,
+                current: current,
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+
+    if (!widget.showHeadline) {
+      return carousel;
+    }
+
+    return Column(
+      children: [
+        Expanded(child: carousel),
         const SizedBox(height: 12),
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
@@ -343,9 +352,13 @@ class _CarouselDots extends StatelessWidget {
 }
 
 class _LoginPageFallback extends StatelessWidget {
-  const _LoginPageFallback({required this.headline});
+  const _LoginPageFallback({
+    required this.headline,
+    required this.showHeadline,
+  });
 
   final String headline;
+  final bool showHeadline;
 
   @override
   Widget build(BuildContext context) {
@@ -390,18 +403,20 @@ class _LoginPageFallback extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     FitSintezLogo(height: logoHeight, inverse: true),
-                    SizedBox(height: gap),
-                    Text(
-                      headline,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: headlineSize,
-                        fontWeight: FontWeight.w800,
-                        height: 1.08,
+                    if (showHeadline) ...[
+                      SizedBox(height: gap),
+                      Text(
+                        headline,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: headlineSize,
+                          fontWeight: FontWeight.w800,
+                          height: 1.08,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
