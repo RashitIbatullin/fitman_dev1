@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../services/api_service.dart';
 import '../../providers/group_providers.dart';
 
-/// Запись клиента к тренеру: выбор тренера, затем попап со слотами.
+/// Запись клиента к тренеру: попап с выбором тренера и слотов.
 class ClientTrainerBookingScreen extends ConsumerWidget {
   const ClientTrainerBookingScreen({super.key});
 
@@ -23,46 +23,26 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
               ),
             );
           }
-          final trainers = <String, List<ClientTrainerSlotView>>{};
-          for (final slot in slots) {
-            trainers.putIfAbsent(slot.trainerId, () => []).add(slot);
-          }
-          return RefreshIndicator(
-            onRefresh: () => ref.refresh(clientTrainerSlotsProvider.future),
-            child: ListView(
-              padding: const EdgeInsets.all(12),
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(4, 4, 4, 12),
-                  child: Text('Выберите тренера'),
-                ),
-                for (final entry in trainers.entries)
-                  Card(
-                    child: ListTile(
-                      leading: const CircleAvatar(child: Icon(Icons.person)),
-                      title: Text(entry.value.first.trainerName),
-                      subtitle: Text(
-                        '${entry.value.length} слотов · '
-                        '${entry.value.where((slot) => slot.isTrial).length} пробных',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () async {
-                        final message = await showDialog<String>(
-                          context: context,
-                          builder: (context) => _TrainerSlotsDialog(
-                            trainerName: entry.value.first.trainerName,
-                            slots: entry.value,
-                          ),
-                        );
-                        if (message == null || !context.mounted) return;
-                        ref.invalidate(clientTrainerSlotsProvider);
-                        ScaffoldMessenger.of(
-                          context,
-                        ).showSnackBar(SnackBar(content: Text(message)));
-                      },
-                    ),
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.event_available, size: 56),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Выберите тренера и слот для записи',
+                    textAlign: TextAlign.center,
                   ),
-              ],
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => _openBooking(context, ref, slots),
+                    icon: const Icon(Icons.person_search),
+                    label: const Text('Выбрать тренера'),
+                  ),
+                ],
+              ),
             ),
           );
         },
@@ -72,12 +52,27 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
       ),
     );
   }
+
+  Future<void> _openBooking(
+    BuildContext context,
+    WidgetRef ref,
+    List<ClientTrainerSlotView> slots,
+  ) async {
+    final message = await showDialog<String>(
+      context: context,
+      builder: (context) => _TrainerSlotsDialog(slots: slots),
+    );
+    if (message == null || !context.mounted) return;
+    ref.invalidate(clientTrainerSlotsProvider);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
 }
 
 class _TrainerSlotsDialog extends ConsumerStatefulWidget {
-  const _TrainerSlotsDialog({required this.trainerName, required this.slots});
+  const _TrainerSlotsDialog({required this.slots});
 
-  final String trainerName;
   final List<ClientTrainerSlotView> slots;
 
   @override
@@ -86,10 +81,26 @@ class _TrainerSlotsDialog extends ConsumerStatefulWidget {
 }
 
 class _TrainerSlotsDialogState extends ConsumerState<_TrainerSlotsDialog> {
+  late String _trainerId;
   bool _trial = false;
 
-  List<ClientTrainerSlotView> get _visibleSlots =>
-      widget.slots.where((slot) => slot.isTrial == _trial).toList();
+  @override
+  void initState() {
+    super.initState();
+    _trainerId = widget.slots.first.trainerId;
+  }
+
+  List<MapEntry<String, String>> get _trainerOptions {
+    final seen = <String, String>{};
+    for (final slot in widget.slots) {
+      seen.putIfAbsent(slot.trainerId, () => slot.trainerName);
+    }
+    return seen.entries.toList();
+  }
+
+  List<ClientTrainerSlotView> get _visibleSlots => widget.slots
+      .where((slot) => slot.trainerId == _trainerId && slot.isTrial == _trial)
+      .toList();
 
   Future<void> _toggle(ClientTrainerSlotView slot) async {
     try {
@@ -116,13 +127,30 @@ class _TrainerSlotsDialogState extends ConsumerState<_TrainerSlotsDialog> {
   @override
   Widget build(BuildContext context) {
     final slots = _visibleSlots;
+    final options = _trainerOptions;
     return AlertDialog(
-      title: Text(widget.trainerName),
+      title: const Text('Запись к тренеру'),
       content: SizedBox(
         width: 520,
-        height: 440,
+        height: 470,
         child: Column(
           children: [
+            DropdownButtonFormField<String>(
+              initialValue: _trainerId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Тренер'),
+              items: [
+                for (final entry in options)
+                  DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() {
+                  _trainerId = value;
+                  _trial = false;
+                });
+              },
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Пробное занятие'),
