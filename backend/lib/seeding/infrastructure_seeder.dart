@@ -130,10 +130,11 @@ class InfrastructureSeeder {
         'category': 0,
         'schematic_icon': 'elliptical',
       },
+      {'name': 'Велотренажер', 'category': 0, 'schematic_icon': 'bike'},
       {
-        'name': 'Велотренажер',
+        'name': 'Сайкл-велотренажёр',
         'category': 0,
-        'schematic_icon': 'bike',
+        'schematic_icon': 'spin_bike',
         'bookable': true,
       },
       {'name': 'Степпер', 'category': 0, 'schematic_icon': 'stepper'},

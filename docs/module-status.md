@@ -2099,3 +2099,10 @@
 - `RUN_DB_TESTS=true dart test test/schedule/training_slot_integration_test.dart`
   — 40 тестов;
 - `dart analyze` в backend, frontend и `fitman_common` — без замечаний.
+
+### Уточнение: сайкл-велотренажёр
+
+- обычный «Велотренажер» — кардио-оборудование, `bookable = false`;
+- добавлен отдельный тип «Сайкл-велотренажёр» (`spin_bike`,
+  `bookable = true`) и 6 экземпляров в зале групповых программ;
+- миграция `0039_spin_bike_bookable.sql` исправляет отметку у старых баз.

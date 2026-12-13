@@ -12,6 +12,14 @@ IconData getSchematicIcon(String? iconName) {
       return Icons.directions_run;
     case 'bike':
       return Icons.pedal_bike;
+    case 'spin_bike':
+      return Icons.pedal_bike;
+    case 'trampoline':
+      return Icons.sports_gymnastics;
+    case 'hammock':
+      return Icons.self_improvement;
+    case 'reformer':
+      return Icons.fitness_center;
     case 'elliptical':
       return Icons.directions_walk;
     case 'barbell':
@@ -71,6 +79,10 @@ List<String> getSchematicIconNames() {
     'dumbbell',
     'treadmill',
     'bike',
+    'spin_bike',
+    'trampoline',
+    'hammock',
+    'reformer',
     'elliptical',
     'barbell',
     'bench',
@@ -95,18 +107,26 @@ List<String> getSchematicIconNames() {
     'jump_rope',
     'mat',
     'foam_roller',
-    ];
-    }
+  ];
+}
 
-    // Helper function to get schematic icon display names
-    String getSchematicIconDisplayName(String iconName) {
-    switch (iconName) {
+// Helper function to get schematic icon display names
+String getSchematicIconDisplayName(String iconName) {
+  switch (iconName) {
     case 'dumbbell':
       return 'Гантель';
     case 'treadmill':
       return 'Беговая дорожка';
     case 'bike':
       return 'Велотренажер';
+    case 'spin_bike':
+      return 'Сайкл-велотренажёр';
+    case 'trampoline':
+      return 'Батут';
+    case 'hammock':
+      return 'Гамак для аэройоги';
+    case 'reformer':
+      return 'Пилатес-реформер';
     case 'elliptical':
       return 'Эллиптический тренажер';
     case 'barbell':
@@ -157,5 +177,5 @@ List<String> getSchematicIconNames() {
       return 'Массажный ролик';
     default:
       return iconName; // Fallback to the original name
-    }
-    }
+  }
+}

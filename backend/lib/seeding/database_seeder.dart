@@ -270,6 +270,13 @@ class DatabaseSeeder {
     }
 
     // Спец. оборудование для бронирования.
+    for (var i = 1; i <= 6; i++) {
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['spin_bike']!,
+        inventoryNumber: 'САЙКЛ-00$i',
+        roomId: rooms['group']!,
+      );
+    }
     for (var i = 1; i <= 2; i++) {
       await _infrastructureSeeder.createEquipmentItem(
         typeId: equipmentTypes['trampoline']!,
