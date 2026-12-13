@@ -23,7 +23,7 @@ class _NotificationBellState extends ConsumerState<NotificationBell>
     WidgetsBinding.instance.addObserver(this);
     // Обновляем счётчик, чтобы уведомления появлялись без перезагрузки.
     _timer = Timer.periodic(
-      const Duration(seconds: 30),
+      const Duration(seconds: 15),
       (_) => _refresh(),
     );
   }
