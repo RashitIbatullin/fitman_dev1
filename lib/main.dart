@@ -53,6 +53,18 @@ class MyApp extends ConsumerWidget {
       theme: lightTheme,
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
+      // Flutter Web рисует текст на canvas, поэтому браузерное выделение
+      // не работает. SelectionArea включает выделение и копирование
+      // обычных Text-виджетов средствами Flutter.
+      builder: (context, child) => Overlay(
+        initialEntries: [
+          OverlayEntry(
+            builder: (context) => SelectionArea(
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      ),
       scrollBehavior: MyCustomScrollBehavior(),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
