@@ -392,6 +392,7 @@ class TrainingSlotController {
       planId: _stringOrNull(data['plan_id']),
       programMode: _asInt(data['program_mode'] ?? 1, 'program_mode'),
       subgroupCount: _asInt(data['subgroup_count'] ?? 1, 'subgroup_count'),
+      isTrial: data['is_trial'] == true,
       equipmentTypeIds: _parseStringList(data['equipment_type_ids']),
       equipmentIntervals: _parseEquipmentIntervals(data['equipment_intervals']),
       schedule: _parseSchedule(data['schedule']),

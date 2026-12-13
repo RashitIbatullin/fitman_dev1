@@ -19,6 +19,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'anthropometry_screen.dart';
 import 'client_preference_schedule.dart';
 import '../../groups/screens/client/client_groups_screen.dart';
+import '../../groups/screens/client/client_trainer_booking_screen.dart';
 import '../../chat/screens/chat_list_screen.dart';
 import '../../services/providers/services_provider.dart';
 import '../../services/screens/my_services_screen.dart';
@@ -143,6 +144,11 @@ class ClientDashboard extends ConsumerWidget {
               leading: const Icon(Icons.sports_baseball),
               title: const Text('Тренер'),
               onTap: () => handleDrawerTap(const MyTrainerPage()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.event_available),
+              title: const Text('Запись к тренеру'),
+              onTap: () => handleDrawerTap(const ClientTrainerBookingScreen()),
             ),
             ListTile(
               leading: const Icon(Icons.sports_handball),

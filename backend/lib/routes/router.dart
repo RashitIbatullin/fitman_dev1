@@ -6,6 +6,7 @@ import '../modules/users/controllers/users_controller.dart';
 import '../controllers/training_controller.dart';
 import '../controllers/schedule_controller.dart';
 import '../modules/schedule/controllers/training_slot_controller.dart';
+import '../modules/schedule/controllers/client_slot_booking_controller.dart';
 import '../modules/schedule/controllers/center_closure_controller.dart';
 import '../modules/schedule/controllers/room_closure_controller.dart';
 import '../modules/schedule/repositories/training_slot_repository.dart';
@@ -139,6 +140,7 @@ final _trainingSlotService = TrainingSlotService(
   notifications: _notificationService,
 );
 final _trainingSlotController = TrainingSlotController(_trainingSlotService);
+final _clientSlotBookingController = ClientSlotBookingController(_db);
 final _centerClosureRepository = CenterClosureRepository(_db);
 final _centerClosureService = CenterClosureService(
   _centerClosureRepository,
@@ -794,6 +796,23 @@ final Router router = Router()
     '/api/client/groups/<id>/schedule',
     (Request request, String id) => _protectedHandler(
       (Request req) => _groupScheduleController.getClientSchedule(req, id),
+    )(request),
+  )
+  ..get(
+    '/api/client/trainer-slots',
+    (Request request) =>
+        _protectedHandler(_clientSlotBookingController.list)(request),
+  )
+  ..post(
+    '/api/client/trainer-slots/<id>/book',
+    (Request request, String id) => _protectedHandler(
+      (Request req) => _clientSlotBookingController.book(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/client/trainer-slots/<id>/cancel',
+    (Request request, String id) => _protectedHandler(
+      (Request req) => _clientSlotBookingController.cancel(req, id),
     )(request),
   )
   ..post(

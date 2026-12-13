@@ -77,6 +77,7 @@ class TrainingSlotInput {
     required this.planId,
     this.programMode = 1,
     this.subgroupCount = 1,
+    this.isTrial = false,
     required this.equipmentTypeIds,
     this.equipmentIntervals = const [],
     required this.schedule,
@@ -97,6 +98,7 @@ class TrainingSlotInput {
   final String? planId;
   final int programMode;
   final int subgroupCount;
+  final bool isTrial;
   final List<String> equipmentTypeIds;
   final List<EquipmentUsageInterval> equipmentIntervals;
   final List<SlotScheduleInput> schedule;
@@ -118,6 +120,7 @@ class TrainingSlotInput {
     'plan_id': planId,
     'program_mode': programMode,
     'subgroup_count': subgroupCount,
+    'is_trial': isTrial,
     'equipment_type_ids': equipmentTypeIds,
     'equipment_intervals': [
       for (final interval in equipmentIntervals) interval.toJson(),

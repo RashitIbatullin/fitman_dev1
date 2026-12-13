@@ -421,4 +421,34 @@ class GroupsApiService extends BaseApiService {
       body: const {},
     );
   }
+
+  Future<List<Map<String, dynamic>>> getClientTrainerSlots({
+    String? trainerId,
+  }) async {
+    final data = await get(
+      '/api/client/trainer-slots',
+      queryParams: {
+        if (trainerId != null && trainerId.isNotEmpty) 'trainerId': trainerId,
+      },
+    );
+    return [
+      for (final item in data as List) (item as Map).cast<String, dynamic>(),
+    ];
+  }
+
+  Future<Map<String, dynamic>> bookClientTrainerSlot(String slotId) async {
+    final data = await post(
+      '/api/client/trainer-slots/$slotId/book',
+      body: const {},
+    );
+    return (data as Map).cast<String, dynamic>();
+  }
+
+  Future<Map<String, dynamic>> cancelClientTrainerSlot(String slotId) async {
+    final data = await post(
+      '/api/client/trainer-slots/$slotId/cancel',
+      body: const {},
+    );
+    return (data as Map).cast<String, dynamic>();
+  }
 }

@@ -89,7 +89,7 @@ class TrainingSlotRepository {
           format, trainer_id, instructor_id, venue_type, room_id,
           room_zone_id, meeting_point, location_note, capacity_min, capacity_max,
           duration_minutes, group_id, plan_id, program_mode, subgroup_count,
-          equipment_type_ids, equipment_intervals,
+          is_trial, equipment_type_ids, equipment_intervals,
           created_by, updated_by
         ) VALUES (
           @format, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
@@ -98,6 +98,7 @@ class TrainingSlotRepository {
           @capacityMin, @capacityMax, @durationMinutes,
           CAST(@groupId AS uuid), CAST(@planId AS uuid),
           @programMode, @subgroupCount,
+          @isTrial,
           CASE WHEN @equipmentTypeIds = '' THEN '{}'::uuid[]
                ELSE string_to_array(@equipmentTypeIds, ',')::uuid[] END,
           CAST(@equipmentIntervals AS jsonb),
@@ -138,6 +139,7 @@ class TrainingSlotRepository {
           plan_id = CAST(@planId AS uuid),
           program_mode = @programMode,
           subgroup_count = @subgroupCount,
+          is_trial = @isTrial,
           equipment_type_ids =
             CASE WHEN @equipmentTypeIds = '' THEN '{}'::uuid[]
                  ELSE string_to_array(@equipmentTypeIds, ',')::uuid[] END,
@@ -2186,6 +2188,7 @@ class TrainingSlotRepository {
       'planId': input.planId,
       'programMode': input.programMode,
       'subgroupCount': input.subgroupCount,
+      'isTrial': input.isTrial,
       'equipmentTypeIds': input.equipmentTypeIds.join(','),
       'equipmentIntervals': jsonEncode([
         for (final interval in input.equipmentIntervals) interval.toJson(),
