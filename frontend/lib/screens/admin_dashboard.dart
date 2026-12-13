@@ -16,6 +16,7 @@ import '../modules/audit/screens/audit_log_screen.dart';
 import '../modules/permissions/screens/permissions_matrix_screen.dart';
 import '../modules/login_page/screens/login_page_settings_screen.dart';
 import '../modules/news/screens/news_admin_screen.dart';
+import '../modules/leads/screens/leads_admin_screen.dart';
 import '../widgets/dashboard_welcome.dart';
 import '../theme/theme_mode_tile.dart';
 
@@ -195,6 +196,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const NewsAdminScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.mark_email_unread_outlined),
+            title: const Text('Заявки на пробное'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const LeadsAdminScreen(),
                 ),
               );
             },

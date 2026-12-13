@@ -23,4 +23,10 @@ class PublicInfoService {
     }
     return _repository.getSchedule(date: date);
   }
+
+  Future<List<PublicDirection>> getDirections() => _repository.getDirections();
+
+  Future<List<PublicScheduleLesson>> getUpcomingLessons({int limit = 3}) {
+    return _repository.getUpcomingLessons(limit: limit);
+  }
 }

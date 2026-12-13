@@ -35,7 +35,31 @@ class PublicInfoController {
     }
   }
 
-  Response _json(Map<String, dynamic> body) {
+  Future<Response> getDirections(Request request) async {
+    try {
+      final data = await _service.getDirections();
+      return _json([for (final item in data) item.toJson()]);
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> getUpcomingLessons(Request request) async {
+    try {
+      final rawLimit = request.url.queryParameters['limit'];
+      final limit = int.tryParse(rawLimit ?? '') ?? 3;
+      final data = await _service.getUpcomingLessons(limit: limit);
+      return _json([for (final item in data) item.toJson()]);
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Response _json(Object body) {
     return Response.ok(
       jsonEncode(body),
       headers: {'Content-Type': 'application/json'},

@@ -80,6 +80,9 @@ class LoginPageController {
       final settings = LoginPageSettings(
         isEnabled: raw['is_enabled'] as bool? ?? true,
         headline: raw['headline']?.toString() ?? '',
+        contactPhone: raw['contact_phone']?.toString() ?? '',
+        contactAddress: raw['contact_address']?.toString() ?? '',
+        contactHours: raw['contact_hours']?.toString() ?? '',
       );
       final rawSlides = raw['slides'];
       if (rawSlides != null && rawSlides is! List) {
