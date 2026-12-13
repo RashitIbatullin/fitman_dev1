@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../services/api_service.dart';
 import '../../../widgets/veyonex_logo.dart';
+import '../login_page_theme.dart';
 
 /// Карусель страницы входа: фото групп, заголовок и точки.
 ///
@@ -151,13 +152,16 @@ class _CarouselSlide extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF13212B), Color(0xFF314B3E)],
+                colors: [
+                  LoginPageTheme.gradientStart,
+                  LoginPageTheme.gradientEnd,
+                ],
               ),
             ),
           ),
           loadingBuilder: (context, child, progress) {
             if (progress == null) return child;
-            return const ColoredBox(color: Color(0xFF13212B));
+            return const ColoredBox(color: LoginPageTheme.gradientStart);
           },
         ),
         const DecoratedBox(
@@ -184,7 +188,7 @@ class _CarouselSlide extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFFB8E986),
+                    color: LoginPageTheme.accent,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.4,
@@ -242,7 +246,7 @@ class _CarouselDots extends StatelessWidget {
             height: 6,
             decoration: BoxDecoration(
               color: index == current
-                  ? const Color(0xFFB8E986)
+                  ? LoginPageTheme.accent
                   : Colors.white.withAlpha(110),
               borderRadius: BorderRadius.circular(3),
             ),
@@ -264,7 +268,7 @@ class _LoginPageFallback extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF13212B), Color(0xFF314B3E)],
+          colors: [LoginPageTheme.gradientStart, LoginPageTheme.gradientEnd],
         ),
       ),
       child: Stack(
@@ -278,7 +282,7 @@ class _LoginPageFallback extends StatelessWidget {
               height: 260,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFB8E986).withAlpha(18),
+                color: LoginPageTheme.accent.withAlpha(24),
               ),
             ),
           ),

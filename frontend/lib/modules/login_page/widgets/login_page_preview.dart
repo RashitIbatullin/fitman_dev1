@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../services/api_service.dart';
 import '../../../widgets/veyonex_logo.dart';
+import '../login_page_theme.dart';
 
 /// Телефонный предпросмотр страницы входа для админского экрана.
 class LoginPagePreview extends StatelessWidget {
@@ -34,7 +35,7 @@ class LoginPagePreview extends StatelessWidget {
       aspectRatio: 9 / 19.5,
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF0E1712),
+          color: LoginPageTheme.gradientStart,
           borderRadius: BorderRadius.circular(38),
           boxShadow: [
             BoxShadow(
@@ -56,7 +57,10 @@ class LoginPagePreview extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [Color(0xFF13212B), Color(0xFF314B3E)],
+                      colors: [
+                        LoginPageTheme.gradientStart,
+                        LoginPageTheme.gradientEnd,
+                      ],
                     ),
                   ),
                 )
@@ -70,7 +74,10 @@ class LoginPagePreview extends StatelessWidget {
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [Color(0xFF13212B), Color(0xFF314B3E)],
+                            colors: [
+                              LoginPageTheme.gradientStart,
+                              LoginPageTheme.gradientEnd,
+                            ],
                           ),
                         ),
                       ),
@@ -107,7 +114,7 @@ class LoginPagePreview extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Color(0xFFB8E986),
+                          color: LoginPageTheme.accent,
                           fontSize: 8,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.1,
@@ -147,7 +154,7 @@ class LoginPagePreview extends StatelessWidget {
                       const Text(
                         'Вход в систему',
                         style: TextStyle(
-                          color: Color(0xFF17251D),
+                          color: LoginPageTheme.ink,
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
                         ),
@@ -162,7 +169,7 @@ class LoginPagePreview extends StatelessWidget {
                         width: double.infinity,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2C4A3B),
+                          color: LoginPageTheme.ink,
                           borderRadius: BorderRadius.circular(11),
                         ),
                         child: const Text(
@@ -199,12 +206,12 @@ class _PreviewField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFFB8C2BA)),
+        border: Border.all(color: LoginPageTheme.ink.withAlpha(55)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         label,
-        style: const TextStyle(color: Color(0xFF5D6B61), fontSize: 10),
+        style: const TextStyle(color: LoginPageTheme.inkMuted, fontSize: 10),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../modules/login_page/providers/login_page_providers.dart';
+import '../modules/login_page/login_page_theme.dart';
 import '../modules/login_page/widgets/login_page_carousel.dart';
 import '../modules/public_info/providers/public_info_providers.dart';
 import '../modules/public_info/screens/today_schedule_screen.dart';
@@ -51,30 +52,45 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final slides =
         publicPage.valueOrNull?.slides ?? const <PublicLoginPageSlide>[];
 
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      backgroundColor: const Color(0xFFF3F5F1),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth >= 900) {
-              return _buildWide(
+    return Theme(
+      data: Theme.of(context).copyWith(
+        colorScheme: Theme.of(context).colorScheme.copyWith(
+          primary: LoginPageTheme.accent,
+          onPrimary: LoginPageTheme.ink,
+          secondary: LoginPageTheme.accent,
+        ),
+        inputDecorationTheme: const InputDecorationTheme(
+          border: OutlineInputBorder(),
+          focusedBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: LoginPageTheme.accent, width: 2),
+          ),
+        ),
+      ),
+      child: Scaffold(
+        resizeToAvoidBottomInset: false,
+        backgroundColor: LoginPageTheme.background,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= 900) {
+                return _buildWide(
+                  context,
+                  settings,
+                  slides,
+                  authState,
+                  centerLoad,
+                );
+              }
+              return _buildNarrow(
                 context,
+                constraints,
                 settings,
                 slides,
                 authState,
                 centerLoad,
               );
-            }
-            return _buildNarrow(
-              context,
-              constraints,
-              settings,
-              slides,
-              authState,
-              centerLoad,
-            );
-          },
+            },
+          ),
         ),
       ),
     );
@@ -183,7 +199,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: const Color(0xFF223D31),
+        color: LoginPageTheme.panel,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -207,7 +223,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 child: const Icon(
                   Icons.insights,
-                  color: Color(0xFFB8E986),
+                  color: LoginPageTheme.accent,
                   size: 20,
                 ),
               ),
@@ -241,7 +257,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Color(0xFFB8E986),
+                    color: LoginPageTheme.accent,
                   ),
                 ),
             ],
@@ -253,7 +269,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               value: percent == null ? 0 : percent / 100,
               minHeight: 5,
               backgroundColor: Colors.white.withAlpha(30),
-              valueColor: const AlwaysStoppedAnimation(Color(0xFFB8E986)),
+              valueColor: const AlwaysStoppedAnimation(LoginPageTheme.accent),
             ),
           ),
           const SizedBox(height: 14),
@@ -264,8 +280,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               icon: const Icon(Icons.calendar_month_outlined),
               label: const Text('Расписание на сегодня'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFF4F6F3),
-                foregroundColor: const Color(0xFF17251D),
+                backgroundColor: Colors.white,
+                foregroundColor: LoginPageTheme.ink,
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -305,7 +321,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1A2B22).withAlpha(20),
+            color: LoginPageTheme.ink.withAlpha(20),
             blurRadius: 30,
             offset: const Offset(0, 12),
           ),
@@ -324,16 +340,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 'Вход в систему',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF17251D),
+                  color: LoginPageTheme.ink,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 'Введите телефон или email и пароль',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: const Color(0xFF17251D).withAlpha(160),
-                ),
+                style: TextStyle(fontSize: 14, color: LoginPageTheme.inkMuted),
               ),
               const SizedBox(height: 22),
               TextFormField(
@@ -385,7 +398,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: FilledButton(
                   onPressed: authState.isLoading ? null : _handleLogin,
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF2C4A3B),
+                    backgroundColor: LoginPageTheme.ink,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -416,9 +429,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Flexible(
                     child: Text(
                       'Нет аккаунта?',
-                      style: TextStyle(
-                        color: const Color(0xFF17251D).withAlpha(150),
-                      ),
+                      style: TextStyle(color: LoginPageTheme.inkMuted),
                     ),
                   ),
                   TextButton(
@@ -434,7 +445,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF17251D).withAlpha(150),
+                    color: LoginPageTheme.inkMuted,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -474,7 +485,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         _passwordController.text = password;
         _handleLogin();
       },
-      backgroundColor: const Color(0xFFE8F1E6),
+      backgroundColor: LoginPageTheme.accentSoft,
+      labelStyle: const TextStyle(color: LoginPageTheme.ink),
       side: BorderSide.none,
     );
   }

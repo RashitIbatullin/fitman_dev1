@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../services/api_service.dart';
+import '../login_page_theme.dart';
 import '../providers/login_page_providers.dart';
 import '../widgets/login_page_preview.dart';
 
@@ -51,36 +52,50 @@ class _LoginPageSettingsScreenState
       _initialize(data);
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Настройка страницы входа'),
-        actions: [
-          IconButton(
-            tooltip: 'Сохранить',
-            onPressed: data == null || _saving ? null : _save,
-            icon: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.save),
-          ),
-          const SizedBox(width: 4),
-        ],
+    return Theme(
+      data: Theme.of(context).copyWith(
+        colorScheme:
+            ColorScheme.fromSeed(
+              seedColor: LoginPageTheme.accent,
+              brightness: Brightness.light,
+            ).copyWith(
+              primary: LoginPageTheme.accent,
+              onPrimary: LoginPageTheme.ink,
+              surface: Colors.white,
+            ),
       ),
-      body: admin.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'Не удалось загрузить настройки: $error',
-              textAlign: TextAlign.center,
+      child: Scaffold(
+        backgroundColor: LoginPageTheme.background,
+        appBar: AppBar(
+          title: const Text('Настройка страницы входа'),
+          actions: [
+            IconButton(
+              tooltip: 'Сохранить',
+              onPressed: data == null || _saving ? null : _save,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+        body: admin.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stackTrace) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Не удалось загрузить настройки: $error',
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
+          data: (_) => _buildBody(),
         ),
-        data: (_) => _buildBody(),
       ),
     );
   }
@@ -574,7 +589,7 @@ class _PhotoTile extends StatelessWidget {
               child: Icon(
                 selected ? Icons.check : Icons.add,
                 size: 15,
-                color: Colors.white,
+                color: selected ? LoginPageTheme.ink : Colors.white,
               ),
             ),
           ),
