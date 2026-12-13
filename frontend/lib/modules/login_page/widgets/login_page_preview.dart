@@ -90,7 +90,7 @@ class LoginPagePreview extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'О клубе',
+                        'О центре',
                           style: TextStyle(
                             color: scheme.outline,
                             fontSize: 8,
@@ -351,7 +351,7 @@ class _PreviewLoadPanel extends StatelessWidget {
               const SizedBox(width: 7),
               const Expanded(
                 child: Text(
-                  'Текущая загрузка клуба',
+                'Текущая загрузка центра',
                   style: TextStyle(color: Colors.white70, fontSize: 8),
                 ),
               ),

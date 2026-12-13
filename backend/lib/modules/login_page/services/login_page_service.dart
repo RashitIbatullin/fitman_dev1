@@ -67,7 +67,7 @@ class LoginPageService {
     if (contactPhone.length > maxContactPhoneLength ||
         contactAddress.length > maxContactAddressLength ||
         contactHours.length > maxContactHoursLength) {
-      throw const ValidationException('Контакты клуба слишком длинные');
+      throw const ValidationException('Контакты центра слишком длинные');
     }
 
     final groups = await _repository.getGroups();

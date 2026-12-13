@@ -312,7 +312,7 @@ class _HeroHeadline extends StatelessWidget {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             child: const Text(
-              'О клубе',
+          'О центре',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
             ),
           ),

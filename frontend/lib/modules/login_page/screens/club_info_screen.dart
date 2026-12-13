@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/login_page_landing_sections.dart';
 
-/// Дополнительная информация о клубе, не растягивающая страницу входа.
+/// Дополнительная информация о центре, не растягивающая страницу входа.
 class ClubInfoScreen extends StatelessWidget {
   const ClubInfoScreen({
     super.key,
@@ -17,7 +17,7 @@ class ClubInfoScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('О клубе')),
+      appBar: AppBar(title: const Text('О центре')),
       body: SingleChildScrollView(
         child: LoginPageLandingSections(settings: settings, onTrial: onTrial),
       ),

@@ -244,7 +244,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Текущая загрузка клуба',
+                      'Текущая загрузка центра',
                       style: TextStyle(
                         color: Colors.white.withAlpha(190),
                         fontSize: 12,
@@ -331,7 +331,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         BottomNavigationBarItem(
           icon: Icon(Icons.info_outline),
           activeIcon: Icon(Icons.info),
-          label: 'О клубе',
+          label: 'О центре',
         ),
         BottomNavigationBarItem(icon: Icon(Icons.login), label: 'Вход'),
       ],
@@ -373,7 +373,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Первое знакомство с клубом — бесплатно.',
+              'Первое знакомство с центром — бесплатно.',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: scheme.outline),
