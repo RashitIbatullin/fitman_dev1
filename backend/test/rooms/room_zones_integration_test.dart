@@ -172,6 +172,44 @@ void main() {
         throwsA(isA<Exception>()),
       );
     });
+    test('инвентарь зала без зон сохраняется и проверяется', () async {
+      final equipmentTypeId = const Uuid().v4();
+      await connection.execute(
+        Sql.named('''
+          INSERT INTO equipment_types (id, name, category)
+          VALUES (CAST(@id AS uuid), @name, 0)
+        '''),
+        parameters: {'id': equipmentTypeId, 'name': 'Дорожка тестовая $suffix'},
+      );
+
+      await service.saveRoomInventory(
+        roomId,
+        equipmentTypeId,
+        5,
+        null,
+        audit: audit(),
+      );
+      final items = await service.getRoomInventory(roomId);
+      expect(items, hasLength(1));
+      expect(items.first.quantity, 5);
+      expect(items.first.roomId, roomId);
+
+      final check = await service.checkRoomInventory(
+        roomId,
+        items: [
+          RoomZoneInventoryCheckItem(
+            equipmentTypeId: equipmentTypeId,
+            expectedQuantity: 0,
+            actualQuantity: 4,
+          ),
+        ],
+        audit: audit(),
+      );
+      expect(check.items.first.expectedQuantity, 5);
+      expect(check.items.first.actualQuantity, 4);
+      expect((await service.getRoomInventory(roomId)).first.quantity, 4);
+    });
+
     test('проверка фиксирует расхождение и обновляет остаток', () async {
       final equipmentTypeId = const Uuid().v4();
       await connection.execute(

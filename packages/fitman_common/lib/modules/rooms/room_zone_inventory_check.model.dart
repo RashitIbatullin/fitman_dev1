@@ -23,7 +23,8 @@ class RoomZoneInventoryCheckItem with _$RoomZoneInventoryCheckItem {
 class RoomZoneInventoryCheck with _$RoomZoneInventoryCheck {
   const factory RoomZoneInventoryCheck({
     required String id,
-    required String zoneId,
+    String? zoneId,
+    String? roomId,
     String? checkedBy,
     String? checkedByName,
     DateTime? checkedAt,

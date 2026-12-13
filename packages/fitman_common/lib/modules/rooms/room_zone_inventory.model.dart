@@ -8,7 +8,8 @@ part 'room_zone_inventory.model.g.dart';
 class RoomZoneInventory with _$RoomZoneInventory {
   const factory RoomZoneInventory({
     required String id,
-    required String zoneId,
+    String? zoneId,
+    String? roomId,
     required String equipmentTypeId,
     String? equipmentTypeName,
     required int quantity,

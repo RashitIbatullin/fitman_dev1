@@ -36,6 +36,11 @@ class RoomController {
       )
       ..get('/<id>/zones/<zoneId>/inventory/checks', _getInventoryChecks)
       ..post('/<id>/zones/<zoneId>/inventory/checks', _checkInventory)
+      ..get('/<id>/inventory', _getRoomInventory)
+      ..post('/<id>/inventory', _saveRoomInventory)
+      ..delete('/<id>/inventory/<inventoryId>', _deleteRoomInventory)
+      ..get('/<id>/inventory/checks', _getRoomInventoryChecks)
+      ..post('/<id>/inventory/checks', _checkRoomInventory)
       ..post('/<id>/photos', _uploadPhoto)
       ..delete('/<id>/photos', _deletePhoto); // ADDED ROUTE
     return router;
@@ -474,6 +479,161 @@ class RoomController {
       final check = await _roomService.checkZoneInventory(
         id,
         zoneId,
+        items: items,
+        notes: data['notes']?.toString(),
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return shelf.Response.ok(
+        jsonEncode(check.toJson()),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<shelf.Response> _getRoomInventory(
+    shelf.Request request,
+    String id,
+  ) async {
+    try {
+      final items = await _roomService.getRoomInventory(id);
+      return shelf.Response.ok(
+        jsonEncode(items.map((item) => item.toJson()).toList()),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<shelf.Response> _saveRoomInventory(
+    shelf.Request request,
+    String id,
+  ) async {
+    try {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        throw const ForbiddenException('Требуется авторизация');
+      }
+      final data = jsonDecode(await request.readAsString());
+      if (data is! Map<String, dynamic>) {
+        throw const ValidationException('Ожидается JSON-объект');
+      }
+      final equipmentTypeId = data['equipment_type_id']?.toString();
+      if (equipmentTypeId == null || equipmentTypeId.isEmpty) {
+        throw const ValidationException('Укажите equipment_type_id');
+      }
+      final quantity = data['quantity'] is num
+          ? (data['quantity'] as num).toInt()
+          : int.tryParse(data['quantity']?.toString() ?? '');
+      if (quantity == null) {
+        throw const ValidationException('Укажите количество');
+      }
+      final saved = await _roomService.saveRoomInventory(
+        id,
+        equipmentTypeId,
+        quantity,
+        data['notes']?.toString(),
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return shelf.Response.ok(
+        jsonEncode(saved.toJson()),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<shelf.Response> _deleteRoomInventory(
+    shelf.Request request,
+    String id,
+    String inventoryId,
+  ) async {
+    try {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        throw const ForbiddenException('Требуется авторизация');
+      }
+      await _roomService.deleteRoomInventory(
+        id,
+        inventoryId,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return shelf.Response(204);
+    } on AppException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<shelf.Response> _getRoomInventoryChecks(
+    shelf.Request request,
+    String id,
+  ) async {
+    try {
+      final checks = await _roomService.getRoomInventoryChecks(id);
+      return shelf.Response.ok(
+        jsonEncode(checks.map((check) => check.toJson()).toList()),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<shelf.Response> _checkRoomInventory(
+    shelf.Request request,
+    String id,
+  ) async {
+    try {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        throw const ForbiddenException('Требуется авторизация');
+      }
+      final data = jsonDecode(await request.readAsString());
+      if (data is! Map<String, dynamic>) {
+        throw const ValidationException('Ожидается JSON-объект');
+      }
+      final rawItems = data['items'];
+      if (rawItems is! List || rawItems.isEmpty) {
+        throw const ValidationException('Передайте items для проверки');
+      }
+      final items = <RoomZoneInventoryCheckItem>[];
+      for (final raw in rawItems) {
+        if (raw is! Map) {
+          throw const ValidationException('Некорректная строка проверки');
+        }
+        final typeId = raw['equipment_type_id']?.toString();
+        final actual = raw['actual_quantity'] is num
+            ? (raw['actual_quantity'] as num).toInt()
+            : int.tryParse(raw['actual_quantity']?.toString() ?? '');
+        if (typeId == null || typeId.isEmpty || actual == null) {
+          throw const ValidationException(
+            'В строке проверки нужны equipment_type_id и actual_quantity',
+          );
+        }
+        items.add(
+          RoomZoneInventoryCheckItem(
+            equipmentTypeId: typeId,
+            expectedQuantity: 0,
+            actualQuantity: actual,
+            notes: raw['notes']?.toString(),
+          ),
+        );
+      }
+      final check = await _roomService.checkRoomInventory(
+        id,
         items: items,
         notes: data['notes']?.toString(),
         audit: AuditContext.fromRequest(request, user: user),

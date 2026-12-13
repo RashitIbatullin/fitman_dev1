@@ -6,14 +6,21 @@ import 'package:postgres/postgres.dart';
 /// Количественный инвентарь зон: коврики, степы, гантели и т. п.
 abstract class RoomZoneInventoryRepository {
   Future<List<RoomZoneInventory>> getByZone(String zoneId, {Session? session});
+  Future<List<RoomZoneInventory>> getByRoom(String roomId, {Session? session});
   Future<RoomZoneInventory?> getById(String id, {Session? session});
   Future<RoomZoneInventory?> findByType(
     String zoneId,
     String equipmentTypeId, {
     Session? session,
   });
+  Future<RoomZoneInventory?> findByRoomType(
+    String roomId,
+    String equipmentTypeId, {
+    Session? session,
+  });
   Future<RoomZoneInventory> upsert({
-    required String zoneId,
+    String? zoneId,
+    String? roomId,
     required String equipmentTypeId,
     required int quantity,
     String? notes,
@@ -33,9 +40,14 @@ abstract class RoomZoneInventoryRepository {
     String zoneId, {
     Session? session,
   });
+  Future<List<RoomZoneInventoryCheck>> getRoomChecks(
+    String roomId, {
+    Session? session,
+  });
 
   Future<String> insertCheck({
-    required String zoneId,
+    String? zoneId,
+    String? roomId,
     required String? userId,
     String? notes,
     required List<RoomZoneInventoryCheckItem> items,
@@ -80,6 +92,25 @@ class RoomZoneInventoryRepositoryImpl implements RoomZoneInventoryRepository {
   }
 
   @override
+  Future<List<RoomZoneInventory>> getByRoom(
+    String roomId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT i.*, et.name AS equipment_type_name
+          FROM room_zone_inventory i
+          JOIN equipment_types et ON et.id = i.equipment_type_id
+         WHERE i.room_id = CAST(@roomId AS uuid)
+         ORDER BY et.name
+      '''),
+      parameters: {'roomId': roomId},
+    );
+    return result.map((row) => _fromRow(row.toColumnMap())).toList();
+  }
+
+  @override
   Future<RoomZoneInventory?> getById(String id, {Session? session}) async {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
@@ -117,32 +148,64 @@ class RoomZoneInventoryRepositoryImpl implements RoomZoneInventoryRepository {
   }
 
   @override
+  Future<RoomZoneInventory?> findByRoomType(
+    String roomId,
+    String equipmentTypeId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT i.*, et.name AS equipment_type_name
+          FROM room_zone_inventory i
+          JOIN equipment_types et ON et.id = i.equipment_type_id
+         WHERE i.room_id = CAST(@roomId AS uuid)
+           AND i.equipment_type_id = CAST(@typeId AS uuid)
+      '''),
+      parameters: {'roomId': roomId, 'typeId': equipmentTypeId},
+    );
+    if (result.isEmpty) return null;
+    return _fromRow(result.first.toColumnMap());
+  }
+
+  @override
   Future<RoomZoneInventory> upsert({
-    required String zoneId,
+    String? zoneId,
+    String? roomId,
     required String equipmentTypeId,
     required int quantity,
     String? notes,
     String? userId,
     Session? session,
   }) async {
+    final existing = zoneId != null
+        ? await findByType(zoneId, equipmentTypeId, session: session)
+        : await findByRoomType(roomId!, equipmentTypeId, session: session);
+    if (existing != null) {
+      return update(
+        id: existing.id,
+        quantity: quantity,
+        notes: notes,
+        userId: userId,
+        session: session,
+      );
+    }
+
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
         INSERT INTO room_zone_inventory (
-          zone_id, equipment_type_id, quantity, notes, created_by, updated_by
+          zone_id, room_id, equipment_type_id, quantity, notes,
+          created_by, updated_by
         ) VALUES (
-          CAST(@zoneId AS uuid), CAST(@typeId AS uuid), @quantity, @notes,
+          CAST(@zoneId AS uuid), CAST(@roomId AS uuid),
+          CAST(@typeId AS uuid), @quantity, @notes,
           CAST(@userId AS uuid), CAST(@userId AS uuid)
-        )
-        ON CONFLICT (zone_id, equipment_type_id) DO UPDATE SET
-          quantity = EXCLUDED.quantity,
-          notes = EXCLUDED.notes,
-          updated_at = NOW(),
-          updated_by = EXCLUDED.updated_by
-        RETURNING id
+        ) RETURNING id
       '''),
       parameters: {
         'zoneId': zoneId,
+        'roomId': roomId,
         'typeId': equipmentTypeId,
         'quantity': quantity,
         'notes': notes,
@@ -193,11 +256,25 @@ class RoomZoneInventoryRepositoryImpl implements RoomZoneInventoryRepository {
   Future<List<RoomZoneInventoryCheck>> getChecks(
     String zoneId, {
     Session? session,
+  }) => _loadChecks(zoneId: zoneId, session: session);
+
+  @override
+  Future<List<RoomZoneInventoryCheck>> getRoomChecks(
+    String roomId, {
+    Session? session,
+  }) => _loadChecks(roomId: roomId, session: session);
+
+  Future<List<RoomZoneInventoryCheck>> _loadChecks({
+    String? zoneId,
+    String? roomId,
+    Session? session,
   }) async {
     final conn = session ?? await _db.connection;
+    final ownerColumn = zoneId != null ? 'zone_id' : 'room_id';
+    final ownerId = zoneId ?? roomId;
     final result = await conn.execute(
       Sql.named('''
-        SELECT c.id, c.zone_id, c.checked_by, c.checked_at, c.notes,
+        SELECT c.id, c.zone_id, c.room_id, c.checked_by, c.checked_at, c.notes,
                u.first_name, u.last_name,
                i.equipment_type_id, et.name AS equipment_type_name,
                i.expected_quantity, i.actual_quantity,
@@ -206,10 +283,10 @@ class RoomZoneInventoryRepositoryImpl implements RoomZoneInventoryRepository {
           LEFT JOIN users u ON u.id = c.checked_by
           LEFT JOIN room_zone_inventory_check_items i ON i.check_id = c.id
           LEFT JOIN equipment_types et ON et.id = i.equipment_type_id
-         WHERE c.zone_id = CAST(@zoneId AS uuid)
+         WHERE c.$ownerColumn = CAST(@ownerId AS uuid)
          ORDER BY c.checked_at DESC, et.name
       '''),
-      parameters: {'zoneId': zoneId},
+      parameters: {'ownerId': ownerId},
     );
 
     final checks = <String, RoomZoneInventoryCheck>{};
@@ -227,7 +304,8 @@ class RoomZoneInventoryRepositoryImpl implements RoomZoneInventoryRepository {
         id,
         () => RoomZoneInventoryCheck(
           id: id,
-          zoneId: map['zone_id'].toString(),
+          zoneId: map['zone_id']?.toString(),
+          roomId: map['room_id']?.toString(),
           checkedBy: map['checked_by']?.toString(),
           checkedByName: checkedByName.isEmpty ? null : checkedByName,
           checkedAt: map['checked_at'] as DateTime?,
@@ -258,7 +336,8 @@ class RoomZoneInventoryRepositoryImpl implements RoomZoneInventoryRepository {
 
   @override
   Future<String> insertCheck({
-    required String zoneId,
+    String? zoneId,
+    String? roomId,
     required String? userId,
     String? notes,
     required List<RoomZoneInventoryCheckItem> items,
@@ -268,12 +347,18 @@ class RoomZoneInventoryRepositoryImpl implements RoomZoneInventoryRepository {
     final result = await conn.execute(
       Sql.named('''
         INSERT INTO room_zone_inventory_checks (
-          zone_id, checked_by, notes
+          zone_id, room_id, checked_by, notes
         ) VALUES (
-          CAST(@zoneId AS uuid), CAST(@userId AS uuid), @notes
+          CAST(@zoneId AS uuid), CAST(@roomId AS uuid),
+          CAST(@userId AS uuid), @notes
         ) RETURNING id
       '''),
-      parameters: {'zoneId': zoneId, 'userId': userId, 'notes': notes},
+      parameters: {
+        'zoneId': zoneId,
+        'roomId': roomId,
+        'userId': userId,
+        'notes': notes,
+      },
     );
     final checkId = result.first.first.toString();
     for (final item in items) {

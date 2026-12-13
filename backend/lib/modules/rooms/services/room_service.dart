@@ -416,6 +416,183 @@ class RoomService {
     });
   }
 
+  /// Инвентарь зала целиком (для помещений без зон).
+  Future<List<RoomZoneInventory>> getRoomInventory(String roomId) async {
+    await _requireRoom(roomId);
+    return _inventoryRepository.getByRoom(roomId);
+  }
+
+  Future<RoomZoneInventory> saveRoomInventory(
+    String roomId,
+    String equipmentTypeId,
+    int quantity,
+    String? notes, {
+    required AuditContext audit,
+  }) {
+    if (quantity < 0 || quantity > 100000) {
+      throw const ValidationException('Количество должно быть от 0 до 100000');
+    }
+    return _database.runTx((session) async {
+      await _requireRoom(roomId, session: session);
+      final old = await _inventoryRepository.findByRoomType(
+        roomId,
+        equipmentTypeId,
+        session: session,
+      );
+      final saved = await _inventoryRepository.upsert(
+        roomId: roomId,
+        equipmentTypeId: equipmentTypeId,
+        quantity: quantity,
+        notes: notes,
+        userId: audit.actorId,
+        session: session,
+      );
+      await _auditService.record(
+        session: session,
+        tableName: 'room_zone_inventory',
+        rowPk: saved.id,
+        action: old == null ? 'INSERT' : 'UPDATE',
+        context: audit,
+        oldValues: old?.toJson(),
+        newValues: saved.toJson(),
+      );
+      return saved;
+    });
+  }
+
+  Future<void> deleteRoomInventory(
+    String roomId,
+    String inventoryId, {
+    required AuditContext audit,
+  }) {
+    return _database.runTx((session) async {
+      await _requireRoom(roomId, session: session);
+      final old = await _inventoryRepository.getById(
+        inventoryId,
+        session: session,
+      );
+      if (old == null || old.roomId != roomId) {
+        throw const NotFoundException('Инвентарь не найден');
+      }
+      await _inventoryRepository.delete(inventoryId, session: session);
+      await _auditService.record(
+        session: session,
+        tableName: 'room_zone_inventory',
+        rowPk: inventoryId,
+        action: 'DELETE',
+        context: audit,
+        oldValues: old.toJson(),
+      );
+    });
+  }
+
+  Future<List<RoomZoneInventoryCheck>> getRoomInventoryChecks(
+    String roomId,
+  ) async {
+    await _requireRoom(roomId);
+    return _inventoryRepository.getRoomChecks(roomId);
+  }
+
+  Future<RoomZoneInventoryCheck> checkRoomInventory(
+    String roomId, {
+    required List<RoomZoneInventoryCheckItem> items,
+    String? notes,
+    required AuditContext audit,
+  }) {
+    if (items.isEmpty) {
+      throw const ValidationException('Нет строк для проверки');
+    }
+    return _database.runTx((session) async {
+      await _requireRoom(roomId, session: session);
+      final inventory = await _inventoryRepository.getByRoom(
+        roomId,
+        session: session,
+      );
+      if (inventory.isEmpty) {
+        throw const ValidationException('В зале нет инвентаря для проверки');
+      }
+      final byType = {for (final item in inventory) item.equipmentTypeId: item};
+      final checkedItems = <RoomZoneInventoryCheckItem>[];
+      for (final input in items) {
+        final current = byType[input.equipmentTypeId];
+        if (current == null) {
+          throw const ValidationException('В зале нет такого типа инвентаря');
+        }
+        if (input.actualQuantity < 0) {
+          throw const ValidationException(
+            'Фактическое количество не может быть отрицательным',
+          );
+        }
+        checkedItems.add(
+          RoomZoneInventoryCheckItem(
+            equipmentTypeId: input.equipmentTypeId,
+            equipmentTypeName: current.equipmentTypeName,
+            expectedQuantity: current.quantity,
+            actualQuantity: input.actualQuantity,
+            notes: input.notes,
+          ),
+        );
+      }
+      final checkId = await _inventoryRepository.insertCheck(
+        roomId: roomId,
+        userId: audit.actorId,
+        notes: notes,
+        items: checkedItems,
+        session: session,
+      );
+      for (final item in checkedItems) {
+        final current = byType[item.equipmentTypeId]!;
+        if (current.quantity == item.actualQuantity) continue;
+        await _inventoryRepository.update(
+          id: current.id,
+          quantity: item.actualQuantity,
+          notes: current.notes,
+          userId: audit.actorId,
+          session: session,
+        );
+        await _auditService.record(
+          session: session,
+          tableName: 'room_zone_inventory',
+          rowPk: current.id,
+          action: 'UPDATE',
+          context: audit,
+          oldValues: current.toJson(),
+          newValues: current.copyWith(quantity: item.actualQuantity).toJson(),
+        );
+      }
+      final checks = await _inventoryRepository.getRoomChecks(
+        roomId,
+        session: session,
+      );
+      RoomZoneInventoryCheck? check;
+      for (final item in checks) {
+        if (item.id == checkId) {
+          check = item;
+          break;
+        }
+      }
+      if (check == null) {
+        throw const NotFoundException('Проверка не найдена');
+      }
+      await _auditService.record(
+        session: session,
+        tableName: 'room_zone_inventory_checks',
+        rowPk: checkId,
+        action: 'INSERT',
+        context: audit,
+        newValues: check.toJson(),
+      );
+      return check;
+    });
+  }
+
+  Future<void> _requireRoom(String roomId, {Session? session}) async {
+    final room = await _roomRepository.getById(roomId, session: session);
+    if (room == null) {
+      throw const NotFoundException('Помещение не найдено');
+    }
+  }
+
   Future<List<RoomZoneInventoryCheck>> getZoneInventoryChecks(
     String roomId,
     String zoneId,

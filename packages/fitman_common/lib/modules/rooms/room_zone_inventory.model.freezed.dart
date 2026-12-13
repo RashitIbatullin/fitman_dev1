@@ -22,7 +22,8 @@ RoomZoneInventory _$RoomZoneInventoryFromJson(Map<String, dynamic> json) {
 /// @nodoc
 mixin _$RoomZoneInventory {
   String get id => throw _privateConstructorUsedError;
-  String get zoneId => throw _privateConstructorUsedError;
+  String? get zoneId => throw _privateConstructorUsedError;
+  String? get roomId => throw _privateConstructorUsedError;
   String get equipmentTypeId => throw _privateConstructorUsedError;
   String? get equipmentTypeName => throw _privateConstructorUsedError;
   int get quantity => throw _privateConstructorUsedError;
@@ -49,7 +50,8 @@ abstract class $RoomZoneInventoryCopyWith<$Res> {
   @useResult
   $Res call({
     String id,
-    String zoneId,
+    String? zoneId,
+    String? roomId,
     String equipmentTypeId,
     String? equipmentTypeName,
     int quantity,
@@ -75,7 +77,8 @@ class _$RoomZoneInventoryCopyWithImpl<$Res, $Val extends RoomZoneInventory>
   @override
   $Res call({
     Object? id = null,
-    Object? zoneId = null,
+    Object? zoneId = freezed,
+    Object? roomId = freezed,
     Object? equipmentTypeId = null,
     Object? equipmentTypeName = freezed,
     Object? quantity = null,
@@ -89,10 +92,14 @@ class _$RoomZoneInventoryCopyWithImpl<$Res, $Val extends RoomZoneInventory>
                 ? _value.id
                 : id // ignore: cast_nullable_to_non_nullable
                       as String,
-            zoneId: null == zoneId
+            zoneId: freezed == zoneId
                 ? _value.zoneId
                 : zoneId // ignore: cast_nullable_to_non_nullable
-                      as String,
+                      as String?,
+            roomId: freezed == roomId
+                ? _value.roomId
+                : roomId // ignore: cast_nullable_to_non_nullable
+                      as String?,
             equipmentTypeId: null == equipmentTypeId
                 ? _value.equipmentTypeId
                 : equipmentTypeId // ignore: cast_nullable_to_non_nullable
@@ -134,7 +141,8 @@ abstract class _$$RoomZoneInventoryImplCopyWith<$Res>
   @useResult
   $Res call({
     String id,
-    String zoneId,
+    String? zoneId,
+    String? roomId,
     String equipmentTypeId,
     String? equipmentTypeName,
     int quantity,
@@ -159,7 +167,8 @@ class __$$RoomZoneInventoryImplCopyWithImpl<$Res>
   @override
   $Res call({
     Object? id = null,
-    Object? zoneId = null,
+    Object? zoneId = freezed,
+    Object? roomId = freezed,
     Object? equipmentTypeId = null,
     Object? equipmentTypeName = freezed,
     Object? quantity = null,
@@ -173,10 +182,14 @@ class __$$RoomZoneInventoryImplCopyWithImpl<$Res>
             ? _value.id
             : id // ignore: cast_nullable_to_non_nullable
                   as String,
-        zoneId: null == zoneId
+        zoneId: freezed == zoneId
             ? _value.zoneId
             : zoneId // ignore: cast_nullable_to_non_nullable
-                  as String,
+                  as String?,
+        roomId: freezed == roomId
+            ? _value.roomId
+            : roomId // ignore: cast_nullable_to_non_nullable
+                  as String?,
         equipmentTypeId: null == equipmentTypeId
             ? _value.equipmentTypeId
             : equipmentTypeId // ignore: cast_nullable_to_non_nullable
@@ -211,7 +224,8 @@ class __$$RoomZoneInventoryImplCopyWithImpl<$Res>
 class _$RoomZoneInventoryImpl implements _RoomZoneInventory {
   const _$RoomZoneInventoryImpl({
     required this.id,
-    required this.zoneId,
+    this.zoneId,
+    this.roomId,
     required this.equipmentTypeId,
     this.equipmentTypeName,
     required this.quantity,
@@ -226,7 +240,9 @@ class _$RoomZoneInventoryImpl implements _RoomZoneInventory {
   @override
   final String id;
   @override
-  final String zoneId;
+  final String? zoneId;
+  @override
+  final String? roomId;
   @override
   final String equipmentTypeId;
   @override
@@ -242,7 +258,7 @@ class _$RoomZoneInventoryImpl implements _RoomZoneInventory {
 
   @override
   String toString() {
-    return 'RoomZoneInventory(id: $id, zoneId: $zoneId, equipmentTypeId: $equipmentTypeId, equipmentTypeName: $equipmentTypeName, quantity: $quantity, notes: $notes, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'RoomZoneInventory(id: $id, zoneId: $zoneId, roomId: $roomId, equipmentTypeId: $equipmentTypeId, equipmentTypeName: $equipmentTypeName, quantity: $quantity, notes: $notes, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -252,6 +268,7 @@ class _$RoomZoneInventoryImpl implements _RoomZoneInventory {
             other is _$RoomZoneInventoryImpl &&
             (identical(other.id, id) || other.id == id) &&
             (identical(other.zoneId, zoneId) || other.zoneId == zoneId) &&
+            (identical(other.roomId, roomId) || other.roomId == roomId) &&
             (identical(other.equipmentTypeId, equipmentTypeId) ||
                 other.equipmentTypeId == equipmentTypeId) &&
             (identical(other.equipmentTypeName, equipmentTypeName) ||
@@ -271,6 +288,7 @@ class _$RoomZoneInventoryImpl implements _RoomZoneInventory {
     runtimeType,
     id,
     zoneId,
+    roomId,
     equipmentTypeId,
     equipmentTypeName,
     quantity,
@@ -299,7 +317,8 @@ class _$RoomZoneInventoryImpl implements _RoomZoneInventory {
 abstract class _RoomZoneInventory implements RoomZoneInventory {
   const factory _RoomZoneInventory({
     required final String id,
-    required final String zoneId,
+    final String? zoneId,
+    final String? roomId,
     required final String equipmentTypeId,
     final String? equipmentTypeName,
     required final int quantity,
@@ -314,7 +333,9 @@ abstract class _RoomZoneInventory implements RoomZoneInventory {
   @override
   String get id;
   @override
-  String get zoneId;
+  String? get zoneId;
+  @override
+  String? get roomId;
   @override
   String get equipmentTypeId;
   @override

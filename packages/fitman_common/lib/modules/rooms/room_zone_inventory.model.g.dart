@@ -10,7 +10,8 @@ _$RoomZoneInventoryImpl _$$RoomZoneInventoryImplFromJson(
   Map<String, dynamic> json,
 ) => _$RoomZoneInventoryImpl(
   id: json['id'] as String,
-  zoneId: json['zone_id'] as String,
+  zoneId: json['zone_id'] as String?,
+  roomId: json['room_id'] as String?,
   equipmentTypeId: json['equipment_type_id'] as String,
   equipmentTypeName: json['equipment_type_name'] as String?,
   quantity: (json['quantity'] as num).toInt(),
@@ -28,6 +29,7 @@ Map<String, dynamic> _$$RoomZoneInventoryImplToJson(
 ) => <String, dynamic>{
   'id': instance.id,
   'zone_id': instance.zoneId,
+  'room_id': instance.roomId,
   'equipment_type_id': instance.equipmentTypeId,
   'equipment_type_name': instance.equipmentTypeName,
   'quantity': instance.quantity,

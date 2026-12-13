@@ -176,6 +176,69 @@ class InfrastructureApiService extends BaseApiService {
     return RoomZoneInventoryCheck.fromJson(data);
   }
 
+  Future<List<RoomZoneInventory>> getRoomInventory(String roomId) async {
+    final data = await get('/api/rooms/$roomId/inventory');
+    return (data as List)
+        .map((json) => RoomZoneInventory.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<RoomZoneInventory> saveRoomInventory(
+    String roomId, {
+    required String equipmentTypeId,
+    required int quantity,
+    String? notes,
+  }) async {
+    final data = await post(
+      '/api/rooms/$roomId/inventory',
+      body: {
+        'equipment_type_id': equipmentTypeId,
+        'quantity': quantity,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      },
+    );
+    return RoomZoneInventory.fromJson(data);
+  }
+
+  Future<void> deleteRoomInventory(String roomId, String inventoryId) async {
+    await delete('/api/rooms/$roomId/inventory/$inventoryId');
+  }
+
+  Future<List<RoomZoneInventoryCheck>> getRoomInventoryChecks(
+    String roomId,
+  ) async {
+    final data = await get('/api/rooms/$roomId/inventory/checks');
+    return (data as List)
+        .map(
+          (json) => RoomZoneInventoryCheck.fromJson(
+            (json as Map).cast<String, dynamic>(),
+          ),
+        )
+        .toList();
+  }
+
+  Future<RoomZoneInventoryCheck> checkRoomInventory(
+    String roomId, {
+    required List<RoomZoneInventoryCheckItem> items,
+    String? notes,
+  }) async {
+    final data = await post(
+      '/api/rooms/$roomId/inventory/checks',
+      body: {
+        'items': [
+          for (final item in items)
+            {
+              'equipment_type_id': item.equipmentTypeId,
+              'actual_quantity': item.actualQuantity,
+              if (item.notes != null) 'notes': item.notes,
+            },
+        ],
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      },
+    );
+    return RoomZoneInventoryCheck.fromJson(data);
+  }
+
   // --- Building Methods ---
 
   Future<List<Building>> getAllBuildings({bool? isArchived}) async {

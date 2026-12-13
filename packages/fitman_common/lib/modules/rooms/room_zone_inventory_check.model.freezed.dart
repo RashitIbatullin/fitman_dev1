@@ -296,7 +296,8 @@ RoomZoneInventoryCheck _$RoomZoneInventoryCheckFromJson(
 /// @nodoc
 mixin _$RoomZoneInventoryCheck {
   String get id => throw _privateConstructorUsedError;
-  String get zoneId => throw _privateConstructorUsedError;
+  String? get zoneId => throw _privateConstructorUsedError;
+  String? get roomId => throw _privateConstructorUsedError;
   String? get checkedBy => throw _privateConstructorUsedError;
   String? get checkedByName => throw _privateConstructorUsedError;
   DateTime? get checkedAt => throw _privateConstructorUsedError;
@@ -323,7 +324,8 @@ abstract class $RoomZoneInventoryCheckCopyWith<$Res> {
   @useResult
   $Res call({
     String id,
-    String zoneId,
+    String? zoneId,
+    String? roomId,
     String? checkedBy,
     String? checkedByName,
     DateTime? checkedAt,
@@ -351,7 +353,8 @@ class _$RoomZoneInventoryCheckCopyWithImpl<
   @override
   $Res call({
     Object? id = null,
-    Object? zoneId = null,
+    Object? zoneId = freezed,
+    Object? roomId = freezed,
     Object? checkedBy = freezed,
     Object? checkedByName = freezed,
     Object? checkedAt = freezed,
@@ -364,10 +367,14 @@ class _$RoomZoneInventoryCheckCopyWithImpl<
                 ? _value.id
                 : id // ignore: cast_nullable_to_non_nullable
                       as String,
-            zoneId: null == zoneId
+            zoneId: freezed == zoneId
                 ? _value.zoneId
                 : zoneId // ignore: cast_nullable_to_non_nullable
-                      as String,
+                      as String?,
+            roomId: freezed == roomId
+                ? _value.roomId
+                : roomId // ignore: cast_nullable_to_non_nullable
+                      as String?,
             checkedBy: freezed == checkedBy
                 ? _value.checkedBy
                 : checkedBy // ignore: cast_nullable_to_non_nullable
@@ -405,7 +412,8 @@ abstract class _$$RoomZoneInventoryCheckImplCopyWith<$Res>
   @useResult
   $Res call({
     String id,
-    String zoneId,
+    String? zoneId,
+    String? roomId,
     String? checkedBy,
     String? checkedByName,
     DateTime? checkedAt,
@@ -430,7 +438,8 @@ class __$$RoomZoneInventoryCheckImplCopyWithImpl<$Res>
   @override
   $Res call({
     Object? id = null,
-    Object? zoneId = null,
+    Object? zoneId = freezed,
+    Object? roomId = freezed,
     Object? checkedBy = freezed,
     Object? checkedByName = freezed,
     Object? checkedAt = freezed,
@@ -443,10 +452,14 @@ class __$$RoomZoneInventoryCheckImplCopyWithImpl<$Res>
             ? _value.id
             : id // ignore: cast_nullable_to_non_nullable
                   as String,
-        zoneId: null == zoneId
+        zoneId: freezed == zoneId
             ? _value.zoneId
             : zoneId // ignore: cast_nullable_to_non_nullable
-                  as String,
+                  as String?,
+        roomId: freezed == roomId
+            ? _value.roomId
+            : roomId // ignore: cast_nullable_to_non_nullable
+                  as String?,
         checkedBy: freezed == checkedBy
             ? _value.checkedBy
             : checkedBy // ignore: cast_nullable_to_non_nullable
@@ -477,7 +490,8 @@ class __$$RoomZoneInventoryCheckImplCopyWithImpl<$Res>
 class _$RoomZoneInventoryCheckImpl implements _RoomZoneInventoryCheck {
   const _$RoomZoneInventoryCheckImpl({
     required this.id,
-    required this.zoneId,
+    this.zoneId,
+    this.roomId,
     this.checkedBy,
     this.checkedByName,
     this.checkedAt,
@@ -491,7 +505,9 @@ class _$RoomZoneInventoryCheckImpl implements _RoomZoneInventoryCheck {
   @override
   final String id;
   @override
-  final String zoneId;
+  final String? zoneId;
+  @override
+  final String? roomId;
   @override
   final String? checkedBy;
   @override
@@ -511,7 +527,7 @@ class _$RoomZoneInventoryCheckImpl implements _RoomZoneInventoryCheck {
 
   @override
   String toString() {
-    return 'RoomZoneInventoryCheck(id: $id, zoneId: $zoneId, checkedBy: $checkedBy, checkedByName: $checkedByName, checkedAt: $checkedAt, notes: $notes, items: $items)';
+    return 'RoomZoneInventoryCheck(id: $id, zoneId: $zoneId, roomId: $roomId, checkedBy: $checkedBy, checkedByName: $checkedByName, checkedAt: $checkedAt, notes: $notes, items: $items)';
   }
 
   @override
@@ -521,6 +537,7 @@ class _$RoomZoneInventoryCheckImpl implements _RoomZoneInventoryCheck {
             other is _$RoomZoneInventoryCheckImpl &&
             (identical(other.id, id) || other.id == id) &&
             (identical(other.zoneId, zoneId) || other.zoneId == zoneId) &&
+            (identical(other.roomId, roomId) || other.roomId == roomId) &&
             (identical(other.checkedBy, checkedBy) ||
                 other.checkedBy == checkedBy) &&
             (identical(other.checkedByName, checkedByName) ||
@@ -537,6 +554,7 @@ class _$RoomZoneInventoryCheckImpl implements _RoomZoneInventoryCheck {
     runtimeType,
     id,
     zoneId,
+    roomId,
     checkedBy,
     checkedByName,
     checkedAt,
@@ -565,7 +583,8 @@ class _$RoomZoneInventoryCheckImpl implements _RoomZoneInventoryCheck {
 abstract class _RoomZoneInventoryCheck implements RoomZoneInventoryCheck {
   const factory _RoomZoneInventoryCheck({
     required final String id,
-    required final String zoneId,
+    final String? zoneId,
+    final String? roomId,
     final String? checkedBy,
     final String? checkedByName,
     final DateTime? checkedAt,
@@ -579,7 +598,9 @@ abstract class _RoomZoneInventoryCheck implements RoomZoneInventoryCheck {
   @override
   String get id;
   @override
-  String get zoneId;
+  String? get zoneId;
+  @override
+  String? get roomId;
   @override
   String? get checkedBy;
   @override

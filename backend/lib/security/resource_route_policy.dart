@@ -107,6 +107,13 @@ abstract final class ResourceRoutePolicy {
       'api',
       'rooms',
       '*',
+      'inventory',
+      'checks',
+    ], 'inventory_checks'),
+    ResourceRouteRule([
+      'api',
+      'rooms',
+      '*',
       'zones',
       '*',
       'inventory',

@@ -30,7 +30,8 @@ _$RoomZoneInventoryCheckImpl _$$RoomZoneInventoryCheckImplFromJson(
   Map<String, dynamic> json,
 ) => _$RoomZoneInventoryCheckImpl(
   id: json['id'] as String,
-  zoneId: json['zone_id'] as String,
+  zoneId: json['zone_id'] as String?,
+  roomId: json['room_id'] as String?,
   checkedBy: json['checked_by'] as String?,
   checkedByName: json['checked_by_name'] as String?,
   checkedAt: json['checked_at'] == null
@@ -52,6 +53,7 @@ Map<String, dynamic> _$$RoomZoneInventoryCheckImplToJson(
 ) => <String, dynamic>{
   'id': instance.id,
   'zone_id': instance.zoneId,
+  'room_id': instance.roomId,
   'checked_by': instance.checkedBy,
   'checked_by_name': instance.checkedByName,
   'checked_at': instance.checkedAt?.toIso8601String(),
