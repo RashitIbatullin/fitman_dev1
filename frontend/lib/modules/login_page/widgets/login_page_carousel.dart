@@ -18,11 +18,13 @@ class LoginPageCarousel extends StatefulWidget {
     super.key,
     required this.slides,
     required this.headline,
+    this.onAbout,
     this.autoPlay = true,
   });
 
   final List<PublicLoginPageSlide> slides;
   final String headline;
+  final VoidCallback? onAbout;
   final bool autoPlay;
 
   @override
@@ -150,10 +152,13 @@ class _LoginPageCarouselState extends State<LoginPageCarousel> {
         ),
         const SizedBox(height: 12),
         ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 92),
+          constraints: const BoxConstraints(minHeight: 64),
           child: SizedBox(
             width: double.infinity,
-            child: _HeroHeadline(headline: widget.headline),
+            child: _HeroHeadline(
+              headline: widget.headline,
+              onAbout: widget.onAbout,
+            ),
           ),
         ),
       ],
@@ -264,27 +269,42 @@ class _CarouselSlide extends StatelessWidget {
 
 /// Заголовок под фотографией: не участвует в PageView и не листается.
 class _HeroHeadline extends StatelessWidget {
-  const _HeroHeadline({required this.headline});
+  const _HeroHeadline({required this.headline, this.onAbout});
 
   final String headline;
+  final VoidCallback? onAbout;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          headline,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: LoginPageTheme.ink,
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            height: 1.15,
+        Expanded(
+          child: Text(
+            headline,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: LoginPageTheme.ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              height: 1.15,
+            ),
           ),
         ),
+        if (onAbout != null)
+          TextButton(
+            onPressed: onAbout,
+            style: TextButton.styleFrom(
+              minimumSize: Size.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text(
+              'О клубе',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+            ),
+          ),
       ],
     );
   }

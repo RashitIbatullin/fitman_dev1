@@ -7,6 +7,7 @@ import '../modules/login_page/providers/login_page_providers.dart';
 import '../modules/login_page/login_page_theme.dart';
 import '../modules/login_page/widgets/login_page_carousel.dart';
 import '../modules/login_page/widgets/login_page_landing_sections.dart';
+import '../modules/login_page/screens/club_info_screen.dart';
 import '../modules/leads/screens/trial_lesson_sheet.dart';
 import '../modules/public_info/providers/public_info_providers.dart';
 import '../modules/public_info/screens/today_schedule_screen.dart';
@@ -108,6 +109,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return LoginPageCarousel(
       slides: slides,
       headline: settings.headline,
+      onAbout: () => _openClubInfo(settings),
       autoPlay: autoPlay,
     );
   }
@@ -173,9 +175,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     AsyncValue<CenterLoad> centerLoad,
   ) {
     final height = constraints.maxHeight;
-    final carouselHeight = height < 620
-        ? 330.0
-        : (height * 0.52).clamp(350.0, 430.0);
+    final carouselHeight = height < 700 ? 210.0 : 230.0;
 
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -202,7 +202,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: _buildLoginCard(context, authState, mobile: true),
           ),
-          LoginPageLandingSections(settings: settings, onTrial: _openTrial),
         ],
       ),
     );
@@ -289,77 +288,71 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               valueColor: const AlwaysStoppedAnimation(LoginPageTheme.accent),
             ),
           ),
-          const SizedBox(height: 14),
-          Material(
-            color: LoginPageTheme.accentSoft,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: _openTrial,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.card_giftcard,
-                      color: LoginPageTheme.ink,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Первое занятие — бесплатно',
-                        style: TextStyle(
-                          color: LoginPageTheme.ink,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      'Записаться',
-                      style: TextStyle(
-                        color: LoginPageTheme.ink.withAlpha(190),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: _openTodaySchedule,
-                  icon: const Icon(Icons.calendar_month_outlined, size: 18),
-                  label: const Text('Расписание'),
+                  onPressed: _openTrial,
+                  icon: const Icon(Icons.card_giftcard, size: 16),
+                  label: const Text('Пробное'),
                   style: FilledButton.styleFrom(
                     backgroundColor: LoginPageTheme.accent,
                     foregroundColor: LoginPageTheme.ink,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 10,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _openTodaySchedule,
+                  icon: const Icon(Icons.calendar_month_outlined, size: 16),
+                  label: const Text('Расписание'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: LoginPageTheme.accent,
+                    foregroundColor: LoginPageTheme.ink,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 10,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _openNewsList,
-                  icon: const Icon(Icons.newspaper_outlined, size: 18),
+                  icon: const Icon(Icons.newspaper_outlined, size: 16),
                   label: const Text('Новости'),
                   style: FilledButton.styleFrom(
                     backgroundColor: LoginPageTheme.accent,
                     foregroundColor: LoginPageTheme.ink,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 10,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -389,6 +382,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
+  void _openClubInfo(LoginPageSettings settings) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            ClubInfoScreen(settings: settings, onTrial: _openTrial),
+      ),
+    );
+  }
+
   Future<void> _openTrial() async {
     final sent = await showModalBottomSheet<bool>(
       context: context,
@@ -415,9 +418,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
         mobile ? 22 : 32,
-        mobile ? 24 : 32,
-        mobile ? 22 : 32,
         mobile ? 20 : 32,
+        mobile ? 22 : 32,
+        mobile ? 16 : 32,
       ),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -437,8 +440,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const VeyonexLogo(height: 48),
-              const SizedBox(height: 22),
+              Row(
+                children: [
+                  VeyonexLogo(height: mobile ? 44 : 48),
+                  const Spacer(),
+                  if (kDebugMode)
+                    IconButton(
+                      tooltip: 'Тестовые пользователи',
+                      onPressed: _showTestUsers,
+                      icon: const Icon(Icons.bug_report_outlined, size: 20),
+                    ),
+                ],
+              ),
+              SizedBox(height: mobile ? 12 : 22),
               Text(
                 'Вход в систему',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -446,12 +460,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   color: LoginPageTheme.ink,
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Введите телефон или email и пароль',
-                style: TextStyle(fontSize: 14, color: LoginPageTheme.inkMuted),
-              ),
-              const SizedBox(height: 22),
+              if (!mobile) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Введите телефон или email и пароль',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: LoginPageTheme.inkMuted,
+                  ),
+                ),
+              ],
+              SizedBox(height: mobile ? 12 : 22),
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.emailAddress,
@@ -472,7 +491,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   return null;
                 },
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: mobile ? 12 : 14),
               TextFormField(
                 controller: _passwordController,
                 obscureText: true,
@@ -494,10 +513,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   return null;
                 },
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: mobile ? 16 : 20),
               SizedBox(
                 width: double.infinity,
-                height: 52,
+                height: mobile ? 48 : 52,
                 child: FilledButton(
                   onPressed: authState.isLoading ? null : _handleLogin,
                   style: FilledButton.styleFrom(
@@ -525,7 +544,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -541,37 +560,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ],
               ),
-              if (kDebugMode) ...[
-                const Divider(height: 28),
-                Text(
-                  'Тестовые пользователи',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: LoginPageTheme.inkMuted,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    _buildTestUserChip('+70000000000', 'admin123', 'Админ'),
-                    _buildTestUserChip(
-                      '+70000000001',
-                      'instructor123',
-                      'Инструктор',
-                    ),
-                    _buildTestUserChip('+70000000002', 'trainer123', 'Тренер'),
-                    _buildTestUserChip(
-                      '+70000000003',
-                      'manager123',
-                      'Менеджер',
-                    ),
-                    _buildTestUserChip('+70000000004', 'client123', 'Клиент'),
-                  ],
-                ),
-              ],
             ],
           ),
         ),
@@ -579,18 +567,74 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _buildTestUserChip(String phone, String password, String label) {
+  Future<void> _showTestUsers() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _testUserChip(
+                  sheetContext,
+                  '+70000000000',
+                  'admin123',
+                  'Админ',
+                ),
+                _testUserChip(
+                  sheetContext,
+                  '+70000000001',
+                  'instructor123',
+                  'Инструктор',
+                ),
+                _testUserChip(
+                  sheetContext,
+                  '+70000000002',
+                  'trainer123',
+                  'Тренер',
+                ),
+                _testUserChip(
+                  sheetContext,
+                  '+70000000003',
+                  'manager123',
+                  'Менеджер',
+                ),
+                _testUserChip(
+                  sheetContext,
+                  '+70000000004',
+                  'client123',
+                  'Клиент',
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _testUserChip(
+    BuildContext sheetContext,
+    String phone,
+    String password,
+    String label,
+  ) {
     return ActionChip(
       label: Text(label),
       visualDensity: VisualDensity.compact,
+      backgroundColor: LoginPageTheme.accentSoft,
+      labelStyle: const TextStyle(color: LoginPageTheme.ink),
+      side: BorderSide.none,
       onPressed: () {
+        Navigator.pop(sheetContext);
         _phoneController.text = phone;
         _passwordController.text = password;
         _handleLogin();
       },
-      backgroundColor: LoginPageTheme.accentSoft,
-      labelStyle: const TextStyle(color: LoginPageTheme.ink),
-      side: BorderSide.none,
     );
   }
 
