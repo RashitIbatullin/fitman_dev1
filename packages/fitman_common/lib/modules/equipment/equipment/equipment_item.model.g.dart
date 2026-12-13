@@ -18,6 +18,7 @@ _$EquipmentItemImpl _$$EquipmentItemImplFromJson(Map<String, dynamic> json) =>
       roomName: json['room_name'] as String?,
       typeName: json['type_name'] as String?,
       placementNote: json['placement_note'] as String?,
+      bookable: json['bookable'] as bool? ?? false,
       status: const EquipmentStatusConverter().fromJson(
         (json['status'] as num).toInt(),
       ),
@@ -65,6 +66,7 @@ Map<String, dynamic> _$$EquipmentItemImplToJson(
   'room_name': instance.roomName,
   'type_name': instance.typeName,
   'placement_note': instance.placementNote,
+  'bookable': instance.bookable,
   'status': const EquipmentStatusConverter().toJson(instance.status),
   'condition_rating': instance.conditionRating,
   'condition_notes': instance.conditionNotes,

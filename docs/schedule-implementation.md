@@ -53,7 +53,7 @@
 `0034_notification_group.sql`, `0035_backfill_notification_group.sql`,
 `0036_backfill_group_announcement_notifications.sql`,
 `0037_equipment_intervals.sql`, `0038_equipment_bookable.sql`,
-`0039_spin_bike_bookable.sql`.
+`0039_spin_bike_bookable.sql`, `0040_equipment_item_bookable.sql`.
 
 ### Backend
 

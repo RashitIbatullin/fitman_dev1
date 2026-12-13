@@ -30,6 +30,7 @@ class EquipmentItem with _$EquipmentItem {
     String? roomName,
     String? typeName,
     String? placementNote,
+    @Default(false) bool bookable,
     @EquipmentStatusConverter()
     required EquipmentStatus status,
     @Default(3) int conditionRating,

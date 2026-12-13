@@ -32,16 +32,8 @@ abstract class EquipmentItemRepository {
     Session? session,
   });
   Future<void> unarchive(String id, {Session? session});
-  Future<String> addPhotoUrl(
-    String id,
-    String photoUrl, {
-    Session? session,
-  });
-  Future<void> removePhotoUrl(
-    String id,
-    String photoUrl, {
-    Session? session,
-  });
+  Future<String> addPhotoUrl(String id, String photoUrl, {Session? session});
+  Future<void> removePhotoUrl(String id, String photoUrl, {Session? session});
 }
 
 class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
@@ -59,12 +51,9 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
     final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named(
-          'UPDATE equipment_items SET archived_at = NOW(), archived_by = @userId, archived_reason = @reason WHERE id = @id'),
-      parameters: {
-        'id': id,
-        'reason': reason,
-        'userId': userId,
-      },
+        'UPDATE equipment_items SET archived_at = NOW(), archived_by = @userId, archived_reason = @reason WHERE id = @id',
+      ),
+      parameters: {'id': id, 'reason': reason, 'userId': userId},
     );
   }
 
@@ -73,10 +62,9 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
     final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named(
-          'UPDATE equipment_items SET archived_at = NULL, archived_by = NULL, archived_reason = NULL WHERE id = @id'),
-      parameters: {
-        'id': id,
-      },
+        'UPDATE equipment_items SET archived_at = NULL, archived_by = NULL, archived_reason = NULL WHERE id = @id',
+      ),
+      parameters: {'id': id},
     );
   }
 
@@ -93,13 +81,13 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
           type_id, inventory_number, serial_number, model, manufacturer, room_id, placement_note,
           status, condition_rating, condition_notes, last_maintenance_date, next_maintenance_date,
           maintenance_notes, purchase_date, purchase_price, supplier, warranty_months, usage_hours,
-          last_used_date, photo_urls,
+          last_used_date, photo_urls, bookable,
           company_id, created_at, updated_at, created_by, updated_by
         ) VALUES (
           @typeId, @inventoryNumber, @serialNumber, @model, @manufacturer, @roomId, @placementNote,
           @status, @conditionRating, @conditionNotes, @lastMaintenanceDate, @nextMaintenanceDate,
           @maintenanceNotes, @purchaseDate, @purchasePrice, @supplier, @warrantyMonths, @usageHours,
-          @lastUsedDate, @photoUrls,
+          @lastUsedDate, @photoUrls, @bookable,
           '00000000-0000-0000-0000-000000000000', NOW(), NOW(), @createdBy, @updatedBy
         ) RETURNING id;
       '''),
@@ -124,6 +112,7 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
         'usageHours': equipmentItem.usageHours,
         'lastUsedDate': equipmentItem.lastUsedDate,
         'photoUrls': jsonEncode(equipmentItem.photoUrls),
+        'bookable': equipmentItem.bookable,
         'createdBy': userId,
         'updatedBy': userId,
       },
@@ -146,8 +135,7 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
       itemMap['photo_urls'] = jsonDecode(photoUrlsData);
     } else if (photoUrlsData is Map) {
       itemMap['photo_urls'] = []; // Treat empty JSON object as empty list
-    }
-    else if (photoUrlsData == null) {
+    } else if (photoUrlsData == null) {
       itemMap['photo_urls'] = [];
     }
     // If it's already a List, do nothing.
@@ -166,7 +154,8 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
         whereClause = 'ei.archived_at IS NULL'; // Get only non-archived
       }
 
-      final result = await conn.execute(Sql.named('''
+      final result = await conn.execute(
+        Sql.named('''
         SELECT 
           ei.*,
           r.name as room_name,
@@ -176,7 +165,8 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
         LEFT JOIN rooms r ON ei.room_id = r.id
         WHERE $whereClause
         ORDER BY et.name ASC, ei.inventory_number ASC
-      '''));
+      '''),
+      );
 
       final items = <EquipmentItem>[];
       for (final row in result) {
@@ -218,9 +208,11 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
       if (includeArchived == null) {
         whereClause = 'WHERE ei.room_id = @roomId'; // Get all for room
       } else if (includeArchived) {
-        whereClause = 'WHERE ei.room_id = @roomId AND ei.archived_at IS NOT NULL'; // Get only archived for room
+        whereClause =
+            'WHERE ei.room_id = @roomId AND ei.archived_at IS NOT NULL'; // Get only archived for room
       } else {
-        whereClause = 'WHERE ei.room_id = @roomId AND ei.archived_at IS NULL'; // Get only non-archived for room
+        whereClause =
+            'WHERE ei.room_id = @roomId AND ei.archived_at IS NULL'; // Get only non-archived for room
       }
 
       final result = await conn.execute(
@@ -234,9 +226,7 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
           LEFT JOIN rooms r ON ei.room_id = r.id
           $whereClause
         '''),
-        parameters: {
-          'roomId': roomId,
-        },
+        parameters: {'roomId': roomId},
       );
 
       final items = <EquipmentItem>[];
@@ -252,7 +242,9 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
 
           items.add(EquipmentItem.fromJson(itemMap));
         } catch (e, s) {
-          appLog.error('====== FAILED TO PARSE EQUIPMENT ITEM (by Room ID) ======');
+          appLog.error(
+            '====== FAILED TO PARSE EQUIPMENT ITEM (by Room ID) ======',
+          );
           appLog.error('Ошибка', error: e);
           appLog.debug('Стек ошибки', stackTrace: s);
           // Тела записей, SQL и ПДн в лог не пишем.
@@ -347,6 +339,7 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
           usage_hours = @usageHours,
           last_used_date = @lastUsedDate,
           photo_urls = @photoUrls,
+          bookable = @bookable,
           updated_at = NOW(),
           updated_by = @updatedBy,
           archived_at = @archivedAt,
@@ -376,6 +369,7 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
         'usageHours': equipmentItem.usageHours,
         'lastUsedDate': equipmentItem.lastUsedDate,
         'photoUrls': jsonEncode(equipmentItem.photoUrls),
+        'bookable': equipmentItem.bookable,
         'updatedBy': userId,
         'archivedAt': equipmentItem.archivedAt,
         'archivedBy': equipmentItem.archivedBy,
@@ -395,16 +389,19 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
     // Ensure the photo_urls is not null
     await conn.execute(
       Sql.named(
-        'UPDATE equipment_items SET photo_urls = \'[]\'::jsonb WHERE id = @id AND photo_urls IS NULL'),
+        'UPDATE equipment_items SET photo_urls = \'[]\'::jsonb WHERE id = @id AND photo_urls IS NULL',
+      ),
       parameters: {'id': id},
     );
 
     await conn.execute(
       Sql.named(
-          'UPDATE equipment_items SET photo_urls = photo_urls || @photoUrl::jsonb WHERE id = @id'),
+        'UPDATE equipment_items SET photo_urls = photo_urls || @photoUrl::jsonb WHERE id = @id',
+      ),
       parameters: {
         'id': id,
-        'photoUrl': '"$photoUrl"', // Wrap in quotes to make it a valid JSON string
+        'photoUrl':
+            '"$photoUrl"', // Wrap in quotes to make it a valid JSON string
       },
     );
     return photoUrl;
@@ -421,10 +418,7 @@ class EquipmentItemRepositoryImpl implements EquipmentItemRepository {
       Sql.named(
         'UPDATE equipment_items SET photo_urls = photo_urls - @photoUrl WHERE id = @id',
       ),
-      parameters: {
-        'id': id,
-        'photoUrl': photoUrl,
-      },
+      parameters: {'id': id, 'photoUrl': photoUrl},
     );
   }
 }
