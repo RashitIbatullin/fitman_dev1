@@ -757,8 +757,6 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
             onPressed: _isLoading ? null : _updateUser,
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              backgroundColor: Colors.blue,
-              foregroundColor: Colors.white,
             ),
             child: _isLoading
                 ? const SizedBox(

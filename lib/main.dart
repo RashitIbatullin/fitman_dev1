@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fitman_app/services/api_service.dart';
+import 'package:fitman_app/theme/app_theme.dart';
 
 // Global key for the navigator
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -38,15 +39,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Veyonex',
       navigatorKey: navigatorKey, // Assign the global key
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
-        textTheme: const TextTheme(
-          titleLarge: TextStyle(fontSize: 16.0),
-          titleMedium: TextStyle(fontSize: 14.0),
-          labelLarge: TextStyle(fontSize: 14.0),
-        ),
-      ),
+      theme: AppTheme.light,
       scrollBehavior: MyCustomScrollBehavior(),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,

@@ -16,6 +16,7 @@ import '../modules/audit/screens/audit_log_screen.dart';
 import '../modules/permissions/screens/permissions_matrix_screen.dart';
 import '../modules/login_page/screens/login_page_settings_screen.dart';
 import '../modules/news/screens/news_admin_screen.dart';
+import '../widgets/dashboard_welcome.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
   final bool showBackButton;
@@ -266,7 +267,10 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   Widget build(BuildContext context) {
     // Only include screens for IndexedStack. TrainingGroupsScreen will be pushed.
     final List<Widget> views = [
-      const Center(child: Text('Главное')),
+      DashboardWelcome(
+        user: ref.watch(authProvider).value?.user,
+        roleLabel: 'Администратор',
+      ),
       const UserListScreen(showToolbar: true),
       // TrainingGroupsScreen is removed from IndexedStack views
     ];
@@ -313,8 +317,8 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             ),
           ],
           currentIndex: _selectedIndex,
-          selectedItemColor: Colors.amber[800],
-          unselectedItemColor: Colors.grey,
+          selectedItemColor: Theme.of(context).colorScheme.primary,
+          unselectedItemColor: Theme.of(context).colorScheme.outline,
           onTap: onItemTapped,
           type: BottomNavigationBarType.fixed,
         ),

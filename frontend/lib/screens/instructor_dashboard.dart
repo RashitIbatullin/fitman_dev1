@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
+import 'package:fitman_app/widgets/dashboard_welcome.dart';
 
 import '../modules/users/providers/auth_provider.dart';
 import 'manager/schedule_page.dart';
@@ -15,7 +16,11 @@ import 'package:fitman_app/modules/groups/screens/training/training_groups_scree
 class InstructorDashboard extends ConsumerWidget {
   final User? instructor;
   final bool showBackButton;
-  const InstructorDashboard({super.key, this.instructor, required this.showBackButton});
+  const InstructorDashboard({
+    super.key,
+    this.instructor,
+    required this.showBackButton,
+  });
 
   Future<void> _showLogoutDialog(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
@@ -48,12 +53,9 @@ class InstructorDashboard extends ConsumerWidget {
     final user = instructor ?? ref.watch(authProvider).value!.user!;
 
     void navigateTo(Widget page) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => page),
-      );
+      Navigator.push(context, MaterialPageRoute(builder: (context) => page));
     }
-    
+
     void handleDrawerTap(Widget? page) {
       Navigator.pop(context); // Close drawer first
       if (page != null) {
@@ -98,8 +100,9 @@ class InstructorDashboard extends ConsumerWidget {
               accountName: Text(user.fullName),
               accountEmail: Text(user.email ?? ''),
               currentAccountPicture: CircleAvatar(
-                backgroundImage:
-                    user.photoUrl != null ? NetworkImage(user.photoUrl!) : null,
+                backgroundImage: user.photoUrl != null
+                    ? NetworkImage(user.photoUrl!)
+                    : null,
                 child: user.photoUrl == null
                     ? Text(user.shortName.isNotEmpty ? user.shortName[0] : '')
                     : null,
@@ -118,7 +121,8 @@ class InstructorDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.calendar_today),
               title: const Text('Занятия'),
-              onTap: () => handleDrawerTap(SchedulePage(userId: instructor?.id)),
+              onTap: () =>
+                  handleDrawerTap(SchedulePage(userId: instructor?.id)),
             ),
             ListTile(
               leading: const Icon(Icons.access_time),
@@ -128,7 +132,9 @@ class InstructorDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.group),
               title: const Text('Группы тренинга'),
-              onTap: () => handleDrawerTap(TrainingGroupsScreen(userId: user.id, userRole: 'instructor')),
+              onTap: () => handleDrawerTap(
+                TrainingGroupsScreen(userId: user.id, userRole: 'instructor'),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.school),
@@ -152,7 +158,7 @@ class InstructorDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: const Center(child: Text('Главный экран инструктора')),
+      body: DashboardWelcome(user: user, roleLabel: 'Инструктор'),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),
@@ -160,7 +166,10 @@ class InstructorDashboard extends ConsumerWidget {
             icon: Icon(Icons.account_circle),
             label: 'Профиль',
           ),
-          BottomNavigationBarItem(icon: Icon(Icons.people), label: 'Пользователи'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.people),
+            label: 'Пользователи',
+          ),
           BottomNavigationBarItem(
             icon: Icon(Icons.calendar_today),
             label: 'Занятия',
@@ -171,8 +180,8 @@ class InstructorDashboard extends ConsumerWidget {
           ),
         ],
         currentIndex: 0, // Always on 'Главное'
-        selectedItemColor: Colors.amber[800],
-        unselectedItemColor: Colors.grey,
+        selectedItemColor: Theme.of(context).colorScheme.primary,
+        unselectedItemColor: Theme.of(context).colorScheme.outline,
         onTap: onBottomNavTapped,
         type: BottomNavigationBarType.fixed,
       ),

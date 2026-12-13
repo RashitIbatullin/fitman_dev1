@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../modules/users/providers/auth_provider.dart';
-
+import '../widgets/veyonex_logo.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -28,11 +28,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final authState = ref.watch(authProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Регистрация'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: const Text('Регистрация')),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Form(
@@ -40,13 +36,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           child: ListView(
             children: [
               const SizedBox(height: 20),
-              const Icon(Icons.person_add, size: 60, color: Colors.blue),
-              const SizedBox(height: 16),
+              const Center(child: VeyonexLogo(height: 42)),
+              const SizedBox(height: 20),
               Text(
                 'Создать аккаунт',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: Colors.blue,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -143,7 +139,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     lastDate: DateTime.now(),
                   );
                   if (selectedDate != null) {
-                    _dateOfBirthController.text = selectedDate.toIso8601String().split('T').first;
+                    _dateOfBirthController.text = selectedDate
+                        .toIso8601String()
+                        .split('T')
+                        .first;
                   }
                 },
               ),

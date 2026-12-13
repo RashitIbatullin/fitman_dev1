@@ -70,7 +70,6 @@ class _RoomsListViewScreenState extends ConsumerState<RoomsListViewScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(errorMessage),
-            backgroundColor: Colors.amber,
           ),
         );
       }
@@ -150,7 +149,6 @@ class _RoomsListViewScreenState extends ConsumerState<RoomsListViewScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(errorMessage),
-            backgroundColor: Colors.amber,
           ),
         );
       }

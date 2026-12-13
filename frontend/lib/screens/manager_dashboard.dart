@@ -15,11 +15,16 @@ import 'package:fitman_app/modules/groups/screens/training/training_groups_scree
 
 import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
+import 'package:fitman_app/widgets/dashboard_welcome.dart';
 
 class ManagerDashboard extends ConsumerWidget {
   final User? manager;
   final bool showBackButton;
-  const ManagerDashboard({super.key, this.manager, required this.showBackButton});
+  const ManagerDashboard({
+    super.key,
+    this.manager,
+    required this.showBackButton,
+  });
 
   Future<void> _showLogoutDialog(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
@@ -52,12 +57,9 @@ class ManagerDashboard extends ConsumerWidget {
     final user = manager ?? ref.watch(authProvider).value!.user!;
 
     void navigateTo(Widget page) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => page),
-      );
+      Navigator.push(context, MaterialPageRoute(builder: (context) => page));
     }
-    
+
     void handleDrawerTap(Widget? page) {
       Navigator.pop(context); // Close drawer first
       if (page != null) {
@@ -86,7 +88,7 @@ class ManagerDashboard extends ConsumerWidget {
       appBar: AppBar(
         leading: showBackButton ? const BackButton() : null,
         title: const Text('Главное'),
-         actions: [
+        actions: [
           const NotificationBell(),
           if (manager == null) const LogoutButton(),
         ],
@@ -107,7 +109,7 @@ class ManagerDashboard extends ConsumerWidget {
                     : null,
               ),
             ),
-             ListTile(
+            ListTile(
               leading: const Icon(Icons.account_circle),
               title: const Text('Профиль'),
               onTap: () => handleDrawerTap(ProfileScreen(user: user)),
@@ -141,7 +143,9 @@ class ManagerDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.group),
               title: const Text('Группы тренинга'),
-              onTap: () => handleDrawerTap(TrainingGroupsScreen(userId: user.id, userRole: 'manager')),
+              onTap: () => handleDrawerTap(
+                TrainingGroupsScreen(userId: user.id, userRole: 'manager'),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.spa_outlined),
@@ -166,11 +170,11 @@ class ManagerDashboard extends ConsumerWidget {
                 Navigator.pop(context);
                 _showLogoutDialog(context, ref);
               },
-            )
+            ),
           ],
         ),
       ),
-      body: const Center(child: Text('Главный экран менеджера')),
+      body: DashboardWelcome(user: user, roleLabel: 'Менеджер'),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),
@@ -188,8 +192,8 @@ class ManagerDashboard extends ConsumerWidget {
           ),
         ],
         currentIndex: 0, // Always on 'Главное'
-        selectedItemColor: Colors.amber[800],
-        unselectedItemColor: Colors.grey,
+        selectedItemColor: Theme.of(context).colorScheme.primary,
+        unselectedItemColor: Theme.of(context).colorScheme.outline,
         onTap: onBottomNavTapped,
         type: BottomNavigationBarType.fixed,
       ),
