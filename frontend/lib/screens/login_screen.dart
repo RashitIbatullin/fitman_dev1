@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../modules/login_page/providers/login_page_providers.dart';
 import '../modules/login_page/login_page_theme.dart';
 import '../modules/login_page/widgets/login_page_carousel.dart';
-import '../modules/login_page/widgets/login_page_landing_sections.dart';
 import '../modules/login_page/screens/club_info_screen.dart';
 import '../modules/leads/screens/trial_lesson_sheet.dart';
 import '../modules/public_info/providers/public_info_providers.dart';
@@ -79,7 +78,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               if (constraints.maxWidth >= 900) {
                 return _buildWide(
                   context,
-                  constraints,
                   settings,
                   slides,
                   authState,
@@ -116,53 +114,42 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Widget _buildWide(
     BuildContext context,
-    BoxConstraints constraints,
     LoginPageSettings settings,
     List<PublicLoginPageSlide> slides,
     AsyncValue<AuthState> authState,
     AsyncValue<CenterLoad> centerLoad,
   ) {
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          SizedBox(
-            height: constraints.maxHeight,
-            child: Row(
+    return Row(
+      children: [
+        Expanded(
+          flex: 6,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
               children: [
-                Expanded(
-                  flex: 6,
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        Expanded(child: _buildCarousel(settings, slides)),
-                        const SizedBox(height: 12),
-                        _buildHeroActions(context, centerLoad),
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 5,
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 40,
-                        vertical: 24,
-                      ),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 430),
-                        child: _buildLoginCard(context, authState),
-                      ),
-                    ),
-                  ),
-                ),
+                Expanded(child: _buildCarousel(settings, slides)),
+                const SizedBox(height: 12),
+                _buildHeroActions(context, centerLoad),
               ],
             ),
           ),
-          LoginPageLandingSections(settings: settings, onTrial: _openTrial),
-        ],
-      ),
+        ),
+        Expanded(
+          flex: 5,
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 40,
+                vertical: 24,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: _buildLoginCard(context, authState),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
