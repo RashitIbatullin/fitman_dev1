@@ -45,6 +45,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text('Ошибка входа: ${state.error}')));
       }
+      if (state.valueOrNull?.user != null) {
+        Navigator.of(context).maybePop();
+      }
     });
 
     final authState = ref.watch(authProvider);
@@ -54,9 +57,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         publicPage.valueOrNull?.settings ?? const LoginPageSettings();
     final slides =
         publicPage.valueOrNull?.slides ?? const <PublicLoginPageSlide>[];
+    final isMobile = MediaQuery.sizeOf(context).width < 900;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
+      bottomNavigationBar: isMobile ? _buildMobileNav(context) : null,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -74,7 +79,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               constraints,
               settings,
               slides,
-              authState,
               centerLoad,
             );
           },
@@ -139,7 +143,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     BoxConstraints constraints,
     LoginPageSettings settings,
     List<PublicLoginPageSlide> slides,
-    AsyncValue<AuthState> authState,
     AsyncValue<CenterLoad> centerLoad,
   ) {
     final height = constraints.maxHeight;
@@ -164,11 +167,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: _buildHeroActions(context, centerLoad),
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: _buildLoginCard(context, authState, mobile: true),
           ),
         ],
       ),
@@ -254,72 +252,82 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               valueColor: AlwaysStoppedAnimation(scheme.secondary),
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _heroActionButton(
-                  scheme: scheme,
-                  icon: Icons.card_giftcard,
-                  label: 'Пробное',
-                  onPressed: _openTrial,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _heroActionButton(
-                  scheme: scheme,
-                  icon: Icons.calendar_month_outlined,
-                  label: 'Расписание',
-                  onPressed: _openTodaySchedule,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _heroActionButton(
-                  scheme: scheme,
-                  icon: Icons.newspaper_outlined,
-                  label: 'Новости',
-                  onPressed: _openNewsList,
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
   }
 
-  Widget _heroActionButton({
-    required ColorScheme scheme,
-    required IconData icon,
-    required String label,
-    required VoidCallback onPressed,
-  }) {
-    return FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: scheme.secondary,
-        foregroundColor: scheme.onSecondary,
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-            ),
-          ],
+  Widget _buildMobileNav(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return BottomNavigationBar(
+      currentIndex: 0,
+      type: BottomNavigationBarType.fixed,
+      backgroundColor: scheme.surface,
+      selectedItemColor: scheme.primary,
+      unselectedItemColor: scheme.outline,
+      selectedFontSize: 10,
+      unselectedFontSize: 10,
+      iconSize: 20,
+      elevation: 8,
+      onTap: (index) {
+        switch (index) {
+          case 1:
+            _openTrial();
+          case 2:
+            _openTodaySchedule();
+          case 3:
+            _openNewsList();
+          case 4:
+            _openLoginForm();
+        }
+      },
+      items: const [
+        BottomNavigationBarItem(
+          icon: Icon(Icons.home_outlined),
+          activeIcon: Icon(Icons.home),
+          label: 'Главная',
         ),
-      ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.card_giftcard_outlined),
+          activeIcon: Icon(Icons.card_giftcard),
+          label: 'Пробное',
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.calendar_month_outlined),
+          activeIcon: Icon(Icons.calendar_month),
+          label: 'Расписание',
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.newspaper_outlined),
+          activeIcon: Icon(Icons.newspaper),
+          label: 'Новости',
+        ),
+        BottomNavigationBarItem(icon: Icon(Icons.login), label: 'Вход'),
+      ],
+    );
+  }
+
+  void _openLoginForm() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+            child: _buildLoginCard(
+              sheetContext,
+              ref.read(authProvider),
+              mobile: true,
+            ),
+          ),
+        );
+      },
     );
   }
 
