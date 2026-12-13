@@ -14,6 +14,7 @@ import '../modules/schedule/screens/training_slots_screen.dart';
 import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import '../modules/audit/screens/audit_log_screen.dart';
 import '../modules/permissions/screens/permissions_matrix_screen.dart';
+import '../modules/login_page/screens/login_page_settings_screen.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
   final bool showBackButton;
@@ -145,6 +146,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             onTap: () {
               Navigator.pop(context); // Close drawer
               Navigator.push(context, MaterialPageRoute(builder: (context) => const AnalyticGroupsScreen()));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.login),
+            title: const Text('Настройка страницы входа'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const LoginPageSettingsScreen(),
+                ),
+              );
             },
           ),
           ListTile(

@@ -78,6 +78,9 @@ import '../modules/equipment/repositories/repair_time_standard_repository.dart';
 import '../modules/equipment/services/repair_time_standard_service.dart';
 import '../modules/employees/controllers/employee_competency_controller.dart';
 import '../controllers/measurements_controller.dart';
+import '../modules/login_page/controllers/login_page_controller.dart';
+import '../modules/login_page/repositories/login_page_repository.dart';
+import '../modules/login_page/services/login_page_service.dart';
 
 final Database _db = Database();
 
@@ -113,6 +116,10 @@ final _auditController = AuditController(_auditQueryService);
 final _permissionRepository = PermissionRepositoryImpl(_db);
 final _permissionService = PermissionService(_permissionRepository, _db);
 final _permissionController = PermissionController(_permissionService);
+
+final _loginPageRepository = LoginPageRepositoryImpl(_db);
+final _loginPageService = LoginPageService(_loginPageRepository);
+final _loginPageController = LoginPageController(_loginPageService);
 
 final _supportStaffRepository = SupportStaffRepositoryImpl(
   _db,
@@ -259,6 +266,23 @@ final Router router = Router()
   ..get('/api/config', CenterSettingsController.getPublicConfig)
   ..post('/api/auth/login', AuthController.login)
   ..post('/api/auth/register', AuthController.register)
+  // Публичная страница входа: настройки и карусель фотографий групп.
+  ..get('/api/public/login-page', _loginPageController.getPublic)
+  ..get(
+    '/api/public/login-page/slides/<id>/photo',
+    _loginPageController.getPublicPhoto,
+  )
+  // Настройка страницы входа — только администратор.
+  ..get(
+    '/api/admin/login-page',
+    (Request request) =>
+        _adminOnlyHandler(_loginPageController.getAdmin)(request),
+  )
+  ..put(
+    '/api/admin/login-page',
+    (Request request) =>
+        _adminOnlyHandler(_loginPageController.updateAdmin)(request),
+  )
   // Protected routes - общие
   ..get(
     '/api/auth/check',
