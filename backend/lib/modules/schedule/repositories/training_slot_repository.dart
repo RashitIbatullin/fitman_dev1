@@ -1931,6 +1931,7 @@ class TrainingSlotRepository {
         SELECT ei.id, ei.inventory_number
         FROM equipment_items ei
         WHERE ei.type_id = CAST(@typeId AS uuid)
+          AND ei.bookable = TRUE
           AND ei.archived_at IS NULL
           AND COALESCE(ei.status, 0) NOT IN (3, 4)
           AND NOT EXISTS (

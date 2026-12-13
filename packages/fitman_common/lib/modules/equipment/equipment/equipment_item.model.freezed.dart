@@ -31,6 +31,7 @@ mixin _$EquipmentItem {
   String? get roomName => throw _privateConstructorUsedError;
   String? get typeName => throw _privateConstructorUsedError;
   String? get placementNote => throw _privateConstructorUsedError;
+  bool get bookable => throw _privateConstructorUsedError;
   @EquipmentStatusConverter()
   EquipmentStatus get status => throw _privateConstructorUsedError;
   int get conditionRating => throw _privateConstructorUsedError;
@@ -82,6 +83,7 @@ abstract class $EquipmentItemCopyWith<$Res> {
     String? roomName,
     String? typeName,
     String? placementNote,
+    bool bookable,
     @EquipmentStatusConverter() EquipmentStatus status,
     int conditionRating,
     String? conditionNotes,
@@ -126,6 +128,7 @@ class _$EquipmentItemCopyWithImpl<$Res, $Val extends EquipmentItem>
     Object? roomName = freezed,
     Object? typeName = freezed,
     Object? placementNote = freezed,
+    Object? bookable = null,
     Object? status = null,
     Object? conditionRating = null,
     Object? conditionNotes = freezed,
@@ -185,6 +188,10 @@ class _$EquipmentItemCopyWithImpl<$Res, $Val extends EquipmentItem>
                 ? _value.placementNote
                 : placementNote // ignore: cast_nullable_to_non_nullable
                       as String?,
+            bookable: null == bookable
+                ? _value.bookable
+                : bookable // ignore: cast_nullable_to_non_nullable
+                      as bool,
             status: null == status
                 ? _value.status
                 : status // ignore: cast_nullable_to_non_nullable
@@ -275,6 +282,7 @@ abstract class _$$EquipmentItemImplCopyWith<$Res>
     String? roomName,
     String? typeName,
     String? placementNote,
+    bool bookable,
     @EquipmentStatusConverter() EquipmentStatus status,
     int conditionRating,
     String? conditionNotes,
@@ -318,6 +326,7 @@ class __$$EquipmentItemImplCopyWithImpl<$Res>
     Object? roomName = freezed,
     Object? typeName = freezed,
     Object? placementNote = freezed,
+    Object? bookable = null,
     Object? status = null,
     Object? conditionRating = null,
     Object? conditionNotes = freezed,
@@ -377,6 +386,10 @@ class __$$EquipmentItemImplCopyWithImpl<$Res>
             ? _value.placementNote
             : placementNote // ignore: cast_nullable_to_non_nullable
                   as String?,
+        bookable: null == bookable
+            ? _value.bookable
+            : bookable // ignore: cast_nullable_to_non_nullable
+                  as bool,
         status: null == status
             ? _value.status
             : status // ignore: cast_nullable_to_non_nullable
@@ -460,6 +473,7 @@ class _$EquipmentItemImpl implements _EquipmentItem {
     this.roomName,
     this.typeName,
     this.placementNote,
+    this.bookable = false,
     @EquipmentStatusConverter() required this.status,
     this.conditionRating = 3,
     this.conditionNotes,
@@ -501,6 +515,9 @@ class _$EquipmentItemImpl implements _EquipmentItem {
   final String? typeName;
   @override
   final String? placementNote;
+  @override
+  @JsonKey()
+  final bool bookable;
   @override
   @EquipmentStatusConverter()
   final EquipmentStatus status;
@@ -551,7 +568,7 @@ class _$EquipmentItemImpl implements _EquipmentItem {
 
   @override
   String toString() {
-    return 'EquipmentItem(id: $id, typeId: $typeId, inventoryNumber: $inventoryNumber, serialNumber: $serialNumber, model: $model, manufacturer: $manufacturer, roomId: $roomId, roomName: $roomName, typeName: $typeName, placementNote: $placementNote, status: $status, conditionRating: $conditionRating, conditionNotes: $conditionNotes, lastMaintenanceDate: $lastMaintenanceDate, nextMaintenanceDate: $nextMaintenanceDate, maintenanceNotes: $maintenanceNotes, purchaseDate: $purchaseDate, purchasePrice: $purchasePrice, supplier: $supplier, warrantyMonths: $warrantyMonths, usageHours: $usageHours, lastUsedDate: $lastUsedDate, photoUrls: $photoUrls, archivedAt: $archivedAt, archivedBy: $archivedBy, archivedReason: $archivedReason)';
+    return 'EquipmentItem(id: $id, typeId: $typeId, inventoryNumber: $inventoryNumber, serialNumber: $serialNumber, model: $model, manufacturer: $manufacturer, roomId: $roomId, roomName: $roomName, typeName: $typeName, placementNote: $placementNote, bookable: $bookable, status: $status, conditionRating: $conditionRating, conditionNotes: $conditionNotes, lastMaintenanceDate: $lastMaintenanceDate, nextMaintenanceDate: $nextMaintenanceDate, maintenanceNotes: $maintenanceNotes, purchaseDate: $purchaseDate, purchasePrice: $purchasePrice, supplier: $supplier, warrantyMonths: $warrantyMonths, usageHours: $usageHours, lastUsedDate: $lastUsedDate, photoUrls: $photoUrls, archivedAt: $archivedAt, archivedBy: $archivedBy, archivedReason: $archivedReason)';
   }
 
   @override
@@ -575,6 +592,8 @@ class _$EquipmentItemImpl implements _EquipmentItem {
                 other.typeName == typeName) &&
             (identical(other.placementNote, placementNote) ||
                 other.placementNote == placementNote) &&
+            (identical(other.bookable, bookable) ||
+                other.bookable == bookable) &&
             (identical(other.status, status) || other.status == status) &&
             (identical(other.conditionRating, conditionRating) ||
                 other.conditionRating == conditionRating) &&
@@ -624,6 +643,7 @@ class _$EquipmentItemImpl implements _EquipmentItem {
     roomName,
     typeName,
     placementNote,
+    bookable,
     status,
     conditionRating,
     conditionNotes,
@@ -668,6 +688,7 @@ abstract class _EquipmentItem implements EquipmentItem {
     final String? roomName,
     final String? typeName,
     final String? placementNote,
+    final bool bookable,
     @EquipmentStatusConverter() required final EquipmentStatus status,
     final int conditionRating,
     final String? conditionNotes,
@@ -709,6 +730,8 @@ abstract class _EquipmentItem implements EquipmentItem {
   String? get typeName;
   @override
   String? get placementNote;
+  @override
+  bool get bookable;
   @override
   @EquipmentStatusConverter()
   EquipmentStatus get status;

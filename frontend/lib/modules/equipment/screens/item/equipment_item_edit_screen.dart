@@ -15,18 +15,13 @@ import 'equipment_maintenance_history_edit_screen.dart';
 import 'package:fitman_app/modules/equipment/widgets/maintenance_list_tile.dart';
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
 
-
 import '../../../../utils/center_time.dart';
 
 class EquipmentItemEditScreen extends ConsumerStatefulWidget {
   final String? itemId; // For existing item
   final EquipmentItem? equipmentItem; // For pre-filling existing
 
-  const EquipmentItemEditScreen({
-    super.key,
-    this.itemId,
-    this.equipmentItem,
-  });
+  const EquipmentItemEditScreen({super.key, this.itemId, this.equipmentItem});
 
   @override
   ConsumerState<EquipmentItemEditScreen> createState() =>
@@ -34,7 +29,8 @@ class EquipmentItemEditScreen extends ConsumerStatefulWidget {
 }
 
 class _EquipmentItemEditScreenState
-    extends ConsumerState<EquipmentItemEditScreen> with SingleTickerProviderStateMixin {
+    extends ConsumerState<EquipmentItemEditScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _inventoryNumberController;
@@ -62,15 +58,21 @@ class _EquipmentItemEditScreenState
   Room? _selectedRoom;
 
   bool _isLoading = false;
+  bool _bookable = false;
   String? _inventoryNumberError;
 
-  final List<PlatformFile> _stagedPhotos = []; // For new items, photos not yet uploaded
-  final List<String> _stagedPhotoPaths = []; // To display locally picked images in carousel
+  final List<PlatformFile> _stagedPhotos =
+      []; // For new items, photos not yet uploaded
+  final List<String> _stagedPhotoPaths =
+      []; // To display locally picked images in carousel
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this); // <-- CHANGED from 5 to 4
+    _tabController = TabController(
+      length: 4,
+      vsync: this,
+    ); // <-- CHANGED from 5 to 4
     _inventoryNumberController = TextEditingController();
     _serialNumberController = TextEditingController();
     _modelController = TextEditingController();
@@ -89,11 +91,14 @@ class _EquipmentItemEditScreenState
     _usageHoursController = TextEditingController(text: '0'); // Default
     _lastUsedDateController = TextEditingController();
 
-    _currentEquipmentId = widget.itemId ?? widget.equipmentItem?.id; // Initialize _currentEquipmentId
+    _currentEquipmentId =
+        widget.itemId ??
+        widget.equipmentItem?.id; // Initialize _currentEquipmentId
 
     if (widget.equipmentItem != null) {
       _populateForm(widget.equipmentItem!);
-    } else if (_currentEquipmentId != null) { // Use _currentEquipmentId here
+    } else if (_currentEquipmentId != null) {
+      // Use _currentEquipmentId here
       _loadEquipmentItem();
     }
   }
@@ -136,7 +141,8 @@ class _EquipmentItemEditScreenState
         setState(() {
           _stagedPhotos.add(platformFile);
           if (kIsWeb) {
-            final dataUrl = 'data:image/jpeg;base64,${base64Encode(platformFile.bytes!)}';
+            final dataUrl =
+                'data:image/jpeg;base64,${base64Encode(platformFile.bytes!)}';
             _stagedPhotoPaths.add(dataUrl);
           } else {
             _stagedPhotoPaths.add(platformFile.path!);
@@ -147,16 +153,30 @@ class _EquipmentItemEditScreenState
         );
       } else {
         // Editing mode: upload directly
-        await _uploadPhoto(context, ref, _currentEquipmentId!, platformFile.bytes!, platformFile.name);
+        await _uploadPhoto(
+          context,
+          ref,
+          _currentEquipmentId!,
+          platformFile.bytes!,
+          platformFile.name,
+        );
       }
     } else {
       scaffoldMessenger.showSnackBar(
-        const SnackBar(content: Text('Выбор фото отменен или файл недоступен.')),
+        const SnackBar(
+          content: Text('Выбор фото отменен или файл недоступен.'),
+        ),
       );
     }
   }
 
-  Future<void> _uploadPhoto(BuildContext context, WidgetRef ref, String equipmentId, Uint8List photoBytes, String fileName) async {
+  Future<void> _uploadPhoto(
+    BuildContext context,
+    WidgetRef ref,
+    String equipmentId,
+    Uint8List photoBytes,
+    String fileName,
+  ) async {
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     try {
       await ApiService.uploadEquipmentPhoto(
@@ -207,11 +227,20 @@ class _EquipmentItemEditScreenState
     _placementNoteController.text = item.placementNote ?? '';
     _selectedStatus = item.status;
     _conditionRating = item.conditionRating;
+    _bookable = item.bookable;
     _conditionNotesController.text = item.conditionNotes ?? '';
     _lastMaintenanceDateController.text =
-        item.lastMaintenanceDate?.toCenter().toIso8601String().substring(0, 10) ?? '';
+        item.lastMaintenanceDate?.toCenter().toIso8601String().substring(
+          0,
+          10,
+        ) ??
+        '';
     _nextMaintenanceDateController.text =
-        item.nextMaintenanceDate?.toCenter().toIso8601String().substring(0, 10) ?? '';
+        item.nextMaintenanceDate?.toCenter().toIso8601String().substring(
+          0,
+          10,
+        ) ??
+        '';
     _maintenanceNotesController.text = item.maintenanceNotes ?? '';
     _purchaseDateController.text =
         item.purchaseDate?.toCenter().toIso8601String().substring(0, 10) ?? '';
@@ -230,11 +259,15 @@ class _EquipmentItemEditScreenState
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     setState(() => _isLoading = true);
     try {
-      final item = await ref.read(equipmentItemByIdProvider(_currentEquipmentId!).future);
+      final item = await ref.read(
+        equipmentItemByIdProvider(_currentEquipmentId!).future,
+      );
       _populateForm(item);
     } catch (e) {
       if (!mounted) return;
-       scaffoldMessenger.showSnackBar(SnackBar(content: Text('Ошибка: $e'), backgroundColor: Colors.red));
+      scaffoldMessenger.showSnackBar(
+        SnackBar(content: Text('Ошибка: $e'), backgroundColor: Colors.red),
+      );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -248,9 +281,12 @@ class _EquipmentItemEditScreenState
 
     if (!_formKey.currentState!.validate()) return;
     if (_selectedEquipmentType == null) {
-      scaffoldMessenger.showSnackBar(const SnackBar(
+      scaffoldMessenger.showSnackBar(
+        const SnackBar(
           content: Text('Пожалуйста, выберите тип оборудования.'),
-          backgroundColor: Colors.red));
+          backgroundColor: Colors.red,
+        ),
+      );
       return;
     }
 
@@ -266,7 +302,9 @@ class _EquipmentItemEditScreenState
       } else {
         // For updates, fetch the latest item to get the correct photo list
         // and prevent overwriting with stale data.
-        final latestItem = await ref.read(equipmentItemByIdProvider(equipmentIdToSave!).future);
+        final latestItem = await ref.read(
+          equipmentItemByIdProvider(equipmentIdToSave!).future,
+        );
         photoUrlsForSave = latestItem.photoUrls;
       }
 
@@ -286,6 +324,7 @@ class _EquipmentItemEditScreenState
             ? null
             : _placementNoteController.text,
         status: _selectedStatus,
+        bookable: _bookable,
         conditionRating: _conditionRating,
         conditionNotes: _conditionNotesController.text.isEmpty
             ? null
@@ -305,8 +344,9 @@ class _EquipmentItemEditScreenState
         purchasePrice: _purchasePriceController.text.isEmpty
             ? null
             : double.tryParse(_purchasePriceController.text),
-        supplier:
-            _supplierController.text.isEmpty ? null : _supplierController.text,
+        supplier: _supplierController.text.isEmpty
+            ? null
+            : _supplierController.text,
         warrantyMonths: _warrantyMonthsController.text.isEmpty
             ? null
             : int.tryParse(_warrantyMonthsController.text),
@@ -335,17 +375,21 @@ class _EquipmentItemEditScreenState
         }
       } else {
         if (equipmentIdToSave == null) {
-          throw Exception("ID элемента оборудования не найдено для обновления.");
+          throw Exception(
+            "ID элемента оборудования не найдено для обновления.",
+          );
         }
         await ApiService.updateEquipmentItem(equipmentIdToSave, equipmentItem);
       }
       ref.invalidate(allEquipmentItemsProvider);
       ref.invalidate(equipmentItemByIdProvider(equipmentIdToSave));
 
-      scaffoldMessenger.showSnackBar(SnackBar(
-        content: Text(isCreating ? 'Элемент создан' : 'Элемент обновлен'),
-        backgroundColor: Colors.green,
-      ));
+      scaffoldMessenger.showSnackBar(
+        SnackBar(
+          content: Text(isCreating ? 'Элемент создан' : 'Элемент обновлен'),
+          backgroundColor: Colors.green,
+        ),
+      );
       navigator.pop(true);
     } catch (e) {
       final errorMessage = e.toString();
@@ -354,8 +398,12 @@ class _EquipmentItemEditScreenState
           _inventoryNumberError = 'Этот номер уже используется';
         });
       } else {
-        scaffoldMessenger.showSnackBar(SnackBar(
-            content: Text('Ошибка: $errorMessage'), backgroundColor: Colors.red));
+        scaffoldMessenger.showSnackBar(
+          SnackBar(
+            content: Text('Ошибка: $errorMessage'),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -363,8 +411,11 @@ class _EquipmentItemEditScreenState
       }
     }
   }
-  
-  Future<void> _selectDate(BuildContext context, TextEditingController controller) async {
+
+  Future<void> _selectDate(
+    BuildContext context,
+    TextEditingController controller,
+  ) async {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: DateTime.tryParse(controller.text) ?? DateTime.now(),
@@ -376,10 +427,12 @@ class _EquipmentItemEditScreenState
     }
   }
 
-  void _navigateToMaintenanceHistoryEditScreen({EquipmentMaintenanceHistory? record}) async {
+  void _navigateToMaintenanceHistoryEditScreen({
+    EquipmentMaintenanceHistory? record,
+  }) async {
     final currentId = _currentEquipmentId;
     if (currentId == null) return;
-    
+
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (context) => EquipmentMaintenanceHistoryEditScreen(
@@ -395,11 +448,13 @@ class _EquipmentItemEditScreenState
 
   Widget _buildPhotosTab(BuildContext context, WidgetRef ref) {
     // ... (content remains the same)
-        final isCreating = _currentEquipmentId == null;
-    
+    final isCreating = _currentEquipmentId == null;
+
     final photosToDisplay = isCreating ? _stagedPhotoPaths : <String>[];
-    
-    final itemAsync = isCreating ? null : ref.watch(equipmentItemByIdProvider(_currentEquipmentId!));
+
+    final itemAsync = isCreating
+        ? null
+        : ref.watch(equipmentItemByIdProvider(_currentEquipmentId!));
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16.0),
@@ -423,21 +478,31 @@ class _EquipmentItemEditScreenState
                       Container(
                         margin: const EdgeInsets.symmetric(horizontal: 5.0),
                         child: ClipRRect(
-                          borderRadius: const BorderRadius.all(Radius.circular(8.0)),
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(8.0),
+                          ),
                           child: photoPath.startsWith('data:image')
                               ? Image.network(
                                   photoPath,
                                   fit: BoxFit.cover,
                                   width: 1000,
                                   errorBuilder: (context, error, stackTrace) =>
-                                      const Icon(Icons.error, color: Colors.red, size: 48),
+                                      const Icon(
+                                        Icons.error,
+                                        color: Colors.red,
+                                        size: 48,
+                                      ),
                                 )
                               : Image.file(
                                   File(photoPath),
                                   fit: BoxFit.cover,
                                   width: 1000,
                                   errorBuilder: (context, error, stackTrace) =>
-                                      const Icon(Icons.error, color: Colors.red, size: 48),
+                                      const Icon(
+                                        Icons.error,
+                                        color: Colors.red,
+                                        size: 48,
+                                      ),
                                 ),
                         ),
                       ),
@@ -451,7 +516,9 @@ class _EquipmentItemEditScreenState
                               _stagedPhotoPaths.removeAt(index);
                             });
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Фото удалено из списка')),
+                              const SnackBar(
+                                content: Text('Фото удалено из списка'),
+                              ),
                             );
                           },
                           child: Container(
@@ -460,7 +527,11 @@ class _EquipmentItemEditScreenState
                               color: Colors.red.withAlpha((0.7 * 255).round()),
                               borderRadius: BorderRadius.circular(12.0),
                             ),
-                            child: const Icon(Icons.delete, color: Colors.white, size: 20),
+                            child: const Icon(
+                              Icons.delete,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                           ),
                         ),
                       ),
@@ -502,23 +573,36 @@ class _EquipmentItemEditScreenState
                         Container(
                           margin: const EdgeInsets.symmetric(horizontal: 5.0),
                           child: ClipRRect(
-                            borderRadius: const BorderRadius.all(Radius.circular(8.0)),
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(8.0),
+                            ),
                             child: Image.network(
                               fullUrl,
                               fit: BoxFit.cover,
                               width: 1000,
-                              loadingBuilder: (context, child, loadingProgress) {
-                                if (loadingProgress == null) return child;
-                                return Center(
-                                  child: CircularProgressIndicator(
-                                    value: loadingProgress.expectedTotalBytes != null
-                                        ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
-                                        : null,
-                                  ),
-                                );
-                              },
+                              loadingBuilder:
+                                  (context, child, loadingProgress) {
+                                    if (loadingProgress == null) return child;
+                                    return Center(
+                                      child: CircularProgressIndicator(
+                                        value:
+                                            loadingProgress
+                                                    .expectedTotalBytes !=
+                                                null
+                                            ? loadingProgress
+                                                      .cumulativeBytesLoaded /
+                                                  loadingProgress
+                                                      .expectedTotalBytes!
+                                            : null,
+                                      ),
+                                    );
+                                  },
                               errorBuilder: (context, error, stackTrace) =>
-                                  const Icon(Icons.error, color: Colors.red, size: 48),
+                                  const Icon(
+                                    Icons.error,
+                                    color: Colors.red,
+                                    size: 48,
+                                  ),
                             ),
                           ),
                         ),
@@ -527,21 +611,32 @@ class _EquipmentItemEditScreenState
                           right: 8.0,
                           child: GestureDetector(
                             onTap: () async {
-                              final confirm = await _showDeleteConfirmationDialog(context);
+                              final confirm =
+                                  await _showDeleteConfirmationDialog(context);
                               if (confirm == true) {
                                 try {
                                   await ApiService.removeEquipmentPhoto(
-                                      equipmentId: _currentEquipmentId!, photoUrl: photoUrl);
-                                  ref.invalidate(equipmentItemByIdProvider(_currentEquipmentId!));
+                                    equipmentId: _currentEquipmentId!,
+                                    photoUrl: photoUrl,
+                                  );
+                                  ref.invalidate(
+                                    equipmentItemByIdProvider(
+                                      _currentEquipmentId!,
+                                    ),
+                                  );
                                   ref.invalidate(allEquipmentItemsProvider);
                                   if (!context.mounted) return;
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Фото успешно удалено')),
+                                    const SnackBar(
+                                      content: Text('Фото успешно удалено'),
+                                    ),
                                   );
                                 } catch (e) {
                                   if (!context.mounted) return;
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Ошибка удаления фото: $e')),
+                                    SnackBar(
+                                      content: Text('Ошибка удаления фото: $e'),
+                                    ),
                                   );
                                 }
                               }
@@ -549,10 +644,16 @@ class _EquipmentItemEditScreenState
                             child: Container(
                               padding: const EdgeInsets.all(4.0),
                               decoration: BoxDecoration(
-                                color: Colors.red.withAlpha((0.7 * 255).round()),
+                                color: Colors.red.withAlpha(
+                                  (0.7 * 255).round(),
+                                ),
                                 borderRadius: BorderRadius.circular(12.0),
                               ),
-                              child: const Icon(Icons.delete, color: Colors.white, size: 20),
+                              child: const Icon(
+                                Icons.delete,
+                                color: Colors.white,
+                                size: 20,
+                              ),
                             ),
                           ),
                         ),
@@ -566,13 +667,16 @@ class _EquipmentItemEditScreenState
                     aspectRatio: 16 / 9,
                     autoPlayCurve: Curves.fastOutSlowIn,
                     enableInfiniteScroll: item.photoUrls.length > 1,
-                    autoPlayAnimationDuration: const Duration(milliseconds: 800),
+                    autoPlayAnimationDuration: const Duration(
+                      milliseconds: 800,
+                    ),
                     viewportFraction: 0.8,
                   ),
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, stack) => Center(child: Text('Ошибка загрузки фото: $error')),
+              error: (error, stack) =>
+                  Center(child: Text('Ошибка загрузки фото: $error')),
             ),
           ],
           const SizedBox(height: 20),
@@ -589,7 +693,9 @@ class _EquipmentItemEditScreenState
   }
 
   Widget _buildMainInfoTab() {
-    final equipmentTypesAsync = ref.watch(allEquipmentTypesIncludingArchivedProvider);
+    final equipmentTypesAsync = ref.watch(
+      allEquipmentTypesIncludingArchivedProvider,
+    );
     final roomsAsync = ref.watch(allRoomsProvider);
 
     return SingleChildScrollView(
@@ -599,15 +705,32 @@ class _EquipmentItemEditScreenState
         children: [
           equipmentTypesAsync.when(
             data: (types) {
-              if (_selectedEquipmentType == null && _initialEquipmentTypeId != null) {
-                _selectedEquipmentType = types.firstWhereOrNull((type) => type.id == _initialEquipmentTypeId);
+              if (_selectedEquipmentType == null &&
+                  _initialEquipmentTypeId != null) {
+                _selectedEquipmentType = types.firstWhereOrNull(
+                  (type) => type.id == _initialEquipmentTypeId,
+                );
               }
               return DropdownButtonFormField<EquipmentType>(
-                decoration: const InputDecoration(labelText: 'Тип оборудования', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                  labelText: 'Тип оборудования',
+                  border: OutlineInputBorder(),
+                ),
                 initialValue: _selectedEquipmentType,
-                items: types.map((type) => DropdownMenuItem(value: type, child: Text(type.name))).toList(),
-                onChanged: (value) => setState(() => _selectedEquipmentType = value),
-                validator: (value) => value == null ? 'Пожалуйста, выберите тип' : null,
+                items: types
+                    .map(
+                      (type) =>
+                          DropdownMenuItem(value: type, child: Text(type.name)),
+                    )
+                    .toList(),
+                onChanged: (value) => setState(() {
+                  _selectedEquipmentType = value;
+                  if (widget.equipmentItem == null && value != null) {
+                    _bookable = value.bookable;
+                  }
+                }),
+                validator: (value) =>
+                    value == null ? 'Пожалуйста, выберите тип' : null,
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -621,7 +744,8 @@ class _EquipmentItemEditScreenState
               border: const OutlineInputBorder(),
               errorText: _inventoryNumberError,
             ),
-            validator: (v) => v == null || v.isEmpty ? 'Обязательное поле' : null,
+            validator: (v) =>
+                v == null || v.isEmpty ? 'Обязательное поле' : null,
             onChanged: (value) {
               if (_inventoryNumberError != null) {
                 setState(() {
@@ -631,23 +755,52 @@ class _EquipmentItemEditScreenState
             },
           ),
           const SizedBox(height: 16),
-          TextFormField(controller: _serialNumberController, decoration: const InputDecoration(labelText: 'Серийный номер', border: OutlineInputBorder())),
+          TextFormField(
+            controller: _serialNumberController,
+            decoration: const InputDecoration(
+              labelText: 'Серийный номер',
+              border: OutlineInputBorder(),
+            ),
+          ),
           const SizedBox(height: 16),
-          TextFormField(controller: _modelController, decoration: const InputDecoration(labelText: 'Модель', border: OutlineInputBorder())),
+          TextFormField(
+            controller: _modelController,
+            decoration: const InputDecoration(
+              labelText: 'Модель',
+              border: OutlineInputBorder(),
+            ),
+          ),
           const SizedBox(height: 16),
-          TextFormField(controller: _manufacturerController, decoration: const InputDecoration(labelText: 'Производитель', border: OutlineInputBorder())),
+          TextFormField(
+            controller: _manufacturerController,
+            decoration: const InputDecoration(
+              labelText: 'Производитель',
+              border: OutlineInputBorder(),
+            ),
+          ),
           const SizedBox(height: 16),
           roomsAsync.when(
             data: (rooms) {
               if (_selectedRoom == null && _initialRoomId != null) {
-                _selectedRoom = rooms.firstWhereOrNull((room) => room.id == _initialRoomId);
+                _selectedRoom = rooms.firstWhereOrNull(
+                  (room) => room.id == _initialRoomId,
+                );
               }
               return DropdownButtonFormField<Room>(
-                decoration: const InputDecoration(labelText: 'Помещение', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                  labelText: 'Помещение',
+                  border: OutlineInputBorder(),
+                ),
                 initialValue: _selectedRoom,
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('Не назначено')),
-                  ...rooms.map((room) => DropdownMenuItem(value: room, child: Text(room.name))),
+                  const DropdownMenuItem(
+                    value: null,
+                    child: Text('Не назначено'),
+                  ),
+                  ...rooms.map(
+                    (room) =>
+                        DropdownMenuItem(value: room, child: Text(room.name)),
+                  ),
                 ],
                 onChanged: (value) => setState(() => _selectedRoom = value),
               );
@@ -656,7 +809,22 @@ class _EquipmentItemEditScreenState
             error: (err, st) => Text('Ошибка: $err'),
           ),
           const SizedBox(height: 16),
-          TextFormField(controller: _placementNoteController, decoration: const InputDecoration(labelText: 'Местоположение/Примечания', border: OutlineInputBorder())),
+          TextFormField(
+            controller: _placementNoteController,
+            decoration: const InputDecoration(
+              labelText: 'Местоположение/Примечания',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Может бронироваться'),
+            subtitle: const Text(
+              'Снять отметку — экземпляр временно недоступен для брони',
+            ),
+            value: _bookable,
+            onChanged: (value) => setState(() => _bookable = value),
+          ),
           const SizedBox(height: 24),
           const Divider(),
           const SizedBox(height: 16),
@@ -665,14 +833,14 @@ class _EquipmentItemEditScreenState
             conditionRating: _conditionRating,
             conditionNotesController: _conditionNotesController,
             onStatusChanged: (status) {
-              if(status != null) {
+              if (status != null) {
                 setState(() => _selectedStatus = status);
               }
             },
             onRatingChanged: (rating) {
-               if(rating != null) {
+              if (rating != null) {
                 setState(() => _conditionRating = rating);
-               }
+              }
             },
           ),
         ],
@@ -682,29 +850,70 @@ class _EquipmentItemEditScreenState
 
   Widget _buildAccountingTab() {
     // ... (content remains the same)
-        return SingleChildScrollView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextFormField(
             controller: _purchaseDateController,
-            decoration: InputDecoration(labelText: 'Дата покупки', border: const OutlineInputBorder(), suffixIcon: IconButton(icon: const Icon(Icons.calendar_today), onPressed: () => _selectDate(context, _purchaseDateController))),
+            decoration: InputDecoration(
+              labelText: 'Дата покупки',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.calendar_today),
+                onPressed: () => _selectDate(context, _purchaseDateController),
+              ),
+            ),
             readOnly: true,
             onTap: () => _selectDate(context, _purchaseDateController),
           ),
           const SizedBox(height: 16),
-          TextFormField(controller: _purchasePriceController, decoration: const InputDecoration(labelText: 'Цена покупки', border: OutlineInputBorder()), keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+          TextFormField(
+            controller: _purchasePriceController,
+            decoration: const InputDecoration(
+              labelText: 'Цена покупки',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
           const SizedBox(height: 16),
-          TextFormField(controller: _supplierController, decoration: const InputDecoration(labelText: 'Поставщик', border: OutlineInputBorder())),
+          TextFormField(
+            controller: _supplierController,
+            decoration: const InputDecoration(
+              labelText: 'Поставщик',
+              border: OutlineInputBorder(),
+            ),
+          ),
           const SizedBox(height: 16),
-          TextFormField(controller: _warrantyMonthsController, decoration: const InputDecoration(labelText: 'Гарантия (мес.)', border: OutlineInputBorder()), keyboardType: TextInputType.number),
+          TextFormField(
+            controller: _warrantyMonthsController,
+            decoration: const InputDecoration(
+              labelText: 'Гарантия (мес.)',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.number,
+          ),
           const SizedBox(height: 16),
-          TextFormField(controller: _usageHoursController, decoration: const InputDecoration(labelText: 'Часы использования', border: OutlineInputBorder()), keyboardType: TextInputType.number),
+          TextFormField(
+            controller: _usageHoursController,
+            decoration: const InputDecoration(
+              labelText: 'Часы использования',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.number,
+          ),
           const SizedBox(height: 16),
-           TextFormField(
+          TextFormField(
             controller: _lastUsedDateController,
-            decoration: InputDecoration(labelText: 'Дата последнего использования', border: const OutlineInputBorder(), suffixIcon: IconButton(icon: const Icon(Icons.calendar_today), onPressed: () => _selectDate(context, _lastUsedDateController))),
+            decoration: InputDecoration(
+              labelText: 'Дата последнего использования',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.calendar_today),
+                onPressed: () => _selectDate(context, _lastUsedDateController),
+              ),
+            ),
             readOnly: true,
             onTap: () => _selectDate(context, _lastUsedDateController),
           ),
@@ -717,16 +926,23 @@ class _EquipmentItemEditScreenState
     // ... (content remains the same as the full-featured one)
     final itemId = _currentEquipmentId;
     if (itemId == null) {
-      return const Center(child: Text('История обслуживания доступна после создания.'));
+      return const Center(
+        child: Text('История обслуживания доступна после создания.'),
+      );
     }
     final historyAsync = ref.watch(maintenanceHistoryProvider(itemId));
-    final showArchived = ref.watch(maintenanceHistoryFilterIncludeArchivedProvider);
+    final showArchived = ref.watch(
+      maintenanceHistoryFilterIncludeArchivedProvider,
+    );
 
     return Scaffold(
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 8.0,
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -734,7 +950,13 @@ class _EquipmentItemEditScreenState
                 Switch(
                   value: showArchived,
                   onChanged: (value) {
-                    ref.read(maintenanceHistoryFilterIncludeArchivedProvider.notifier).state = value;
+                    ref
+                            .read(
+                              maintenanceHistoryFilterIncludeArchivedProvider
+                                  .notifier,
+                            )
+                            .state =
+                        value;
                   },
                 ),
               ],
@@ -744,7 +966,9 @@ class _EquipmentItemEditScreenState
             child: historyAsync.when(
               data: (history) {
                 if (history.isEmpty) {
-                  return const Center(child: Text('Нет записей в истории обслуживания.'));
+                  return const Center(
+                    child: Text('Нет записей в истории обслуживания.'),
+                  );
                 }
                 history.sort((a, b) {
                   if (a.createdAt == null && b.createdAt == null) return 0;
@@ -768,10 +992,31 @@ class _EquipmentItemEditScreenState
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('Архивировано', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.brown)),
-                                  _buildInfoRow(context, 'Когда:', record.archivedAt?.toCenter().toString().substring(0, 10) ?? 'N/A'),
-                                  ArchivedByInfo(userId: record.archivedBy, isSmall: true),
-                                  _buildInfoRow(context, 'Причина:', record.archivedReason ?? 'N/A'),
+                                  const Text(
+                                    'Архивировано',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.brown,
+                                    ),
+                                  ),
+                                  _buildInfoRow(
+                                    context,
+                                    'Когда:',
+                                    record.archivedAt
+                                            ?.toCenter()
+                                            .toString()
+                                            .substring(0, 10) ??
+                                        'N/A',
+                                  ),
+                                  ArchivedByInfo(
+                                    userId: record.archivedBy,
+                                    isSmall: true,
+                                  ),
+                                  _buildInfoRow(
+                                    context,
+                                    'Причина:',
+                                    record.archivedReason ?? 'N/A',
+                                  ),
                                 ],
                               ),
                             )
@@ -779,30 +1024,38 @@ class _EquipmentItemEditScreenState
                       trailing: PopupMenuButton<String>(
                         onSelected: (value) {
                           if (value == 'edit') {
-                            _navigateToMaintenanceHistoryEditScreen(record: record);
+                            _navigateToMaintenanceHistoryEditScreen(
+                              record: record,
+                            );
                           } else if (value == 'archive') {
                             _showArchiveDialog(context, ref, record);
                           } else if (value == 'unarchive') {
-                            ref.read(maintenanceProvider.notifier).unarchiveMaintenanceHistory(record.id!, record.equipmentItemId);
+                            ref
+                                .read(maintenanceProvider.notifier)
+                                .unarchiveMaintenanceHistory(
+                                  record.id!,
+                                  record.equipmentItemId,
+                                );
                           }
                         },
-                        itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                          if (!isArchived) ...[
-                            const PopupMenuItem<String>(
-                              value: 'edit',
-                              child: Text('Редактировать'),
-                            ),
-                            const PopupMenuItem<String>(
-                              value: 'archive',
-                              child: Text('Архивировать'),
-                            ),
-                          ] else ...[
-                            const PopupMenuItem<String>(
-                              value: 'unarchive',
-                              child: Text('Деархивировать'),
-                            ),
-                          ]
-                        ],
+                        itemBuilder: (BuildContext context) =>
+                            <PopupMenuEntry<String>>[
+                              if (!isArchived) ...[
+                                const PopupMenuItem<String>(
+                                  value: 'edit',
+                                  child: Text('Редактировать'),
+                                ),
+                                const PopupMenuItem<String>(
+                                  value: 'archive',
+                                  child: Text('Архивировать'),
+                                ),
+                              ] else ...[
+                                const PopupMenuItem<String>(
+                                  value: 'unarchive',
+                                  child: Text('Деархивировать'),
+                                ),
+                              ],
+                            ],
                       ),
                     );
                   },
@@ -821,8 +1074,13 @@ class _EquipmentItemEditScreenState
       ),
     );
   }
+
   // ... new helper methods ...
-  void _showArchiveDialog(BuildContext context, WidgetRef ref, EquipmentMaintenanceHistory record) {
+  void _showArchiveDialog(
+    BuildContext context,
+    WidgetRef ref,
+    EquipmentMaintenanceHistory record,
+  ) {
     final reasonController = TextEditingController();
     final formKey = GlobalKey<FormState>();
 
@@ -870,7 +1128,9 @@ class _EquipmentItemEditScreenState
                 TextButton(
                   onPressed: formKey.currentState?.validate() ?? false
                       ? () {
-                          ref.read(maintenanceProvider.notifier).archiveMaintenanceHistory(
+                          ref
+                              .read(maintenanceProvider.notifier)
+                              .archiveMaintenanceHistory(
                                 record.id!,
                                 record.equipmentItemId,
                                 reasonController.text.trim(),
@@ -895,8 +1155,15 @@ class _EquipmentItemEditScreenState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$label ', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
-          Expanded(child: Text(value, style: Theme.of(context).textTheme.bodySmall)),
+          Text(
+            '$label ',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          Expanded(
+            child: Text(value, style: Theme.of(context).textTheme.bodySmall),
+          ),
         ],
       ),
     );
@@ -963,27 +1230,46 @@ class _EquipmentConditionSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Состояние', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const Text(
+          'Состояние',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 16),
         DropdownButtonFormField<EquipmentStatus>(
-          decoration: const InputDecoration(labelText: 'Статус', border: OutlineInputBorder()),
+          decoration: const InputDecoration(
+            labelText: 'Статус',
+            border: OutlineInputBorder(),
+          ),
           initialValue: selectedStatus,
-          items: EquipmentStatus.values.map((s) => DropdownMenuItem(value: s, child: Text(s.displayName))).toList(),
+          items: EquipmentStatus.values
+              .map(
+                (s) => DropdownMenuItem(value: s, child: Text(s.displayName)),
+              )
+              .toList(),
           onChanged: onStatusChanged,
           validator: (v) => v == null ? 'Обязательное поле' : null,
         ),
         const SizedBox(height: 16),
         DropdownButtonFormField<int>(
-          decoration: const InputDecoration(labelText: 'Оценка состояния (1-5)', border: OutlineInputBorder()),
+          decoration: const InputDecoration(
+            labelText: 'Оценка состояния (1-5)',
+            border: OutlineInputBorder(),
+          ),
           initialValue: conditionRating,
-          items: List.generate(5, (i) => i + 1).map((r) => DropdownMenuItem(value: r, child: Text('$r'))).toList(),
+          items: List.generate(
+            5,
+            (i) => i + 1,
+          ).map((r) => DropdownMenuItem(value: r, child: Text('$r'))).toList(),
           onChanged: onRatingChanged,
           validator: (v) => v == null ? 'Обязательное поле' : null,
         ),
         const SizedBox(height: 16),
         TextFormField(
           controller: conditionNotesController,
-          decoration: const InputDecoration(labelText: 'Заметки о состоянии', border: OutlineInputBorder()),
+          decoration: const InputDecoration(
+            labelText: 'Заметки о состоянии',
+            border: OutlineInputBorder(),
+          ),
           maxLines: 3,
         ),
       ],
@@ -1006,20 +1292,11 @@ Widget _buildDetailRow({
           width: 150,
           child: Text(
             label,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           ),
         ),
         Expanded(
-          child: Text(
-            value,
-            style: TextStyle(
-              fontSize: 16,
-              color: valueColor,
-            ),
-          ),
+          child: Text(value, style: TextStyle(fontSize: 16, color: valueColor)),
         ),
       ],
     ),
@@ -1049,13 +1326,20 @@ class ArchivedByInfo extends ConsumerWidget {
 
   Widget _buildRow(BuildContext context, String label, String value) {
     if (isSmall) {
-        return Padding(
+      return Padding(
         padding: const EdgeInsets.symmetric(vertical: 1.0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$label ', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
-            Expanded(child: Text(value, style: Theme.of(context).textTheme.bodySmall)),
+            Text(
+              '$label ',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            Expanded(
+              child: Text(value, style: Theme.of(context).textTheme.bodySmall),
+            ),
           ],
         ),
       );

@@ -189,8 +189,8 @@ void main() {
     await connection.execute(
       Sql.named('''
         INSERT INTO equipment_items (
-          id, type_id, inventory_number, status, room_id
-        ) VALUES (@id, @typeId, @inventory, 0, @roomId)
+          id, type_id, inventory_number, status, room_id, bookable
+        ) VALUES (@id, @typeId, @inventory, 0, @roomId, TRUE)
       '''),
       parameters: {
         'id': equipmentItemId,

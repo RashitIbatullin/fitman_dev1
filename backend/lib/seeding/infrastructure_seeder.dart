@@ -274,8 +274,9 @@ class InfrastructureSeeder {
   }) async {
     final result = await _connection.execute(
       Sql.named('''
-      INSERT INTO equipment_items (type_id, inventory_number, room_id, status, model, manufacturer, condition_rating)
-      VALUES (@type_id, @inventory_number, @room_id, 0, @model, @manufacturer, 5) RETURNING id;
+      INSERT INTO equipment_items (type_id, inventory_number, room_id, status, model, manufacturer, condition_rating, bookable)
+      VALUES (@type_id, @inventory_number, @room_id, 0, @model, @manufacturer, 5,
+        COALESCE((SELECT bookable FROM equipment_types WHERE id = @type_id), FALSE)) RETURNING id;
     '''),
       parameters: {
         'type_id': typeId,

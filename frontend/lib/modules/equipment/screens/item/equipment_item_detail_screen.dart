@@ -128,7 +128,7 @@ class _EquipmentItemDetailScreenState
             error: (err, stack) =>
                 _buildDetailRow(label: 'Тип:', value: 'Ошибка'),
           ),
-          if (typeAsync.valueOrNull?.bookable == true)
+          if (item.bookable)
             _buildDetailRow(
               label: 'Может бронироваться:',
               value: 'Да',
