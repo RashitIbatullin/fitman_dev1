@@ -26,10 +26,22 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
           }
           return Center(
             child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+              padding: const EdgeInsets.all(16),
+              child: ListView(
+                shrinkWrap: true,
                 children: [
+                  if (slots.any((slot) => slot.myStatus != 'none')) ...[
+                    const Text('Мои записи'),
+                    const SizedBox(height: 8),
+                    for (final slot in slots.where(
+                      (slot) => slot.myStatus != 'none',
+                    ))
+                      _DialogSlotCard(
+                        slot: slot,
+                        onPressed: () => _cancel(context, ref, slot),
+                      ),
+                    const SizedBox(height: 24),
+                  ],
                   const Icon(Icons.event_available, size: 56),
                   const SizedBox(height: 12),
                   const Text(
@@ -37,11 +49,13 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: () =>
-                        _openBooking(context, ref, slots, trainers),
-                    icon: const Icon(Icons.person_search),
-                    label: const Text('Выбрать тренера'),
+                  Center(
+                    child: FilledButton.icon(
+                      onPressed: () =>
+                          _openBooking(context, ref, slots, trainers),
+                      icon: const Icon(Icons.person_search),
+                      label: const Text('Выбрать тренера'),
+                    ),
                   ),
                 ],
               ),
@@ -71,6 +85,26 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _cancel(
+    BuildContext context,
+    WidgetRef ref,
+    ClientTrainerSlotView slot,
+  ) async {
+    try {
+      await ApiService.cancelClientTrainerSlot(slot.id);
+      ref.invalidate(clientTrainerSlotsProvider);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Запись отменена')));
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось отменить запись: $error')),
+      );
+    }
   }
 }
 
