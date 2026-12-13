@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../services/api_service.dart';
 import '../../providers/group_providers.dart';
 
-/// Запись клиента на индивидуальные слоты тренеров.
+/// Запись клиента к тренеру: выбор тренера, затем попап со слотами.
 class ClientTrainerBookingScreen extends ConsumerWidget {
   const ClientTrainerBookingScreen({super.key});
 
@@ -23,39 +23,46 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
               ),
             );
           }
+          final trainers = <String, List<ClientTrainerSlotView>>{};
+          for (final slot in slots) {
+            trainers.putIfAbsent(slot.trainerId, () => []).add(slot);
+          }
           return RefreshIndicator(
             onRefresh: () => ref.refresh(clientTrainerSlotsProvider.future),
-            child: ListView.builder(
+            child: ListView(
               padding: const EdgeInsets.all(12),
-              itemCount: slots.length,
-              itemBuilder: (context, index) => _SlotCard(
-                slot: slots[index],
-                onAction: () async {
-                  final slot = slots[index];
-                  try {
-                    final result = slot.myStatus == 'none'
-                        ? await ApiService.bookClientTrainerSlot(slot.id)
-                        : await ApiService.cancelClientTrainerSlot(slot.id);
-                    if (!context.mounted) return;
-                    final status = result['status']?.toString();
-                    final text = switch (status) {
-                      'waitlisted' =>
-                        'Вы в листе ожидания, позиция ${result['position'] ?? 1}',
-                      'cancelled' => 'Запись отменена',
-                      _ => 'Вы записаны к тренеру',
-                    };
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text(text)));
-                    ref.invalidate(clientTrainerSlotsProvider);
-                  } catch (error) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Не удалось записаться: $error')),
-                    );
-                  }
-                },
-              ),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(4, 4, 4, 12),
+                  child: Text('Выберите тренера'),
+                ),
+                for (final entry in trainers.entries)
+                  Card(
+                    child: ListTile(
+                      leading: const CircleAvatar(child: Icon(Icons.person)),
+                      title: Text(entry.value.first.trainerName),
+                      subtitle: Text(
+                        '${entry.value.length} слотов · '
+                        '${entry.value.where((slot) => slot.isTrial).length} пробных',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        final message = await showDialog<String>(
+                          context: context,
+                          builder: (context) => _TrainerSlotsDialog(
+                            trainerName: entry.value.first.trainerName,
+                            slots: entry.value,
+                          ),
+                        );
+                        if (message == null || !context.mounted) return;
+                        ref.invalidate(clientTrainerSlotsProvider);
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(message)));
+                      },
+                    ),
+                  ),
+              ],
             ),
           );
         },
@@ -67,11 +74,98 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
   }
 }
 
-class _SlotCard extends StatelessWidget {
-  const _SlotCard({required this.slot, required this.onAction});
+class _TrainerSlotsDialog extends ConsumerStatefulWidget {
+  const _TrainerSlotsDialog({required this.trainerName, required this.slots});
+
+  final String trainerName;
+  final List<ClientTrainerSlotView> slots;
+
+  @override
+  ConsumerState<_TrainerSlotsDialog> createState() =>
+      _TrainerSlotsDialogState();
+}
+
+class _TrainerSlotsDialogState extends ConsumerState<_TrainerSlotsDialog> {
+  bool _trial = false;
+
+  List<ClientTrainerSlotView> get _visibleSlots =>
+      widget.slots.where((slot) => slot.isTrial == _trial).toList();
+
+  Future<void> _toggle(ClientTrainerSlotView slot) async {
+    try {
+      final result = slot.myStatus == 'none'
+          ? await ApiService.bookClientTrainerSlot(slot.id)
+          : await ApiService.cancelClientTrainerSlot(slot.id);
+      if (!mounted) return;
+      final status = result['status']?.toString();
+      final message = switch (status) {
+        'waitlisted' =>
+          'Вы в листе ожидания, позиция ${result['position'] ?? 1}',
+        'cancelled' => 'Запись отменена',
+        _ => 'Вы записаны к тренеру',
+      };
+      Navigator.pop(context, message);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Не удалось записаться: $error')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slots = _visibleSlots;
+    return AlertDialog(
+      title: Text(widget.trainerName),
+      content: SizedBox(
+        width: 520,
+        height: 440,
+        child: Column(
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Пробное занятие'),
+              value: _trial,
+              onChanged: (value) => setState(() => _trial = value),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: slots.isEmpty
+                  ? Center(
+                      child: Text(
+                        _trial ? 'Пробных слотов нет.' : 'Обычных слотов нет.',
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: slots.length,
+                      itemBuilder: (context, index) {
+                        final slot = slots[index];
+                        return _DialogSlotCard(
+                          slot: slot,
+                          onPressed: () => _toggle(slot),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Закрыть'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DialogSlotCard extends StatelessWidget {
+  const _DialogSlotCard({required this.slot, required this.onPressed});
 
   final ClientTrainerSlotView slot;
-  final VoidCallback onAction;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -82,64 +176,39 @@ class _SlotCard extends StatelessWidget {
       _ => full ? 'В лист ожидания' : 'Записаться',
     };
     return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
       child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(12),
+        child: Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    slot.trainerName,
-                    style: Theme.of(context).textTheme.titleMedium,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _scheduleLabel(slot),
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
-                ),
-                if (slot.isTrial)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.shade100,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Text(
-                      'Пробное',
-                      style: TextStyle(fontSize: 12),
-                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${slot.bookedCount} из ${slot.capacity} мест · '
+                    '${slot.durationMinutes} мин',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                   ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(_scheduleLabel(slot)),
-            const SizedBox(height: 4),
-            Text(
-              '${slot.bookedCount} из ${slot.capacity} мест · '
-              '${slot.durationMinutes} мин',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-            ),
-            if (slot.myStatus == 'booked')
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Text(
-                  'Вы записаны',
-                  style: TextStyle(color: Colors.green),
-                ),
-              )
-            else if (slot.myStatus == 'waitlisted')
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Text(
-                  'Вы в листе ожидания',
-                  style: TextStyle(color: Colors.orange),
-                ),
+                  if (slot.myStatus == 'booked')
+                    const Text(
+                      'Вы записаны',
+                      style: TextStyle(color: Colors.green, fontSize: 12),
+                    )
+                  else if (slot.myStatus == 'waitlisted')
+                    const Text(
+                      'Вы в листе ожидания',
+                      style: TextStyle(color: Colors.orange, fontSize: 12),
+                    ),
+                ],
               ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(onPressed: onAction, child: Text(actionLabel)),
             ),
+            TextButton(onPressed: onPressed, child: Text(actionLabel)),
           ],
         ),
       ),

@@ -367,6 +367,7 @@ final groupAnnouncementsProvider = FutureProvider.autoDispose
 class ClientTrainerSlotView {
   const ClientTrainerSlotView({
     required this.id,
+    required this.trainerId,
     required this.trainerName,
     required this.capacity,
     required this.durationMinutes,
@@ -377,6 +378,7 @@ class ClientTrainerSlotView {
   });
 
   final String id;
+  final String trainerId;
   final String trainerName;
   final int capacity;
   final int durationMinutes;
@@ -388,6 +390,7 @@ class ClientTrainerSlotView {
   factory ClientTrainerSlotView.fromJson(Map<String, dynamic> json) {
     return ClientTrainerSlotView(
       id: json['id'].toString(),
+      trainerId: json['trainer_id']?.toString() ?? '',
       trainerName: json['trainer_name']?.toString() ?? 'Тренер',
       capacity: (json['capacity'] as num?)?.toInt() ?? 1,
       durationMinutes: (json['duration_minutes'] as num?)?.toInt() ?? 60,
