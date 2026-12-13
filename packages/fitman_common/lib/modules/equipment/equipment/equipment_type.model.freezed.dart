@@ -29,6 +29,9 @@ mixin _$EquipmentType {
   String? get weightRange => throw _privateConstructorUsedError;
   String? get dimensions => throw _privateConstructorUsedError;
   bool get isMobile => throw _privateConstructorUsedError;
+
+  /// Можно бронировать под занятие (спец. оборудование).
+  bool get bookable => throw _privateConstructorUsedError;
   String? get schematicIcon => throw _privateConstructorUsedError;
   DateTime? get archivedAt => throw _privateConstructorUsedError;
   String? get archivedBy => throw _privateConstructorUsedError;
@@ -59,6 +62,7 @@ abstract class $EquipmentTypeCopyWith<$Res> {
     String? weightRange,
     String? dimensions,
     bool isMobile,
+    bool bookable,
     String? schematicIcon,
     DateTime? archivedAt,
     String? archivedBy,
@@ -88,6 +92,7 @@ class _$EquipmentTypeCopyWithImpl<$Res, $Val extends EquipmentType>
     Object? weightRange = freezed,
     Object? dimensions = freezed,
     Object? isMobile = null,
+    Object? bookable = null,
     Object? schematicIcon = freezed,
     Object? archivedAt = freezed,
     Object? archivedBy = freezed,
@@ -122,6 +127,10 @@ class _$EquipmentTypeCopyWithImpl<$Res, $Val extends EquipmentType>
             isMobile: null == isMobile
                 ? _value.isMobile
                 : isMobile // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            bookable: null == bookable
+                ? _value.bookable
+                : bookable // ignore: cast_nullable_to_non_nullable
                       as bool,
             schematicIcon: freezed == schematicIcon
                 ? _value.schematicIcon
@@ -162,6 +171,7 @@ abstract class _$$EquipmentTypeImplCopyWith<$Res>
     String? weightRange,
     String? dimensions,
     bool isMobile,
+    bool bookable,
     String? schematicIcon,
     DateTime? archivedAt,
     String? archivedBy,
@@ -190,6 +200,7 @@ class __$$EquipmentTypeImplCopyWithImpl<$Res>
     Object? weightRange = freezed,
     Object? dimensions = freezed,
     Object? isMobile = null,
+    Object? bookable = null,
     Object? schematicIcon = freezed,
     Object? archivedAt = freezed,
     Object? archivedBy = freezed,
@@ -225,6 +236,10 @@ class __$$EquipmentTypeImplCopyWithImpl<$Res>
             ? _value.isMobile
             : isMobile // ignore: cast_nullable_to_non_nullable
                   as bool,
+        bookable: null == bookable
+            ? _value.bookable
+            : bookable // ignore: cast_nullable_to_non_nullable
+                  as bool,
         schematicIcon: freezed == schematicIcon
             ? _value.schematicIcon
             : schematicIcon // ignore: cast_nullable_to_non_nullable
@@ -257,6 +272,7 @@ class _$EquipmentTypeImpl implements _EquipmentType {
     this.weightRange,
     this.dimensions,
     this.isMobile = true,
+    this.bookable = false,
     this.schematicIcon,
     this.archivedAt,
     this.archivedBy,
@@ -282,6 +298,11 @@ class _$EquipmentTypeImpl implements _EquipmentType {
   @override
   @JsonKey()
   final bool isMobile;
+
+  /// Можно бронировать под занятие (спец. оборудование).
+  @override
+  @JsonKey()
+  final bool bookable;
   @override
   final String? schematicIcon;
   @override
@@ -293,7 +314,7 @@ class _$EquipmentTypeImpl implements _EquipmentType {
 
   @override
   String toString() {
-    return 'EquipmentType(id: $id, name: $name, description: $description, category: $category, weightRange: $weightRange, dimensions: $dimensions, isMobile: $isMobile, schematicIcon: $schematicIcon, archivedAt: $archivedAt, archivedBy: $archivedBy, archivedReason: $archivedReason)';
+    return 'EquipmentType(id: $id, name: $name, description: $description, category: $category, weightRange: $weightRange, dimensions: $dimensions, isMobile: $isMobile, bookable: $bookable, schematicIcon: $schematicIcon, archivedAt: $archivedAt, archivedBy: $archivedBy, archivedReason: $archivedReason)';
   }
 
   @override
@@ -313,6 +334,8 @@ class _$EquipmentTypeImpl implements _EquipmentType {
                 other.dimensions == dimensions) &&
             (identical(other.isMobile, isMobile) ||
                 other.isMobile == isMobile) &&
+            (identical(other.bookable, bookable) ||
+                other.bookable == bookable) &&
             (identical(other.schematicIcon, schematicIcon) ||
                 other.schematicIcon == schematicIcon) &&
             (identical(other.archivedAt, archivedAt) ||
@@ -334,6 +357,7 @@ class _$EquipmentTypeImpl implements _EquipmentType {
     weightRange,
     dimensions,
     isMobile,
+    bookable,
     schematicIcon,
     archivedAt,
     archivedBy,
@@ -363,6 +387,7 @@ abstract class _EquipmentType implements EquipmentType {
     final String? weightRange,
     final String? dimensions,
     final bool isMobile,
+    final bool bookable,
     final String? schematicIcon,
     final DateTime? archivedAt,
     final String? archivedBy,
@@ -387,6 +412,10 @@ abstract class _EquipmentType implements EquipmentType {
   String? get dimensions;
   @override
   bool get isMobile;
+
+  /// Можно бронировать под занятие (спец. оборудование).
+  @override
+  bool get bookable;
   @override
   String? get schematicIcon;
   @override

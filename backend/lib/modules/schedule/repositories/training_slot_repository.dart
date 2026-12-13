@@ -560,7 +560,7 @@ class TrainingSlotRepository {
     final result = await conn.execute(
       Sql.named('''
         SELECT id, name FROM equipment_types
-        WHERE archived_at IS NULL ORDER BY name
+        WHERE archived_at IS NULL AND bookable = TRUE ORDER BY name
       '''),
     );
     return result.map((row) => row.toColumnMap()).toList();
@@ -1908,7 +1908,7 @@ class TrainingSlotRepository {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named(
-        'SELECT id, name FROM equipment_types '
+        'SELECT id, name, bookable FROM equipment_types '
         'WHERE id = CAST(@id AS uuid) AND archived_at IS NULL',
       ),
       parameters: {'id': id},

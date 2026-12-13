@@ -17,6 +17,7 @@ _$EquipmentTypeImpl _$$EquipmentTypeImplFromJson(Map<String, dynamic> json) =>
       weightRange: json['weight_range'] as String?,
       dimensions: json['dimensions'] as String?,
       isMobile: json['is_mobile'] as bool? ?? true,
+      bookable: json['bookable'] as bool? ?? false,
       schematicIcon: json['schematic_icon'] as String?,
       archivedAt: json['archived_at'] == null
           ? null
@@ -34,6 +35,7 @@ Map<String, dynamic> _$$EquipmentTypeImplToJson(_$EquipmentTypeImpl instance) =>
       'weight_range': instance.weightRange,
       'dimensions': instance.dimensions,
       'is_mobile': instance.isMobile,
+      'bookable': instance.bookable,
       'schematic_icon': instance.schematicIcon,
       'archived_at': instance.archivedAt?.toIso8601String(),
       'archived_by': instance.archivedBy,

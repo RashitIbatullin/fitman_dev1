@@ -17,7 +17,8 @@ class EquipmentType with _$EquipmentType {
 
     @Default(true) bool isMobile,
 
-
+    /// Можно бронировать под занятие (спец. оборудование).
+    @Default(false) bool bookable,
 
     String? schematicIcon,
 

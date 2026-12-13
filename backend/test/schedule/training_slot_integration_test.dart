@@ -181,8 +181,8 @@ void main() {
 
     await connection.execute(
       Sql.named('''
-        INSERT INTO equipment_types (id, name, category)
-        VALUES (@id, @name, 0)
+        INSERT INTO equipment_types (id, name, category, bookable)
+        VALUES (@id, @name, 0, TRUE)
       '''),
       parameters: {'id': equipmentTypeId, 'name': 'Тип расписания $suffix'},
     );

@@ -1820,8 +1820,14 @@ class TrainingSlotService {
       throw const ValidationException('Группа не найдена');
     }
     for (final typeId in input.equipmentTypeIds) {
-      if (await _repository.equipmentType(typeId, session: conn) == null) {
+      final type = await _repository.equipmentType(typeId, session: conn);
+      if (type == null) {
         throw ValidationException('Тип оборудования не найден: $typeId');
+      }
+      if (type['bookable'] != true) {
+        throw const ValidationException(
+          'Это оборудование не предназначено для бронирования',
+        );
       }
     }
   }

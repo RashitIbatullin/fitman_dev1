@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_app/modules/equipment/providers/equipment/equipment_provider.dart';
 
-
 class EquipmentTypeEditScreen extends ConsumerStatefulWidget {
   final String? equipmentTypeId;
   final EquipmentType? equipmentType;
@@ -22,7 +21,8 @@ class EquipmentTypeEditScreen extends ConsumerStatefulWidget {
       _EquipmentTypeEditScreenState();
 }
 
-class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScreen> {
+class _EquipmentTypeEditScreenState
+    extends ConsumerState<EquipmentTypeEditScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _descriptionController;
@@ -31,11 +31,9 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
   late TextEditingController _dimensionsController;
 
   late bool _isMobile;
-
-
+  late bool _bookable;
 
   late String? _selectedSchematicIcon;
-
 
   bool _isLoading = false;
   String? _errorMessage;
@@ -50,11 +48,9 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
     _dimensionsController = TextEditingController();
 
     _isMobile = true; // Default value
-
-
+    _bookable = false;
 
     _selectedSchematicIcon = null;
-
 
     if (widget.equipmentType != null) {
       _populateForm(widget.equipmentType!);
@@ -70,9 +66,6 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
     _weightRangeController.dispose();
     _dimensionsController.dispose();
 
-
-
-
     super.dispose();
   }
 
@@ -84,11 +77,9 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
     _dimensionsController.text = equipmentType.dimensions ?? '';
 
     _isMobile = equipmentType.isMobile;
-
-
+    _bookable = equipmentType.bookable;
 
     _selectedSchematicIcon = equipmentType.schematicIcon;
-
   }
 
   Future<void> _loadEquipmentType() async {
@@ -96,7 +87,9 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
       _isLoading = true;
     });
     try {
-      final equipmentType = await ref.read(equipmentTypeByIdProvider(widget.equipmentTypeId!).future);
+      final equipmentType = await ref.read(
+        equipmentTypeByIdProvider(widget.equipmentTypeId!).future,
+      );
       _populateForm(equipmentType);
     } catch (e) {
       setState(() {
@@ -119,16 +112,25 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
     });
 
     final newEquipmentType = EquipmentType(
-      id: widget.equipmentTypeId ?? '', // Will be updated by backend for new items
+      id:
+          widget.equipmentTypeId ??
+          '', // Will be updated by backend for new items
       name: _nameController.text,
-      description: _descriptionController.text.isEmpty ? null : _descriptionController.text,
+      description: _descriptionController.text.isEmpty
+          ? null
+          : _descriptionController.text,
       category: _selectedCategory,
-      weightRange: _weightRangeController.text.isEmpty ? null : _weightRangeController.text,
-      dimensions: _dimensionsController.text.isEmpty ? null : _dimensionsController.text,
+      weightRange: _weightRangeController.text.isEmpty
+          ? null
+          : _weightRangeController.text,
+      dimensions: _dimensionsController.text.isEmpty
+          ? null
+          : _dimensionsController.text,
       isMobile: _isMobile,
+      bookable: _bookable,
       schematicIcon: _selectedSchematicIcon,
     );
-    
+
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
 
@@ -140,16 +142,23 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
         message = 'Тип оборудования успешно создан!';
       } else {
         // Update existing
-        await ApiService.updateEquipmentType(widget.equipmentTypeId!, newEquipmentType);
+        await ApiService.updateEquipmentType(
+          widget.equipmentTypeId!,
+          newEquipmentType,
+        );
         message = 'Тип оборудования успешно обновлен!';
         ref.invalidate(equipmentTypeByIdProvider(widget.equipmentTypeId!));
       }
-      ref.invalidate(allEquipmentTypesProvider); // Invalidate all types to refresh the list
+      ref.invalidate(
+        allEquipmentTypesProvider,
+      ); // Invalidate all types to refresh the list
 
-      if (!context.mounted) return; // Guard against BuildContext across async gaps
-      
+      if (!context.mounted) {
+        return; // Guard against BuildContext across async gaps
+      }
+
       // Pop first, then show SnackBar on the previous screen.
-      navigator.pop(true); 
+      navigator.pop(true);
       messenger.showSnackBar(
         SnackBar(content: Text(message), backgroundColor: Colors.green),
       );
@@ -159,7 +168,10 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
       });
       if (!context.mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text('Ошибка: $_errorMessage'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text('Ошибка: $_errorMessage'),
+          backgroundColor: Colors.red,
+        ),
       );
     } finally {
       if (context.mounted) {
@@ -186,16 +198,19 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
                   child: SizedBox(
                     width: 24,
                     height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: Colors.white,
+                    ),
                   ),
                 )
-              : IconButton(
-                  icon: const Icon(Icons.save),
-                  onPressed: _saveForm,
-                ),
+              : IconButton(icon: const Icon(Icons.save), onPressed: _saveForm),
         ],
       ),
-      body: _isLoading && widget.equipmentTypeId != null && widget.equipmentType == null
+      body:
+          _isLoading &&
+              widget.equipmentTypeId != null &&
+              widget.equipmentType == null
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),
@@ -223,11 +238,12 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
                       initialValue: _selectedCategory,
                       decoration: const InputDecoration(labelText: 'Категория'),
                       items: [
-                        ...EquipmentCategory.values
-                            .map((category) => DropdownMenuItem(
-                                  value: category,
-                                  child: Text(category.displayName),
-                                )),
+                        ...EquipmentCategory.values.map(
+                          (category) => DropdownMenuItem(
+                            value: category,
+                            child: Text(category.displayName),
+                          ),
+                        ),
                       ],
                       onChanged: (value) {
                         setState(() {
@@ -237,8 +253,9 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
                     ),
                     TextFormField(
                       controller: _weightRangeController,
-                      decoration:
-                          const InputDecoration(labelText: 'Диапазон веса'),
+                      decoration: const InputDecoration(
+                        labelText: 'Диапазон веса',
+                      ),
                     ),
                     TextFormField(
                       controller: _dimensionsController,
@@ -254,24 +271,42 @@ class _EquipmentTypeEditScreenState extends ConsumerState<EquipmentTypeEditScree
                         });
                       },
                     ),
-
-
+                    SwitchListTile(
+                      title: const Text('Может бронироваться'),
+                      subtitle: const Text(
+                        'Спец. оборудование: велотренажёр, батут, гамак, '
+                        'пилатес-реформер',
+                      ),
+                      value: _bookable,
+                      onChanged: (value) {
+                        setState(() {
+                          _bookable = value;
+                        });
+                      },
+                    ),
 
                     DropdownButtonFormField<String>(
-                      decoration: const InputDecoration(labelText: 'Схематичная иконка'),
+                      decoration: const InputDecoration(
+                        labelText: 'Схематичная иконка',
+                      ),
                       initialValue: _selectedSchematicIcon,
                       items: [
-                        const DropdownMenuItem(value: null, child: Text('Нет иконки')),
-                        ...getSchematicIconNames().map((iconName) => DropdownMenuItem(
-                          value: iconName,
-                          child: Row(
-                            children: [
-                              Icon(getSchematicIcon(iconName)),
-                              const SizedBox(width: 8),
-                              Text(getSchematicIconDisplayName(iconName)),
-                            ],
+                        const DropdownMenuItem(
+                          value: null,
+                          child: Text('Нет иконки'),
+                        ),
+                        ...getSchematicIconNames().map(
+                          (iconName) => DropdownMenuItem(
+                            value: iconName,
+                            child: Row(
+                              children: [
+                                Icon(getSchematicIcon(iconName)),
+                                const SizedBox(width: 8),
+                                Text(getSchematicIconDisplayName(iconName)),
+                              ],
+                            ),
                           ),
-                        )),
+                        ),
                       ],
                       onChanged: (value) {
                         setState(() {

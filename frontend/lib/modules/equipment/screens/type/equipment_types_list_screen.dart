@@ -13,7 +13,10 @@ class EquipmentTypesListScreen extends ConsumerWidget {
   const EquipmentTypesListScreen({super.key});
 
   void _showArchiveDialog(
-      BuildContext context, WidgetRef ref, EquipmentType equipmentType) {
+    BuildContext context,
+    WidgetRef ref,
+    EquipmentType equipmentType,
+  ) {
     final reasonController = TextEditingController();
     final formKey = GlobalKey<FormState>();
 
@@ -41,7 +44,7 @@ class EquipmentTypesListScreen extends ConsumerWidget {
                     labelText: 'Причина архивации',
                     hintText: 'Минимум 5 символов',
                   ),
-                   autovalidateMode: AutovalidateMode.onUserInteraction,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   validator: (value) {
                     if (value == null || value.trim().length < 5) {
                       return 'Причина должна быть не менее 5 символов.';
@@ -63,7 +66,10 @@ class EquipmentTypesListScreen extends ConsumerWidget {
                       ? () {
                           ref
                               .read(equipmentProvider.notifier)
-                              .archiveType(equipmentType.id, reasonController.text.trim());
+                              .archiveType(
+                                equipmentType.id,
+                                reasonController.text.trim(),
+                              );
                           reasonController.removeListener(validate);
                           Navigator.of(context).pop();
                         }
@@ -94,8 +100,11 @@ class EquipmentTypesListScreen extends ConsumerWidget {
                 value: showArchived,
                 onChanged: (value) {
                   ref
-                      .read(equipmentTypeFilterIncludeArchivedProvider.notifier) // Use specific filter
-                      .state = value;
+                          .read(
+                            equipmentTypeFilterIncludeArchivedProvider.notifier,
+                          ) // Use specific filter
+                          .state =
+                      value;
                 },
               ),
             ],
@@ -120,12 +129,12 @@ class EquipmentTypesListScreen extends ConsumerWidget {
       body: equipmentTypesAsyncValue.when(
         data: (equipmentTypes) {
           if (equipmentTypes.isEmpty) {
-            return const Center(
-              child: Text('Нет типов оборудования'),
-            );
+            return const Center(child: Text('Нет типов оборудования'));
           }
           return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 120.0), // Increased padding for FAB
+            padding: const EdgeInsets.only(
+              bottom: 120.0,
+            ), // Increased padding for FAB
             itemCount: equipmentTypes.length,
             itemBuilder: (context, index) {
               final equipmentType = equipmentTypes[index];
@@ -138,23 +147,30 @@ class EquipmentTypesListScreen extends ConsumerWidget {
                       context,
                       MaterialPageRoute(
                         builder: (context) => EquipmentTypeDetailScreen(
-                            equipmentTypeId: equipmentType.id),
+                          equipmentTypeId: equipmentType.id,
+                        ),
                       ),
                     );
                   }
                 },
                 child: Card(
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   color: isArchived ? Colors.grey.shade200 : null,
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: Theme.of(context)
-                          .primaryColorLight, // Add a background color for visibility
+                      backgroundColor: Theme.of(
+                        context,
+                      ).primaryColorLight, // Add a background color for visibility
                       child: Icon(
-                        getSchematicIcon(equipmentType.schematicIcon), // Use schematic icon, handles null/empty
-                        color: Theme.of(context)
-                            .primaryColorDark, // Ensure icon color contrasts with background
+                        getSchematicIcon(
+                          equipmentType.schematicIcon,
+                        ), // Use schematic icon, handles null/empty
+                        color: Theme.of(
+                          context,
+                        ).primaryColorDark, // Ensure icon color contrasts with background
                       ),
                     ),
                     title: Text(equipmentType.name),
@@ -162,28 +178,44 @@ class EquipmentTypesListScreen extends ConsumerWidget {
                         ? Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Архивировано',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.brown)),
+                              const Text(
+                                'Архивировано',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.brown,
+                                ),
+                              ),
                               _buildInfoRow(
-                                  context,
-                                  'Когда:',
-                                  equipmentType.archivedAt
-                                          ?.toCenter()
-                                          .toString()
-                                          .substring(0, 10) ??
-                                      'N/A'),
+                                context,
+                                'Когда:',
+                                equipmentType.archivedAt
+                                        ?.toCenter()
+                                        .toString()
+                                        .substring(0, 10) ??
+                                    'N/A',
+                              ),
                               ArchivedByInfo(userId: equipmentType.archivedBy),
-                              _buildInfoRow(context, 'Причина:',
-                                  equipmentType.archivedReason ?? 'N/A'),
+                              _buildInfoRow(
+                                context,
+                                'Причина:',
+                                equipmentType.archivedReason ?? 'N/A',
+                              ),
                             ],
                           )
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                  'Категория: ${equipmentType.category.displayName}'),
+                                'Категория: ${equipmentType.category.displayName}',
+                              ),
+                              if (equipmentType.bookable)
+                                Text(
+                                  'Может бронироваться',
+                                  style: TextStyle(
+                                    color: Colors.green.shade700,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               if (equipmentType.weightRange != null &&
                                   equipmentType.weightRange!.isNotEmpty)
                                 Text('Вес: ${equipmentType.weightRange}'),
@@ -195,7 +227,6 @@ class EquipmentTypesListScreen extends ConsumerWidget {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-
                         PopupMenuButton<String>(
                           onSelected: (value) async {
                             if (value == 'edit') {
@@ -203,7 +234,8 @@ class EquipmentTypesListScreen extends ConsumerWidget {
                                 context,
                                 MaterialPageRoute(
                                   builder: (context) => EquipmentTypeEditScreen(
-                                      equipmentTypeId: equipmentType.id),
+                                    equipmentTypeId: equipmentType.id,
+                                  ),
                                 ),
                               );
                               if (result == true) {
@@ -219,22 +251,22 @@ class EquipmentTypesListScreen extends ConsumerWidget {
                           },
                           itemBuilder: (BuildContext context) =>
                               <PopupMenuEntry<String>>[
-                            if (!isArchived) ...[
-                              const PopupMenuItem<String>(
-                                value: 'edit',
-                                child: Text('Редактировать'),
-                              ),
-                              const PopupMenuItem<String>(
-                                value: 'archive',
-                                child: Text('Архивировать'),
-                              ),
-                            ] else ...[
-                              const PopupMenuItem<String>(
-                                value: 'unarchive',
-                                child: Text('Деархивировать'),
-                              ),
-                            ],
-                          ],
+                                if (!isArchived) ...[
+                                  const PopupMenuItem<String>(
+                                    value: 'edit',
+                                    child: Text('Редактировать'),
+                                  ),
+                                  const PopupMenuItem<String>(
+                                    value: 'archive',
+                                    child: Text('Архивировать'),
+                                  ),
+                                ] else ...[
+                                  const PopupMenuItem<String>(
+                                    value: 'unarchive',
+                                    child: Text('Деархивировать'),
+                                  ),
+                                ],
+                              ],
                         ),
                       ],
                     ),
@@ -277,14 +309,15 @@ Widget _buildInfoRow(BuildContext context, String label, String value) {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('$label ',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          '$label ',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
         Expanded(
-            child:
-                Text(value, style: Theme.of(context).textTheme.bodySmall)),
+          child: Text(value, style: Theme.of(context).textTheme.bodySmall),
+        ),
       ],
     ),
   );
