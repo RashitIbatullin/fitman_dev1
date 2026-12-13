@@ -126,15 +126,14 @@ class _EquipmentItemEditScreenState
 
   Future<void> _pickAndAddPhoto(BuildContext context, WidgetRef ref) async {
     final scaffoldMessenger = ScaffoldMessenger.of(context);
-    final result = await FilePicker.pickFiles(
-      type: FileType.image,
-      withData: true,
-    );
+    final result = await FilePicker.pickFiles(type: FileType.image);
 
     if (!context.mounted) return;
 
-    if (result != null && result.files.single.bytes != null) {
-      final platformFile = result.files.single;
+    if (result.isNotEmpty) {
+      final platformFile = result.first;
+      final platformFileBytes = await platformFile.readAsBytes();
+      if (!context.mounted) return;
 
       if (_currentEquipmentId == null) {
         // Creation mode: stage the photo
@@ -142,7 +141,7 @@ class _EquipmentItemEditScreenState
           _stagedPhotos.add(platformFile);
           if (kIsWeb) {
             final dataUrl =
-                'data:image/jpeg;base64,${base64Encode(platformFile.bytes!)}';
+                'data:image/jpeg;base64,${base64Encode(platformFileBytes)}';
             _stagedPhotoPaths.add(dataUrl);
           } else {
             _stagedPhotoPaths.add(platformFile.path!);
@@ -157,7 +156,7 @@ class _EquipmentItemEditScreenState
           context,
           ref,
           _currentEquipmentId!,
-          platformFile.bytes!,
+          platformFileBytes,
           platformFile.name,
         );
       }
@@ -365,13 +364,11 @@ class _EquipmentItemEditScreenState
         equipmentIdToSave = createdItem.id;
 
         for (final stagedPhoto in _stagedPhotos) {
-          if (stagedPhoto.bytes != null) {
-            await ApiService.uploadEquipmentPhoto(
-              equipmentId: equipmentIdToSave,
-              photoBytes: stagedPhoto.bytes!,
-              fileName: stagedPhoto.name,
-            );
-          }
+          await ApiService.uploadEquipmentPhoto(
+            equipmentId: equipmentIdToSave,
+            photoBytes: await stagedPhoto.readAsBytes(),
+            fileName: stagedPhoto.name,
+          );
         }
       } else {
         if (equipmentIdToSave == null) {

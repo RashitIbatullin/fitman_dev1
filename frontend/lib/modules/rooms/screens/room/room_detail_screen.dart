@@ -300,14 +300,11 @@ class RoomDetailScreen extends ConsumerWidget {
     WidgetRef ref,
     String roomId,
   ) async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.image,
-      withData: true,
-    );
+    final result = await FilePicker.pickFiles(type: FileType.image);
 
-    if (result != null && result.files.single.bytes != null) {
-      final fileBytes = result.files.single.bytes!;
-      final fileName = result.files.single.name;
+    if (result.isNotEmpty) {
+      final fileBytes = await result.first.readAsBytes();
+      final fileName = result.first.name;
 
       try {
         await ApiService.uploadRoomPhoto(
@@ -1025,7 +1022,7 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         decoration: BoxDecoration(
           color: people == 0
-                ? Theme.of(context).colorScheme.surfaceContainerHighest
+              ? Theme.of(context).colorScheme.surfaceContainerHighest
               : color.withAlpha((20 + percent * 0.8).round()),
           borderRadius: BorderRadius.circular(6),
         ),

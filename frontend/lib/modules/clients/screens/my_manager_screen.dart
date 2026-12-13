@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart'; // Import file_picker
 import '../../../modules/chat/providers/chat_provider.dart'; // Adjusted relative path
 import '../../../modules/chat/widgets/message_bubble.dart';
 import '../../users/providers/auth_provider.dart'; // Adjusted relative path
+
 // Removed: import '../../../modules/chat/screens/chat_screen.dart'; // Import ChatScreen
 
 final managerProvider = FutureProvider<User?>((ref) async {
@@ -22,13 +23,13 @@ class MyManagerScreen extends ConsumerStatefulWidget {
 
 class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
   final TextEditingController _messageController = TextEditingController();
-  final ScrollController _scrollController = ScrollController(); 
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _connectAndLoadChat();
-    _scrollController.addListener(_onScroll); 
+    _scrollController.addListener(_onScroll);
   }
 
   Future<void> _connectAndLoadChat() async {
@@ -38,8 +39,8 @@ class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
       return;
     }
     final chatNotifier = ref.read(chatProvider.notifier);
-    
-    await chatNotifier.connect(); 
+
+    await chatNotifier.connect();
 
     await chatNotifier.openPrivateChat(manager.id);
 
@@ -50,8 +51,8 @@ class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
   @override
   void dispose() {
     _messageController.dispose();
-    _scrollController.removeListener(_onScroll); 
-    _scrollController.dispose(); 
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     // Only disconnect if we were connected
     if (ref.read(managerProvider).value != null) {
       ref.read(chatProvider.notifier).disconnect();
@@ -60,7 +61,8 @@ class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
   }
 
   void _onScroll() {
-    if (_scrollController.position.pixels == _scrollController.position.maxScrollExtent) {
+    if (_scrollController.position.pixels ==
+        _scrollController.position.maxScrollExtent) {
       ref.read(chatProvider.notifier).fetchMoreMessages();
     }
   }
@@ -73,11 +75,13 @@ class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
 
     for (final message in messages) {
       if (message.senderId != currentUser?.id) {
-        ref.read(chatProvider.notifier).sendReadStatus(message.chatId, message.id);
+        ref
+            .read(chatProvider.notifier)
+            .sendReadStatus(message.chatId, message.id);
       }
     }
   }
-  
+
   void _sendMessage({
     List<int>? fileBytes,
     String? fileName,
@@ -85,12 +89,14 @@ class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
   }) {
     final messageText = _messageController.text.trim();
     if (messageText.isNotEmpty || fileBytes != null) {
-      ref.read(chatProvider.notifier).sendMessage(
-        messageText,
-        fileBytes: fileBytes,
-        fileName: fileName,
-        mimeType: mimeType,
-      );
+      ref
+          .read(chatProvider.notifier)
+          .sendMessage(
+            messageText,
+            fileBytes: fileBytes,
+            fileName: fileName,
+            mimeType: mimeType,
+          );
       _messageController.clear();
       // Scroll to bottom when new message is sent
       _scrollController.animateTo(
@@ -102,13 +108,10 @@ class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
   }
 
   Future<void> _pickFile() async {
-    FilePickerResult? result = await FilePicker.pickFiles(
-      type: FileType.any,
-      allowMultiple: false,
-    );
+    final result = await FilePicker.pickFiles(type: FileType.any);
 
-    if (result != null && result.files.single.bytes != null) {
-      final platformFile = result.files.single;
+    if (result.isNotEmpty) {
+      final platformFile = result.first;
       String? inferredMimeType;
       if (platformFile.extension != null) {
         switch (platformFile.extension!.toLowerCase()) {
@@ -138,12 +141,13 @@ class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
         inferredMimeType = 'application/octet-stream';
       }
       _sendMessage(
-        fileBytes: platformFile.bytes,
+        fileBytes: await platformFile.readAsBytes(),
         fileName: platformFile.name,
         mimeType: inferredMimeType,
       );
     }
   }
+
   @override
   Widget build(BuildContext context) {
     final managerAsyncValue = ref.watch(managerProvider);
@@ -185,9 +189,15 @@ class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(manager.fullName, style: Theme.of(context).textTheme.headlineSmall),
+                      Text(
+                        manager.fullName,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
                       const SizedBox(height: 4),
-                      Text(manager.phone ?? '', style: Theme.of(context).textTheme.titleMedium),
+                      Text(
+                        manager.phone ?? '',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ],
                   ),
                 ],
@@ -202,27 +212,41 @@ class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('Чат с менеджером', style: Theme.of(context).textTheme.titleLarge),
+                        Text(
+                          'Чат с менеджером',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
                         const SizedBox(height: 8),
                         if (chatState.isLoading || chatState.isFetchingMore)
                           const LinearProgressIndicator(),
                         Expanded(
                           child: chatState.error != null
-                              ? Center(child: Text('Ошибка чата: ${chatState.error}'))
+                              ? Center(
+                                  child: Text(
+                                    'Ошибка чата: ${chatState.error}',
+                                  ),
+                                )
                               : ListView.builder(
                                   reverse: true,
-                                  controller: _scrollController, 
-                                  itemCount: currentChatMessages.length + (chatState.isFetchingMore ? 1 : 0),
+                                  controller: _scrollController,
+                                  itemCount:
+                                      currentChatMessages.length +
+                                      (chatState.isFetchingMore ? 1 : 0),
                                   itemBuilder: (context, index) {
-                                    if (index == currentChatMessages.length && chatState.isFetchingMore) {
-                                      return const Center(child: CircularProgressIndicator());
+                                    if (index == currentChatMessages.length &&
+                                        chatState.isFetchingMore) {
+                                      return const Center(
+                                        child: CircularProgressIndicator(),
+                                      );
                                     }
                                     final message = currentChatMessages[index];
-                                    final isMe = message.senderId == currentUser?.id;
-                                    final userName = isMe 
-                                        ? 'You' 
-                                        : '${message.firstName ?? ''} ${message.lastName ?? ''}'.trim();
-                                    return MessageBubble( 
+                                    final isMe =
+                                        message.senderId == currentUser?.id;
+                                    final userName = isMe
+                                        ? 'You'
+                                        : '${message.firstName ?? ''} ${message.lastName ?? ''}'
+                                              .trim();
+                                    return MessageBubble(
                                       message: message,
                                       isMe: isMe,
                                       userName: userName,
