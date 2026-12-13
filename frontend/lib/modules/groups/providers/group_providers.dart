@@ -363,6 +363,51 @@ final groupAnnouncementsProvider = FutureProvider.autoDispose
       (ref, groupId) => ApiService.getGroupAnnouncements(groupId),
     );
 
+/// Слот тренера, доступный клиенту для записи.
+class ClientTrainerSlotView {
+  const ClientTrainerSlotView({
+    required this.id,
+    required this.trainerName,
+    required this.capacity,
+    required this.durationMinutes,
+    required this.isTrial,
+    required this.bookedCount,
+    required this.myStatus,
+    required this.schedule,
+  });
+
+  final String id;
+  final String trainerName;
+  final int capacity;
+  final int durationMinutes;
+  final bool isTrial;
+  final int bookedCount;
+  final String myStatus;
+  final List<Map<String, dynamic>> schedule;
+
+  factory ClientTrainerSlotView.fromJson(Map<String, dynamic> json) {
+    return ClientTrainerSlotView(
+      id: json['id'].toString(),
+      trainerName: json['trainer_name']?.toString() ?? 'Тренер',
+      capacity: (json['capacity'] as num?)?.toInt() ?? 1,
+      durationMinutes: (json['duration_minutes'] as num?)?.toInt() ?? 60,
+      isTrial: json['is_trial'] == true,
+      bookedCount: (json['booked_count'] as num?)?.toInt() ?? 0,
+      myStatus: json['my_status']?.toString() ?? 'none',
+      schedule: [
+        for (final item in (json['schedule'] as List? ?? const []))
+          if (item is Map) Map<String, dynamic>.from(item),
+      ],
+    );
+  }
+}
+
+final clientTrainerSlotsProvider =
+    FutureProvider.autoDispose<List<ClientTrainerSlotView>>((ref) async {
+      final data = await ApiService.getClientTrainerSlots();
+      return [for (final item in data) ClientTrainerSlotView.fromJson(item)];
+    });
+
 /// Группы клиента. `null` — текущий пользователь.
 final clientGroupsProvider = FutureProvider.autoDispose
     .family<List<TrainingGroup>, String?>(

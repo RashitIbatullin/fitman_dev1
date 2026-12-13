@@ -855,6 +855,23 @@ class _SlotCard extends StatelessWidget {
                                   fontSize: 16,
                                 ),
                               ),
+                              if (slot['is_trial'] == true) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.orange.shade100,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Text(
+                                    'Пробное',
+                                    style: TextStyle(fontSize: 11),
+                                  ),
+                                ),
+                              ],
                               if (archived) ...[
                                 const SizedBox(width: 6),
                                 Container(
@@ -1084,6 +1101,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   late Set<int> _weekdays;
   late TimeOfDay _startTime;
   String? _error;
+  bool _isTrial = false;
   final Set<String> _equipmentIds = {};
   final Map<String, TextEditingController> _equipmentOffset = {};
   final Map<String, TextEditingController> _equipmentDuration = {};
@@ -1120,6 +1138,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       text: '${slot?['capacity_max'] ?? (_format == 2 ? 4 : 1)}',
     );
     final lessonDuration = int.tryParse(_durationController.text.trim()) ?? 60;
+    _isTrial = slot?['is_trial'] == true;
     _equipmentIds.addAll(
       (slot?['equipment_type_ids'] as List? ?? const []).map(
         (id) => id.toString(),
@@ -1431,6 +1450,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       'capacity_min': _format == 2 ? 2 : 1,
       'capacity_max': capacityMax,
       'duration_minutes': duration,
+      'is_trial': _isTrial,
       'equipment_type_ids': _equipmentIds.toList(),
       'equipment_intervals': equipmentIntervals,
       'schedule': _buildSchedule(duration),
@@ -1566,6 +1586,15 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
               ),
               const SizedBox(height: 12),
               _buildEquipmentSection(),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Пробное занятие'),
+                subtitle: const Text(
+                  'Одна дата, запись клиента по общим правилам',
+                ),
+                value: _isTrial,
+                onChanged: (value) => setState(() => _isTrial = value),
+              ),
               const SizedBox(height: 12),
               Text('Дни недели', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 6),
