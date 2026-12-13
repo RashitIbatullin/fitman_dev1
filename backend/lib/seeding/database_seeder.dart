@@ -1157,6 +1157,67 @@ class DatabaseSeeder {
   /// Количественный инвентарь зон: коврики, степы, мячи и т. п.
   Future<void> _seedZoneInventory(Map<String, String> rooms) async {
     final entries = <Map<String, Object?>>[
+      // Зал целиком: кардио.
+      {
+        'room': rooms['cardio'],
+        'zone': null,
+        'type': 'Беговая дорожка',
+        'quantity': 5,
+      },
+      {
+        'room': rooms['cardio'],
+        'zone': null,
+        'type': 'Эллиптический тренажер',
+        'quantity': 3,
+      },
+      {
+        'room': rooms['cardio'],
+        'zone': null,
+        'type': 'Велотренажер',
+        'quantity': 2,
+      },
+      {
+        'room': rooms['cardio'],
+        'zone': null,
+        'type': 'Гребной тренажер',
+        'quantity': 1,
+      },
+      {'room': rooms['cardio'], 'zone': null, 'type': 'Степпер', 'quantity': 2},
+      // Зал целиком: силовой.
+      {
+        'room': rooms['strength'],
+        'zone': null,
+        'type': 'Гантели',
+        'quantity': 15,
+      },
+      {
+        'room': rooms['strength'],
+        'zone': null,
+        'type': 'Штанга',
+        'quantity': 4,
+      },
+      {
+        'room': rooms['strength'],
+        'zone': null,
+        'type': 'Скамья регулируемая',
+        'quantity': 4,
+      },
+      {
+        'room': rooms['strength'],
+        'zone': null,
+        'type': 'Скамья для жима',
+        'quantity': 2,
+      },
+      {'room': rooms['strength'], 'zone': null, 'type': 'Гири', 'quantity': 6},
+      // Студия йоги без зон.
+      {
+        'room': rooms['yoga'],
+        'zone': null,
+        'type': 'Коврик (мат)',
+        'quantity': 15,
+      },
+      {'room': rooms['yoga'], 'zone': null, 'type': 'Фитбол', 'quantity': 8},
+      {'room': rooms['yoga'], 'zone': null, 'type': 'МФР-ролл', 'quantity': 10},
       {
         'room': rooms['group'],
         'zone': 'Функциональная зона',
@@ -1214,8 +1275,23 @@ class DatabaseSeeder {
       },
     ];
     for (final entry in entries) {
-      await _connection.execute(
-        Sql.named('''
+      final zone = entry['zone'];
+      final sql = zone == null
+          ? '''
+          INSERT INTO room_zone_inventory (
+            room_id, equipment_type_id, quantity, notes
+          )
+          SELECT r.id, t.id, @quantity, @notes
+            FROM rooms r
+            JOIN equipment_types t ON t.name = @type
+           WHERE r.id = CAST(@roomId AS uuid)
+          ON CONFLICT (room_id, equipment_type_id)
+            WHERE room_id IS NOT NULL DO UPDATE SET
+            quantity = EXCLUDED.quantity,
+            notes = EXCLUDED.notes,
+            updated_at = NOW()
+        '''
+          : '''
           INSERT INTO room_zone_inventory (
             zone_id, equipment_type_id, quantity, notes
           )
@@ -1229,10 +1305,12 @@ class DatabaseSeeder {
             quantity = EXCLUDED.quantity,
             notes = EXCLUDED.notes,
             updated_at = NOW()
-        '''),
+        ''';
+      await _connection.execute(
+        Sql.named(sql),
         parameters: {
           'roomId': entry['room'],
-          'zone': entry['zone'],
+          'zone': zone,
           'type': entry['type'],
           'quantity': entry['quantity'],
           'notes': entry['notes'],
