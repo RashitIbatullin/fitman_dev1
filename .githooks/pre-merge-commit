@@ -1,0 +1,21 @@
+#!/bin/sh
+# Предохранитель: merge в master только после явного подтверждения задачи.
+#
+# Разрешение выдаётся переменной окружения CONFIRM_TASK_MERGE=1.
+# Выставлять её можно только после того, как пользователь явно подтвердил,
+# что задача завершена и её можно вливать.
+
+branch="$(git symbolic-ref --short -q HEAD 2>/dev/null || true)"
+if [ "$branch" != "master" ]; then
+  exit 0
+fi
+
+if [ "$CONFIRM_TASK_MERGE" != "1" ]; then
+  echo ""
+  echo "=== MERGE В MASTER ЗАБЛОКИРОВАН ==="
+  echo "Merge разрешён только после явного подтверждения пользователя."
+  echo "Если задача действительно завершена и пользователь подтвердил:"
+  echo "  PowerShell: \$env:CONFIRM_TASK_MERGE='1'; git merge --no-ff <ветка>"
+  echo ""
+  exit 1
+fi
