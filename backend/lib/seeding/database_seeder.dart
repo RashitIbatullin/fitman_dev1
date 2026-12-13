@@ -403,6 +403,10 @@ class DatabaseSeeder {
 
     appLog.info('🔧 Created a full set of equipment items.');
 
+    appLog.info('📦 Seeding zone inventory...');
+    await _seedZoneInventory(rooms);
+    appLog.info('   📦 Zone inventory seeded.');
+
     appLog.info('👥 Seeding users and profiles for a medium center...');
     final roles = await getIdsForTable('roles', keyColumn: 'name');
     final levels = await getIdsForTable('levels_training', keyColumn: 'name');
@@ -1150,6 +1154,93 @@ class DatabaseSeeder {
   }
 
   /// Графики помещений с небольшими вариациями по дням недели.
+  /// Количественный инвентарь зон: коврики, степы, мячи и т. п.
+  Future<void> _seedZoneInventory(Map<String, String> rooms) async {
+    final entries = <Map<String, Object?>>[
+      {
+        'room': rooms['group'],
+        'zone': 'Функциональная зона',
+        'type': 'Коврик (мат)',
+        'quantity': 20,
+        'notes': 'Основной запас для групповых программ',
+      },
+      {
+        'room': rooms['group'],
+        'zone': 'Функциональная зона',
+        'type': 'Степ для аэробики',
+        'quantity': 15,
+      },
+      {
+        'room': rooms['group'],
+        'zone': 'Функциональная зона',
+        'type': 'Фитбол',
+        'quantity': 10,
+      },
+      {
+        'room': rooms['group'],
+        'zone': 'Функциональная зона',
+        'type': 'Скакалка',
+        'quantity': 15,
+      },
+      {
+        'room': rooms['group'],
+        'zone': 'Зона растяжки',
+        'type': 'Коврик (мат)',
+        'quantity': 15,
+      },
+      {
+        'room': rooms['group'],
+        'zone': 'Зона растяжки',
+        'type': 'МФР-ролл',
+        'quantity': 10,
+      },
+      {
+        'room': rooms['group'],
+        'zone': 'Зона растяжки',
+        'type': 'Фитбол',
+        'quantity': 8,
+      },
+      {
+        'room': rooms['group'],
+        'zone': 'Зона единоборств',
+        'type': 'Скакалка',
+        'quantity': 10,
+      },
+      {
+        'room': rooms['group'],
+        'zone': 'Зона единоборств',
+        'type': 'Коврик (мат)',
+        'quantity': 10,
+      },
+    ];
+    for (final entry in entries) {
+      await _connection.execute(
+        Sql.named('''
+          INSERT INTO room_zone_inventory (
+            zone_id, equipment_type_id, quantity, notes
+          )
+          SELECT z.id, t.id, @quantity, @notes
+            FROM room_zones z
+            JOIN rooms r ON r.id = z.room_id
+            JOIN equipment_types t ON t.name = @type
+           WHERE z.room_id = CAST(@roomId AS uuid)
+             AND z.name = @zone
+          ON CONFLICT (zone_id, equipment_type_id) DO UPDATE SET
+            quantity = EXCLUDED.quantity,
+            notes = EXCLUDED.notes,
+            updated_at = NOW()
+        '''),
+        parameters: {
+          'roomId': entry['room'],
+          'zone': entry['zone'],
+          'type': entry['type'],
+          'quantity': entry['quantity'],
+          'notes': entry['notes'],
+        },
+      );
+    }
+  }
+
   Future<void> _seedRoomSchedules(Map<String, String> rooms) async {
     final configs = <String, Map<String, Object?>>{
       'reception': {
