@@ -210,7 +210,8 @@ class _LoginPageSettingsScreenState
             Text('Оформление', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-              'Заголовок показывается поверх карусели.',
+              'Заголовок используется, когда слайдов нет: на градиенте '
+              'с логотипом.',
               style: TextStyle(color: Theme.of(context).colorScheme.outline),
             ),
             const SizedBox(height: 12),

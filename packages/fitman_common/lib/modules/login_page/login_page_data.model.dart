@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:fitman_common/custom/custom_date_time_converter.dart';
 import 'package:fitman_common/modules/login_page/login_page_settings.model.dart';
 import 'package:fitman_common/modules/login_page/login_page_slide.model.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -34,12 +35,18 @@ class PublicLoginPageSlide extends Equatable {
   final String url;
   final String caption;
   final String groupName;
+  final String groupDescription;
+
+  @NullableCustomDateTimeConverter()
+  final DateTime? nextLessonAt;
 
   const PublicLoginPageSlide({
     required this.id,
     required this.url,
     this.caption = '',
     this.groupName = '',
+    this.groupDescription = '',
+    this.nextLessonAt,
   });
 
   factory PublicLoginPageSlide.fromJson(Map<String, dynamic> json) =>
@@ -48,7 +55,14 @@ class PublicLoginPageSlide extends Equatable {
   Map<String, dynamic> toJson() => _$PublicLoginPageSlideToJson(this);
 
   @override
-  List<Object?> get props => [id, url, caption, groupName];
+  List<Object?> get props => [
+    id,
+    url,
+    caption,
+    groupName,
+    groupDescription,
+    nextLessonAt,
+  ];
 }
 
 /// Публичные настройки и активные слайды страницы входа.

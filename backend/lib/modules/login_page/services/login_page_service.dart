@@ -30,6 +30,8 @@ class LoginPageService {
             url: '/api/public/login-page/slides/${slide.id}/photo',
             caption: slide.caption,
             groupName: slide.groupName,
+            groupDescription: slide.groupDescription,
+            nextLessonAt: slide.nextLessonAt,
           ),
       ],
     );

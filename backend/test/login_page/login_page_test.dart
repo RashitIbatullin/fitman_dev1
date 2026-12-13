@@ -31,6 +31,8 @@ void main() {
       expect(body['settings']['headline'], 'Твой фитнес начинается здесь');
       expect(body['slides'], hasLength(2));
       expect(body['slides'][0]['url'], contains('/api/public/login-page/'));
+      expect(body['slides'][0]['group_description'], 'Описание группы');
+      expect(body['slides'][0]['next_lesson_at'], isNotNull);
       expect(body.containsKey('groups'), isFalse);
     });
 
@@ -248,6 +250,8 @@ class _FakeLoginPageRepository implements LoginPageRepository {
         photoUrl: _photo(0),
         caption: 'Первая',
         sortOrder: 0,
+        groupDescription: 'Описание группы',
+        nextLessonAt: DateTime.utc(2026, 12, 14, 13),
       ),
       LoginPageSlide(
         id: 'slide-2',

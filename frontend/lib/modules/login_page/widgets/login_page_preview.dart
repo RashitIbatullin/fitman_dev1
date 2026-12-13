@@ -2,6 +2,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 
 import '../../../services/api_service.dart';
+import '../../../utils/center_time.dart';
 import '../../../widgets/veyonex_logo.dart';
 import '../login_page_theme.dart';
 
@@ -101,40 +102,30 @@ class LoginPagePreview extends StatelessWidget {
                 top: 28,
                 child: const VeyonexLogo(height: 24, inverse: true),
               ),
-              Positioned(
-                left: 20,
-                right: 20,
-                bottom: 236,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (slide != null && slide.groupName.isNotEmpty)
-                      Text(
-                        slide.groupName.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: LoginPageTheme.accent,
-                          fontSize: 8,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.1,
-                        ),
-                      ),
-                    const SizedBox(height: 6),
-                    Text(
-                      headline.isEmpty ? 'Вход' : headline,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                        height: 1.08,
-                      ),
+              if (slide == null)
+                Positioned(
+                  left: 20,
+                  right: 20,
+                  bottom: 236,
+                  child: Text(
+                    headline.isEmpty ? 'Вход' : headline,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      height: 1.08,
                     ),
-                  ],
+                  ),
+                )
+              else
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 236,
+                  child: _PreviewSlideInfo(slide: slide),
                 ),
-              ),
               Positioned(
                 left: 0,
                 right: 0,
@@ -188,6 +179,90 @@ class LoginPagePreview extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PreviewSlideInfo extends StatelessWidget {
+  const _PreviewSlideInfo({required this.slide});
+
+  final LoginPageSlide slide;
+
+  String? get _primaryText {
+    if (slide.nextLessonAt != null) {
+      return 'Ближайшее занятие: '
+          '${CenterTime.format(slide.nextLessonAt!, 'd MMMM, HH:mm', locale: 'ru')}';
+    }
+    if (slide.groupDescription.trim().isNotEmpty) {
+      return slide.groupDescription.trim();
+    }
+    if (slide.caption.trim().isNotEmpty) {
+      return slide.caption.trim();
+    }
+    return 'Расписание группы скоро появится';
+  }
+
+  String? get _secondaryText {
+    if (slide.nextLessonAt != null && slide.caption.trim().isNotEmpty) {
+      return slide.caption.trim();
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: LoginPageTheme.background,
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(width: 14, height: 2, color: LoginPageTheme.accent),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  slide.groupName.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: LoginPageTheme.inkMuted,
+                    fontSize: 8,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _primaryText ?? '',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: LoginPageTheme.ink,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+            ),
+          ),
+          if (_secondaryText != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              _secondaryText!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: LoginPageTheme.inkMuted,
+                fontSize: 9,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

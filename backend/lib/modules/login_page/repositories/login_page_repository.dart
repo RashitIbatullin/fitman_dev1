@@ -72,10 +72,24 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
     }
     final where = filters.isEmpty ? '' : 'WHERE ${filters.join(' AND ')}';
     final result = await conn.execute('''
-      SELECT s.id, s.group_id, g.name AS group_name, s.photo_url,
-             s.caption, s.sort_order, s.is_active
+      SELECT s.id, s.group_id, g.name AS group_name,
+             COALESCE(g.description, '') AS group_description,
+             s.photo_url, s.caption, s.sort_order, s.is_active,
+             next_lesson.start_plan_at AS next_lesson_at
         FROM login_page_slides s
         JOIN training_groups g ON g.id = s.group_id
+        LEFT JOIN LATERAL (
+          SELECT l.start_plan_at
+            FROM lessons l
+           WHERE l.group_id = s.group_id
+             AND l.archived_at IS NULL
+             AND COALESCE(l.complete, 0) <> 2
+             AND l.cancelled_at IS NULL
+             AND l.published_at IS NOT NULL
+             AND l.start_plan_at >= NOW()
+           ORDER BY l.start_plan_at
+           LIMIT 1
+        ) next_lesson ON TRUE
        $where
        ORDER BY s.sort_order, s.created_at
       ''');
@@ -172,10 +186,24 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
     final conn = await _db.connection;
     final result = await conn.execute(
       Sql.named('''
-        SELECT s.id, s.group_id, g.name AS group_name, s.photo_url,
-               s.caption, s.sort_order, s.is_active
+        SELECT s.id, s.group_id, g.name AS group_name,
+               COALESCE(g.description, '') AS group_description,
+               s.photo_url, s.caption, s.sort_order, s.is_active,
+               next_lesson.start_plan_at AS next_lesson_at
           FROM login_page_slides s
           JOIN training_groups g ON g.id = s.group_id
+          LEFT JOIN LATERAL (
+            SELECT l.start_plan_at
+              FROM lessons l
+             WHERE l.group_id = s.group_id
+               AND l.archived_at IS NULL
+               AND COALESCE(l.complete, 0) <> 2
+               AND l.cancelled_at IS NULL
+               AND l.published_at IS NOT NULL
+               AND l.start_plan_at >= NOW()
+             ORDER BY l.start_plan_at
+             LIMIT 1
+          ) next_lesson ON TRUE
          WHERE s.id = CAST(@id AS uuid)
            AND s.is_active
            AND s.photo_url LIKE '/uploads/group_photos/%'
@@ -194,10 +222,12 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
       id: row['id'].toString(),
       groupId: row['group_id'].toString(),
       groupName: row['group_name'] as String? ?? '',
+      groupDescription: row['group_description'] as String? ?? '',
       photoUrl: row['photo_url'] as String,
       caption: row['caption'] as String? ?? '',
       sortOrder: (row['sort_order'] as num?)?.toInt() ?? 0,
       isActive: row['is_active'] as bool? ?? true,
+      nextLessonAt: row['next_lesson_at'] as DateTime?,
     );
   }
 

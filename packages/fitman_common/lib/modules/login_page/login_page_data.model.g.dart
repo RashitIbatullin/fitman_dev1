@@ -33,6 +33,10 @@ PublicLoginPageSlide _$PublicLoginPageSlideFromJson(
   url: json['url'] as String,
   caption: json['caption'] as String? ?? '',
   groupName: json['group_name'] as String? ?? '',
+  groupDescription: json['group_description'] as String? ?? '',
+  nextLessonAt: const NullableCustomDateTimeConverter().fromJson(
+    json['next_lesson_at'],
+  ),
 );
 
 Map<String, dynamic> _$PublicLoginPageSlideToJson(
@@ -42,6 +46,10 @@ Map<String, dynamic> _$PublicLoginPageSlideToJson(
   'url': instance.url,
   'caption': instance.caption,
   'group_name': instance.groupName,
+  'group_description': instance.groupDescription,
+  'next_lesson_at': const NullableCustomDateTimeConverter().toJson(
+    instance.nextLessonAt,
+  ),
 };
 
 PublicLoginPageData _$PublicLoginPageDataFromJson(Map<String, dynamic> json) =>

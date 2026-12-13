@@ -123,12 +123,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             padding: const EdgeInsets.all(20),
             child: Column(
               children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(30),
-                    child: _buildCarousel(settings, slides),
-                  ),
-                ),
+                Expanded(child: _buildCarousel(settings, slides)),
                 const SizedBox(height: 12),
                 _buildHeroActions(context, centerLoad),
               ],
@@ -161,8 +156,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   ) {
     final height = constraints.maxHeight;
     final carouselHeight = height < 620
-        ? 230.0
-        : (height * 0.48).clamp(280.0, 430.0);
+        ? 330.0
+        : (height * 0.52).clamp(350.0, 430.0);
 
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -171,10 +166,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
       child: Column(
         children: [
-          SizedBox(
-            height: carouselHeight,
-            width: double.infinity,
-            child: _buildCarousel(settings, slides),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: SizedBox(
+              height: carouselHeight,
+              width: double.infinity,
+              child: _buildCarousel(settings, slides),
+            ),
           ),
           const SizedBox(height: 10),
           Padding(

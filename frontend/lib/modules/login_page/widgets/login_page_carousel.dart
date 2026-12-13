@@ -2,14 +2,18 @@ import 'dart:async';
 
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../services/api_service.dart';
+import '../../../utils/center_time.dart';
 import '../../../widgets/veyonex_logo.dart';
 import '../login_page_theme.dart';
 
-/// Карусель страницы входа: фото групп, заголовок и точки.
+/// Карусель страницы входа: фото групп и статичный блок информации под ним.
 ///
-/// Без слайдов показывает градиент с логотипом, а не пустой экран.
+/// Текст не прокручивается вместе с фотографией: PageView двигает только
+/// изображение, а описание группы или ближайшее занятие меняется под ним.
+/// Без слайдов показывает градиент с логотипом.
 class LoginPageCarousel extends StatefulWidget {
   const LoginPageCarousel({
     super.key,
@@ -94,135 +98,206 @@ class _LoginPageCarouselState extends State<LoginPageCarousel> {
       return _LoginPageFallback(headline: widget.headline);
     }
 
-    return Listener(
-      onPointerDown: (_) => _pause(),
-      onPointerUp: (_) => _resume(),
-      onPointerCancel: (_) => _resume(),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          PageView.builder(
-            controller: _controller,
-            itemCount: widget.slides.length,
-            onPageChanged: (index) => setState(() => _current = index),
-            itemBuilder: (context, index) {
-              final slide = widget.slides[index];
-              return _CarouselSlide(
-                slide: slide,
-                headline: widget.headline,
-                imageUrl: _fullUrl(slide.url),
-              );
-            },
-          ),
-          Positioned(
-            right: 24,
-            bottom: 20,
-            child: _CarouselDots(
-              count: widget.slides.length,
-              current: _current,
+    final current = _current.clamp(0, widget.slides.length - 1);
+    final slide = widget.slides[current];
+
+    return Column(
+      children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: Listener(
+              onPointerDown: (_) => _pause(),
+              onPointerUp: (_) => _resume(),
+              onPointerCancel: (_) => _resume(),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  PageView.builder(
+                    controller: _controller,
+                    itemCount: widget.slides.length,
+                    onPageChanged: (index) {
+                      setState(() => _current = index);
+                    },
+                    itemBuilder: (context, index) {
+                      return _CarouselSlide(
+                        imageUrl: _fullUrl(widget.slides[index].url),
+                      );
+                    },
+                  ),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Color(0x77000000)],
+                        stops: [0.62, 1],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 18,
+                    bottom: 14,
+                    child: _CarouselDots(
+                      count: widget.slides.length,
+                      current: current,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 12),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 92),
+          child: SizedBox(
+            width: double.infinity,
+            child: _SlideInfo(slide: slide),
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _CarouselSlide extends StatelessWidget {
-  const _CarouselSlide({
-    required this.slide,
-    required this.headline,
-    required this.imageUrl,
-  });
+  const _CarouselSlide({required this.imageUrl});
 
-  final PublicLoginPageSlide slide;
-  final String headline;
   final String imageUrl;
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.network(
-          imageUrl,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  LoginPageTheme.gradientStart,
-                  LoginPageTheme.gradientEnd,
-                ],
-              ),
-            ),
-          ),
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
-            return const ColoredBox(color: LoginPageTheme.gradientStart);
-          },
-        ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x99000000), Color(0x22000000), Color(0xDD000000)],
-              stops: [0, 0.42, 1],
-            ),
+    return Image.network(
+      imageUrl,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [LoginPageTheme.gradientStart, LoginPageTheme.gradientEnd],
           ),
         ),
-        Positioned(
-          left: 24,
-          right: 24,
-          bottom: 58,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+      ),
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) return child;
+        return const ColoredBox(color: LoginPageTheme.gradientStart);
+      },
+    );
+  }
+}
+
+/// Статичный текст под фотографией: не участвует в PageView.
+class _SlideInfo extends StatelessWidget {
+  const _SlideInfo({required this.slide});
+
+  final PublicLoginPageSlide slide;
+
+  String? get _primaryText {
+    if (slide.nextLessonAt != null) {
+      return 'Ближайшее занятие: ${_formatLesson(slide.nextLessonAt!)}';
+    }
+    if (slide.groupDescription.trim().isNotEmpty) {
+      return slide.groupDescription.trim();
+    }
+    if (slide.caption.trim().isNotEmpty) {
+      return slide.caption.trim();
+    }
+    return null;
+  }
+
+  String? get _secondaryText {
+    if (slide.nextLessonAt != null && slide.caption.trim().isNotEmpty) {
+      return slide.caption.trim();
+    }
+    if (slide.nextLessonAt == null &&
+        slide.groupDescription.trim().isNotEmpty &&
+        slide.caption.trim().isNotEmpty) {
+      return slide.caption.trim();
+    }
+    return null;
+  }
+
+  String _formatLesson(DateTime instant) {
+    final at = CenterTime.from(instant);
+    final now = CenterTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(at.year, at.month, at.day);
+    final prefix = switch (day.difference(today).inDays) {
+      0 => 'сегодня',
+      1 => 'завтра',
+      _ => DateFormat('d MMMM', 'ru').format(at),
+    };
+    return '$prefix, ${DateFormat('HH:mm', 'ru').format(at)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = _primaryText;
+    final secondary = _secondaryText;
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      child: Column(
+        key: ValueKey('${slide.id}-$primary-$secondary'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             children: [
-              if (slide.groupName.isNotEmpty)
-                Text(
-                  slide.groupName.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: LoginPageTheme.accent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.4,
-                  ),
-                ),
-              const SizedBox(height: 8),
-              Text(
-                headline,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  height: 1.08,
+              Container(
+                width: 18,
+                height: 2,
+                decoration: BoxDecoration(
+                  color: LoginPageTheme.accent,
+                  borderRadius: BorderRadius.circular(1),
                 ),
               ),
-              if (slide.caption.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  slide.caption,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white.withAlpha(230),
-                    fontSize: 14,
-                    height: 1.35,
+              const SizedBox(width: 7),
+              if (slide.groupName.isNotEmpty)
+                Expanded(
+                  child: Text(
+                    slide.groupName.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: LoginPageTheme.inkMuted,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                    ),
                   ),
                 ),
-              ],
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: 6),
+          Text(
+            primary ?? 'Расписание группы скоро появится',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: LoginPageTheme.ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              height: 1.2,
+            ),
+          ),
+          if (secondary != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              secondary,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: LoginPageTheme.inkMuted,
+                fontSize: 12,
+                height: 1.3,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -247,7 +322,7 @@ class _CarouselDots extends StatelessWidget {
             decoration: BoxDecoration(
               color: index == current
                   ? LoginPageTheme.accent
-                  : Colors.white.withAlpha(110),
+                  : Colors.white.withAlpha(140),
               borderRadius: BorderRadius.circular(3),
             ),
           ),
