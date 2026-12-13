@@ -140,7 +140,10 @@ final _trainingSlotService = TrainingSlotService(
   notifications: _notificationService,
 );
 final _trainingSlotController = TrainingSlotController(_trainingSlotService);
-final _clientSlotBookingController = ClientSlotBookingController(_db);
+final _clientSlotBookingController = ClientSlotBookingController(
+  _db,
+  notifications: _notificationService,
+);
 final _centerClosureRepository = CenterClosureRepository(_db);
 final _centerClosureService = CenterClosureService(
   _centerClosureRepository,

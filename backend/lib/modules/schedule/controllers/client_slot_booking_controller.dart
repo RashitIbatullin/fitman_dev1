@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_backend/modules/notifications/services/notification_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
@@ -10,9 +11,13 @@ import 'package:shelf/shelf.dart';
 ///
 /// Единица записи — слот расписания, а не отдельное занятие.
 class ClientSlotBookingController {
-  const ClientSlotBookingController(this._db);
+  const ClientSlotBookingController(
+    this._db, {
+    NotificationService? notifications,
+  }) : _notifications = notifications;
 
   final Database _db;
+  final NotificationService? _notifications;
 
   Future<Response> list(Request request) async {
     try {
@@ -119,6 +124,12 @@ class ClientSlotBookingController {
         if (booked < capacity) {
           await _activateBooking(slotId, user.id, session);
           await _addFutureParticipants(slotId, user.id, session);
+          await _notifySlot(
+            slotId: slotId,
+            clientId: user.id,
+            action: 'записался на индивидуальное занятие',
+            session: session,
+          );
           return {
             'status': 'booked',
             'booked': booked + 1,
@@ -135,6 +146,12 @@ class ClientSlotBookingController {
           parameters: {'slotId': slotId, 'userId': user.id},
         );
         final position = await _waitlistPosition(slotId, user.id, session);
+        await _notifySlot(
+          slotId: slotId,
+          clientId: user.id,
+          action: 'встал в лист ожидания',
+          session: session,
+        );
         return {
           'status': 'waitlisted',
           'position': position,
@@ -180,6 +197,12 @@ class ClientSlotBookingController {
         String? promotedClientId;
         if (booking.isNotEmpty) {
           await _cancelFutureParticipants(slotId, user.id, session);
+          await _notifySlot(
+            slotId: slotId,
+            clientId: user.id,
+            action: 'отменил запись',
+            session: session,
+          );
           final next = await session.execute(
             Sql.named('''
               SELECT client_id FROM training_slot_waitlist
@@ -193,6 +216,12 @@ class ClientSlotBookingController {
             promotedClientId = next.first[0].toString();
             await _activateBooking(slotId, promotedClientId, session);
             await _addFutureParticipants(slotId, promotedClientId, session);
+            await _notifySlot(
+              slotId: slotId,
+              clientId: promotedClientId,
+              action: 'получил слот из листа ожидания',
+              session: session,
+            );
             await session.execute(
               Sql.named('''
                 DELETE FROM training_slot_waitlist
@@ -222,6 +251,99 @@ class ClientSlotBookingController {
       throw const ForbiddenException('Требуется авторизация');
     }
     return user;
+  }
+
+  Future<void> _notifySlot({
+    required String slotId,
+    required String clientId,
+    required String action,
+    required Session session,
+  }) async {
+    final notifications = _notifications;
+    if (notifications == null) return;
+
+    final clientRows = await session.execute(
+      Sql.named('''
+        SELECT first_name, last_name FROM users
+         WHERE id = CAST(@clientId AS uuid)
+      '''),
+      parameters: {'clientId': clientId},
+    );
+    final clientName = clientRows.isEmpty
+        ? 'Клиент'
+        : [
+            clientRows.first[0]?.toString(),
+            clientRows.first[1]?.toString(),
+          ].whereType<String>().where((part) => part.isNotEmpty).join(' ');
+
+    final recipients = <String>{};
+    String? trainerId;
+    var managerCount = 0;
+    final trainerRows = await session.execute(
+      Sql.named('''
+        SELECT trainer_id FROM training_slots
+         WHERE id = CAST(@slotId AS uuid)
+      '''),
+      parameters: {'slotId': slotId},
+    );
+    if (trainerRows.isNotEmpty && trainerRows.first[0] != null) {
+      trainerId = trainerRows.first[0].toString();
+      recipients.add(trainerId);
+    }
+    final managerRows = await session.execute(
+      Sql.named('''
+        SELECT manager_id FROM manager_clients
+         WHERE client_id = CAST(@clientId AS uuid)
+           AND archived_at IS NULL
+      '''),
+      parameters: {'clientId': clientId},
+    );
+    for (final row in managerRows) {
+      if (row[0] != null && recipients.add(row[0].toString())) {
+        managerCount++;
+      }
+    }
+    if (trainerId != null) {
+      final trainerManagers = await session.execute(
+        Sql.named('''
+          SELECT manager_id FROM manager_trainers
+           WHERE trainer_id = CAST(@trainerId AS uuid)
+             AND archived_at IS NULL
+        '''),
+        parameters: {'trainerId': trainerId},
+      );
+      for (final row in trainerManagers) {
+        if (row[0] != null && recipients.add(row[0].toString())) {
+          managerCount++;
+        }
+      }
+    }
+    // Если менеджер не назначен явно — уведомляем менеджеров центра.
+    if (managerCount == 0) {
+      final allManagers = await session.execute(
+        Sql.named('''
+          SELECT ur.user_id
+            FROM user_roles ur
+            JOIN roles r ON r.id = ur.role_id
+           WHERE r.name = 'manager'
+             AND ur.archived_at IS NULL
+             AND r.archived_at IS NULL
+        '''),
+      );
+      for (final row in allManagers) {
+        if (row[0] != null) recipients.add(row[0].toString());
+      }
+    }
+    if (recipients.isEmpty) return;
+
+    await notifications.notifyUsers(
+      session,
+      userIds: recipients,
+      type: NotificationType.slotBooking,
+      title: 'Запись к тренеру',
+      body: '$clientName $action.',
+      excludeUserId: clientId,
+    );
   }
 
   Future<Map<String, dynamic>> _slotContext(

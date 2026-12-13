@@ -29,9 +29,7 @@ class NotificationsScreen extends ConsumerWidget {
       body: notifications.when(
         data: (items) {
           if (items.isEmpty) {
-            return const Center(
-              child: Text('Уведомлений пока нет'),
-            );
+            return const Center(child: Text('Уведомлений пока нет'));
           }
           return RefreshIndicator(
             onRefresh: () async {
@@ -49,10 +47,9 @@ class NotificationsScreen extends ConsumerWidget {
                       : null,
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withAlpha(30),
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.primary.withAlpha(30),
                       child: Icon(
                         _icon(item.type),
                         color: Theme.of(context).colorScheme.primary,
@@ -74,9 +71,7 @@ class NotificationsScreen extends ConsumerWidget {
                         if (item.lessonStartAt != null)
                           Text(
                             'Занятие: ${CenterTime.format(item.lessonStartAt!, 'dd.MM.yyyy HH:mm')}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         if (item.oldStartAt != null)
@@ -86,10 +81,7 @@ class NotificationsScreen extends ConsumerWidget {
                           ),
                         const SizedBox(height: 4),
                         Text(
-                          CenterTime.format(
-                            item.createdAt,
-                            'dd.MM.yyyy HH:mm',
-                          ),
+                          CenterTime.format(item.createdAt, 'dd.MM.yyyy HH:mm'),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -116,8 +108,10 @@ class NotificationsScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Не удалось загрузить уведомления: $error',
-                    textAlign: TextAlign.center),
+                Text(
+                  'Не удалось загрузить уведомления: $error',
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: () => ref.invalidate(notificationsProvider),
@@ -132,12 +126,13 @@ class NotificationsScreen extends ConsumerWidget {
   }
 
   IconData _icon(NotificationType type) => switch (type) {
-        NotificationType.lessonScheduled => Icons.event_available,
-        NotificationType.lessonCancelled => Icons.event_busy,
-        NotificationType.lessonRescheduled => Icons.schedule,
-        NotificationType.lessonRoomChanged => Icons.meeting_room_outlined,
-        NotificationType.closureCancelled => Icons.storefront_outlined,
-        NotificationType.groupAnnouncement => Icons.campaign_outlined,
-        NotificationType.other => Icons.notifications_outlined,
-      };
+    NotificationType.lessonScheduled => Icons.event_available,
+    NotificationType.lessonCancelled => Icons.event_busy,
+    NotificationType.lessonRescheduled => Icons.schedule,
+    NotificationType.lessonRoomChanged => Icons.meeting_room_outlined,
+    NotificationType.closureCancelled => Icons.storefront_outlined,
+    NotificationType.groupAnnouncement => Icons.campaign_outlined,
+    NotificationType.slotBooking => Icons.event_available,
+    NotificationType.other => Icons.notifications_outlined,
+  };
 }

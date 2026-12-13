@@ -13,6 +13,7 @@ enum NotificationType {
   lessonRoomChanged('lesson_room_changed'),
   closureCancelled('closure_cancelled'),
   groupAnnouncement('group_announcement'),
+  slotBooking('slot_booking'),
   other('other');
 
   const NotificationType(this.code);
