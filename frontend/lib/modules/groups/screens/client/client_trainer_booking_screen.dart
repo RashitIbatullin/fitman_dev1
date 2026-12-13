@@ -208,6 +208,13 @@ class _TrainerSlotsDialogState extends ConsumerState<_TrainerSlotsDialog> {
               value: _trial,
               onChanged: (value) => setState(() => _trial = value),
             ),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Отменить запись можно сразу, новая запись — через час.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
             const Divider(height: 1),
             Expanded(
               child: slots.isEmpty

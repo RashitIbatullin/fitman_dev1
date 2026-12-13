@@ -151,6 +151,7 @@ class ClientSlotBookingController {
         if (existing.isNotEmpty && (existing.first[0] as num).toInt() == 0) {
           return {'status': 'booked', 'already': true};
         }
+        await _ensureCooldown(user.id, session);
 
         final capacity = (slot['capacity_max'] as num?)?.toInt() ?? 1;
         final booked = await _bookedCount(slotId, session);
@@ -161,6 +162,12 @@ class ClientSlotBookingController {
             slotId: slotId,
             clientId: user.id,
             action: 'записался на индивидуальное занятие',
+            session: session,
+          );
+          await _logAction(
+            clientId: user.id,
+            slotId: slotId,
+            action: 'book',
             session: session,
           );
           return {
@@ -183,6 +190,12 @@ class ClientSlotBookingController {
           slotId: slotId,
           clientId: user.id,
           action: 'встал в лист ожидания',
+          session: session,
+        );
+        await _logAction(
+          clientId: user.id,
+          slotId: slotId,
+          action: 'waitlist',
           session: session,
         );
         return {
@@ -265,6 +278,12 @@ class ClientSlotBookingController {
             );
           }
         }
+        await _logAction(
+          clientId: user.id,
+          slotId: slotId,
+          action: 'cancel',
+          session: session,
+        );
         return {
           'status': 'cancelled',
           if (promotedClientId != null) 'promoted': true,
@@ -376,6 +395,43 @@ class ClientSlotBookingController {
       title: 'Запись к тренеру',
       body: '$clientName $action.',
       excludeUserId: clientId,
+    );
+  }
+
+  /// Не чаще одного изменения записи в час по всем тренерам и слотам.
+  Future<void> _ensureCooldown(String clientId, Session session) async {
+    final result = await session.execute(
+      Sql.named('''
+        SELECT created_at FROM client_slot_action_log
+         WHERE client_id = CAST(@clientId AS uuid)
+           AND action IN ('book', 'waitlist')
+           AND created_at > NOW() - INTERVAL '1 hour'
+         ORDER BY created_at DESC
+         LIMIT 1
+      '''),
+      parameters: {'clientId': clientId},
+    );
+    if (result.isNotEmpty) {
+      throw const ConflictException(
+        'Новую запись можно создать не чаще одного раза в час',
+      );
+    }
+  }
+
+  Future<void> _logAction({
+    required String clientId,
+    required String slotId,
+    required String action,
+    required Session session,
+  }) async {
+    await session.execute(
+      Sql.named('''
+        INSERT INTO client_slot_action_log (client_id, slot_id, action)
+        VALUES (
+          CAST(@clientId AS uuid), CAST(@slotId AS uuid), @action
+        )
+      '''),
+      parameters: {'clientId': clientId, 'slotId': slotId, 'action': action},
     );
   }
 
