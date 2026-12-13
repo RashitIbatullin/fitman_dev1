@@ -333,11 +333,11 @@ final Router router = Router()
   ..get(
     '/api/admin/leads',
     (Request request) =>
-        _adminOnlyHandler(_loginLeadController.getAll)(request),
+        _protectedHandler(_loginLeadController.getAll)(request),
   )
   ..put(
     '/api/admin/leads/<id>/process',
-    (Request request, String id) => _adminOnlyHandler(
+    (Request request, String id) => _protectedHandler(
       (Request req) => _loginLeadController.setProcessed(req, id),
     )(request),
   )

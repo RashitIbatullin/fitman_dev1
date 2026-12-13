@@ -56,17 +56,26 @@ void main() {
     expect(repository.items, hasLength(1));
   });
 
-  test('список заявок доступен только администратору', () async {
+  test('список заявок доступен менеджеру и администратору', () async {
     await expectLater(
       controller.getAll(
         Request(
           'GET',
           Uri.parse('http://localhost/api/admin/leads'),
-          context: {'user': _user('manager')},
+          context: {'user': _user('client')},
         ),
       ),
       throwsA(isA<ForbiddenException>()),
     );
+
+    final managerResponse = await controller.getAll(
+      Request(
+        'GET',
+        Uri.parse('http://localhost/api/admin/leads'),
+        context: {'user': _user('manager')},
+      ),
+    );
+    expect(managerResponse.statusCode, 200);
 
     final response = await controller.getAll(
       Request(

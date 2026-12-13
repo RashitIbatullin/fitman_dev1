@@ -31,7 +31,7 @@ class LoginLeadController {
 
   Future<Response> getAll(Request request) async {
     try {
-      _requireAdmin(request);
+      _requireManagerOrAdmin(request);
       final leads = await _service.getAll();
       return _json([for (final lead in leads) lead.toJson()]);
     } on AppException {
@@ -43,7 +43,7 @@ class LoginLeadController {
 
   Future<Response> setProcessed(Request request, String id) async {
     try {
-      final user = _requireAdmin(request);
+      final user = _requireManagerOrAdmin(request);
       final data = await _readJson(request);
       final lead = await _service.setProcessed(
         id,
@@ -66,13 +66,13 @@ class LoginLeadController {
     return raw;
   }
 
-  User _requireAdmin(Request request) {
+  User _requireManagerOrAdmin(Request request) {
     final user = request.context['user'] as User?;
     if (user == null) {
       throw const UnauthorizedException('Требуется авторизация');
     }
-    if (!AccessPolicy.isAdmin(user)) {
-      throw const ForbiddenException('Доступно только администратору');
+    if (!AccessPolicy.isManagerOrAdmin(user)) {
+      throw const ForbiddenException('Доступно администратору и менеджеру');
     }
     return user;
   }

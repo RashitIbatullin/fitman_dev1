@@ -1,5 +1,6 @@
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_common/fitman_common.dart';
+import 'package:fitman_backend/modules/notifications/repositories/notification_repository.dart';
 import 'package:postgres/postgres.dart';
 
 abstract class LoginLeadRepository {
@@ -27,24 +28,46 @@ class LoginLeadRepositoryImpl implements LoginLeadRepository {
 
   @override
   Future<LoginLead> create(LoginLead lead) async {
-    final conn = await _db.connection;
-    final result = await conn.execute(
-      Sql.named('''
-        INSERT INTO login_leads
-          (name, phone, direction, comment, consent)
-        VALUES (@name, @phone, @direction, @comment, @consent)
-        RETURNING id, name, phone, direction, comment, consent, status,
-                  created_at, processed_at
-      '''),
-      parameters: {
-        'name': lead.name,
-        'phone': lead.phone,
-        'direction': lead.direction,
-        'comment': lead.comment,
-        'consent': lead.consent,
-      },
-    );
-    return _fromRow(result.first.toColumnMap());
+    return _db.runTx((session) async {
+      final result = await session.execute(
+        Sql.named('''
+          INSERT INTO login_leads
+            (name, phone, direction, comment, consent)
+          VALUES (@name, @phone, @direction, @comment, @consent)
+          RETURNING id, name, phone, direction, comment, consent, status,
+                    created_at, processed_at
+        '''),
+        parameters: {
+          'name': lead.name,
+          'phone': lead.phone,
+          'direction': lead.direction,
+          'comment': lead.comment,
+          'consent': lead.consent,
+        },
+      );
+      final created = _fromRow(result.first.toColumnMap());
+
+      final recipients = await session.execute('''
+        SELECT DISTINCT ur.user_id
+          FROM user_roles ur
+          JOIN roles r ON r.id = ur.role_id
+         WHERE r.name IN ('admin', 'manager')
+           AND ur.archived_at IS NULL
+      ''');
+      if (recipients.isNotEmpty) {
+        final direction = created.direction.isEmpty
+            ? ''
+            : ' · ${created.direction}';
+        await NotificationRepositoryImpl(_db).insertMany(
+          session,
+          userIds: [for (final row in recipients) row[0].toString()],
+          type: NotificationType.loginLead.code,
+          title: 'Новая заявка на пробное занятие',
+          body: '${created.name}, ${created.phone}$direction',
+        );
+      }
+      return created;
+    });
   }
 
   @override
