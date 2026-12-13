@@ -30,18 +30,6 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
               child: ListView(
                 shrinkWrap: true,
                 children: [
-                  if (slots.any((slot) => slot.myStatus != 'none')) ...[
-                    const Text('Мои записи'),
-                    const SizedBox(height: 8),
-                    for (final slot in slots.where(
-                      (slot) => slot.myStatus != 'none',
-                    ))
-                      _DialogSlotCard(
-                        slot: slot,
-                        onPressed: () => _cancel(context, ref, slot),
-                      ),
-                    const SizedBox(height: 24),
-                  ],
                   const Icon(Icons.event_available, size: 56),
                   const SizedBox(height: 12),
                   const Text(
@@ -57,6 +45,18 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
                       label: const Text('Выбрать тренера'),
                     ),
                   ),
+                  if (slots.any((slot) => slot.myStatus != 'none')) ...[
+                    const SizedBox(height: 24),
+                    const Text('Мои записи'),
+                    const SizedBox(height: 8),
+                    for (final slot in slots.where(
+                      (slot) => slot.myStatus != 'none',
+                    ))
+                      _DialogSlotCard(
+                        slot: slot,
+                        onPressed: () => _cancel(context, ref, slot),
+                      ),
+                  ],
                 ],
               ),
             ),
