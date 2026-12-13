@@ -31,10 +31,7 @@ class _EquipmentItemDetailScreenState
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(
-        length: 4,
-        vsync:
-            this);
+    _tabController = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -42,8 +39,6 @@ class _EquipmentItemDetailScreenState
     _tabController.dispose();
     super.dispose();
   }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -106,8 +101,9 @@ class _EquipmentItemDetailScreenState
 
   Widget _buildMainInfoTab(EquipmentItem item) {
     final typeAsync = ref.watch(equipmentTypeByIdProvider(item.typeId));
-    final roomAsync =
-        item.roomId != null ? ref.watch(roomByIdProvider(item.roomId!)) : null;
+    final roomAsync = item.roomId != null
+        ? ref.watch(roomByIdProvider(item.roomId!))
+        : null;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
@@ -132,19 +128,26 @@ class _EquipmentItemDetailScreenState
             error: (err, stack) =>
                 _buildDetailRow(label: 'Тип:', value: 'Ошибка'),
           ),
+          if (typeAsync.valueOrNull?.bookable == true)
+            _buildDetailRow(
+              label: 'Может бронироваться:',
+              value: 'Да',
+              valueColor: Colors.green.shade700,
+            ),
           if (item.serialNumber != null && item.serialNumber!.isNotEmpty)
             _buildDetailRow(label: 'Сер. номер:', value: item.serialNumber!),
           if (item.model != null && item.model!.isNotEmpty)
             _buildDetailRow(label: 'Модель:', value: item.model!),
           if (item.manufacturer != null && item.manufacturer!.isNotEmpty)
-            _buildDetailRow(
-                label: 'Производитель:', value: item.manufacturer!),
+            _buildDetailRow(label: 'Производитель:', value: item.manufacturer!),
           roomAsync != null
               ? roomAsync.when(
                   data: (room) =>
                       _buildDetailRow(label: 'Помещение:', value: room.name),
-                  loading: () =>
-                      _buildDetailRow(label: 'Помещение:', value: 'Загрузка...'),
+                  loading: () => _buildDetailRow(
+                    label: 'Помещение:',
+                    value: 'Загрузка...',
+                  ),
                   error: (err, stack) =>
                       _buildDetailRow(label: 'Помещение:', value: 'Ошибка'),
                 )
@@ -160,14 +163,19 @@ class _EquipmentItemDetailScreenState
           _buildConditionRating(item.conditionRating),
           if (item.conditionNotes != null && item.conditionNotes!.isNotEmpty)
             _buildDetailRow(
-                label: 'Заметки о состоянии:', value: item.conditionNotes!),
+              label: 'Заметки о состоянии:',
+              value: item.conditionNotes!,
+            ),
         ],
       ),
     );
   }
 
   Widget _buildPhotosTab(
-      BuildContext context, WidgetRef ref, EquipmentItem item) {
+    BuildContext context,
+    WidgetRef ref,
+    EquipmentItem item,
+  ) {
     if (item.photoUrls.isEmpty) {
       return const Center(
         child: Column(
@@ -195,7 +203,8 @@ class _EquipmentItemDetailScreenState
               final fullUrl = photoUrl.startsWith('http')
                   ? photoUrl
                   : '$baseUrl/${photoUrl.startsWith('/') ? photoUrl.substring(1) : photoUrl}';
-              return Container( // Removed Stack
+              return Container(
+                // Removed Stack
                 margin: const EdgeInsets.symmetric(horizontal: 5.0),
                 child: ClipRRect(
                   borderRadius: const BorderRadius.all(Radius.circular(8.0)),
@@ -208,7 +217,8 @@ class _EquipmentItemDetailScreenState
                       return Center(
                         child: CircularProgressIndicator(
                           value: loadingProgress.expectedTotalBytes != null
-                              ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                              ? loadingProgress.cumulativeBytesLoaded /
+                                    loadingProgress.expectedTotalBytes!
                               : null,
                         ),
                       );
@@ -244,21 +254,33 @@ class _EquipmentItemDetailScreenState
         children: [
           if (item.purchaseDate != null)
             _buildDetailRow(
-                label: 'Дата покупки:',
-                value: item.purchaseDate!.toCenter().toIso8601String().substring(0, 10)),
+              label: 'Дата покупки:',
+              value: item.purchaseDate!.toCenter().toIso8601String().substring(
+                0,
+                10,
+              ),
+            ),
           if (item.purchasePrice != null)
             _buildDetailRow(
-                label: 'Цена покупки:', value: '${item.purchasePrice}'),
+              label: 'Цена покупки:',
+              value: '${item.purchasePrice}',
+            ),
           if (item.supplier != null && item.supplier!.isNotEmpty)
             _buildDetailRow(label: 'Поставщик:', value: item.supplier!),
           if (item.warrantyMonths != null)
             _buildDetailRow(
-                label: 'Гарантия (мес.):', value: '${item.warrantyMonths}'),
+              label: 'Гарантия (мес.):',
+              value: '${item.warrantyMonths}',
+            ),
           _buildDetailRow(label: 'Часы использ.:', value: '${item.usageHours}'),
           if (item.lastUsedDate != null)
             _buildDetailRow(
-                label: 'Последнее использ.:',
-                value: item.lastUsedDate!.toCenter().toIso8601String().substring(0, 10)),
+              label: 'Последнее использ.:',
+              value: item.lastUsedDate!.toCenter().toIso8601String().substring(
+                0,
+                10,
+              ),
+            ),
         ],
       ),
     );
@@ -266,13 +288,18 @@ class _EquipmentItemDetailScreenState
 
   Widget _buildMaintenanceHistoryTab(String itemId) {
     final historyAsync = ref.watch(maintenanceHistoryProvider(itemId));
-    final showArchived = ref.watch(maintenanceHistoryFilterIncludeArchivedProvider);
+    final showArchived = ref.watch(
+      maintenanceHistoryFilterIncludeArchivedProvider,
+    );
 
     return Scaffold(
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 8.0,
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -280,7 +307,13 @@ class _EquipmentItemDetailScreenState
                 Switch(
                   value: showArchived,
                   onChanged: (value) {
-                    ref.read(maintenanceHistoryFilterIncludeArchivedProvider.notifier).state = value;
+                    ref
+                            .read(
+                              maintenanceHistoryFilterIncludeArchivedProvider
+                                  .notifier,
+                            )
+                            .state =
+                        value;
                   },
                 ),
               ],
@@ -290,7 +323,9 @@ class _EquipmentItemDetailScreenState
             child: historyAsync.when(
               data: (history) {
                 if (history.isEmpty) {
-                  return const Center(child: Text('Нет записей в истории обслуживания.'));
+                  return const Center(
+                    child: Text('Нет записей в истории обслуживания.'),
+                  );
                 }
                 history.sort((a, b) {
                   if (a.createdAt == null && b.createdAt == null) return 0;
@@ -308,7 +343,10 @@ class _EquipmentItemDetailScreenState
 
                     // Using a simpler, non-editable tile
                     return Card(
-                      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       child: ListTile(
                         onTap: () {
                           Navigator.of(context).push(
@@ -323,12 +361,20 @@ class _EquipmentItemDetailScreenState
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                             Text('Статус: ${record.status.title} | Создано: ${record.createdAt != null ? record.createdAt!.toCenter().toString().substring(0, 10) : 'N/A'}'),
-                             if (isArchived)
-                               Padding(
-                                 padding: const EdgeInsets.only(top: 4.0),
-                                 child: Text('Архивировано', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.brown)),
-                               )
+                            Text(
+                              'Статус: ${record.status.title} | Создано: ${record.createdAt != null ? record.createdAt!.toCenter().toString().substring(0, 10) : 'N/A'}',
+                            ),
+                            if (isArchived)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4.0),
+                                child: Text(
+                                  'Архивировано',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.brown,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -361,20 +407,11 @@ Widget _buildDetailRow({
           width: 150,
           child: Text(
             label,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           ),
         ),
         Expanded(
-          child: Text(
-            value,
-            style: TextStyle(
-              fontSize: 16,
-              color: valueColor,
-            ),
-          ),
+          child: Text(value, style: TextStyle(fontSize: 16, color: valueColor)),
         ),
       ],
     ),
@@ -390,10 +427,7 @@ Widget _buildConditionRating(int rating) {
           width: 150,
           child: Text(
             'Состояние:',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           ),
         ),
         ...List.generate(5, (index) {
@@ -431,13 +465,20 @@ class ArchivedByInfo extends ConsumerWidget {
 
   Widget _buildRow(BuildContext context, String label, String value) {
     if (isSmall) {
-        return Padding(
+      return Padding(
         padding: const EdgeInsets.symmetric(vertical: 1.0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$label ', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
-            Expanded(child: Text(value, style: Theme.of(context).textTheme.bodySmall)),
+            Text(
+              '$label ',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            Expanded(
+              child: Text(value, style: Theme.of(context).textTheme.bodySmall),
+            ),
           ],
         ),
       );
