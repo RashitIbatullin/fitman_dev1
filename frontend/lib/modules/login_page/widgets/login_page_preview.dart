@@ -102,30 +102,22 @@ class LoginPagePreview extends StatelessWidget {
                 top: 28,
                 child: const VeyonexLogo(height: 24, inverse: true),
               ),
-              if (slide == null)
+              if (slide != null)
                 Positioned(
-                  left: 20,
-                  right: 20,
-                  bottom: 236,
-                  child: Text(
-                    headline.isEmpty ? 'Вход' : headline,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 21,
-                      fontWeight: FontWeight.w800,
-                      height: 1.08,
-                    ),
-                  ),
-                )
-              else
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 236,
-                  child: _PreviewSlideInfo(slide: slide),
+                  left: 18,
+                  right: 18,
+                  bottom: 304,
+                  child: _PreviewPhotoCaption(slide: slide),
                 ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 236,
+                child: _PreviewHeroHeadline(
+                  headline: headline,
+                  caption: slide?.caption ?? '',
+                ),
+              ),
               Positioned(
                 left: 0,
                 right: 0,
@@ -184,31 +176,56 @@ class LoginPagePreview extends StatelessWidget {
   }
 }
 
-class _PreviewSlideInfo extends StatelessWidget {
-  const _PreviewSlideInfo({required this.slide});
+class _PreviewPhotoCaption extends StatelessWidget {
+  const _PreviewPhotoCaption({required this.slide});
 
   final LoginPageSlide slide;
 
-  String? get _primaryText {
-    if (slide.nextLessonAt != null) {
-      return 'Ближайшее занятие: '
-          '${CenterTime.format(slide.nextLessonAt!, 'd MMMM, HH:mm', locale: 'ru')}';
-    }
-    if (slide.groupDescription.trim().isNotEmpty) {
-      return slide.groupDescription.trim();
-    }
-    if (slide.caption.trim().isNotEmpty) {
-      return slide.caption.trim();
-    }
-    return 'Расписание группы скоро появится';
+  @override
+  Widget build(BuildContext context) {
+    final next = slide.nextLessonAt;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (slide.groupName.isNotEmpty)
+          Text(
+            slide.groupName.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: LoginPageTheme.accent,
+              fontSize: 8,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.1,
+            ),
+          ),
+        const SizedBox(height: 3),
+        Text(
+          next == null
+              ? (slide.groupDescription.trim().isNotEmpty
+                    ? slide.groupDescription.trim()
+                    : 'Расписание группы скоро появится')
+              : 'Ближайшее занятие: ${_formatNextLesson(next)}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            height: 1.15,
+          ),
+        ),
+      ],
+    );
   }
+}
 
-  String? get _secondaryText {
-    if (slide.nextLessonAt != null && slide.caption.trim().isNotEmpty) {
-      return slide.caption.trim();
-    }
-    return null;
-  }
+class _PreviewHeroHeadline extends StatelessWidget {
+  const _PreviewHeroHeadline({required this.headline, required this.caption});
+
+  final String headline;
+  final String caption;
 
   @override
   Widget build(BuildContext context) {
@@ -219,41 +236,21 @@ class _PreviewSlideInfo extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Container(width: 14, height: 2, color: LoginPageTheme.accent),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  slide.groupName.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: LoginPageTheme.inkMuted,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.1,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
           Text(
-            _primaryText ?? '',
+            headline.isEmpty ? 'Вход' : headline,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: LoginPageTheme.ink,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              height: 1.2,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              height: 1.15,
             ),
           ),
-          if (_secondaryText != null) ...[
+          if (caption.trim().isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(
-              _secondaryText!,
+              caption.trim(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -266,6 +263,10 @@ class _PreviewSlideInfo extends StatelessWidget {
       ),
     );
   }
+}
+
+String _formatNextLesson(DateTime instant) {
+  return CenterTime.format(instant, 'd MMMM, HH:mm', locale: 'ru');
 }
 
 class _PreviewField extends StatelessWidget {
