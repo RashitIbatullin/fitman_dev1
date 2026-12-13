@@ -53,7 +53,11 @@
 `0034_notification_group.sql`, `0035_backfill_notification_group.sql`,
 `0036_backfill_group_announcement_notifications.sql`,
 `0037_equipment_intervals.sql`, `0038_equipment_bookable.sql`,
-`0039_spin_bike_bookable.sql`, `0040_equipment_item_bookable.sql`.
+`0039_spin_bike_bookable.sql`, `0040_equipment_item_bookable.sql`,
+`0041_room_zone_inventory.sql`, `0042_zone_inventory_checks.sql`,
+`0043_room_inventory.sql`, `0045_trainer_slot_bookings.sql`,
+`0046_drop_lesson_waitlist.sql`, `0047_client_slot_action_log.sql`,
+`0048_drop_group_schedule_slots.sql`.
 
 ### Backend
 
@@ -102,8 +106,7 @@ TrainingSlotRepository`; транзакция принадлежит серви�
 - помещение и график помещения;
 - каждый клиент;
 - часы и выходные центра;
-- проверка правила группы и технического слота вместо старых
-  `group_schedule_slots`;
+- проверка правила группы и технического слота;
 - остаток услуги: срок, статус, лимит с учётом резервов
   (`service_usages.status = 0`);
 - меддопуск, если услуга требует (`services.requires_medical_check`);
@@ -398,8 +401,9 @@ advisory-блокировками ресурсов (`pg_advisory_xact_lock`): т
 
 ## Следующий шаг
 
-1. Количественный учёт инвентаря по зонам.
-2. Удалить старую `group_schedule_slots` после проверки на стенде.
+1. Количественный учёт инвентаря по зонам — выполнен.
+2. Удалить старую `group_schedule_slots` после проверки на стенде — выполнено
+   миграцией `0048`.
 3. Внешние уведомления: email/SMS/push.
 
 
