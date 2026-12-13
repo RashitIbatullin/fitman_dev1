@@ -27,18 +27,11 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Icon(Icons.event_available, size: 56),
-              const SizedBox(height: 12),
-              const Text(
-                'Выберите тренера и слот для записи',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
               Center(
                 child: FilledButton.icon(
                   onPressed: () => _openBooking(context, ref, slots, trainers),
                   icon: const Icon(Icons.person_search),
-                  label: const Text('Выбрать тренера'),
+                  label: const Text('Записаться'),
                 ),
               ),
               if (slots.any((slot) => slot.myStatus != 'none')) ...[
