@@ -258,76 +258,67 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Row(
             children: [
               Expanded(
-                child: FilledButton.icon(
+                child: _heroActionButton(
+                  scheme: scheme,
+                  icon: Icons.card_giftcard,
+                  label: 'Пробное',
                   onPressed: _openTrial,
-                  icon: const Icon(Icons.card_giftcard, size: 16),
-                  label: const Text('Пробное'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: scheme.secondary,
-                    foregroundColor: scheme.onSecondary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 10,
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
                 ),
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: FilledButton.icon(
+                child: _heroActionButton(
+                  scheme: scheme,
+                  icon: Icons.calendar_month_outlined,
+                  label: 'Расписание',
                   onPressed: _openTodaySchedule,
-                  icon: const Icon(Icons.calendar_month_outlined, size: 16),
-                  label: const Text('Расписание'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: scheme.secondary,
-                    foregroundColor: scheme.onSecondary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 10,
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
                 ),
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: FilledButton.icon(
+                child: _heroActionButton(
+                  scheme: scheme,
+                  icon: Icons.newspaper_outlined,
+                  label: 'Новости',
                   onPressed: _openNewsList,
-                  icon: const Icon(Icons.newspaper_outlined, size: 16),
-                  label: const Text('Новости'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: scheme.secondary,
-                    foregroundColor: scheme.onSecondary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 10,
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
                 ),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _heroActionButton({
+    required ColorScheme scheme,
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: scheme.secondary,
+        foregroundColor: scheme.onSecondary,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
       ),
     );
   }

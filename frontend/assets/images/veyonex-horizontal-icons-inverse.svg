@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 200" fill="none">
   <title>ФитСинтез — horizontal logo (inverse)</title>
-  <rect width="680" height="200" fill="#1A2B4C"/>
-  
   <defs>
     <mask id="bld-horiz-inv">
       <rect width="200" height="200" fill="white"/>
