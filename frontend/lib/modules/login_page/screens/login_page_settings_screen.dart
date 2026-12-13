@@ -350,8 +350,6 @@ class _LoginPageSettingsScreenState
                     key: ValueKey('slide-${slide.photoUrl}'),
                     index: index,
                     slide: slide,
-                    onCaptionChanged: (value) =>
-                        _updateCaption(slide.photoUrl, value),
                     onActiveChanged: (value) =>
                         _updateActive(slide.photoUrl, value),
                     onRemove: () => _removeSlide(slide.photoUrl),
@@ -427,18 +425,6 @@ class _LoginPageSettingsScreenState
       _slides = [
         for (final slide in _slides)
           if (slide.photoUrl != photoUrl) slide,
-      ];
-    });
-  }
-
-  void _updateCaption(String photoUrl, String caption) {
-    setState(() {
-      _slides = [
-        for (final slide in _slides)
-          if (slide.photoUrl == photoUrl)
-            slide.copyWith(caption: caption)
-          else
-            slide,
       ];
     });
   }
@@ -605,14 +591,12 @@ class _SlideEditorCard extends StatelessWidget {
     super.key,
     required this.index,
     required this.slide,
-    required this.onCaptionChanged,
     required this.onActiveChanged,
     required this.onRemove,
   });
 
   final int index;
   final LoginPageSlide slide;
-  final ValueChanged<String> onCaptionChanged;
   final ValueChanged<bool> onActiveChanged;
   final VoidCallback onRemove;
 
@@ -668,16 +652,10 @@ class _SlideEditorCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.labelSmall,
                       ),
-                      TextFormField(
-                        key: ValueKey('caption-${slide.photoUrl}'),
-                        initialValue: slide.caption,
-                        maxLength: 200,
-                        decoration: const InputDecoration(
-                          hintText: 'Подпись к слайду',
-                          isDense: true,
-                          counterText: '',
-                        ),
-                        onChanged: onCaptionChanged,
+                      const SizedBox(height: 4),
+                      Text(
+                        'Фото слайда',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
                   ),

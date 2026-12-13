@@ -8,6 +8,7 @@ import '../modules/login_page/login_page_theme.dart';
 import '../modules/login_page/widgets/login_page_carousel.dart';
 import '../modules/public_info/providers/public_info_providers.dart';
 import '../modules/public_info/screens/today_schedule_screen.dart';
+import '../modules/news/screens/news_list_screen.dart';
 import '../modules/users/providers/auth_provider.dart';
 import '../widgets/veyonex_logo.dart';
 import 'register_screen.dart';
@@ -271,21 +272,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _openTodaySchedule,
-              icon: const Icon(Icons.calendar_month_outlined),
-              label: const Text('Расписание на сегодня'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: LoginPageTheme.ink,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _openTodaySchedule,
+                  icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                  label: const Text('Расписание'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: LoginPageTheme.ink,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _openNewsList,
+                  icon: const Icon(Icons.newspaper_outlined, size: 18),
+                  label: const Text('Новости'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    side: BorderSide(color: Colors.white.withAlpha(110)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -298,6 +318,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       MaterialPageRoute<void>(
         builder: (context) => const TodayScheduleScreen(),
       ),
+    );
+  }
+
+  void _openNewsList() {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (context) => const NewsListScreen()),
     );
   }
 

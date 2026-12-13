@@ -84,6 +84,9 @@ import '../modules/login_page/services/login_page_service.dart';
 import '../modules/public_info/controllers/public_info_controller.dart';
 import '../modules/public_info/repositories/public_info_repository.dart';
 import '../modules/public_info/services/public_info_service.dart';
+import '../modules/news/controllers/news_controller.dart';
+import '../modules/news/repositories/news_repository.dart';
+import '../modules/news/services/news_service.dart';
 
 final Database _db = Database();
 
@@ -126,6 +129,9 @@ final _loginPageController = LoginPageController(_loginPageService);
 final _publicInfoRepository = PublicInfoRepositoryImpl(_db);
 final _publicInfoService = PublicInfoService(_publicInfoRepository);
 final _publicInfoController = PublicInfoController(_publicInfoService);
+final _newsRepository = NewsRepositoryImpl(_db);
+final _newsService = NewsService(_newsRepository);
+final _newsController = NewsController(_newsService);
 
 final _supportStaffRepository = SupportStaffRepositoryImpl(
   _db,
@@ -279,10 +285,8 @@ final Router router = Router()
     _loginPageController.getPublicPhoto,
   )
   ..get('/api/public/center-load', _publicInfoController.getCenterLoad)
-  ..get(
-    '/api/public/schedule/today',
-    _publicInfoController.getTodaySchedule,
-  )
+  ..get('/api/public/schedule/today', _publicInfoController.getTodaySchedule)
+  ..get('/api/public/news', _newsController.getPublic)
   // Настройка страницы входа — только администратор.
   ..get(
     '/api/admin/login-page',
@@ -293,6 +297,26 @@ final Router router = Router()
     '/api/admin/login-page',
     (Request request) =>
         _adminOnlyHandler(_loginPageController.updateAdmin)(request),
+  )
+  ..get(
+    '/api/admin/news',
+    (Request request) => _adminOnlyHandler(_newsController.getAll)(request),
+  )
+  ..post(
+    '/api/admin/news',
+    (Request request) => _adminOnlyHandler(_newsController.create)(request),
+  )
+  ..put(
+    '/api/admin/news/<id>',
+    (Request request, String id) => _adminOnlyHandler(
+      (Request req) => _newsController.update(req, id),
+    )(request),
+  )
+  ..delete(
+    '/api/admin/news/<id>',
+    (Request request, String id) => _adminOnlyHandler(
+      (Request req) => _newsController.delete(req, id),
+    )(request),
   )
   // Protected routes - общие
   ..get(

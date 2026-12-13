@@ -98,7 +98,6 @@ class _LoginPageCarouselState extends State<LoginPageCarousel> {
     }
 
     final current = _current.clamp(0, widget.slides.length - 1);
-    final slide = widget.slides[current];
 
     return Column(
       children: [
@@ -154,10 +153,7 @@ class _LoginPageCarouselState extends State<LoginPageCarousel> {
           constraints: const BoxConstraints(minHeight: 92),
           child: SizedBox(
             width: double.infinity,
-            child: _HeroHeadline(
-              headline: widget.headline,
-              caption: slide.caption,
-            ),
+            child: _HeroHeadline(headline: widget.headline),
           ),
         ),
       ],
@@ -268,10 +264,9 @@ class _CarouselSlide extends StatelessWidget {
 
 /// Заголовок под фотографией: не участвует в PageView и не листается.
 class _HeroHeadline extends StatelessWidget {
-  const _HeroHeadline({required this.headline, required this.caption});
+  const _HeroHeadline({required this.headline});
 
   final String headline;
-  final String caption;
 
   @override
   Widget build(BuildContext context) {
@@ -290,19 +285,6 @@ class _HeroHeadline extends StatelessWidget {
             height: 1.15,
           ),
         ),
-        if (caption.trim().isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            caption.trim(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: LoginPageTheme.inkMuted,
-              fontSize: 12,
-              height: 1.3,
-            ),
-          ),
-        ],
       ],
     );
   }

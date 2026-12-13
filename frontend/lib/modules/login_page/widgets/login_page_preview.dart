@@ -113,10 +113,7 @@ class LoginPagePreview extends StatelessWidget {
                 left: 0,
                 right: 0,
                 bottom: 236,
-                child: _PreviewHeroHeadline(
-                  headline: headline,
-                  caption: slide?.caption ?? '',
-                ),
+                child: _PreviewHeroHeadline(headline: headline),
               ),
               Positioned(
                 left: 0,
@@ -222,10 +219,9 @@ class _PreviewPhotoCaption extends StatelessWidget {
 }
 
 class _PreviewHeroHeadline extends StatelessWidget {
-  const _PreviewHeroHeadline({required this.headline, required this.caption});
+  const _PreviewHeroHeadline({required this.headline});
 
   final String headline;
-  final String caption;
 
   @override
   Widget build(BuildContext context) {
@@ -247,18 +243,6 @@ class _PreviewHeroHeadline extends StatelessWidget {
               height: 1.15,
             ),
           ),
-          if (caption.trim().isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(
-              caption.trim(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: LoginPageTheme.inkMuted,
-                fontSize: 9,
-              ),
-            ),
-          ],
         ],
       ),
     );
