@@ -2318,3 +2318,18 @@
 - после пары «записался → отменил» следующая запись — через час от
   момента записи;
 - в попапе есть подсказка об ограничении.
+
+## Удаление legacy `group_schedule_slots`
+
+**Дата:** 13.12.2026  
+**Ветка:** `chore/drop-legacy-group-schedule-slots`
+
+- миграция `0048_drop_group_schedule_slots.sql`;
+- удалена связь `training_slots.legacy_group_schedule_slot_id`
+  и сама таблица `group_schedule_slots`;
+- групповые слоты окончательно живут в `training_slots` + `schedule_slots`;
+- проверка: таблица и колонка отсутствуют в БД;
+- `dart test test/groups test/schedule/training_slot_integration_test.dart`
+  — 49 тестов, проходят.
+
+RLS и контекст актора остаются на потом.
