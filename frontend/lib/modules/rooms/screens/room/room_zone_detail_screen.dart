@@ -1,6 +1,6 @@
 import 'package:fitman_app/modules/rooms/utils/room_zone_visuals.dart';
 import 'package:fitman_app/services/api_service.dart';
-import 'package:fitman_common/modules/rooms/room_zone.model.dart';
+import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -26,20 +26,44 @@ class RoomZoneDetailScreen extends StatefulWidget {
 class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
   late RoomZone _zone;
   bool _busy = false;
+  List<RoomZoneInventory> _inventory = const [];
+  List<EquipmentType> _equipmentTypes = const [];
+  bool _inventoryLoading = true;
 
   @override
   void initState() {
     super.initState();
     _zone = widget.zone;
+    _loadInventory();
+  }
+
+  Future<void> _loadInventory() async {
+    setState(() => _inventoryLoading = true);
+    try {
+      final results = await Future.wait<Object>([
+        ApiService.getRoomZoneInventory(widget.roomId, _zone.id),
+        ApiService.getAllEquipmentTypes(isArchived: false),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _inventory = (results[0] as List).cast<RoomZoneInventory>();
+        _equipmentTypes = (results[1] as List).cast<EquipmentType>();
+        _inventoryLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _inventoryLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось загрузить инвентарь: $error')),
+      );
+    }
   }
 
   Future<void> _edit() async {
     final updated = await showDialog<RoomZone>(
       context: context,
-      builder: (context) => RoomZoneEditDialog(
-        roomId: widget.roomId,
-        zone: _zone,
-      ),
+      builder: (context) =>
+          RoomZoneEditDialog(roomId: widget.roomId, zone: _zone),
     );
     if (updated == null) return;
     setState(() => _busy = true);
@@ -99,6 +123,130 @@ class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
     }
   }
 
+  Future<void> _showInventoryDialog({RoomZoneInventory? existing}) async {
+    var selectedTypeId =
+        existing?.equipmentTypeId ??
+        (_equipmentTypes.isEmpty ? null : _equipmentTypes.first.id);
+    final quantityController = TextEditingController(
+      text: '${existing?.quantity ?? 1}',
+    );
+    final notesController = TextEditingController(text: existing?.notes ?? '');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(
+            existing == null ? 'Добавить инвентарь' : 'Изменить количество',
+          ),
+          content: SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedTypeId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Тип оборудования',
+                  ),
+                  items: [
+                    for (final type in _equipmentTypes)
+                      DropdownMenuItem(
+                        value: type.id,
+                        child: Text(type.name, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: existing == null
+                      ? (value) => setDialogState(() => selectedTypeId = value)
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: quantityController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Количество',
+                    suffixText: 'шт.',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: notesController,
+                  decoration: const InputDecoration(labelText: 'Примечание'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Отмена'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final quantity = int.tryParse(quantityController.text.trim());
+                if (selectedTypeId == null ||
+                    quantity == null ||
+                    quantity < 0) {
+                  return;
+                }
+                await ApiService.saveRoomZoneInventory(
+                  widget.roomId,
+                  _zone.id,
+                  equipmentTypeId: selectedTypeId!,
+                  quantity: quantity,
+                  notes: notesController.text.trim(),
+                );
+                if (context.mounted) Navigator.pop(context, true);
+              },
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      ),
+    );
+    quantityController.dispose();
+    notesController.dispose();
+    if (saved == true) await _loadInventory();
+  }
+
+  Future<void> _deleteInventory(RoomZoneInventory item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Удалить инвентарь?'),
+        content: Text(
+          '${item.equipmentTypeName ?? 'Инвентарь'}: '
+          '${item.quantity} шт. будет удалено из зоны.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ApiService.deleteRoomZoneInventory(
+        widget.roomId,
+        _zone.id,
+        item.id,
+      );
+      await _loadInventory();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось удалить инвентарь: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final archived = _zone.archivedAt != null;
@@ -132,10 +280,7 @@ class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Column(
                       children: [
-                        _row(
-                          'Помещение',
-                          widget.roomName ?? 'Помещение',
-                        ),
+                        _row('Помещение', widget.roomName ?? 'Помещение'),
                         _row('Тип зоны', _zone.zoneType.displayName),
                         _row(
                           'Вместимость',
@@ -160,6 +305,71 @@ class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Инвентарь',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    if (!archived)
+                      IconButton(
+                        tooltip: 'Добавить инвентарь',
+                        onPressed: _inventoryLoading
+                            ? null
+                            : () => _showInventoryDialog(),
+                        icon: const Icon(Icons.add),
+                      ),
+                  ],
+                ),
+                if (_inventoryLoading)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_inventory.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text('Инвентарь не учтён.'),
+                  )
+                else
+                  for (final item in _inventory)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.inventory_2_outlined),
+                        title: Text(item.equipmentTypeName ?? 'Инвентарь'),
+                        subtitle: Text(
+                          [
+                            '${item.quantity} шт.',
+                            if (item.notes != null && item.notes!.isNotEmpty)
+                              item.notes!,
+                          ].join(' · '),
+                        ),
+                        trailing: archived
+                            ? null
+                            : PopupMenuButton<String>(
+                                onSelected: (value) {
+                                  if (value == 'edit') {
+                                    _showInventoryDialog(existing: item);
+                                  } else if (value == 'delete') {
+                                    _deleteInventory(item);
+                                  }
+                                },
+                                itemBuilder: (context) => const [
+                                  PopupMenuItem(
+                                    value: 'edit',
+                                    child: Text('Изменить'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text('Удалить'),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
               ],
             ),
     );
@@ -175,10 +385,9 @@ class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
             width: 150,
             child: Text(
               label,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyLarge
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
           Expanded(

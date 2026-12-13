@@ -186,6 +186,31 @@ class ApiService {
   static Future<void> archiveRoomZone(String roomId, String zoneId) =>
       _infrastructureApi.archiveRoomZone(roomId, zoneId);
 
+  static Future<List<RoomZoneInventory>> getRoomZoneInventory(
+    String roomId,
+    String zoneId,
+  ) => _infrastructureApi.getRoomZoneInventory(roomId, zoneId);
+
+  static Future<RoomZoneInventory> saveRoomZoneInventory(
+    String roomId,
+    String zoneId, {
+    required String equipmentTypeId,
+    required int quantity,
+    String? notes,
+  }) => _infrastructureApi.saveRoomZoneInventory(
+    roomId,
+    zoneId,
+    equipmentTypeId: equipmentTypeId,
+    quantity: quantity,
+    notes: notes,
+  );
+
+  static Future<void> deleteRoomZoneInventory(
+    String roomId,
+    String zoneId,
+    String inventoryId,
+  ) => _infrastructureApi.deleteRoomZoneInventory(roomId, zoneId, inventoryId);
+
   // --- Уведомления ---
 
   static Future<List<AppNotification>> getNotifications({

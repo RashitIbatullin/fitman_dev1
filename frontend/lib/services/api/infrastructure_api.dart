@@ -1,4 +1,3 @@
-
 import 'package:http/http.dart' as http;
 import 'package:fitman_common/fitman_common.dart';
 import 'base_api.dart';
@@ -9,16 +8,22 @@ class InfrastructureApiService extends BaseApiService {
 
   // --- Room Methods ---
 
-  Future<List<Room>> getAllRooms(
-      {String? buildingId, int? roomType, bool? isActive, bool? isArchived}) async {
+  Future<List<Room>> getAllRooms({
+    String? buildingId,
+    int? roomType,
+    bool? isActive,
+    bool? isArchived,
+  }) async {
     final queryParams = <String, String>{};
     if (buildingId != null) queryParams['buildingId'] = buildingId;
     if (roomType != null) queryParams['roomType'] = roomType.toString();
     if (isActive != null) queryParams['isActive'] = isActive.toString();
     if (isArchived != null) queryParams['isArchived'] = isArchived.toString();
 
-    final data = await get('/api/rooms',
-        queryParams: queryParams.isNotEmpty ? queryParams : null);
+    final data = await get(
+      '/api/rooms',
+      queryParams: queryParams.isNotEmpty ? queryParams : null,
+    );
     return (data as List).map((json) => Room.fromJson(json)).toList();
   }
 
@@ -78,10 +83,7 @@ class InfrastructureApiService extends BaseApiService {
   }
 
   Future<RoomZone> createRoomZone(String roomId, RoomZone zone) async {
-    final data = await post(
-      '/api/rooms/$roomId/zones',
-      body: zone.toJson(),
-    );
+    final data = await post('/api/rooms/$roomId/zones', body: zone.toJson());
     return RoomZone.fromJson(data);
   }
 
@@ -101,14 +103,52 @@ class InfrastructureApiService extends BaseApiService {
     await delete('/api/rooms/$roomId/zones/$zoneId');
   }
 
+  Future<List<RoomZoneInventory>> getRoomZoneInventory(
+    String roomId,
+    String zoneId,
+  ) async {
+    final data = await get('/api/rooms/$roomId/zones/$zoneId/inventory');
+    return (data as List)
+        .map((json) => RoomZoneInventory.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<RoomZoneInventory> saveRoomZoneInventory(
+    String roomId,
+    String zoneId, {
+    required String equipmentTypeId,
+    required int quantity,
+    String? notes,
+  }) async {
+    final data = await post(
+      '/api/rooms/$roomId/zones/$zoneId/inventory',
+      body: {
+        'equipment_type_id': equipmentTypeId,
+        'quantity': quantity,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      },
+    );
+    return RoomZoneInventory.fromJson(data);
+  }
+
+  Future<void> deleteRoomZoneInventory(
+    String roomId,
+    String zoneId,
+    String inventoryId,
+  ) async {
+    await delete('/api/rooms/$roomId/zones/$zoneId/inventory/$inventoryId');
+  }
+
   // --- Building Methods ---
 
   Future<List<Building>> getAllBuildings({bool? isArchived}) async {
     final queryParams = <String, String>{};
     if (isArchived != null) queryParams['isArchived'] = isArchived.toString();
 
-    final data = await get('/api/buildings',
-        queryParams: queryParams.isNotEmpty ? queryParams : null);
+    final data = await get(
+      '/api/buildings',
+      queryParams: queryParams.isNotEmpty ? queryParams : null,
+    );
     return (data as List).map((json) => Building.fromJson(json)).toList();
   }
 
@@ -133,16 +173,20 @@ class InfrastructureApiService extends BaseApiService {
 
   // --- Equipment Item Methods ---
 
-  Future<List<EquipmentItem>> getAllEquipmentItems(
-      {String? roomId, bool? isArchived}) async {
+  Future<List<EquipmentItem>> getAllEquipmentItems({
+    String? roomId,
+    bool? isArchived,
+  }) async {
     final queryParams = <String, String>{};
     if (roomId != null) queryParams['roomId'] = roomId;
     if (isArchived != null) {
       queryParams['includeArchived'] = isArchived.toString();
     }
 
-    final data = await get('/api/equipment/items',
-        queryParams: queryParams.isNotEmpty ? queryParams : null);
+    final data = await get(
+      '/api/equipment/items',
+      queryParams: queryParams.isNotEmpty ? queryParams : null,
+    );
     return (data as List).map((json) => EquipmentItem.fromJson(json)).toList();
   }
 
@@ -152,8 +196,7 @@ class InfrastructureApiService extends BaseApiService {
   }
 
   Future<void> archiveEquipmentItem(String id, String reason) async {
-    await put('/api/equipment/items/$id/archive',
-        body: {'reason': reason});
+    await put('/api/equipment/items/$id/archive', body: {'reason': reason});
   }
 
   Future<void> unarchiveEquipmentItem(String id) async {
@@ -161,27 +204,40 @@ class InfrastructureApiService extends BaseApiService {
   }
 
   Future<EquipmentItem> createEquipmentItem(EquipmentItem equipmentItem) async {
-    final data = await post('/api/equipment/items', body: equipmentItem.toJson());
+    final data = await post(
+      '/api/equipment/items',
+      body: equipmentItem.toJson(),
+    );
     return EquipmentItem.fromJson(data);
   }
 
-  Future<EquipmentItem> updateEquipmentItem(String id, EquipmentItem equipmentItem) async {
-    final data = await put('/api/equipment/items/$id', body: equipmentItem.toJson());
+  Future<EquipmentItem> updateEquipmentItem(
+    String id,
+    EquipmentItem equipmentItem,
+  ) async {
+    final data = await put(
+      '/api/equipment/items/$id',
+      body: equipmentItem.toJson(),
+    );
     return EquipmentItem.fromJson(data);
   }
 
   // --- Equipment Type Methods ---
 
-  Future<List<EquipmentType>> getAllEquipmentTypes(
-      {EquipmentCategory? category, bool? isArchived}) async {
+  Future<List<EquipmentType>> getAllEquipmentTypes({
+    EquipmentCategory? category,
+    bool? isArchived,
+  }) async {
     final queryParams = <String, String>{};
     if (category != null) queryParams['category'] = category.index.toString();
     if (isArchived != null) {
       queryParams['includeArchived'] = isArchived.toString();
     }
 
-    final data = await get('/api/equipment/types',
-        queryParams: queryParams.isNotEmpty ? queryParams : null);
+    final data = await get(
+      '/api/equipment/types',
+      queryParams: queryParams.isNotEmpty ? queryParams : null,
+    );
     return (data as List).map((json) => EquipmentType.fromJson(json)).toList();
   }
 
@@ -190,17 +246,22 @@ class InfrastructureApiService extends BaseApiService {
     return EquipmentType.fromJson(data);
   }
 
-  Future<EquipmentType> createEquipmentType(
-      EquipmentType equipmentType) async {
-    final data =
-        await post('/api/equipment/types', body: equipmentType.toJson());
+  Future<EquipmentType> createEquipmentType(EquipmentType equipmentType) async {
+    final data = await post(
+      '/api/equipment/types',
+      body: equipmentType.toJson(),
+    );
     return EquipmentType.fromJson(data);
   }
 
   Future<EquipmentType> updateEquipmentType(
-      String id, EquipmentType equipmentType) async {
-    final data =
-        await put('/api/equipment/types/$id', body: equipmentType.toJson());
+    String id,
+    EquipmentType equipmentType,
+  ) async {
+    final data = await put(
+      '/api/equipment/types/$id',
+      body: equipmentType.toJson(),
+    );
     return EquipmentType.fromJson(data);
   }
 
@@ -209,8 +270,7 @@ class InfrastructureApiService extends BaseApiService {
   }
 
   Future<void> archiveEquipmentType(String id, String reason) async {
-    await put('/api/equipment/types/$id/archive',
-        body: {'reason': reason});
+    await put('/api/equipment/types/$id/archive', body: {'reason': reason});
   }
 
   Future<void> unarchiveEquipmentType(String id) async {
@@ -222,7 +282,11 @@ class InfrastructureApiService extends BaseApiService {
     required List<int> photoBytes,
     required String fileName,
   }) async {
-    final file = http.MultipartFile.fromBytes('photo', photoBytes, filename: fileName);
+    final file = http.MultipartFile.fromBytes(
+      'photo',
+      photoBytes,
+      filename: fileName,
+    );
     final response = await multipartPost(
       '/api/rooms/$roomId/photos',
       fields: {},
@@ -236,10 +300,7 @@ class InfrastructureApiService extends BaseApiService {
     required String roomId,
     required String photoUrl,
   }) async {
-    await delete(
-      '/api/rooms/$roomId/photos',
-      body: {'photoUrl': photoUrl},
-    );
+    await delete('/api/rooms/$roomId/photos', body: {'photoUrl': photoUrl});
   }
 
   Future<String> uploadEquipmentPhoto({
@@ -248,7 +309,11 @@ class InfrastructureApiService extends BaseApiService {
     required String fileName,
   }) async {
     print('ApiService: Calling uploadEquipmentPhoto for $equipmentId');
-    final file = http.MultipartFile.fromBytes('photo', photoBytes, filename: fileName);
+    final file = http.MultipartFile.fromBytes(
+      'photo',
+      photoBytes,
+      filename: fileName,
+    );
     final response = await multipartPost(
       '/api/equipment/items/$equipmentId/photos',
       fields: {},
@@ -267,4 +332,3 @@ class InfrastructureApiService extends BaseApiService {
     );
   }
 }
-

@@ -22,7 +22,7 @@ void main() {
   final skipReason = enabled
       ? null
       : 'Нужна тестовая БД: RUN_DB_TESTS=true dart test '
-          'test/rooms/room_zones_integration_test.dart';
+            'test/rooms/room_zones_integration_test.dart';
 
   late Connection connection;
   late _TestDatabase database;
@@ -32,10 +32,10 @@ void main() {
   final suffix = DateTime.now().microsecondsSinceEpoch.toString();
 
   AuditContext audit() => AuditContext(
-        actorId: actorId,
-        actorRole: 'admin',
-        requestId: const Uuid().v4(),
-      );
+    actorId: actorId,
+    actorRole: 'admin',
+    requestId: const Uuid().v4(),
+  );
 
   setUpAll(() async {
     if (!enabled) return;
@@ -135,8 +135,10 @@ void main() {
       expect(active, isEmpty);
       final archived = await service.getZones(roomId, includeArchived: true);
       expect(archived, hasLength(1));
-      final archiveRows =
-          await _auditRows(connection, archiveContext.requestId!);
+      final archiveRows = await _auditRows(
+        connection,
+        archiveContext.requestId!,
+      );
       expect(archiveRows.first['action'], 'ARCHIVE');
     });
 
@@ -169,6 +171,61 @@ void main() {
         ),
         throwsA(isA<Exception>()),
       );
+    });
+    test('количественный инвентарь зоны сохраняется и удаляется', () async {
+      final equipmentTypeId = const Uuid().v4();
+      await connection.execute(
+        Sql.named('''
+          INSERT INTO equipment_types (id, name, category)
+          VALUES (CAST(@id AS uuid), @name, 4)
+        '''),
+        parameters: {'id': equipmentTypeId, 'name': 'Коврик тестовый $suffix'},
+      );
+      final zone = await service.createZone(
+        roomId,
+        RoomZone(
+          id: '',
+          roomId: '',
+          name: 'Зона инвентаря $suffix',
+          zoneType: RoomZoneType.stretching,
+          capacity: 10,
+        ),
+        audit: audit(),
+      );
+
+      final saved = await service.saveZoneInventory(
+        roomId,
+        zone.id,
+        equipmentTypeId,
+        15,
+        'Основной запас',
+        audit: audit(),
+      );
+      expect(saved.quantity, 15);
+      expect(saved.equipmentTypeName, 'Коврик тестовый $suffix');
+
+      final updated = await service.saveZoneInventory(
+        roomId,
+        zone.id,
+        equipmentTypeId,
+        20,
+        null,
+        audit: audit(),
+      );
+      expect(updated.id, saved.id);
+      expect(updated.quantity, 20);
+
+      final items = await service.getZoneInventory(roomId, zone.id);
+      expect(items, hasLength(1));
+      expect(items.first.quantity, 20);
+
+      await service.deleteZoneInventory(
+        roomId,
+        zone.id,
+        saved.id,
+        audit: audit(),
+      );
+      expect(await service.getZoneInventory(roomId, zone.id), isEmpty);
     });
   });
 }

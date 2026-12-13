@@ -5,8 +5,10 @@ import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/equipment/repositories/equipment_item.repository.dart';
 import 'package:fitman_backend/modules/rooms/repositories/room_repository.dart';
 import 'package:fitman_backend/modules/rooms/repositories/room_zone_repository.dart';
+import 'package:fitman_backend/modules/rooms/repositories/room_zone_inventory_repository.dart';
 import 'package:fitman_common/modules/rooms/room_model.dart';
 import 'package:fitman_common/modules/rooms/room_zone.model.dart';
+import 'package:fitman_common/modules/rooms/room_zone_inventory.model.dart';
 
 import 'package:fitman_backend/services/photo_service.dart';
 import 'package:postgres/postgres.dart';
@@ -17,12 +19,16 @@ class RoomService {
     this._roomZoneRepository,
     this._equipmentItemRepository,
     this._auditService,
-    this._database,
-  );
+    Database database, {
+    RoomZoneInventoryRepository? inventoryRepository,
+  }) : _database = database,
+       _inventoryRepository =
+           inventoryRepository ?? RoomZoneInventoryRepositoryImpl(database);
 
   final RoomRepository _roomRepository;
   final RoomZoneRepository _roomZoneRepository;
   final EquipmentItemRepository _equipmentItemRepository;
+  final RoomZoneInventoryRepository _inventoryRepository;
   final AuditService _auditService;
   final Database _database;
   final PhotoService _photoService = PhotoService();
@@ -40,9 +46,9 @@ class RoomService {
     DateTime from,
     int days,
   ) async {
-    final rooms = (await _roomRepository.getAll(isArchived: false))
-        .where((room) => room.isActive && room.isLoadTracked)
-        .toList();
+    final rooms = (await _roomRepository.getAll(
+      isArchived: false,
+    )).where((room) => room.isActive && room.isLoadTracked).toList();
     final conn = await _database.connection;
     final fromText = from.toIso8601String().substring(0, 10);
     final lessons = await conn.execute(
@@ -90,10 +96,7 @@ class RoomService {
   }
 
   /// Загрузка зала на один день: занятия, зоны и часы работы.
-  Future<Map<String, dynamic>> getTimeline(
-    String roomId,
-    DateTime date,
-  ) async {
+  Future<Map<String, dynamic>> getTimeline(String roomId, DateTime date) async {
     final room = await _roomRepository.getById(roomId);
     if (room == null) {
       throw const NotFoundException('Помещение не найдено');
@@ -144,8 +147,7 @@ class RoomService {
         'date': date.toIso8601String().substring(0, 10),
       },
     );
-    final scheduleRow =
-        schedule.isEmpty ? null : schedule.first.toColumnMap();
+    final scheduleRow = schedule.isEmpty ? null : schedule.first.toColumnMap();
     return {
       'room_id': roomId,
       'room_name': room.name,
@@ -157,11 +159,7 @@ class RoomService {
       'close_time': scheduleRow?['close_time']?.toString() ?? '22:00',
       'zones': [
         for (final zone in zones)
-          {
-            'id': zone.id,
-            'name': zone.name,
-            'capacity': zone.capacity,
-          },
+          {'id': zone.id, 'name': zone.name, 'capacity': zone.capacity},
       ],
       'lessons': [
         for (final row in lessons)
@@ -204,11 +202,7 @@ class RoomService {
     });
   }
 
-  Future<Room> updateRoom(
-    String id,
-    Room room, {
-    required AuditContext audit,
-  }) {
+  Future<Room> updateRoom(String id, Room room, {required AuditContext audit}) {
     _validateRoom(room);
     return _database.runTx((session) async {
       final oldRoom = await _roomRepository.getById(id, session: session);
@@ -230,11 +224,7 @@ class RoomService {
         }
       }
 
-      final updated = await _roomRepository.update(
-        id,
-        room,
-        session: session,
-      );
+      final updated = await _roomRepository.update(id, room, session: session);
 
       final action = _updateAction(oldRoom, updated);
       await _auditService.record(
@@ -298,11 +288,7 @@ class RoomService {
         fileName: fileName,
         fileBytes: fileBytes,
       );
-      await _roomRepository.addPhotoUrl(
-        roomId,
-        publicUrl,
-        session: session,
-      );
+      await _roomRepository.addPhotoUrl(roomId, publicUrl, session: session);
 
       final updated = await _roomRepository.getById(roomId, session: session);
       await _auditService.record(
@@ -330,11 +316,7 @@ class RoomService {
         throw const NotFoundException('Помещение не найдено');
       }
 
-      await _roomRepository.removePhotoUrl(
-        roomId,
-        photoUrl,
-        session: session,
-      );
+      await _roomRepository.removePhotoUrl(roomId, photoUrl, session: session);
 
       final updated = await _roomRepository.getById(roomId, session: session);
       await _auditService.record(
@@ -430,6 +412,89 @@ class RoomService {
       );
 
       return updated;
+    });
+  }
+
+  Future<List<RoomZoneInventory>> getZoneInventory(
+    String roomId,
+    String zoneId,
+  ) async {
+    final zone = await _roomZoneRepository.getById(zoneId);
+    if (zone == null || zone.roomId != roomId) {
+      throw const NotFoundException('Зона не найдена');
+    }
+    return _inventoryRepository.getByZone(zoneId);
+  }
+
+  Future<RoomZoneInventory> saveZoneInventory(
+    String roomId,
+    String zoneId,
+    String equipmentTypeId,
+    int quantity,
+    String? notes, {
+    required AuditContext audit,
+  }) {
+    if (quantity < 0 || quantity > 100000) {
+      throw const ValidationException('Количество должно быть от 0 до 100000');
+    }
+    return _database.runTx((session) async {
+      final zone = await _roomZoneRepository.getById(zoneId, session: session);
+      if (zone == null || zone.roomId != roomId) {
+        throw const NotFoundException('Зона не найдена');
+      }
+      final old = await _inventoryRepository.findByType(
+        zoneId,
+        equipmentTypeId,
+        session: session,
+      );
+      final saved = await _inventoryRepository.upsert(
+        zoneId: zoneId,
+        equipmentTypeId: equipmentTypeId,
+        quantity: quantity,
+        notes: notes,
+        userId: audit.actorId,
+        session: session,
+      );
+      await _auditService.record(
+        session: session,
+        tableName: 'room_zone_inventory',
+        rowPk: saved.id,
+        action: old == null ? 'INSERT' : 'UPDATE',
+        context: audit,
+        oldValues: old?.toJson(),
+        newValues: saved.toJson(),
+      );
+      return saved;
+    });
+  }
+
+  Future<void> deleteZoneInventory(
+    String roomId,
+    String zoneId,
+    String inventoryId, {
+    required AuditContext audit,
+  }) {
+    return _database.runTx((session) async {
+      final zone = await _roomZoneRepository.getById(zoneId, session: session);
+      if (zone == null || zone.roomId != roomId) {
+        throw const NotFoundException('Зона не найдена');
+      }
+      final old = await _inventoryRepository.getById(
+        inventoryId,
+        session: session,
+      );
+      if (old == null || old.zoneId != zoneId) {
+        throw const NotFoundException('Инвентарь не найден');
+      }
+      await _inventoryRepository.delete(inventoryId, session: session);
+      await _auditService.record(
+        session: session,
+        tableName: 'room_zone_inventory',
+        rowPk: inventoryId,
+        action: 'DELETE',
+        context: audit,
+        oldValues: old.toJson(),
+      );
     });
   }
 
