@@ -118,6 +118,53 @@ class GroupRepository {
     }).toList();
   }
 
+  /// Группы клиента: только те, где он состоит, с числом непрочитанных
+  /// объявлений. Клиент видит свои группы без прав сотрудника.
+  Future<List<TrainingGroup>> getClientGroups(String clientId) async {
+    final conn = await _db.connection;
+    final results = await conn.execute(
+      Sql.named('''
+        SELECT tg.*, COUNT(member.id)::int AS current_participants,
+               (SELECT COUNT(*)::int FROM notifications n
+                 WHERE n.group_id = tg.id
+                   AND n.user_id = CAST(@clientId AS uuid)
+                   AND n.type = 'group_announcement'
+                   AND n.read_at IS NULL) AS announcements_count
+          FROM training_groups tg
+          JOIN training_group_members mine
+            ON mine.training_group_id = tg.id
+           AND mine.user_id = CAST(@clientId AS uuid)
+           AND mine.left_at IS NULL
+          LEFT JOIN training_group_members member
+            ON member.training_group_id = tg.id
+           AND member.left_at IS NULL
+         WHERE tg.archived_at IS NULL
+         GROUP BY tg.id
+         ORDER BY tg.name ASC
+      '''),
+      parameters: {'clientId': clientId},
+    );
+    return results.map((row) {
+      final map = row.toColumnMap();
+      return TrainingGroup.fromJson(map);
+    }).toList();
+  }
+
+  Future<bool> isGroupMember(String groupId, String userId) async {
+    final conn = await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT 1 FROM training_group_members
+         WHERE training_group_id = CAST(@groupId AS uuid)
+           AND user_id = CAST(@userId AS uuid)
+           AND left_at IS NULL
+         LIMIT 1
+      '''),
+      parameters: {'groupId': groupId, 'userId': userId},
+    );
+    return result.isNotEmpty;
+  }
+
   Future<TrainingGroup?> getTrainingGroupById(
     String id, {
     Session? session,

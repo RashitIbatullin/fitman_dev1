@@ -575,6 +575,22 @@ class ApiService {
   static Future<void> markGroupAnnouncementsRead(String groupId) =>
       _groupsApi.markGroupAnnouncementsRead(groupId);
 
+  static Future<List<TrainingGroup>> getClientGroups({String? clientId}) =>
+      _groupsApi.getClientGroups(clientId: clientId);
+
+  static Future<List<GroupAnnouncement>> getClientGroupAnnouncements(
+    String groupId, {
+    String? clientId,
+  }) => _groupsApi.getClientGroupAnnouncements(groupId, clientId: clientId);
+
+  static Future<Map<String, dynamic>> getClientGroupSchedule(
+    String groupId, {
+    String? clientId,
+  }) => _groupsApi.getClientGroupSchedule(groupId, clientId: clientId);
+
+  static Future<void> markClientGroupAnnouncementsRead(String groupId) =>
+      _groupsApi.markClientGroupAnnouncementsRead(groupId);
+
   static Future<void> replaceStaff({
     required String groupId,
     required String oldStaffId,

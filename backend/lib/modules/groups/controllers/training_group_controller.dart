@@ -115,6 +115,77 @@ class TrainingGroupsController {
     }
   }
 
+  /// Кого смотреть: себя или клиента (сотруднику с правом просмотра).
+  String _targetClientId(Request request, User user) {
+    final requested = request.requestedUri.queryParameters['clientId']?.trim();
+    if (requested == null || requested.isEmpty) return user.id;
+    if (requested == user.id) return user.id;
+    if (!AccessPolicy.isManagerOrAdmin(user)) {
+      throw const ForbiddenException('Нет права смотреть группы клиента');
+    }
+    return requested;
+  }
+
+  /// Группы текущего клиента.
+  Future<Response> getClientGroups(Request request) async {
+    try {
+      final user = _user(request);
+      final clientId = _targetClientId(request, user);
+      final groups = await _db.groups.getClientGroups(clientId);
+      return Response.ok(
+        jsonEncode([for (final group in groups) group.toJson()]),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> getClientGroupAnnouncements(
+    Request request,
+    String groupId,
+  ) async {
+    try {
+      final user = _user(request);
+      final clientId = _targetClientId(request, user);
+      if (!await _db.groups.isGroupMember(groupId, clientId)) {
+        throw const ForbiddenException('Клиент не состоит в этой группе');
+      }
+      final announcements = await _announcementService.list(groupId);
+      return Response.ok(
+        jsonEncode([for (final item in announcements) item.toJson()]),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> markClientAnnouncementsRead(
+    Request request,
+    String groupId,
+  ) async {
+    try {
+      final user = _user(request);
+      if (!await _db.groups.isGroupMember(groupId, user.id)) {
+        throw const ForbiddenException('Вы не состоите в этой группе');
+      }
+      final marked = await _announcementService.markRead(groupId, user: user);
+      return Response.ok(
+        jsonEncode({'marked': marked}),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   Future<Response> _getAllTrainingGroups(Request request) async {
     try {
       final queryParams = request.url.queryParameters;

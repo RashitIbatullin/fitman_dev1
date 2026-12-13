@@ -362,3 +362,31 @@ final groupAnnouncementsProvider = FutureProvider.autoDispose
     .family<List<GroupAnnouncement>, String>(
       (ref, groupId) => ApiService.getGroupAnnouncements(groupId),
     );
+
+/// Группы клиента. `null` — текущий пользователь.
+final clientGroupsProvider = FutureProvider.autoDispose
+    .family<List<TrainingGroup>, String?>(
+      (ref, clientId) => ApiService.getClientGroups(clientId: clientId),
+    );
+
+/// Объявления группы для клиента (без прав сотрудника).
+final clientGroupAnnouncementsProvider = FutureProvider.autoDispose
+    .family<List<GroupAnnouncement>, ({String groupId, String? clientId})>(
+      (ref, key) => ApiService.getClientGroupAnnouncements(
+        key.groupId,
+        clientId: key.clientId,
+      ),
+    );
+
+/// Расписание группы для клиента.
+final clientGroupScheduleProvider = FutureProvider.autoDispose
+    .family<GroupScheduleRuleView, ({String groupId, String? clientId})>((
+      ref,
+      key,
+    ) async {
+      final data = await ApiService.getClientGroupSchedule(
+        key.groupId,
+        clientId: key.clientId,
+      );
+      return GroupScheduleRuleView.fromJson(data);
+    });

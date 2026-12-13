@@ -368,4 +368,57 @@ class GroupsApiService extends BaseApiService {
       body: const {},
     );
   }
+
+  Future<List<TrainingGroup>> getClientGroups({String? clientId}) async {
+    final data = await get(
+      '/api/client/groups',
+      queryParams: {
+        if (clientId != null && clientId.isNotEmpty) 'clientId': clientId,
+      },
+    );
+    return (data as List)
+        .map(
+          (json) =>
+              TrainingGroup.fromJson((json as Map).cast<String, dynamic>()),
+        )
+        .toList();
+  }
+
+  Future<List<GroupAnnouncement>> getClientGroupAnnouncements(
+    String groupId, {
+    String? clientId,
+  }) async {
+    final data = await get(
+      '/api/client/groups/$groupId/announcements',
+      queryParams: {
+        if (clientId != null && clientId.isNotEmpty) 'clientId': clientId,
+      },
+    );
+    return (data as List)
+        .map(
+          (json) =>
+              GroupAnnouncement.fromJson((json as Map).cast<String, dynamic>()),
+        )
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> getClientGroupSchedule(
+    String groupId, {
+    String? clientId,
+  }) async {
+    final data = await get(
+      '/api/client/groups/$groupId/schedule',
+      queryParams: {
+        if (clientId != null && clientId.isNotEmpty) 'clientId': clientId,
+      },
+    );
+    return (data as Map).cast<String, dynamic>();
+  }
+
+  Future<void> markClientGroupAnnouncementsRead(String groupId) async {
+    await post(
+      '/api/client/groups/$groupId/announcements/read',
+      body: const {},
+    );
+  }
 }

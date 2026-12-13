@@ -5,6 +5,7 @@ import '../../../config/database.dart';
 import '../../../audit/audit_context.dart';
 import '../../../errors/app_exception.dart';
 import '../../../modules/groups/services/group_schedule_rule_service.dart';
+import '../../../security/access_policy.dart';
 import 'package:fitman_common/modules/groups/group_schedule.model.dart';
 import 'package:fitman_common/fitman_common.dart';
 
@@ -13,7 +14,37 @@ class GroupScheduleController {
   final GroupScheduleRuleService? _ruleService;
 
   GroupScheduleController(this._db, {GroupScheduleRuleService? ruleService})
-      : _ruleService = ruleService;
+    : _ruleService = ruleService;
+
+  /// Расписание группы для клиента, который в ней состоит.
+  Future<Response> getClientSchedule(Request request, String groupId) async {
+    try {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        throw const ForbiddenException('Требуется авторизация');
+      }
+      final requested = request.requestedUri.queryParameters['clientId']
+          ?.trim();
+      final clientId = requested == null || requested.isEmpty
+          ? user.id
+          : requested;
+      if (clientId != user.id && !AccessPolicy.isManagerOrAdmin(user)) {
+        throw const ForbiddenException('Нет права смотреть расписание клиента');
+      }
+      if (!await _db.groups.isGroupMember(groupId, clientId)) {
+        throw const ForbiddenException('Клиент не состоит в этой группе');
+      }
+      final result = await _ruleService!.get(groupId);
+      return Response.ok(
+        jsonEncode(result),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
 
   Router get router {
     final router = Router();
