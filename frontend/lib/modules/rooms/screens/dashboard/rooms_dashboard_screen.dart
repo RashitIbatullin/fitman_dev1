@@ -46,7 +46,9 @@ class RoomsDashboardScreen extends ConsumerWidget {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const BuildingsListScreen()),
+                MaterialPageRoute(
+                  builder: (context) => const BuildingsListScreen(),
+                ),
               );
             },
           ),
@@ -92,11 +94,13 @@ class RoomsDashboardScreen extends ConsumerWidget {
         roomsAsync.valueOrNull?.where((room) => !room.isActive).length ?? 0;
 
     final totalEquipmentItems = equipmentItemsAsync.valueOrNull?.length ?? 0;
-    final availableEquipment = equipmentItemsAsync.valueOrNull
+    final availableEquipment =
+        equipmentItemsAsync.valueOrNull
             ?.where((item) => item.status == EquipmentStatus.available)
             .length ??
         0;
-    final equipmentNeedsMaintenance = equipmentItemsAsync.valueOrNull
+    final equipmentNeedsMaintenance =
+        equipmentItemsAsync.valueOrNull
             ?.where((item) => item.status == EquipmentStatus.maintenance)
             .length ??
         0;
@@ -113,17 +117,47 @@ class RoomsDashboardScreen extends ConsumerWidget {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _buildKpiChip(context, 'Всего помещений', totalRooms.toString(), roomsAsync),
+              _buildKpiChip(
+                context,
+                'Всего помещений',
+                totalRooms.toString(),
+                roomsAsync,
+              ),
               const SizedBox(width: 8),
-              _buildKpiChip(context, 'Всего оборудования', totalEquipmentItems.toString(), equipmentItemsAsync),
+              _buildKpiChip(
+                context,
+                'Всего оборудования',
+                totalEquipmentItems.toString(),
+                equipmentItemsAsync,
+              ),
               const SizedBox(width: 8),
-              _buildKpiChip(context, 'Залы в работе', activeRooms.toString(), roomsAsync),
+              _buildKpiChip(
+                context,
+                'Залы в работе',
+                activeRooms.toString(),
+                roomsAsync,
+              ),
               const SizedBox(width: 8),
-              _buildKpiChip(context, 'Оборудование доступно', availableEquipment.toString(), equipmentItemsAsync),
+              _buildKpiChip(
+                context,
+                'Оборудование доступно',
+                availableEquipment.toString(),
+                equipmentItemsAsync,
+              ),
               const SizedBox(width: 8),
-              _buildKpiChip(context, 'Неактивные', inactiveRooms.toString(), roomsAsync),
+              _buildKpiChip(
+                context,
+                'Неактивные',
+                inactiveRooms.toString(),
+                roomsAsync,
+              ),
               const SizedBox(width: 8),
-              _buildKpiChip(context, 'Требует ТО', equipmentNeedsMaintenance.toString(), equipmentItemsAsync),
+              _buildKpiChip(
+                context,
+                'Требует ТО',
+                equipmentNeedsMaintenance.toString(),
+                equipmentItemsAsync,
+              ),
             ],
           ),
         ),
@@ -131,21 +165,37 @@ class RoomsDashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildKpiChip(BuildContext context, String title, String value, AsyncValue<dynamic> asyncValue) {
+  Widget _buildKpiChip(
+    BuildContext context,
+    String title,
+    String value,
+    AsyncValue<dynamic> asyncValue,
+  ) {
     return Chip(
       padding: const EdgeInsets.all(8.0),
       label: Text(title),
       avatar: asyncValue.when(
         data: (_) => CircleAvatar(
-          child: Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+          child: Text(
+            value,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
         ),
-        loading: () => const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.0)),
+        loading: () => const SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(strokeWidth: 2.0),
+        ),
         error: (e, s) => const CircleAvatar(child: Icon(Icons.error, size: 18)),
       ),
     );
   }
 
-  Widget _buildRoomMap(BuildContext context, WidgetRef ref, AsyncValue<List<Room>> roomsAsync) {
+  Widget _buildRoomMap(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<List<Room>> roomsAsync,
+  ) {
     return Card(
       elevation: 2.0,
       clipBehavior: Clip.antiAlias,
@@ -172,7 +222,8 @@ class RoomsDashboardScreen extends ConsumerWidget {
                       initialValue: ref.watch(roomIsActiveFilterProvider),
                       avatar: const Icon(Icons.power_settings_new_outlined),
                       onSelected: (value) {
-                        ref.read(roomIsActiveFilterProvider.notifier).state = value;
+                        ref.read(roomIsActiveFilterProvider.notifier).state =
+                            value;
                       },
                       options: const [
                         FilterOption(label: 'Активные', value: true),
@@ -187,7 +238,10 @@ class RoomsDashboardScreen extends ConsumerWidget {
                         Switch(
                           value: ref.watch(roomIsArchivedFilterProvider),
                           onChanged: (value) {
-                            ref.read(roomIsArchivedFilterProvider.notifier).state = value;
+                            ref
+                                    .read(roomIsArchivedFilterProvider.notifier)
+                                    .state =
+                                value;
                           },
                         ),
                       ],
@@ -233,7 +287,9 @@ class RoomsDashboardScreen extends ConsumerWidget {
                               Icon(room.type.icon, size: 40.0),
                               const SizedBox(height: 4.0),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4.0,
+                                ),
                                 child: Text(
                                   room.name,
                                   textAlign: TextAlign.center,
@@ -250,8 +306,14 @@ class RoomsDashboardScreen extends ConsumerWidget {
                   }).toList(),
                 );
               },
-              loading: () => const SizedBox(height: 100, child: Center(child: CircularProgressIndicator())),
-              error: (err, stack) => SizedBox(height: 100, child: Center(child: Text('Ошибка: ${err.toString()}'))),
+              loading: () => const SizedBox(
+                height: 100,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (err, stack) => SizedBox(
+                height: 100,
+                child: Center(child: Text('Ошибка: ${err.toString()}')),
+              ),
             ),
             const SizedBox(height: 16.0),
             Align(
@@ -260,7 +322,9 @@ class RoomsDashboardScreen extends ConsumerWidget {
                 onPressed: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const RoomsListViewScreen()),
+                    MaterialPageRoute(
+                      builder: (context) => const RoomsListViewScreen(),
+                    ),
                   );
                 },
                 child: const Text('Все помещения'),
@@ -295,17 +359,19 @@ class RoomsDashboardScreen extends ConsumerWidget {
               spacing: 8.0,
               runSpacing: 8.0,
               children: [
-
-
                 ActionChip(
                   avatar: const Icon(Icons.book),
                   label: const Text('Забронировать'),
-                  onPressed: () { /* TODO */ },
+                  onPressed: () {
+                    /* TODO */
+                  },
                 ),
                 ActionChip(
                   avatar: const Icon(Icons.calendar_month),
                   label: const Text('Расписание'),
-                  onPressed: () { /* TODO */ },
+                  onPressed: () {
+                    /* TODO */
+                  },
                 ),
                 ActionChip(
                   avatar: const Icon(Icons.insights),
@@ -396,7 +462,7 @@ class CenterLoadScreenState extends State<CenterLoadScreen> {
                     label: Text(
                       _days == 7
                           ? '${DateFormat('d MMM', 'ru').format(_from)} — '
-                              '${DateFormat('d MMM yyyy', 'ru').format(_from.add(const Duration(days: 6)))}'
+                                '${DateFormat('d MMM yyyy', 'ru').format(_from.add(const Duration(days: 6)))}'
                           : '${DateFormat('d MMM yyyy', 'ru').format(_from)} + $_days дн.',
                     ),
                   ),
@@ -443,7 +509,9 @@ class CenterLoadScreenState extends State<CenterLoadScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Не удалось загрузить загрузку: ${snapshot.error}'),
+                        Text(
+                          'Не удалось загрузить загрузку: ${snapshot.error}',
+                        ),
                         const SizedBox(height: 8),
                         OutlinedButton(
                           onPressed: _reload,
@@ -475,69 +543,142 @@ class CenterLoadScreenState extends State<CenterLoadScreen> {
       for (var i = 0; i < _days; i++)
         DateTime(_from.year, _from.month, _from.day + i),
     ];
-    final rows = [
-      for (final room in rooms)
-        (
-          room: room,
-          peak: days.fold<int>(
-            0,
-            (max, day) {
-              final value = _peakForRoom(
-                lessons,
-                day,
-                room['id']?.toString(),
-              );
-              return value > max ? value : max;
-            },
-          ),
-        ),
-    ]..sort((a, b) => b.peak.compareTo(a.peak));
+    final totalCapacity = rooms.fold<int>(
+      0,
+      (sum, room) => sum + ((room['capacity'] as num?)?.toInt() ?? 0),
+    );
+    final color = Theme.of(context).colorScheme.primary;
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
       children: [
         Text(
-          'Пиковая загрузка за период. Ресепшен, офис и раздевалка '
-          'не учитываются.',
+          'Пиковая загрузка залов, % от вместимости. '
+          'Ресепшен, офис и раздевалка не учитываются. '
+          'Нажмите на зал, чтобы открыть его загрузку.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        const SizedBox(height: 8),
-        for (final row in rows)
-          Card(
-            margin: const EdgeInsets.only(bottom: 6),
-            child: ListTile(
-              leading: const Icon(Icons.meeting_room_outlined),
-              title: Text(
-                row.room['name']?.toString() ?? 'Зал',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                'Вместимость: ${row.room['capacity'] ?? 0} · '
-                'пик: ${_percent(row.peak, (row.room['capacity'] as num?)?.toInt() ?? 0)}%',
-              ),
-              trailing: TextButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (context) => RoomDetailScreen(
-                        roomId: row.room['id'].toString(),
-                        initialTabIndex: 3,
+        const SizedBox(height: 6),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              showCheckboxColumn: false,
+              columnSpacing: 14,
+              horizontalMargin: 8,
+              headingRowHeight: 38,
+              dataRowMinHeight: 34,
+              dataRowMaxHeight: 38,
+              columns: [
+                const DataColumn(label: Text('Зал')),
+                for (final day in days)
+                  DataColumn(
+                    label: Text(DateFormat('EEE d', 'ru').format(day)),
+                  ),
+              ],
+              rows: [
+                for (final room in rooms)
+                  DataRow(
+                    onSelectChanged: (_) => _openRoom(room),
+                    cells: [
+                      DataCell(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              room['name']?.toString() ?? 'Зал',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.chevron_right, size: 16),
+                          ],
+                        ),
+                      ),
+                      for (final day in days)
+                        DataCell(
+                          _loadCell(
+                            _peakForRoom(lessons, day, room['id']?.toString()),
+                            (room['capacity'] as num?)?.toInt() ?? 0,
+                            color,
+                          ),
+                        ),
+                    ],
+                  ),
+                DataRow(
+                  cells: [
+                    const DataCell(
+                      Text(
+                        'Центр (всего)',
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
-                  );
-                },
-                child: const Text('Просмотр'),
-              ),
+                    for (final day in days)
+                      DataCell(
+                        _loadCell(
+                          rooms.fold<int>(
+                            0,
+                            (sum, room) =>
+                                sum +
+                                _peakForRoom(
+                                  lessons,
+                                  day,
+                                  room['id']?.toString(),
+                                ),
+                          ),
+                          totalCapacity,
+                          color,
+                          bold: true,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
+        ),
       ],
     );
   }
 
-  int _percent(int people, int capacity) {
-    if (capacity <= 0) return 0;
-    return (people / capacity * 100).clamp(0, 100).round();
+  void _openRoom(Map<String, dynamic> room) {
+    final roomId = room['id']?.toString();
+    if (roomId == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            RoomDetailScreen(roomId: roomId, initialTabIndex: 3),
+      ),
+    );
   }
+
+  Widget _loadCell(int people, int capacity, Color color, {bool bold = false}) {
+    final percent = capacity <= 0
+        ? 0.0
+        : (people / capacity * 100).clamp(0, 100).toDouble();
+    return Tooltip(
+      message: '$people чел. из $capacity · ${percent.round()}%',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: percent == 0
+              ? Colors.grey.shade100
+              : color.withAlpha((20 + percent * 0.8).round()),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          percent == 0 ? '—' : '${percent.round()}%',
+          style: TextStyle(
+            fontWeight: bold || percent > 0 ? FontWeight.w600 : null,
+            color: percent == 0 ? Colors.grey : null,
+          ),
+        ),
+      ),
+    );
+  }
+
   int _peakForRoom(
     List<Map<String, dynamic>> lessons,
     DateTime day,
@@ -556,10 +697,12 @@ class CenterLoadScreenState extends State<CenterLoadScreen> {
       var count = 0;
       for (final lesson in lessons) {
         if (lesson['room_id']?.toString() != roomId) continue;
-        final lessonStart =
-            CenterTime.from(DateTime.parse(lesson['start_at'].toString()));
-        final lessonEnd =
-            CenterTime.from(DateTime.parse(lesson['finish_at'].toString()));
+        final lessonStart = CenterTime.from(
+          DateTime.parse(lesson['start_at'].toString()),
+        );
+        final lessonEnd = CenterTime.from(
+          DateTime.parse(lesson['finish_at'].toString()),
+        );
         if (lessonStart.isBefore(end) && lessonEnd.isAfter(start)) {
           count += (lesson['participants'] as num?)?.toInt() ?? 0;
         }
@@ -569,6 +712,3 @@ class CenterLoadScreenState extends State<CenterLoadScreen> {
     return peak;
   }
 }
-
-
-

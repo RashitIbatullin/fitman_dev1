@@ -59,15 +59,18 @@ class InfrastructureSeeder {
     int maxParallelLessons = 1,
     int maxOccupancyPercent = 100,
     double? areaPerPerson,
+    bool isLoadTracked = true,
   }) async {
     final result = await _connection.execute(
       Sql.named('''
       INSERT INTO rooms (
         name, building_id, type, floor, max_capacity, area,
-        max_parallel_lessons, max_occupancy_percent, area_per_person
+        max_parallel_lessons, max_occupancy_percent, area_per_person,
+        is_load_tracked
       ) VALUES (
         @name, CAST(@buildingId AS uuid), @type, @floor, @maxCapacity, @area,
-        @maxParallelLessons, @maxOccupancyPercent, @areaPerPerson
+        @maxParallelLessons, @maxOccupancyPercent, @areaPerPerson,
+        @isLoadTracked
       ) RETURNING id;
     '''),
       parameters: {
@@ -80,6 +83,7 @@ class InfrastructureSeeder {
         'maxParallelLessons': maxParallelLessons,
         'maxOccupancyPercent': maxOccupancyPercent,
         'areaPerPerson': areaPerPerson,
+        'isLoadTracked': isLoadTracked,
       },
     );
     return result.first[0].toString();

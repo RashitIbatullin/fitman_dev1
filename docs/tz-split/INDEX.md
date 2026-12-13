@@ -1,6 +1,6 @@
 # Индекс ТЗ (разбивка по разделам)
 
-Всего файлов: **43** | суммарно **~84095** токенов (оценка).
+Всего файлов: **46** | суммарно **~85899** токенов (оценка).
 
 Читать целиком не нужно: открой индекс, найди раздел, открой только его файл.
 Исходные .docx остались в родительской папке.
@@ -27,26 +27,29 @@
 | 18 | [part-1/18-integratsiya-s-sushchestvuyushchimi-modulyami.md](part-1/18-integratsiya-s-sushchestvuyushchimi-modulyami.md) | Функциональные требования / Модуль управления оборудованием / Интеграция с существующими модулями | 53 | ~526 |
 | 19 | [part-1/19-api-endpoints.md](part-1/19-api-endpoints.md) | Функциональные требования / Модуль управления оборудованием / API endpoints | 53 | ~620 |
 | 20 | [part-1/20-polzovatelskie-interfeysy.md](part-1/20-polzovatelskie-interfeysy.md) | Функциональные требования / Модуль управления оборудованием / Пользовательские интерфейсы | 752 | ~6682 |
-| 21 | [part-2/01-raspisanie-zanyatiy.md](part-2/01-raspisanie-zanyatiy.md) | Функциональные требования / Расписание занятий | 56 | ~817 |
-| 22 | [part-2/02-arkhitektura-planov-trenirovok.md](part-2/02-arkhitektura-planov-trenirovok.md) | Функциональные требования / Архитектура планов тренировок | 29 | ~461 |
-| 23 | [part-2/03-onbording-lead-management.md](part-2/03-onbording-lead-management.md) | Функциональные требования / Онбординг (Lead Management) | 65 | ~1319 |
-| 24 | [part-2/04-antropometriya-analiz-i-rekomendatsii.md](part-2/04-antropometriya-analiz-i-rekomendatsii.md) | Функциональные требования / Антропометрия, анализ и рекомендации | 306 | ~3871 |
-| 25 | [part-2/05-podsistema-uvedomleniy-notification-service.md](part-2/05-podsistema-uvedomleniy-notification-service.md) | Функциональные требования / Подсистема уведомлений (Notification Service) | 134 | ~1632 |
-| 26 | [part-2/06-podsistema-chata-messaging.md](part-2/06-podsistema-chata-messaging.md) | Функциональные требования / Подсистема чата (Messaging) | 165 | ~1960 |
-| 27 | [part-2/07-podsistema-otchetnosti-reporting-analytics.md](part-2/07-podsistema-otchetnosti-reporting-analytics.md) | Функциональные требования / Подсистема отчетности (Reporting & Analytics) | 333 | ~3663 |
-| 28 | [part-2/08-funktsionalnye-trebovaniya-tabeli.md](part-2/08-funktsionalnye-trebovaniya-tabeli.md) | Функциональные требования / Табели | 24 | ~765 |
-| 29 | [part-2/09-offlayn-rezhim-offline-first-approach.md](part-2/09-offlayn-rezhim-offline-first-approach.md) | Функциональные требования / Оффлайн-режим (Offline-First Approach) | 113 | ~1508 |
-| 30 | [part-2/10-arkhivatsiya-i-vosstanovlenie-zapisey.md](part-2/10-arkhivatsiya-i-vosstanovlenie-zapisey.md) | Функциональные требования / Архивация и восстановление записей | 31 | ~526 |
-| 31 | [part-2/11-audit-i-zhurnal-sobytiy-audit-log.md](part-2/11-audit-i-zhurnal-sobytiy-audit-log.md) | Функциональные требования / Аудит и журнал событий (Audit Log) | 51 | ~1128 |
-| 32 | [part-2/12-fayl-nastroek-prilozheniya.md](part-2/12-fayl-nastroek-prilozheniya.md) | Функциональные требования / Файл настроек приложения | 22 | ~389 |
-| 33 | [part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md](part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md) | Функциональные требования / Интеграция с системами бухгалтерского учета | 307 | ~4230 |
-| 34 | [part-2/14-sayt-kompanii.md](part-2/14-sayt-kompanii.md) | Функциональные требования / Сайт компании | 111 | ~1719 |
-| 35 | [part-2/15-nefunktsionalnye-trebovaniya.md](part-2/15-nefunktsionalnye-trebovaniya.md) | Нефункциональные требования | 420 | ~5146 |
-| 36 | [part-2/16-arkhitekturnye-trebovaniya.md](part-2/16-arkhitekturnye-trebovaniya.md) | Архитектурные требования | 67 | ~523 |
-| 37 | [part-2/17-glossariy.md](part-2/17-glossariy.md) | Глоссарий | 12 | ~255 |
-| 38 | [part-3/01-funktsionalnyy-modul-administrator.md](part-3/01-funktsionalnyy-modul-administrator.md) | Функциональные требования / Функциональный модуль "Администратор" | 120 | ~2357 |
-| 39 | [part-3/02-funktsionalnyy-modul-klient.md](part-3/02-funktsionalnyy-modul-klient.md) | Функциональные требования / Функциональный модуль "Клиент" | 415 | ~5591 |
-| 40 | [part-3/03-funktsionalnyy-modul-instruktor.md](part-3/03-funktsionalnyy-modul-instruktor.md) | Функциональные требования / Функциональный модуль "Инструктор" | 44 | ~420 |
-| 41 | [part-3/04-funktsionalnyy-modul-trener.md](part-3/04-funktsionalnyy-modul-trener.md) | Функциональные требования / Функциональный модуль "Тренер" | 43 | ~466 |
-| 42 | [part-3/05-funktsionalnyy-modul-menedzher.md](part-3/05-funktsionalnyy-modul-menedzher.md) | Функциональные требования / Функциональный модуль "Менеджер" | 39 | ~480 |
-| 43 | [part-3/06-katalogi-catalogs.md](part-3/06-katalogi-catalogs.md) | Функциональные требования / Каталоги (Catalogs) | 460 | ~5190 |
+| 21 | [part-1/21-utochneniya-po-raspisaniyu-gruppam-i-oborudovani.md](part-1/21-utochneniya-po-raspisaniyu-gruppam-i-oborudovani.md) | Уточнения по расписанию, группам и оборудованию (13.12.2026) | 39 | ~915 |
+| 22 | [part-2/01-raspisanie-zanyatiy.md](part-2/01-raspisanie-zanyatiy.md) | Функциональные требования / Расписание занятий | 56 | ~817 |
+| 23 | [part-2/02-arkhitektura-planov-trenirovok.md](part-2/02-arkhitektura-planov-trenirovok.md) | Функциональные требования / Архитектура планов тренировок | 29 | ~461 |
+| 24 | [part-2/03-onbording-lead-management.md](part-2/03-onbording-lead-management.md) | Функциональные требования / Онбординг (Lead Management) | 65 | ~1319 |
+| 25 | [part-2/04-antropometriya-analiz-i-rekomendatsii.md](part-2/04-antropometriya-analiz-i-rekomendatsii.md) | Функциональные требования / Антропометрия, анализ и рекомендации | 306 | ~3871 |
+| 26 | [part-2/05-podsistema-uvedomleniy-notification-service.md](part-2/05-podsistema-uvedomleniy-notification-service.md) | Функциональные требования / Подсистема уведомлений (Notification Service) | 134 | ~1632 |
+| 27 | [part-2/06-podsistema-chata-messaging.md](part-2/06-podsistema-chata-messaging.md) | Функциональные требования / Подсистема чата (Messaging) | 165 | ~1960 |
+| 28 | [part-2/07-podsistema-otchetnosti-reporting-analytics.md](part-2/07-podsistema-otchetnosti-reporting-analytics.md) | Функциональные требования / Подсистема отчетности (Reporting & Analytics) | 333 | ~3663 |
+| 29 | [part-2/08-funktsionalnye-trebovaniya-tabeli.md](part-2/08-funktsionalnye-trebovaniya-tabeli.md) | Функциональные требования / Табели | 24 | ~765 |
+| 30 | [part-2/09-offlayn-rezhim-offline-first-approach.md](part-2/09-offlayn-rezhim-offline-first-approach.md) | Функциональные требования / Оффлайн-режим (Offline-First Approach) | 113 | ~1508 |
+| 31 | [part-2/10-arkhivatsiya-i-vosstanovlenie-zapisey.md](part-2/10-arkhivatsiya-i-vosstanovlenie-zapisey.md) | Функциональные требования / Архивация и восстановление записей | 31 | ~526 |
+| 32 | [part-2/11-audit-i-zhurnal-sobytiy-audit-log.md](part-2/11-audit-i-zhurnal-sobytiy-audit-log.md) | Функциональные требования / Аудит и журнал событий (Audit Log) | 51 | ~1128 |
+| 33 | [part-2/12-fayl-nastroek-prilozheniya.md](part-2/12-fayl-nastroek-prilozheniya.md) | Функциональные требования / Файл настроек приложения | 22 | ~389 |
+| 34 | [part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md](part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md) | Функциональные требования / Интеграция с системами бухгалтерского учета | 307 | ~4230 |
+| 35 | [part-2/14-sayt-kompanii.md](part-2/14-sayt-kompanii.md) | Функциональные требования / Сайт компании | 111 | ~1719 |
+| 36 | [part-2/15-nefunktsionalnye-trebovaniya.md](part-2/15-nefunktsionalnye-trebovaniya.md) | Нефункциональные требования | 420 | ~5146 |
+| 37 | [part-2/16-arkhitekturnye-trebovaniya.md](part-2/16-arkhitekturnye-trebovaniya.md) | Архитектурные требования | 67 | ~523 |
+| 38 | [part-2/17-glossariy.md](part-2/17-glossariy.md) | Глоссарий | 12 | ~255 |
+| 39 | [part-2/18-utochneniya-realizatsii-raspisaniya-i-zanyatiy-1.md](part-2/18-utochneniya-realizatsii-raspisaniya-i-zanyatiy-1.md) | Уточнения реализации расписания и занятий (13.12.2026) | 29 | ~513 |
+| 40 | [part-3/01-funktsionalnyy-modul-administrator.md](part-3/01-funktsionalnyy-modul-administrator.md) | Функциональные требования / Функциональный модуль "Администратор" | 120 | ~2357 |
+| 41 | [part-3/02-funktsionalnyy-modul-klient.md](part-3/02-funktsionalnyy-modul-klient.md) | Функциональные требования / Функциональный модуль "Клиент" | 415 | ~5591 |
+| 42 | [part-3/03-funktsionalnyy-modul-instruktor.md](part-3/03-funktsionalnyy-modul-instruktor.md) | Функциональные требования / Функциональный модуль "Инструктор" | 44 | ~420 |
+| 43 | [part-3/04-funktsionalnyy-modul-trener.md](part-3/04-funktsionalnyy-modul-trener.md) | Функциональные требования / Функциональный модуль "Тренер" | 43 | ~466 |
+| 44 | [part-3/05-funktsionalnyy-modul-menedzher.md](part-3/05-funktsionalnyy-modul-menedzher.md) | Функциональные требования / Функциональный модуль "Менеджер" | 39 | ~480 |
+| 45 | [part-3/06-katalogi-catalogs.md](part-3/06-katalogi-catalogs.md) | Функциональные требования / Каталоги (Catalogs) | 460 | ~5190 |
+| 46 | [part-3/07-utochneniya-klientskikh-i-administrativnykh-stse.md](part-3/07-utochneniya-klientskikh-i-administrativnykh-stse.md) | Уточнения клиентских и административных сценариев (13.12.2026) | 21 | ~376 |
