@@ -131,7 +131,8 @@ class ClientDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.groups),
               title: const Text('Мои группы'),
-              onTap: () => handleDrawerTap(const ClientGroupsScreen()),
+              onTap: () =>
+                  handleDrawerTap(ClientGroupsScreen(clientId: user.id)),
             ),
             ListTile(
               leading: const Icon(Icons.account_circle),

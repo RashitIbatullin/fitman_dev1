@@ -8,6 +8,7 @@ import '../../../../services/api_service.dart';
 import '../../../../utils/center_time.dart';
 import '../../../notifications/providers/notification_providers.dart';
 import '../../../rooms/providers/room/room_provider.dart';
+import '../../../users/providers/auth_provider.dart';
 import '../../../users/providers/users_provider.dart';
 import '../../providers/group_providers.dart';
 
@@ -16,11 +17,14 @@ import '../../providers/group_providers.dart';
 /// Если группа одна (типичный случай), сразу показывает её объявления,
 /// без промежуточного списка групп.
 class ClientGroupsScreen extends ConsumerWidget {
-  const ClientGroupsScreen({super.key});
+  const ClientGroupsScreen({super.key, this.clientId});
+
+  /// Кого смотреть. `null` — текущий пользователь.
+  final String? clientId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final groupsAsync = ref.watch(clientGroupsProvider);
+    final groupsAsync = ref.watch(clientGroupsProvider(clientId));
     return groupsAsync.when(
       data: (groups) {
         if (groups.isEmpty) {
@@ -35,12 +39,12 @@ class ClientGroupsScreen extends ConsumerWidget {
           );
         }
         if (groups.length == 1) {
-          return _ClientGroupScreen(group: groups.first);
+          return _ClientGroupScreen(group: groups.first, clientId: clientId);
         }
         return Scaffold(
           appBar: AppBar(title: const Text('Мои группы')),
           body: RefreshIndicator(
-            onRefresh: () => ref.refresh(clientGroupsProvider.future),
+            onRefresh: () => ref.refresh(clientGroupsProvider(clientId).future),
             child: ListView.builder(
               padding: const EdgeInsets.all(12),
               itemCount: groups.length,
@@ -66,7 +70,10 @@ class ClientGroupsScreen extends ConsumerWidget {
                     onTap: () => Navigator.push<void>(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => _ClientGroupScreen(group: group),
+                        builder: (context) => _ClientGroupScreen(
+                          group: group,
+                          clientId: clientId,
+                        ),
                       ),
                     ),
                   ),
@@ -87,9 +94,10 @@ class ClientGroupsScreen extends ConsumerWidget {
 }
 
 class _ClientGroupScreen extends ConsumerStatefulWidget {
-  const _ClientGroupScreen({required this.group});
+  const _ClientGroupScreen({required this.group, this.clientId});
 
   final TrainingGroup group;
+  final String? clientId;
 
   @override
   ConsumerState<_ClientGroupScreen> createState() => _ClientGroupScreenState();
@@ -103,10 +111,15 @@ class _ClientGroupScreenState extends ConsumerState<_ClientGroupScreen> {
   }
 
   Future<void> _markRead() async {
+    final currentUserId = ref.read(authProvider).value?.user?.id;
+    if (widget.clientId != null && widget.clientId != currentUserId) {
+      // Сотрудник смотрит карточку клиента — чужие уведомления не трогаем.
+      return;
+    }
     try {
       await ApiService.markClientGroupAnnouncementsRead(widget.group.id!);
       if (!mounted) return;
-      ref.invalidate(clientGroupsProvider);
+      ref.invalidate(clientGroupsProvider(widget.clientId));
       ref.invalidate(unreadNotificationsCountProvider);
       ref.invalidate(notificationsProvider);
     } catch (_) {
@@ -129,19 +142,18 @@ class _ClientGroupScreenState extends ConsumerState<_ClientGroupScreen> {
     final trainerName = trainerMatches.isEmpty
         ? null
         : trainerMatches.first.fullName;
-    final announcementsAsync = ref.watch(
-      clientGroupAnnouncementsProvider(group.id!),
-    );
-    final scheduleAsync = ref.watch(clientGroupScheduleProvider(group.id!));
+    final key = (groupId: group.id!, clientId: widget.clientId);
+    final announcementsAsync = ref.watch(clientGroupAnnouncementsProvider(key));
+    final scheduleAsync = ref.watch(clientGroupScheduleProvider(key));
 
     return Scaffold(
       appBar: AppBar(title: Text(group.name)),
       body: RefreshIndicator(
         onRefresh: () async {
-          ref.invalidate(clientGroupAnnouncementsProvider(group.id!));
-          ref.invalidate(clientGroupScheduleProvider(group.id!));
-          ref.invalidate(clientGroupsProvider);
-          await ref.read(clientGroupAnnouncementsProvider(group.id!).future);
+          ref.invalidate(clientGroupAnnouncementsProvider(key));
+          ref.invalidate(clientGroupScheduleProvider(key));
+          ref.invalidate(clientGroupsProvider(widget.clientId));
+          await ref.read(clientGroupAnnouncementsProvider(key).future);
         },
         child: ListView(
           padding: const EdgeInsets.all(16),

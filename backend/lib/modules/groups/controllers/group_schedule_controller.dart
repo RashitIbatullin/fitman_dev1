@@ -5,6 +5,7 @@ import '../../../config/database.dart';
 import '../../../audit/audit_context.dart';
 import '../../../errors/app_exception.dart';
 import '../../../modules/groups/services/group_schedule_rule_service.dart';
+import '../../../security/access_policy.dart';
 import 'package:fitman_common/modules/groups/group_schedule.model.dart';
 import 'package:fitman_common/fitman_common.dart';
 
@@ -22,8 +23,16 @@ class GroupScheduleController {
       if (user == null) {
         throw const ForbiddenException('Требуется авторизация');
       }
-      if (!await _db.groups.isGroupMember(groupId, user.id)) {
-        throw const ForbiddenException('Вы не состоите в этой группе');
+      final requested = request.requestedUri.queryParameters['clientId']
+          ?.trim();
+      final clientId = requested == null || requested.isEmpty
+          ? user.id
+          : requested;
+      if (clientId != user.id && !AccessPolicy.isManagerOrAdmin(user)) {
+        throw const ForbiddenException('Нет права смотреть расписание клиента');
+      }
+      if (!await _db.groups.isGroupMember(groupId, clientId)) {
+        throw const ForbiddenException('Клиент не состоит в этой группе');
       }
       final result = await _ruleService!.get(groupId);
       return Response.ok(

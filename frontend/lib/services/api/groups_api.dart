@@ -369,8 +369,13 @@ class GroupsApiService extends BaseApiService {
     );
   }
 
-  Future<List<TrainingGroup>> getClientGroups() async {
-    final data = await get('/api/client/groups');
+  Future<List<TrainingGroup>> getClientGroups({String? clientId}) async {
+    final data = await get(
+      '/api/client/groups',
+      queryParams: {
+        if (clientId != null && clientId.isNotEmpty) 'clientId': clientId,
+      },
+    );
     return (data as List)
         .map(
           (json) =>
@@ -380,9 +385,15 @@ class GroupsApiService extends BaseApiService {
   }
 
   Future<List<GroupAnnouncement>> getClientGroupAnnouncements(
-    String groupId,
-  ) async {
-    final data = await get('/api/client/groups/$groupId/announcements');
+    String groupId, {
+    String? clientId,
+  }) async {
+    final data = await get(
+      '/api/client/groups/$groupId/announcements',
+      queryParams: {
+        if (clientId != null && clientId.isNotEmpty) 'clientId': clientId,
+      },
+    );
     return (data as List)
         .map(
           (json) =>
@@ -391,8 +402,16 @@ class GroupsApiService extends BaseApiService {
         .toList();
   }
 
-  Future<Map<String, dynamic>> getClientGroupSchedule(String groupId) async {
-    final data = await get('/api/client/groups/$groupId/schedule');
+  Future<Map<String, dynamic>> getClientGroupSchedule(
+    String groupId, {
+    String? clientId,
+  }) async {
+    final data = await get(
+      '/api/client/groups/$groupId/schedule',
+      queryParams: {
+        if (clientId != null && clientId.isNotEmpty) 'clientId': clientId,
+      },
+    );
     return (data as Map).cast<String, dynamic>();
   }
 
