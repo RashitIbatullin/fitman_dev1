@@ -285,7 +285,7 @@ final Router router = Router()
     _loginPageController.getPublicPhoto,
   )
   ..get('/api/public/center-load', _publicInfoController.getCenterLoad)
-  ..get('/api/public/schedule/today', _publicInfoController.getTodaySchedule)
+  ..get('/api/public/schedule', _publicInfoController.getSchedule)
   ..get('/api/public/news', _newsController.getPublic)
   // Настройка страницы входа — только администратор.
   ..get(

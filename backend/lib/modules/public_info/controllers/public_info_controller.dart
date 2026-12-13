@@ -4,7 +4,7 @@ import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/public_info/services/public_info_service.dart';
 import 'package:shelf/shelf.dart';
 
-/// Публичные данные без токена: загрузка центра и расписание на сегодня.
+/// Публичные данные без токена: загрузка центра и расписание на дату.
 class PublicInfoController {
   PublicInfoController(this._service);
 
@@ -21,9 +21,12 @@ class PublicInfoController {
     }
   }
 
-  Future<Response> getTodaySchedule(Request request) async {
+  Future<Response> getSchedule(Request request) async {
     try {
-      final data = await _service.getTodaySchedule();
+      final date = request.url.queryParameters['date']?.trim();
+      final data = await _service.getSchedule(
+        date: date == null || date.isEmpty ? null : date,
+      );
       return _json(data.toJson());
     } on AppException {
       rethrow;

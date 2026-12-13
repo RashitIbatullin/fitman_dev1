@@ -3,11 +3,11 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:postgres/postgres.dart';
 
 /// Публичные данные для страницы входа: загрузка центра и группа-расписание
-/// на сегодня. Клиенты, состав групп и служебные поля не выбираются.
+/// на выбранную дату. Клиенты, состав групп и служебные поля не выбираются.
 abstract class PublicInfoRepository {
   Future<CenterLoad> getCenterLoad();
 
-  Future<PublicTodaySchedule> getTodaySchedule();
+  Future<PublicSchedule> getSchedule({String? date});
 }
 
 class PublicInfoRepositoryImpl implements PublicInfoRepository {
@@ -57,7 +57,7 @@ class PublicInfoRepositoryImpl implements PublicInfoRepository {
     return CenterLoad(percent: percent, asOf: DateTime.now().toUtc());
   }
 
-  Future<PublicTodaySchedule> getTodaySchedule() async {
+  Future<PublicSchedule> getSchedule({String? date}) async {
     final conn = await _db.connection;
     final zoneResult = await conn.execute('''
       SELECT COALESCE(
@@ -66,11 +66,12 @@ class PublicInfoRepositoryImpl implements PublicInfoRepository {
       )
     ''');
     final timezone = zoneResult.first[0] as String;
-    final dateResult = await conn.execute(
+    final todayResult = await conn.execute(
       Sql.named("SELECT to_char(NOW() AT TIME ZONE @zone, 'YYYY-MM-DD')"),
       parameters: {'zone': timezone},
     );
-    final date = dateResult.first[0] as String;
+    final today = todayResult.first[0] as String;
+    final targetDate = date ?? today;
 
     final result = await conn.execute(
       Sql.named('''
@@ -103,14 +104,14 @@ class PublicInfoRepositoryImpl implements PublicInfoRepository {
            AND g.archived_at IS NULL
            AND COALESCE(g.is_active, TRUE)
            AND (l.start_plan_at AT TIME ZONE @zone)::date
-               = (NOW() AT TIME ZONE @zone)::date
+               = CAST(@date AS date)
          ORDER BY l.start_plan_at
       '''),
-      parameters: {'zone': timezone},
+      parameters: {'zone': timezone, 'date': targetDate},
     );
 
-    return PublicTodaySchedule(
-      date: date,
+    return PublicSchedule(
+      date: targetDate,
       timezone: timezone,
       lessons: [
         for (final row in result)

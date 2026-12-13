@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/public_info/controllers/public_info_controller.dart';
 import 'package:fitman_backend/modules/public_info/repositories/public_info_repository.dart';
 import 'package:fitman_backend/modules/public_info/services/public_info_service.dart';
@@ -8,10 +9,12 @@ import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
 void main() {
+  late _FakeRepository repository;
   late PublicInfoController controller;
 
   setUp(() {
-    controller = PublicInfoController(PublicInfoService(_FakeRepository()));
+    repository = _FakeRepository();
+    controller = PublicInfoController(PublicInfoService(repository));
   });
 
   test('загрузка центра отдаётся без авторизации', () async {
@@ -25,9 +28,9 @@ void main() {
     expect(body['as_of'], isNotNull);
   });
 
-  test('расписание на сегодня не отдаёт клиентов и состав', () async {
-    final response = await controller.getTodaySchedule(
-      Request('GET', Uri.parse('http://localhost/api/public/schedule/today')),
+  test('расписание не отдаёт клиентов и состав', () async {
+    final response = await controller.getSchedule(
+      Request('GET', Uri.parse('http://localhost/api/public/schedule')),
     );
 
     expect(response.statusCode, 200);
@@ -41,18 +44,48 @@ void main() {
     expect(lesson['participants'], 10);
     expect(lesson.containsKey('client_id'), isFalse);
   });
+
+  test('расписание принимает выбранную дату', () async {
+    repository.requestedDate = null;
+    final response = await controller.getSchedule(
+      Request(
+        'GET',
+        Uri.parse('http://localhost/api/public/schedule?date=2026-12-20'),
+      ),
+    );
+
+    expect(response.statusCode, 200);
+    final body = jsonDecode(await response.readAsString());
+    expect(body['date'], '2026-12-20');
+    expect(repository.requestedDate, '2026-12-20');
+  });
+
+  test('некорректная дата отклоняется', () async {
+    await expectLater(
+      controller.getSchedule(
+        Request(
+          'GET',
+          Uri.parse('http://localhost/api/public/schedule?date=20.12.2026'),
+        ),
+      ),
+      throwsA(isA<ValidationException>()),
+    );
+  });
 }
 
 class _FakeRepository implements PublicInfoRepository {
+  String? requestedDate;
+
   @override
   Future<CenterLoad> getCenterLoad() async {
     return CenterLoad(percent: 22, asOf: DateTime.utc(2026, 12, 13, 9));
   }
 
   @override
-  Future<PublicTodaySchedule> getTodaySchedule() async {
-    return PublicTodaySchedule(
-      date: '2026-12-13',
+  Future<PublicSchedule> getSchedule({String? date}) async {
+    requestedDate = date;
+    return PublicSchedule(
+      date: date ?? '2026-12-13',
       timezone: 'Asia/Yekaterinburg',
       lessons: [
         PublicScheduleLesson(

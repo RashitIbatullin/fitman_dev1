@@ -6,21 +6,42 @@ import 'package:intl/intl.dart';
 import '../../../utils/center_time.dart';
 import '../providers/public_info_providers.dart';
 
-/// Публичное расписание центра на сегодня. Без клиентов и состава групп.
-class TodayScheduleScreen extends ConsumerWidget {
+/// Публичное расписание центра на выбранную дату. Без клиентов и состава.
+class TodayScheduleScreen extends ConsumerStatefulWidget {
   const TodayScheduleScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final schedule = ref.watch(publicTodayScheduleProvider);
+  ConsumerState<TodayScheduleScreen> createState() =>
+      _TodayScheduleScreenState();
+}
+
+class _TodayScheduleScreenState extends ConsumerState<TodayScheduleScreen> {
+  late DateTime _date;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = CenterTime.now();
+    _date = DateTime(now.year, now.month, now.day);
+  }
+
+  String get _dateKey {
+    final month = _date.month.toString().padLeft(2, '0');
+    final day = _date.day.toString().padLeft(2, '0');
+    return '${_date.year}-$month-$day';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final schedule = ref.watch(publicScheduleProvider(_dateKey));
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Расписание на сегодня'),
+        title: const Text('Расписание'),
         actions: [
           IconButton(
             tooltip: 'Обновить',
-            onPressed: () => ref.invalidate(publicTodayScheduleProvider),
+            onPressed: () => ref.invalidate(publicScheduleProvider(_dateKey)),
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -29,24 +50,46 @@ class TodayScheduleScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) => _ErrorView(
           error: error,
-          onRetry: () => ref.invalidate(publicTodayScheduleProvider),
+          onRetry: () => ref.invalidate(publicScheduleProvider(_dateKey)),
         ),
         data: (data) => _ScheduleBody(
           data: data,
+          onPickDate: _pickDate,
           onRefresh: () async {
-            ref.invalidate(publicTodayScheduleProvider);
-            await ref.read(publicTodayScheduleProvider.future);
+            ref.invalidate(publicScheduleProvider(_dateKey));
+            await ref.read(publicScheduleProvider(_dateKey).future);
           },
         ),
       ),
     );
   }
+
+  Future<void> _pickDate() async {
+    final now = CenterTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(now.year - 1, now.month, now.day),
+      lastDate: DateTime(now.year + 1, now.month, now.day),
+      locale: const Locale('ru'),
+      helpText: 'Дата расписания',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _date = DateTime(picked.year, picked.month, picked.day);
+    });
+  }
 }
 
 class _ScheduleBody extends StatelessWidget {
-  const _ScheduleBody({required this.data, required this.onRefresh});
+  const _ScheduleBody({
+    required this.data,
+    required this.onPickDate,
+    required this.onRefresh,
+  });
 
-  final PublicTodaySchedule data;
+  final PublicSchedule data;
+  final VoidCallback onPickDate;
   final Future<void> Function() onRefresh;
 
   @override
@@ -62,13 +105,34 @@ class _ScheduleBody extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
-          Text(dateText, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 4),
-          Text(
-            data.lessons.isEmpty
-                ? 'На сегодня занятий нет'
-                : 'Занятий: ${data.lessons.length}',
-            style: TextStyle(color: Theme.of(context).colorScheme.outline),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      dateText,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      data.lessons.isEmpty
+                          ? 'На выбранную дату занятий нет'
+                          : 'Занятий: ${data.lessons.length}',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton.filledTonal(
+                tooltip: 'Выбрать дату',
+                onPressed: onPickDate,
+                icon: const Icon(Icons.calendar_month_outlined),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           if (data.lessons.isEmpty)
@@ -234,12 +298,12 @@ class _EmptyView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Text(
-              'На сегодня занятий нет',
+              'На выбранную дату занятий нет',
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 4),
             Text(
-              'Загляните позже — расписание обновляется.',
+              'Выберите другую дату в календаре.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.outline,

@@ -36,8 +36,8 @@ Map<String, dynamic> _$PublicScheduleLessonToJson(
   'participants': instance.participants,
 };
 
-PublicTodaySchedule _$PublicTodayScheduleFromJson(Map<String, dynamic> json) =>
-    PublicTodaySchedule(
+PublicSchedule _$PublicScheduleFromJson(Map<String, dynamic> json) =>
+    PublicSchedule(
       date: json['date'] as String,
       timezone: json['timezone'] as String,
       lessons:
@@ -49,10 +49,9 @@ PublicTodaySchedule _$PublicTodayScheduleFromJson(Map<String, dynamic> json) =>
           const [],
     );
 
-Map<String, dynamic> _$PublicTodayScheduleToJson(
-  PublicTodaySchedule instance,
-) => <String, dynamic>{
-  'date': instance.date,
-  'timezone': instance.timezone,
-  'lessons': instance.lessons,
-};
+Map<String, dynamic> _$PublicScheduleToJson(PublicSchedule instance) =>
+    <String, dynamic>{
+      'date': instance.date,
+      'timezone': instance.timezone,
+      'lessons': instance.lessons,
+    };

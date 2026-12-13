@@ -58,23 +58,23 @@ class PublicScheduleLesson extends Equatable {
   ];
 }
 
-/// Расписание центра на сегодня.
+/// Публичное расписание центра на выбранную дату.
 @JsonSerializable()
-class PublicTodaySchedule extends Equatable {
+class PublicSchedule extends Equatable {
   final String date;
   final String timezone;
   final List<PublicScheduleLesson> lessons;
 
-  const PublicTodaySchedule({
+  const PublicSchedule({
     required this.date,
     required this.timezone,
     this.lessons = const [],
   });
 
-  factory PublicTodaySchedule.fromJson(Map<String, dynamic> json) =>
-      _$PublicTodayScheduleFromJson(json);
+  factory PublicSchedule.fromJson(Map<String, dynamic> json) =>
+      _$PublicScheduleFromJson(json);
 
-  Map<String, dynamic> toJson() => _$PublicTodayScheduleToJson(this);
+  Map<String, dynamic> toJson() => _$PublicScheduleToJson(this);
 
   @override
   List<Object?> get props => [date, timezone, lessons];

@@ -92,8 +92,8 @@ class ApiService {
   static Future<CenterLoad> getPublicCenterLoad() =>
       _publicInfoApi.getCenterLoad();
 
-  static Future<PublicTodaySchedule> getPublicTodaySchedule() =>
-      _publicInfoApi.getTodaySchedule();
+  static Future<PublicSchedule> getPublicSchedule(DateTime date) =>
+      _publicInfoApi.getSchedule(date);
 
   static Future<List<LoginNews>> getPublicNews() => _newsApi.getPublicNews();
 

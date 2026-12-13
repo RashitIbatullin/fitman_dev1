@@ -8,8 +8,8 @@ final publicCenterLoadProvider = FutureProvider.autoDispose<CenterLoad>(
   (ref) => ApiService.getPublicCenterLoad(),
 );
 
-/// Публичное расписание на сегодня.
-final publicTodayScheduleProvider =
-    FutureProvider.autoDispose<PublicTodaySchedule>(
-      (ref) => ApiService.getPublicTodaySchedule(),
+/// Публичное расписание на выбранную дату (ключ — `YYYY-MM-DD`).
+final publicScheduleProvider = FutureProvider.autoDispose
+    .family<PublicSchedule, String>(
+      (ref, date) => ApiService.getPublicSchedule(DateTime.parse(date)),
     );
