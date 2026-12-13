@@ -161,7 +161,7 @@ class InstructorDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: DashboardWelcome(user: user, roleLabel: 'Инструктор'),
+      body: const DashboardWelcome(roleLabel: 'Инструктор'),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),

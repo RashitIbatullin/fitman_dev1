@@ -283,10 +283,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   Widget build(BuildContext context) {
     // Only include screens for IndexedStack. TrainingGroupsScreen will be pushed.
     final List<Widget> views = [
-      DashboardWelcome(
-        user: ref.watch(authProvider).value?.user,
-        roleLabel: 'Администратор',
-      ),
+      DashboardWelcome(roleLabel: 'Администратор'),
       const UserListScreen(showToolbar: true),
       // TrainingGroupsScreen is removed from IndexedStack views
     ];

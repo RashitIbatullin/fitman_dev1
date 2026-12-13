@@ -183,7 +183,7 @@ class ManagerDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: DashboardWelcome(user: user, roleLabel: 'Менеджер'),
+      body: const DashboardWelcome(roleLabel: 'Менеджер'),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),

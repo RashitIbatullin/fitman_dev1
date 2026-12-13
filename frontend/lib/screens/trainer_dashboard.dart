@@ -157,7 +157,7 @@ class TrainerDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: DashboardWelcome(user: user, roleLabel: 'Тренер'),
+      body: const DashboardWelcome(roleLabel: 'Тренер'),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),
