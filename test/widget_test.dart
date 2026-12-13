@@ -43,6 +43,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Вход'), findsOneWidget);
+
+    await tester.tap(find.text('Вход'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Вход в систему'), findsOneWidget);
     expect(find.text('Войти'), findsOneWidget);
   });
