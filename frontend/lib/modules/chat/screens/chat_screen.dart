@@ -9,11 +9,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   final String chatId;
   final String chatTitle;
 
-  const ChatScreen({
-    super.key,
-    required this.chatId,
-    required this.chatTitle,
-  });
+  const ChatScreen({super.key, required this.chatId, required this.chatTitle});
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -21,7 +17,8 @@ class ChatScreen extends ConsumerStatefulWidget {
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final TextEditingController _messageController = TextEditingController();
-  final ScrollController _scrollController = ScrollController(); // Add ScrollController
+  final ScrollController _scrollController =
+      ScrollController(); // Add ScrollController
 
   @override
   void initState() {
@@ -31,7 +28,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _sendReadStatusUpdates(); // Send read status after setting active chat and messages are loaded
       _scrollController.addListener(_onScroll);
       ref.listen<ChatState>(chatProvider, (prev, next) {
-        if (next.activeChatId == widget.chatId && !next.isLoading && (prev?.isLoading ?? true)) {
+        if (next.activeChatId == widget.chatId &&
+            !next.isLoading &&
+            (prev?.isLoading ?? true)) {
           _sendReadStatusUpdates();
         }
       });
@@ -44,7 +43,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _scrollController.dispose();
     super.dispose();
   }
-  
+
   void _sendReadStatusUpdates() {
     final chatState = ref.read(chatProvider);
     final currentUser = ref.read(authProvider).value?.user;
@@ -53,14 +52,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     for (final message in messages) {
       if (message.senderId != currentUser?.id) {
-        ref.read(chatProvider.notifier).sendReadStatus(message.chatId, message.id);
+        ref
+            .read(chatProvider.notifier)
+            .sendReadStatus(message.chatId, message.id);
       }
     }
   }
 
   void _onScroll() {
-    if (_scrollController.position.pixels == _scrollController.position.maxScrollExtent) {
-      ref.read(chatProvider.notifier).fetchMoreMessages().then((_) => _sendReadStatusUpdates());
+    if (_scrollController.position.pixels ==
+        _scrollController.position.maxScrollExtent) {
+      ref
+          .read(chatProvider.notifier)
+          .fetchMoreMessages()
+          .then((_) => _sendReadStatusUpdates());
     }
   }
 
@@ -71,12 +76,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }) {
     final messageText = _messageController.text.trim();
     if (messageText.isNotEmpty || fileBytes != null) {
-      ref.read(chatProvider.notifier).sendMessage(
-        messageText,
-        fileBytes: fileBytes,
-        fileName: fileName,
-        mimeType: mimeType,
-      );
+      ref
+          .read(chatProvider.notifier)
+          .sendMessage(
+            messageText,
+            fileBytes: fileBytes,
+            fileName: fileName,
+            mimeType: mimeType,
+          );
       _messageController.clear();
       // Scroll to bottom when new message is sent
       _scrollController.animateTo(
@@ -88,13 +95,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _pickFile() async {
-    FilePickerResult? result = await FilePicker.pickFiles(
-      type: FileType.any,
-      allowMultiple: false,
-    );
+    final result = await FilePicker.pickFiles(type: FileType.any);
 
-    if (result != null && result.files.single.bytes != null) {
-      final platformFile = result.files.single;
+    if (result.isNotEmpty) {
+      final platformFile = result.first;
       String? inferredMimeType;
       if (platformFile.extension != null) {
         switch (platformFile.extension!.toLowerCase()) {
@@ -124,7 +128,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         inferredMimeType = 'application/octet-stream';
       }
       _sendMessage(
-        fileBytes: platformFile.bytes,
+        fileBytes: await platformFile.readAsBytes(),
         fileName: platformFile.name,
         mimeType: inferredMimeType,
       );
@@ -138,9 +142,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final messages = chatState.messages[widget.chatId] ?? [];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.chatTitle),
-      ),
+      appBar: AppBar(title: Text(widget.chatTitle)),
       body: Column(
         children: [
           Expanded(
@@ -149,17 +151,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 : ListView.builder(
                     reverse: true,
                     controller: _scrollController, // Assign scroll controller
-                    itemCount: messages.length + (chatState.isFetchingMore ? 1 : 0),
+                    itemCount:
+                        messages.length + (chatState.isFetchingMore ? 1 : 0),
                     itemBuilder: (context, index) {
-                      if (index == messages.length && chatState.isFetchingMore) {
+                      if (index == messages.length &&
+                          chatState.isFetchingMore) {
                         return const Center(child: CircularProgressIndicator());
                       }
                       final message = messages[index];
                       final isMe = message.senderId == currentUser?.id;
-                      final userName = isMe 
-                          ? 'You' 
-                          : '${message.firstName ?? ''} ${message.lastName ?? ''}'.trim();
-                      return MessageBubble( // Use MessageBubble
+                      final userName = isMe
+                          ? 'You'
+                          : '${message.firstName ?? ''} ${message.lastName ?? ''}'
+                                .trim();
+                      return MessageBubble(
+                        // Use MessageBubble
                         message: message,
                         isMe: isMe,
                         userName: userName,

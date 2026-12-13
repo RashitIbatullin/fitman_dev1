@@ -13,3 +13,13 @@ final publicScheduleProvider = FutureProvider.autoDispose
     .family<PublicSchedule, String>(
       (ref, date) => ApiService.getPublicSchedule(DateTime.parse(date)),
     );
+
+final publicDirectionsProvider =
+    FutureProvider.autoDispose<List<PublicDirection>>(
+      (ref) => ApiService.getPublicDirections(),
+    );
+
+final publicUpcomingLessonsProvider =
+    FutureProvider.autoDispose<List<PublicScheduleLesson>>(
+      (ref) => ApiService.getPublicUpcomingLessons(),
+    );

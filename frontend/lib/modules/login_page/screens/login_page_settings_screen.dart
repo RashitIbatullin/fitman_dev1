@@ -21,6 +21,9 @@ class _LoginPageSettingsScreenState
   static const _maxSlides = 5;
 
   final _headlineController = TextEditingController();
+  final _contactPhoneController = TextEditingController();
+  final _contactAddressController = TextEditingController();
+  final _contactHoursController = TextEditingController();
   bool _enabled = true;
   bool _saving = false;
   bool _initialized = false;
@@ -32,12 +35,18 @@ class _LoginPageSettingsScreenState
   @override
   void dispose() {
     _headlineController.dispose();
+    _contactPhoneController.dispose();
+    _contactAddressController.dispose();
+    _contactHoursController.dispose();
     super.dispose();
   }
 
   void _initialize(LoginPageAdminData data) {
     _enabled = data.settings.isEnabled;
     _headlineController.text = data.settings.headline;
+    _contactPhoneController.text = data.settings.contactPhone;
+    _contactAddressController.text = data.settings.contactAddress;
+    _contactHoursController.text = data.settings.contactHours;
     _slides = List.of(data.slides);
     _groups = List.of(data.groups);
     _selectedGroupId = _groups.isEmpty ? null : _groups.first.id;
@@ -52,50 +61,36 @@ class _LoginPageSettingsScreenState
       _initialize(data);
     }
 
-    return Theme(
-      data: Theme.of(context).copyWith(
-        colorScheme:
-            ColorScheme.fromSeed(
-              seedColor: LoginPageTheme.accent,
-              brightness: Brightness.light,
-            ).copyWith(
-              primary: LoginPageTheme.accent,
-              onPrimary: LoginPageTheme.ink,
-              surface: Colors.white,
-            ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Настройка страницы входа'),
+        actions: [
+          IconButton(
+            tooltip: 'Сохранить',
+            onPressed: data == null || _saving ? null : _save,
+            icon: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
-      child: Scaffold(
-        backgroundColor: LoginPageTheme.background,
-        appBar: AppBar(
-          title: const Text('Настройка страницы входа'),
-          actions: [
-            IconButton(
-              tooltip: 'Сохранить',
-              onPressed: data == null || _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save),
-            ),
-            const SizedBox(width: 4),
-          ],
-        ),
-        body: admin.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Не удалось загрузить настройки: $error',
-                textAlign: TextAlign.center,
-              ),
+      body: admin.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Не удалось загрузить настройки: $error',
+              textAlign: TextAlign.center,
             ),
           ),
-          data: (_) => _buildBody(),
         ),
+        data: (_) => _buildBody(),
       ),
     );
   }
@@ -195,6 +190,8 @@ class _LoginPageSettingsScreenState
       children: [
         _buildAppearanceCard(),
         const SizedBox(height: 12),
+        _buildContactsCard(),
+        const SizedBox(height: 12),
         _buildCarouselCard(),
       ],
     );
@@ -235,6 +232,49 @@ class _LoginPageSettingsScreenState
                 'с логотипом.',
               ),
               onChanged: (value) => setState(() => _enabled = value),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContactsCard() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Контакты', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Показываются внизу страницы входа. Пустые поля скрываются.',
+              style: TextStyle(color: Theme.of(context).colorScheme.outline),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _contactPhoneController,
+              decoration: const InputDecoration(
+                labelText: 'Телефон',
+                prefixIcon: Icon(Icons.phone_outlined),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _contactAddressController,
+              decoration: const InputDecoration(
+                labelText: 'Адрес',
+                prefixIcon: Icon(Icons.location_on_outlined),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _contactHoursController,
+              decoration: const InputDecoration(
+                labelText: 'Часы работы',
+                prefixIcon: Icon(Icons.schedule),
+              ),
             ),
           ],
         ),
@@ -474,6 +514,9 @@ class _LoginPageSettingsScreenState
       final saved = await ApiService.saveAdminLoginPage(
         isEnabled: _enabled,
         headline: headline,
+        contactPhone: _contactPhoneController.text.trim(),
+        contactAddress: _contactAddressController.text.trim(),
+        contactHours: _contactHoursController.text.trim(),
         slides: _slides,
       );
       if (!mounted) return;
@@ -482,6 +525,9 @@ class _LoginPageSettingsScreenState
         _initialized = true;
         _enabled = saved.settings.isEnabled;
         _headlineController.text = saved.settings.headline;
+        _contactPhoneController.text = saved.settings.contactPhone;
+        _contactAddressController.text = saved.settings.contactAddress;
+        _contactHoursController.text = saved.settings.contactHours;
         _slides = List.of(saved.slides);
         _groups = List.of(saved.groups);
         if (_groups.isEmpty) {

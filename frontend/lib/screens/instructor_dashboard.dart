@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/widgets/dashboard_welcome.dart';
+import 'package:fitman_app/theme/theme_mode_tile.dart';
 
 import '../modules/users/providers/auth_provider.dart';
 import 'manager/schedule_page.dart';
@@ -147,6 +148,8 @@ class InstructorDashboard extends ConsumerWidget {
               ),
             ),
             const Divider(),
+            const ThemeModeTile(),
+            const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),
               title: const Text('Выйти'),
@@ -158,7 +161,7 @@ class InstructorDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: DashboardWelcome(user: user, roleLabel: 'Инструктор'),
+      body: const DashboardWelcome(roleLabel: 'Инструктор'),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),

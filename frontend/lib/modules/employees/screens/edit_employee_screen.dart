@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
@@ -22,7 +21,8 @@ class EditEmployeeScreen extends ConsumerStatefulWidget {
   ConsumerState<EditEmployeeScreen> createState() => _EditEmployeeScreenState();
 }
 
-class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with SingleTickerProviderStateMixin {
+class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
+    with SingleTickerProviderStateMixin {
   TabController? _tabController;
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
@@ -53,9 +53,10 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
 
   bool _isLoading = false;
   String? _error;
-  
-  bool get isEmployee => widget.user.roles.any((r) => ['manager', 'trainer', 'instructor'].contains(r.name));
 
+  bool get isEmployee => widget.user.roles.any(
+    (r) => ['manager', 'trainer', 'instructor'].contains(r.name),
+  );
 
   @override
   void initState() {
@@ -79,16 +80,18 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
     _coeffActivity = user.clientProfile?.coeffActivity ?? 1.2;
 
     _specializationController.text = user.employeeProfile?.specialization ?? '';
-    _workExperienceController.text = user.employeeProfile?.workExperience?.toString() ?? '';
+    _workExperienceController.text =
+        user.employeeProfile?.workExperience?.toString() ?? '';
     _canMaintainEquipment = user.employeeProfile?.canMaintainEquipment ?? false;
-    _isDuty = (user.instructorProfile?.isDuty ?? user.managerProfile?.isDuty) ?? false;
+    _isDuty =
+        (user.instructorProfile?.isDuty ?? user.managerProfile?.isDuty) ??
+        false;
     _canReplaceTrainer = user.instructorProfile?.canReplaceTrainer ?? false;
     _canCreatePlan = user.instructorProfile?.canCreatePlan ?? false;
 
-
     _updateAvatarUrlForCacheBusting();
   }
-  
+
   @override
   void dispose() {
     _tabController?.dispose();
@@ -113,30 +116,17 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
   }
 
   Future<void> _uploadAndReplaceAvatar() async {
-    FilePickerResult? result = await FilePicker.pickFiles(type: FileType.image);
-    if (result == null) return;
-
-
-    final platformFile = result.files.single;
+    final platformFile = await FilePicker.pickFile(type: FileType.image);
+    if (platformFile == null) return;
     final fileName = platformFile.name;
-    final fileBytes = platformFile.bytes ??
-        (platformFile.path != null
-            ? await File(platformFile.path!).readAsBytes()
-            : null);
-
-    if (fileBytes == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Не удалось получить данные файла изображения.')),
-        );
-      }
-      return;
-    }
+    final fileBytes = await platformFile.readAsBytes();
 
     try {
-      final response =
-          await ApiService.uploadAvatar(fileBytes, fileName, widget.user.id);
+      final response = await ApiService.uploadAvatar(
+        fileBytes,
+        fileName,
+        widget.user.id,
+      );
       if (!mounted) return;
 
       setState(() {
@@ -164,8 +154,9 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
   Future<void> _saveAvatar() async {
     if (_editedAvatarImage == null) return;
 
-    final byteData =
-        await _editedAvatarImage!.toByteData(format: ui.ImageByteFormat.png);
+    final byteData = await _editedAvatarImage!.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
     if (!mounted) return;
     final imageBytes = byteData?.buffer.asUint8List();
 
@@ -178,7 +169,10 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
 
     try {
       final response = await ApiService.uploadAvatar(
-          imageBytes, 'avatar.png', widget.user.id);
+        imageBytes,
+        'avatar.png',
+        widget.user.id,
+      );
       if (!mounted) return;
 
       setState(() {
@@ -253,7 +247,9 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
       if (isEmployee) {
         employeeProfileData = {
           'specialization': _specializationController.text.trim(),
-          'work_experience': int.tryParse(_workExperienceController.text.trim()),
+          'work_experience': int.tryParse(
+            _workExperienceController.text.trim(),
+          ),
           'can_maintain_equipment': _canMaintainEquipment,
         };
 
@@ -265,9 +261,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
           };
         }
         if (widget.user.roles.any((r) => r.name == 'manager')) {
-          managerProfileData = {
-            'is_duty': _isDuty,
-          };
+          managerProfileData = {'is_duty': _isDuty};
         }
         if (widget.user.roles.any((r) => r.name == 'trainer')) {
           trainerProfileData = {};
@@ -293,7 +287,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
       );
 
       final updatedUser = await ApiService.updateUser(request);
-      
+
       ref.invalidate(employeesProvider);
 
       if (!mounted) return;
@@ -344,58 +338,57 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
     } else {
       // Build UI without tabs for clients
       return Scaffold(
-        appBar: AppBar(
-          title: Text('Редактирование: ${widget.user.shortName}'),
-        ),
+        appBar: AppBar(title: Text('Редактирование: ${widget.user.shortName}')),
         body: _buildInfoForm(),
       );
     }
   }
-  
+
   Widget _buildInfoForm() {
-     final authState = ref.watch(authProvider);
+    final authState = ref.watch(authProvider);
     final currentUser = authState.value?.user;
     final canEditPhoto =
-        currentUser != null && !currentUser.roles.any((role) => role.name == 'client');
+        currentUser != null &&
+        !currentUser.roles.any((role) => role.name == 'client');
 
     return Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              if (canEditPhoto) ...[
-                _buildAvatarSection(),
-                const SizedBox(height: 16),
-              ],
-              _buildBasicInfoSection(),
-              const SizedBox(height: 20),
-              if (widget.user.roles.any((r) => r.name == 'client'))
-                _buildClientSpecificSection(),
-              if (isEmployee)
-                _buildEmployeeInfoSection(),
-              if (!widget.user.roles.any((r) => r.name == 'admin')) ...[
-                _buildNotificationSection(),
-                const SizedBox(height: 20),
-                _buildRolesSection(),
-                const SizedBox(height: 20),
-              ],
-              _buildActionButtons(),
+      padding: const EdgeInsets.all(16.0),
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          children: [
+            if (canEditPhoto) ...[
+              _buildAvatarSection(),
+              const SizedBox(height: 16),
             ],
-          ),
+            _buildBasicInfoSection(),
+            const SizedBox(height: 20),
+            if (widget.user.roles.any((r) => r.name == 'client'))
+              _buildClientSpecificSection(),
+            if (isEmployee) _buildEmployeeInfoSection(),
+            if (!widget.user.roles.any((r) => r.name == 'admin')) ...[
+              _buildNotificationSection(),
+              const SizedBox(height: 20),
+              _buildRolesSection(),
+              const SizedBox(height: 20),
+            ],
+            _buildActionButtons(),
+          ],
         ),
-      );
+      ),
+    );
   }
 
   Widget _buildAvatarSection() {
     Widget avatarContent;
     if (_hasUnsavedChanges && _editedAvatarImage != null) {
       avatarContent = RawImage(image: _editedAvatarImage!, fit: BoxFit.cover);
-    }
-    else if (_photoUrl != null) {
-      avatarContent = Image.network(_avatarUrlWithCacheBust!, fit: BoxFit.cover);
-    }
-    else {
+    } else if (_photoUrl != null) {
+      avatarContent = Image.network(
+        _avatarUrlWithCacheBust!,
+        fit: BoxFit.cover,
+      );
+    } else {
       avatarContent = const Icon(Icons.person, size: 50);
     }
 
@@ -407,11 +400,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
                 ? null
                 : (_photoUrl != null ? _editAvatar : _uploadAndReplaceAvatar),
             child: ClipOval(
-              child: SizedBox(
-                width: 100,
-                height: 100,
-                child: avatarContent,
-              ),
+              child: SizedBox(width: 100, height: 100, child: avatarContent),
             ),
           ),
           const SizedBox(height: 8),
@@ -430,7 +419,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
                   onPressed: _hasUnsavedChanges ? _saveAvatar : null,
                 ),
             ],
-          )
+          ),
         ],
       ),
     );
@@ -459,7 +448,8 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
               validator: (value) {
                 if (value != null && value.isNotEmpty) {
                   final phoneRegExp = RegExp(
-                      r'^(\+7|8)?[\s-]?\(?[489][0-9]{2}\)?[\s-]?[0-9]{3}[\s-]?[0-9]{2}[\s-]?[0-9]{2}$');
+                    r'^(\+7|8)?[\s-]?\(?[489][0-9]{2}\)?[\s-]?[0-9]{3}[\s-]?[0-9]{2}[\s-]?[0-9]{2}$',
+                  );
                   if (!phoneRegExp.hasMatch(value)) {
                     return 'Неверный формат телефона';
                   }
@@ -477,8 +467,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) return 'Введите email';
-                final emailRegExp =
-                    RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                final emailRegExp = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
                 if (!emailRegExp.hasMatch(value)) {
                   return 'Неверный формат email';
                 }
@@ -495,8 +484,9 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
                       labelText: 'Фамилия *',
                       border: OutlineInputBorder(),
                     ),
-                    validator: (value) =>
-                        (value == null || value.isEmpty) ? 'Введите фамилию' : null,
+                    validator: (value) => (value == null || value.isEmpty)
+                        ? 'Введите фамилию'
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -553,8 +543,10 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
                   lastDate: DateTime.now(),
                 );
                 if (selectedDate != null) {
-                  _dateOfBirthController.text =
-                      selectedDate.toIso8601String().split('T').first;
+                  _dateOfBirthController.text = selectedDate
+                      .toIso8601String()
+                      .split('T')
+                      .first;
                 }
               },
             ),
@@ -804,7 +796,8 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen> with Si
                   await Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => ManageUserRolesScreen(user: widget.user),
+                      builder: (context) =>
+                          ManageUserRolesScreen(user: widget.user),
                     ),
                   );
                   ref.invalidate(employeesProvider);

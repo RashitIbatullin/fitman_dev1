@@ -158,7 +158,9 @@ class EquipmentTypesListScreen extends ConsumerWidget {
                     horizontal: 8,
                     vertical: 4,
                   ),
-                  color: isArchived ? Colors.grey.shade200 : null,
+              color: isArchived
+                  ? Theme.of(context).colorScheme.surfaceContainerHighest
+                  : null,
                   child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor: Theme.of(

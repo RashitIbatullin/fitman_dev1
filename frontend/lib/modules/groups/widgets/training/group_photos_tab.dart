@@ -35,23 +35,21 @@ class _GroupPhotosTabState extends State<GroupPhotosTab> {
   }
 
   Future<void> _pickAndUpload() async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.image,
-      withData: true,
-    );
-    final file = result?.files.single;
-    if (file == null || file.bytes == null) {
+    final result = await FilePicker.pickFiles(type: FileType.image);
+    if (result.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Выбор фото отменён или файл недоступен')),
       );
       return;
     }
+    final file = result.first;
+    final bytes = await file.readAsBytes();
     setState(() => _busy = true);
     try {
       await ApiService.uploadGroupPhoto(
         groupId: widget.groupId,
-        photoBytes: file.bytes!,
+        photoBytes: bytes,
         fileName: file.name,
       );
       await widget.onChanged();
@@ -160,7 +158,9 @@ class _GroupPhotosTabState extends State<GroupPhotosTab> {
                               height: double.infinity,
                               errorBuilder: (context, error, stackTrace) =>
                                   Container(
-                                    color: Colors.grey.shade200,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.surfaceContainerHighest,
                                     alignment: Alignment.center,
                                     child: const Icon(
                                       Icons.broken_image,

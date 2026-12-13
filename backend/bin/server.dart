@@ -62,7 +62,7 @@ Future<void> main(List<String> args) async {
   );
 
   appLog.info(
-    'Veyonex backend запущен',
+    'ФитСинтез backend запущен',
     fields: {
       'host': server.address.host,
       'port': server.port,

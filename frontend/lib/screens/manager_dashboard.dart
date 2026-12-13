@@ -16,6 +16,8 @@ import 'package:fitman_app/modules/groups/screens/training/training_groups_scree
 import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
 import 'package:fitman_app/widgets/dashboard_welcome.dart';
+import 'package:fitman_app/theme/theme_mode_tile.dart';
+import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
 
 class ManagerDashboard extends ConsumerWidget {
   final User? manager;
@@ -115,6 +117,8 @@ class ManagerDashboard extends ConsumerWidget {
               onTap: () => handleDrawerTap(ProfileScreen(user: user)),
             ),
             const Divider(),
+            const ThemeModeTile(),
+            const Divider(),
             ListTile(
               leading: const Icon(Icons.people),
               title: const Text('Пользователи'),
@@ -162,6 +166,11 @@ class ManagerDashboard extends ConsumerWidget {
                 ),
               ),
             ),
+            ListTile(
+              leading: const Icon(Icons.mark_email_unread_outlined),
+              title: const Text('Заявки на пробное'),
+              onTap: () => handleDrawerTap(const LeadsAdminScreen()),
+            ),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),
@@ -174,7 +183,7 @@ class ManagerDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: DashboardWelcome(user: user, roleLabel: 'Менеджер'),
+      body: const DashboardWelcome(roleLabel: 'Менеджер'),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),

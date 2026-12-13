@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 200" fill="none">
-  <title>Veyonex — monochrome</title>
+  <title>ФитСинтез — monochrome</title>
   
   <defs>
     <mask id="bld-mono">
@@ -40,5 +40,5 @@
   </g>
   <circle cx="100" cy="100" r="17" fill="#000000"/>
   
-  <text x="230" y="128" font-family="Inter, sans-serif" font-weight="700" font-size="78" letter-spacing="-2" fill="#000000">Veyonex</text>
+  <text x="230" y="128" font-family="Inter, sans-serif" font-weight="700" font-size="66" letter-spacing="-2" fill="#000000">ФитСинтез</text>
 </svg>

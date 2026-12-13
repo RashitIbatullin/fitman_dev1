@@ -403,7 +403,9 @@ class EquipmentItemCard extends ConsumerWidget {
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      color: isArchived ? Colors.grey.shade200 : null,
+              color: isArchived
+                  ? Theme.of(context).colorScheme.surfaceContainerHighest
+                  : null,
       child: allTypesAsync.when(
         loading: () => const ListTile(title: Center(child: CircularProgressIndicator())),
         error: (err, stack) => ListTile(title: Text('Error: $err')),

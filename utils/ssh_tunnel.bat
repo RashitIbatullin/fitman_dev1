@@ -1,5 +1,5 @@
 @echo off
-title Veyonex SSH Tunnel (Port 54330)
+title ФитСинтез SSH Tunnel (Port 54330)
 color 0A
 
 echo ========================================

@@ -285,7 +285,7 @@ abstract final class AuditValueLabels {
         4: 'Перевод',
       },
       'source_system': {
-        1: 'Касса клуба',
+ 1: 'Касса центра',
         2: 'Терминал',
         3: 'Эквайринг',
         4: '1С',
@@ -340,4 +340,3 @@ abstract final class AuditValueLabels {
     },
   };
 }
-

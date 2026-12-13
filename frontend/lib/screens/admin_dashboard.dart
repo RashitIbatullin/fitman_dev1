@@ -16,7 +16,9 @@ import '../modules/audit/screens/audit_log_screen.dart';
 import '../modules/permissions/screens/permissions_matrix_screen.dart';
 import '../modules/login_page/screens/login_page_settings_screen.dart';
 import '../modules/news/screens/news_admin_screen.dart';
+import '../modules/leads/screens/leads_admin_screen.dart';
 import '../widgets/dashboard_welcome.dart';
+import '../theme/theme_mode_tile.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
   final bool showBackButton;
@@ -199,6 +201,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.mark_email_unread_outlined),
+            title: const Text('Заявки на пробное'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const LeadsAdminScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.bar_chart),
             title: const Text('Аналитика'),
             onTap: () {
@@ -245,6 +260,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               );
             },
           ),
+          const ThemeModeTile(),
           const Divider(),
           Builder(
             builder: (drawerContext) => ListTile(
@@ -267,10 +283,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   Widget build(BuildContext context) {
     // Only include screens for IndexedStack. TrainingGroupsScreen will be pushed.
     final List<Widget> views = [
-      DashboardWelcome(
-        user: ref.watch(authProvider).value?.user,
-        roleLabel: 'Администратор',
-      ),
+      DashboardWelcome(roleLabel: 'Администратор'),
       const UserListScreen(showToolbar: true),
       // TrainingGroupsScreen is removed from IndexedStack views
     ];

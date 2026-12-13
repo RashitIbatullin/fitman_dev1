@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:fitman_app/modules/equipment/screens/maintenance_status_history_screen.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fitman_common/enums/executor_type.dart';
@@ -15,12 +17,14 @@ import '../../../users/providers/auth_provider.dart';
 class _PhotoHolder {
   final MaintenancePhoto? existingPhoto;
   final PlatformFile? newFile;
+  final Uint8List? newFileBytes;
   final TextEditingController commentController;
 
-  _PhotoHolder({this.existingPhoto, this.newFile})
-      : commentController =
-            TextEditingController(text: existingPhoto?.comment ?? ''),
-        assert(existingPhoto != null || newFile != null);
+  _PhotoHolder({this.existingPhoto, this.newFile, this.newFileBytes})
+    : commentController = TextEditingController(
+        text: existingPhoto?.comment ?? '',
+      ),
+      assert(existingPhoto != null || newFile != null);
 
   bool get isNew => newFile != null;
   String? get url => existingPhoto?.url;
@@ -68,22 +72,27 @@ class _EquipmentMaintenanceHistoryEditScreenState
   void initState() {
     super.initState();
     final record = widget.historyRecord;
-    _reportedProblemController =
-        TextEditingController(text: record?.reportedProblem ?? '');
-    _diagnosisNotesController =
-        TextEditingController(text: record?.diagnosisNotes ?? '');
-    _workDescriptionController =
-        TextEditingController(text: record?.workDescription ?? '');
+    _reportedProblemController = TextEditingController(
+      text: record?.reportedProblem ?? '',
+    );
+    _diagnosisNotesController = TextEditingController(
+      text: record?.diagnosisNotes ?? '',
+    );
+    _workDescriptionController = TextEditingController(
+      text: record?.workDescription ?? '',
+    );
     _notesController = TextEditingController(text: record?.notes ?? '');
-    _cancellationReasonController =
-        TextEditingController(text: record?.cancellationReason ?? '');
+    _cancellationReasonController = TextEditingController(
+      text: record?.cancellationReason ?? '',
+    );
     _numberController = TextEditingController(text: record?.number ?? '');
 
     _selectedType = record?.type ?? MaintenanceType.corrective;
     _selectedStatus = record?.status ?? MaintenanceStatus.reported;
 
-    _executorNameController =
-        TextEditingController(text: record?.executorName ?? '');
+    _executorNameController = TextEditingController(
+      text: record?.executorName ?? '',
+    );
     _executorId = record?.executorId;
     _executorType = record?.executorType;
 
@@ -118,21 +127,24 @@ class _EquipmentMaintenanceHistoryEditScreenState
   }
 
   Future<void> _pickFiles(List<_PhotoHolder> photoList) async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.image,
-      allowMultiple: true,
-    );
+    final result = await FilePicker.pickFiles(type: FileType.image);
 
-    if (result != null) {
-      setState(() {
-        photoList
-            .addAll(result.files.map((file) => _PhotoHolder(newFile: file)));
-      });
+    if (result.isEmpty) return;
+    final holders = <_PhotoHolder>[];
+    for (final file in result) {
+      holders.add(
+        _PhotoHolder(newFile: file, newFileBytes: await file.readAsBytes()),
+      );
     }
+    if (!mounted) return;
+    setState(() {
+      photoList.addAll(holders);
+    });
   }
 
   EquipmentStatus _getEquipmentStatusForMaintenanceStatus(
-      MaintenanceStatus maintenanceStatus) {
+    MaintenanceStatus maintenanceStatus,
+  ) {
     switch (maintenanceStatus) {
       case MaintenanceStatus.reported:
       case MaintenanceStatus.diagnosing:
@@ -163,8 +175,9 @@ class _EquipmentMaintenanceHistoryEditScreenState
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content: Text('Ошибка: не удалось определить пользователя'),
-              backgroundColor: Colors.red),
+            content: Text('Ошибка: не удалось определить пользователя'),
+            backgroundColor: Colors.red,
+          ),
         );
         setState(() => _isLoading = false);
         return;
@@ -181,7 +194,9 @@ class _EquipmentMaintenanceHistoryEditScreenState
           workDescription: _workDescriptionController.text.isNotEmpty
               ? _workDescriptionController.text
               : null,
-          notes: _notesController.text.isNotEmpty ? _notesController.text : null,
+          notes: _notesController.text.isNotEmpty
+              ? _notesController.text
+              : null,
           type: _selectedType,
           status: _selectedStatus,
           reportedBy: userId,
@@ -192,10 +207,12 @@ class _EquipmentMaintenanceHistoryEditScreenState
         recordToSave = await ApiService.createMaintenanceHistory(recordToSave);
 
         if (_selectedType == MaintenanceType.corrective) {
-          final currentItem = await ref
-              .read(equipmentItemByIdProvider(widget.equipmentItemId).future);
-          final updatedItem =
-              currentItem.copyWith(status: EquipmentStatus.outOfOrder);
+          final currentItem = await ref.read(
+            equipmentItemByIdProvider(widget.equipmentItemId).future,
+          );
+          final updatedItem = currentItem.copyWith(
+            status: EquipmentStatus.outOfOrder,
+          );
           await ref.read(equipmentProvider.notifier).updateItem(updatedItem);
         }
       } else {
@@ -211,16 +228,19 @@ class _EquipmentMaintenanceHistoryEditScreenState
           cancellationReason: _cancellationReasonController.text,
         );
         recordToSave = await ApiService.updateMaintenanceHistory(
-            recordToSave.id!, recordToSave);
+          recordToSave.id!,
+          recordToSave,
+        );
 
-        final newEquipmentStatus =
-            _getEquipmentStatusForMaintenanceStatus(_selectedStatus);
-        final currentItem = await ref
-            .read(equipmentItemByIdProvider(widget.equipmentItemId).future);
+        final newEquipmentStatus = _getEquipmentStatusForMaintenanceStatus(
+          _selectedStatus,
+        );
+        final currentItem = await ref.read(
+          equipmentItemByIdProvider(widget.equipmentItemId).future,
+        );
 
         if (currentItem.status != newEquipmentStatus) {
-          final updatedItem =
-              currentItem.copyWith(status: newEquipmentStatus);
+          final updatedItem = currentItem.copyWith(status: newEquipmentStatus);
           await ref.read(equipmentProvider.notifier).updateItem(updatedItem);
         }
       }
@@ -230,11 +250,11 @@ class _EquipmentMaintenanceHistoryEditScreenState
 
       void uploadPhotoList(List<_PhotoHolder> photos, PhotoTiming timing) {
         for (final photoHolder in photos) {
-          if (photoHolder.isNew && photoHolder.newFile?.bytes != null) {
+          if (photoHolder.isNew && photoHolder.newFileBytes != null) {
             photoUploadFutures.add(
               ApiService.uploadMaintenancePhoto(
                 maintenanceId: recordToSave.id!,
-                photoBytes: photoHolder.newFile!.bytes!,
+                photoBytes: photoHolder.newFileBytes!,
                 fileName: photoHolder.newFile!.name,
                 comment: photoHolder.commentController.text,
                 timing: timing.name,
@@ -262,7 +282,9 @@ class _EquipmentMaintenanceHistoryEditScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content: Text('Запись сохранена'), backgroundColor: Colors.green),
+            content: Text('Запись сохранена'),
+            backgroundColor: Colors.green,
+          ),
         );
         Navigator.of(context).pop(true);
       }
@@ -274,7 +296,9 @@ class _EquipmentMaintenanceHistoryEditScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Ошибка сохранения: $e'), backgroundColor: Colors.red),
+            content: Text('Ошибка сохранения: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } finally {
@@ -285,15 +309,28 @@ class _EquipmentMaintenanceHistoryEditScreenState
   }
 
   List<MaintenanceStatus> _getAvailableStatuses() {
-    final initialStatus = widget.historyRecord?.status ?? MaintenanceStatus.reported;
+    final initialStatus =
+        widget.historyRecord?.status ?? MaintenanceStatus.reported;
 
     switch (initialStatus) {
       case MaintenanceStatus.reported:
-        return [MaintenanceStatus.reported, MaintenanceStatus.diagnosing, MaintenanceStatus.cancelled];
+        return [
+          MaintenanceStatus.reported,
+          MaintenanceStatus.diagnosing,
+          MaintenanceStatus.cancelled,
+        ];
       case MaintenanceStatus.diagnosing:
-        return [MaintenanceStatus.diagnosing, MaintenanceStatus.inProgress, MaintenanceStatus.cancelled];
+        return [
+          MaintenanceStatus.diagnosing,
+          MaintenanceStatus.inProgress,
+          MaintenanceStatus.cancelled,
+        ];
       case MaintenanceStatus.inProgress:
-        return [MaintenanceStatus.inProgress, MaintenanceStatus.completed, MaintenanceStatus.cancelled];
+        return [
+          MaintenanceStatus.inProgress,
+          MaintenanceStatus.completed,
+          MaintenanceStatus.cancelled,
+        ];
       case MaintenanceStatus.completed:
         return [MaintenanceStatus.completed];
       case MaintenanceStatus.cancelled:
@@ -306,28 +343,39 @@ class _EquipmentMaintenanceHistoryEditScreenState
 
     // Validation before changing status
     if (newValue == MaintenanceStatus.diagnosing && _executorId == null) {
-       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Нельзя начать диагностику без назначения исполнителя.'),
-            backgroundColor: Colors.orange),
-      );
-      return;
-    }
-    
-    if (newValue == MaintenanceStatus.inProgress && _diagnosisNotesController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Для перехода "В работу" необходимо заполнить "Заметки по диагностике".'),
-            backgroundColor: Colors.orange),
+          content: Text(
+            'Нельзя начать диагностику без назначения исполнителя.',
+          ),
+          backgroundColor: Colors.orange,
+        ),
       );
       return;
     }
-    
-    if (newValue == MaintenanceStatus.completed && _workDescriptionController.text.trim().isEmpty) {
-       ScaffoldMessenger.of(context).showSnackBar(
+
+    if (newValue == MaintenanceStatus.inProgress &&
+        _diagnosisNotesController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Для завершения заявки необходимо заполнить "Описание выполненных работ".'),
-            backgroundColor: Colors.orange),
+          content: Text(
+            'Для перехода "В работу" необходимо заполнить "Заметки по диагностике".',
+          ),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    if (newValue == MaintenanceStatus.completed &&
+        _workDescriptionController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Для завершения заявки необходимо заполнить "Описание выполненных работ".',
+          ),
+          backgroundColor: Colors.orange,
+        ),
       );
       return;
     }
@@ -381,24 +429,42 @@ class _EquipmentMaintenanceHistoryEditScreenState
   Widget build(BuildContext context) {
     // --- Centralized Locking Logic ---
     // A record is permanently locked if it was loaded in a terminal state.
-    final isPermanentlyLocked = widget.historyRecord != null &&
+    final isPermanentlyLocked =
+        widget.historyRecord != null &&
         (widget.historyRecord!.status == MaintenanceStatus.completed ||
-         widget.historyRecord!.status == MaintenanceStatus.cancelled);
+            widget.historyRecord!.status == MaintenanceStatus.cancelled);
 
     // Individual field lock states based on the plan
     final isTypeLocked = isPermanentlyLocked || widget.historyRecord != null;
-    final isExecutorLocked = isPermanentlyLocked || !([MaintenanceStatus.reported, MaintenanceStatus.diagnosing].contains(_selectedStatus));
+    final isExecutorLocked =
+        isPermanentlyLocked ||
+        !([
+          MaintenanceStatus.reported,
+          MaintenanceStatus.diagnosing,
+        ].contains(_selectedStatus));
     final isProblemLocked = isPermanentlyLocked || widget.historyRecord != null;
-    final isDiagnosisLocked = isPermanentlyLocked || _selectedStatus != MaintenanceStatus.diagnosing;
-    final isWorkDescriptionLocked = isPermanentlyLocked || _selectedStatus != MaintenanceStatus.inProgress;
-    final isNotesLocked = isPermanentlyLocked || _selectedStatus == MaintenanceStatus.completed || _selectedStatus == MaintenanceStatus.cancelled;
-    final canAddPhotos = !isPermanentlyLocked && !([MaintenanceStatus.completed, MaintenanceStatus.cancelled].contains(_selectedStatus));
+    final isDiagnosisLocked =
+        isPermanentlyLocked || _selectedStatus != MaintenanceStatus.diagnosing;
+    final isWorkDescriptionLocked =
+        isPermanentlyLocked || _selectedStatus != MaintenanceStatus.inProgress;
+    final isNotesLocked =
+        isPermanentlyLocked ||
+        _selectedStatus == MaintenanceStatus.completed ||
+        _selectedStatus == MaintenanceStatus.cancelled;
+    final canAddPhotos =
+        !isPermanentlyLocked &&
+        !([
+          MaintenanceStatus.completed,
+          MaintenanceStatus.cancelled,
+        ].contains(_selectedStatus));
 
     final isSaveButtonDisabled = _isLoading || isPermanentlyLocked;
-    
+
     // --- End of Logic ---
 
-    final equipmentItemAsync = ref.watch(equipmentItemByIdProvider(widget.equipmentItemId));
+    final equipmentItemAsync = ref.watch(
+      equipmentItemByIdProvider(widget.equipmentItemId),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -411,12 +477,16 @@ class _EquipmentMaintenanceHistoryEditScreenState
               overflow: TextOverflow.ellipsis,
             );
           },
-          loading: () => Text(widget.historyRecord == null
-              ? 'Новая заявка на ТО...'
-              : 'Редактировать заявку № ${widget.historyRecord!.number}...'),
-          error: (e, s) => Text(widget.historyRecord == null
-              ? 'Новая заявка на ТО'
-              : 'Редактировать заявку № ${widget.historyRecord!.number}'),
+          loading: () => Text(
+            widget.historyRecord == null
+                ? 'Новая заявка на ТО...'
+                : 'Редактировать заявку № ${widget.historyRecord!.number}...',
+          ),
+          error: (e, s) => Text(
+            widget.historyRecord == null
+                ? 'Новая заявка на ТО'
+                : 'Редактировать заявку № ${widget.historyRecord!.number}',
+          ),
         ),
         actions: [
           if (widget.historyRecord != null)
@@ -454,7 +524,9 @@ class _EquipmentMaintenanceHistoryEditScreenState
                   controller: _numberController,
                   readOnly: true,
                   decoration: const InputDecoration(
-                      labelText: 'Номер заявки', border: OutlineInputBorder()),
+                    labelText: 'Номер заявки',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
                 const SizedBox(height: 16),
               ],
@@ -470,14 +542,16 @@ class _EquipmentMaintenanceHistoryEditScreenState
                       child: DropdownButton<MaintenanceType>(
                         value: _selectedType,
                         isDense: true,
-                        onChanged: isTypeLocked ? null : (newValue) {
-                          if (newValue != null) {
-                            setState(() {
-                              _selectedType = newValue;
-                              state.didChange(newValue);
-                            });
-                          }
-                        },
+                        onChanged: isTypeLocked
+                            ? null
+                            : (newValue) {
+                                if (newValue != null) {
+                                  setState(() {
+                                    _selectedType = newValue;
+                                    state.didChange(newValue);
+                                  });
+                                }
+                              },
                         items: MaintenanceType.values.map((type) {
                           return DropdownMenuItem(
                             value: type,
@@ -502,7 +576,9 @@ class _EquipmentMaintenanceHistoryEditScreenState
                       child: DropdownButton<MaintenanceStatus>(
                         value: _selectedStatus,
                         isDense: true,
-                        onChanged: isPermanentlyLocked ? null : _onStatusChanged,
+                        onChanged: isPermanentlyLocked
+                            ? null
+                            : _onStatusChanged,
                         items: _getAvailableStatuses().map((status) {
                           return DropdownMenuItem(
                             value: status,
@@ -523,7 +599,9 @@ class _EquipmentMaintenanceHistoryEditScreenState
                   border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     icon: const Icon(Icons.person_search),
-                    onPressed: isExecutorLocked ? null : _showExecutorSelectionDialog,
+                    onPressed: isExecutorLocked
+                        ? null
+                        : _showExecutorSelectionDialog,
                   ),
                 ),
                 onTap: isExecutorLocked ? null : _showExecutorSelectionDialog,
@@ -533,9 +611,10 @@ class _EquipmentMaintenanceHistoryEditScreenState
                 controller: _reportedProblemController,
                 readOnly: isProblemLocked,
                 decoration: const InputDecoration(
-                    labelText: 'Описание проблемы',
-                    hintText: 'Минимум 5 символов',
-                    border: OutlineInputBorder()),
+                  labelText: 'Описание проблемы',
+                  hintText: 'Минимум 5 символов',
+                  border: OutlineInputBorder(),
+                ),
                 maxLines: 3,
                 validator: (v) {
                   if (v == null || v.trim().length < 5) {
@@ -549,9 +628,10 @@ class _EquipmentMaintenanceHistoryEditScreenState
                 controller: _diagnosisNotesController,
                 readOnly: isDiagnosisLocked,
                 decoration: const InputDecoration(
-                    labelText: 'Заметки по диагностике',
-                    hintText: 'Обязательно для перехода в статус "В работе"',
-                    border: OutlineInputBorder()),
+                  labelText: 'Заметки по диагностике',
+                  hintText: 'Обязательно для перехода в статус "В работе"',
+                  border: OutlineInputBorder(),
+                ),
                 maxLines: 3,
               ),
               const SizedBox(height: 16),
@@ -559,9 +639,10 @@ class _EquipmentMaintenanceHistoryEditScreenState
                 controller: _workDescriptionController,
                 readOnly: isWorkDescriptionLocked,
                 decoration: const InputDecoration(
-                    labelText: 'Описание выполненных работ',
-                    hintText: 'Обязательно для перехода в статус "Завершено"',
-                    border: OutlineInputBorder()),
+                  labelText: 'Описание выполненных работ',
+                  hintText: 'Обязательно для перехода в статус "Завершено"',
+                  border: OutlineInputBorder(),
+                ),
                 maxLines: 3,
               ),
               const SizedBox(height: 16),
@@ -569,8 +650,9 @@ class _EquipmentMaintenanceHistoryEditScreenState
                 controller: _notesController,
                 readOnly: isNotesLocked,
                 decoration: const InputDecoration(
-                    labelText: 'Примечания',
-                    border: OutlineInputBorder()),
+                  labelText: 'Примечания',
+                  border: OutlineInputBorder(),
+                ),
                 maxLines: 3,
               ),
               if (_selectedStatus == MaintenanceStatus.cancelled)
@@ -580,15 +662,26 @@ class _EquipmentMaintenanceHistoryEditScreenState
                     controller: _cancellationReasonController,
                     readOnly: true, // Reason is set via dialog
                     decoration: const InputDecoration(
-                        labelText: 'Причина отмены',
-                        border: OutlineInputBorder()),
+                      labelText: 'Причина отмены',
+                      border: OutlineInputBorder(),
+                    ),
                     maxLines: 2,
                   ),
                 ),
               const SizedBox(height: 24),
-              _buildPhotoSection(context, 'Фото "До"', _beforePhotos, canAddPhotos),
+              _buildPhotoSection(
+                context,
+                'Фото "До"',
+                _beforePhotos,
+                canAddPhotos,
+              ),
               const SizedBox(height: 16),
-              _buildPhotoSection(context, 'Фото "После"', _afterPhotos, canAddPhotos),
+              _buildPhotoSection(
+                context,
+                'Фото "После"',
+                _afterPhotos,
+                canAddPhotos,
+              ),
             ],
           ),
         ),
@@ -612,7 +705,11 @@ class _EquipmentMaintenanceHistoryEditScreenState
   }
 
   Widget _buildPhotoSection(
-      BuildContext context, String title, List<_PhotoHolder> photos, bool canAdd) {
+    BuildContext context,
+    String title,
+    List<_PhotoHolder> photos,
+    bool canAdd,
+  ) {
     // ... photo section build logic is unchanged
     final baseUrl = dotenv.env['BASE_URL'] ?? 'http://localhost:8080';
 
@@ -639,8 +736,8 @@ class _EquipmentMaintenanceHistoryEditScreenState
 
                       ImageProvider? image;
                       if (photoHolder.isNew) {
-                        if (photoHolder.newFile?.bytes != null) {
-                          image = MemoryImage(photoHolder.newFile!.bytes!);
+                        if (photoHolder.newFileBytes != null) {
+                          image = MemoryImage(photoHolder.newFileBytes!);
                         }
                       } else {
                         image = NetworkImage('$baseUrl${photoHolder.url}');
@@ -657,29 +754,40 @@ class _EquipmentMaintenanceHistoryEditScreenState
                                 children: [
                                   if (image != null)
                                     Image(
-                                        image: image,
-                                        width: 150,
-                                        height: 100,
-                                        fit: BoxFit.cover)
+                                      image: image,
+                                      width: 150,
+                                      height: 100,
+                                      fit: BoxFit.cover,
+                                    )
                                   else
                                     Container(
-                                        width: 150,
-                                        height: 100,
-                                        color: Colors.grey[300],
-                                        child: const Icon(Icons.image_not_supported)),
+                                      width: 150,
+                                      height: 100,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.surfaceContainerHighest,
+                                      child: const Icon(
+                                        Icons.image_not_supported,
+                                      ),
+                                    ),
                                   if (canAdd)
                                     Positioned(
                                       top: 0,
                                       right: 0,
                                       child: InkWell(
                                         onTap: () {
-                                          setState(() => photos.removeAt(index));
+                                          setState(
+                                            () => photos.removeAt(index),
+                                          );
                                         },
                                         child: const CircleAvatar(
                                           radius: 12,
                                           backgroundColor: Colors.red,
-                                          child: Icon(Icons.close,
-                                              color: Colors.white, size: 16),
+                                          child: Icon(
+                                            Icons.close,
+                                            color: Colors.white,
+                                            size: 16,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -694,18 +802,22 @@ class _EquipmentMaintenanceHistoryEditScreenState
                                   textAlignVertical: TextAlignVertical.top,
                                   decoration: InputDecoration(
                                     labelText: 'Примечание',
-                                    hintText:
-                                        photoHolder.isNew ? 'Мин. 5 символов' : '',
+                                    hintText: photoHolder.isNew
+                                        ? 'Мин. 5 символов'
+                                        : '',
                                     border: photoHolder.isNew && canAdd
                                         ? const OutlineInputBorder()
                                         : InputBorder.none,
                                     contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 8.0, vertical: 8.0),
+                                      horizontal: 8.0,
+                                      vertical: 8.0,
+                                    ),
                                   ),
                                   style: const TextStyle(fontSize: 12),
                                   readOnly: !photoHolder.isNew || !canAdd,
                                   validator: (v) {
-                                    if (photoHolder.isNew && canAdd &&
+                                    if (photoHolder.isNew &&
+                                        canAdd &&
                                         (v == null || v.trim().length < 5)) {
                                       return 'Мин. 5 симв.';
                                     }
@@ -721,7 +833,7 @@ class _EquipmentMaintenanceHistoryEditScreenState
                   ),
           ),
           const SizedBox(height: 8),
-          if(canAdd)
+          if (canAdd)
             ElevatedButton.icon(
               icon: const Icon(Icons.add_a_photo),
               label: const Text('Добавить фото'),
@@ -729,7 +841,8 @@ class _EquipmentMaintenanceHistoryEditScreenState
             ),
         ],
       ),
-    );  }
+    );
+  }
 }
 
 class _ExecutorSelectionDialog extends ConsumerStatefulWidget {
@@ -800,8 +913,9 @@ class __ExecutorSelectionDialogState
 
   Widget _buildExecutorList(List<Executor> executors, ExecutorType type) {
     final filteredList = executors.where((e) {
-      final fullName =
-          ('${e.firstName ?? ''} ${e.lastName ?? ''}').toLowerCase().trim();
+      final fullName = ('${e.firstName ?? ''} ${e.lastName ?? ''}')
+          .toLowerCase()
+          .trim();
       return fullName.contains(_searchQuery);
     }).toList();
 
@@ -812,13 +926,11 @@ class __ExecutorSelectionDialogState
         final displayName =
             ('${executor.lastName ?? ''} ${executor.firstName ?? ''}').trim();
         return ListTile(
-          title:
-              Text(displayName.isNotEmpty ? displayName : 'Имя не указано'),
+          title: Text(displayName.isNotEmpty ? displayName : 'Имя не указано'),
           onTap: () {
             Navigator.of(context).pop({
               'id': executor.id,
-              'name':
-                  displayName.isNotEmpty ? displayName : 'Имя не указано',
+              'name': displayName.isNotEmpty ? displayName : 'Имя не указано',
               'type': type,
             });
           },

@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart'; // Import file_picker
 import '../../../modules/chat/providers/chat_provider.dart'; // Adjusted relative path
 import '../../../modules/chat/widgets/message_bubble.dart';
 import '../../users/providers/auth_provider.dart'; // Adjusted relative path
+
 // Removed: import '../../../modules/chat/screens/chat_screen.dart'; // Import ChatScreen
 
 final instructorProvider = FutureProvider<User?>((ref) async {
@@ -21,13 +22,13 @@ class MyInstructorScreen extends ConsumerStatefulWidget {
 
 class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
   final TextEditingController _messageController = TextEditingController();
-  final ScrollController _scrollController = ScrollController(); 
-  
+  final ScrollController _scrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
     _connectAndLoadChat();
-    _scrollController.addListener(_onScroll); 
+    _scrollController.addListener(_onScroll);
   }
 
   Future<void> _connectAndLoadChat() async {
@@ -36,8 +37,8 @@ class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
       return; // No instructor, no chat
     }
     final chatNotifier = ref.read(chatProvider.notifier);
-    
-    await chatNotifier.connect(); 
+
+    await chatNotifier.connect();
 
     await chatNotifier.openPrivateChat(instructor.id);
 
@@ -48,14 +49,14 @@ class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
   @override
   void dispose() {
     _messageController.dispose();
-    _scrollController.removeListener(_onScroll); 
-    _scrollController.dispose(); 
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     if (ref.read(instructorProvider).value != null) {
       ref.read(chatProvider.notifier).disconnect();
     }
     super.dispose();
   }
-  
+
   void _sendReadStatusUpdates() {
     final chatState = ref.read(chatProvider);
     final currentUser = ref.read(authProvider).value?.user;
@@ -64,14 +65,20 @@ class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
 
     for (final message in messages) {
       if (message.senderId != currentUser?.id) {
-        ref.read(chatProvider.notifier).sendReadStatus(message.chatId, message.id);
+        ref
+            .read(chatProvider.notifier)
+            .sendReadStatus(message.chatId, message.id);
       }
     }
   }
 
   void _onScroll() {
-    if (_scrollController.position.pixels == _scrollController.position.maxScrollExtent) {
-      ref.read(chatProvider.notifier).fetchMoreMessages().then((_) => _sendReadStatusUpdates());
+    if (_scrollController.position.pixels ==
+        _scrollController.position.maxScrollExtent) {
+      ref
+          .read(chatProvider.notifier)
+          .fetchMoreMessages()
+          .then((_) => _sendReadStatusUpdates());
     }
   }
 
@@ -82,12 +89,14 @@ class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
   }) {
     final messageText = _messageController.text.trim();
     if (messageText.isNotEmpty || fileBytes != null) {
-      ref.read(chatProvider.notifier).sendMessage(
-        messageText,
-        fileBytes: fileBytes,
-        fileName: fileName,
-        mimeType: mimeType,
-      );
+      ref
+          .read(chatProvider.notifier)
+          .sendMessage(
+            messageText,
+            fileBytes: fileBytes,
+            fileName: fileName,
+            mimeType: mimeType,
+          );
       _messageController.clear();
       // Scroll to bottom when new message is sent
       _scrollController.animateTo(
@@ -99,13 +108,10 @@ class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
   }
 
   Future<void> _pickFile() async {
-    FilePickerResult? result = await FilePicker.pickFiles(
-      type: FileType.any,
-      allowMultiple: false,
-    );
+    final result = await FilePicker.pickFiles(type: FileType.any);
 
-    if (result != null && result.files.single.bytes != null) {
-      final platformFile = result.files.single;
+    if (result.isNotEmpty) {
+      final platformFile = result.first;
       String? inferredMimeType;
       if (platformFile.extension != null) {
         switch (platformFile.extension!.toLowerCase()) {
@@ -135,7 +141,7 @@ class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
         inferredMimeType = 'application/octet-stream';
       }
       _sendMessage(
-        fileBytes: platformFile.bytes,
+        fileBytes: await platformFile.readAsBytes(),
         fileName: platformFile.name,
         mimeType: inferredMimeType,
       );
@@ -146,7 +152,7 @@ class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
   Widget build(BuildContext context) {
     final instructorData = ref.watch(instructorProvider);
     final chatState = ref.watch(chatProvider);
-    final currentUser = ref.watch(authProvider).value?.user; 
+    final currentUser = ref.watch(authProvider).value?.user;
 
     return instructorData.when(
       data: (instructor) {
@@ -207,21 +213,32 @@ class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
                           const LinearProgressIndicator(),
                         Expanded(
                           child: chatState.error != null
-                              ? Center(child: Text('Ошибка чата: ${chatState.error}'))
+                              ? Center(
+                                  child: Text(
+                                    'Ошибка чата: ${chatState.error}',
+                                  ),
+                                )
                               : ListView.builder(
                                   reverse: true,
-                                  controller: _scrollController, 
-                                  itemCount: currentChatMessages.length + (chatState.isFetchingMore ? 1 : 0),
+                                  controller: _scrollController,
+                                  itemCount:
+                                      currentChatMessages.length +
+                                      (chatState.isFetchingMore ? 1 : 0),
                                   itemBuilder: (context, index) {
-                                    if (index == currentChatMessages.length && chatState.isFetchingMore) {
-                                      return const Center(child: CircularProgressIndicator());
+                                    if (index == currentChatMessages.length &&
+                                        chatState.isFetchingMore) {
+                                      return const Center(
+                                        child: CircularProgressIndicator(),
+                                      );
                                     }
                                     final message = currentChatMessages[index];
-                                    final isMe = message.senderId == currentUser?.id; 
-                                    final userName = isMe 
-                                        ? 'You' 
-                                        : '${message.firstName ?? ''} ${message.lastName ?? ''}'.trim();
-                                    return MessageBubble( 
+                                    final isMe =
+                                        message.senderId == currentUser?.id;
+                                    final userName = isMe
+                                        ? 'You'
+                                        : '${message.firstName ?? ''} ${message.lastName ?? ''}'
+                                              .trim();
+                                    return MessageBubble(
                                       message: message,
                                       isMe: isMe,
                                       userName: userName,

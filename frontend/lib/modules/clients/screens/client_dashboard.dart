@@ -9,6 +9,7 @@ import 'package:fl_chart/fl_chart.dart';
 import '../../../screens/shared/profile_screen.dart';
 import '../../../utils/center_time.dart';
 import '../../../widgets/logout_button.dart';
+import '../../../theme/theme_mode_tile.dart';
 import '../../users/access_policy.dart';
 import '../../notifications/widgets/notification_bell.dart';
 import '../../users/providers/auth_provider.dart';
@@ -193,6 +194,8 @@ class ClientDashboard extends ConsumerWidget {
               title: const Text('Чаты'),
               onTap: () => handleDrawerTap(const ChatListScreen()),
             ),
+            const Divider(),
+            const ThemeModeTile(),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),

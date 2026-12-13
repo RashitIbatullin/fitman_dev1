@@ -133,6 +133,7 @@ class NotificationsScreen extends ConsumerWidget {
     NotificationType.closureCancelled => Icons.storefront_outlined,
     NotificationType.groupAnnouncement => Icons.campaign_outlined,
     NotificationType.slotBooking => Icons.event_available,
+    NotificationType.loginLead => Icons.person_add_alt_1,
     NotificationType.other => Icons.notifications_outlined,
   };
 }

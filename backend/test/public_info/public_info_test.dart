@@ -101,4 +101,20 @@ class _FakeRepository implements PublicInfoRepository {
       ],
     );
   }
+
+  @override
+  Future<List<PublicDirection>> getDirections() async {
+    return [
+      PublicDirection(
+        id: 'group-1',
+        name: 'Утренняя Йога',
+        description: 'Мягкая практика',
+      ),
+    ];
+  }
+
+  @override
+  Future<List<PublicScheduleLesson>> getUpcomingLessons({int limit = 3}) async {
+    return [];
+  }
 }

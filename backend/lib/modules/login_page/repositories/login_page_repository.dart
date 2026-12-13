@@ -42,7 +42,8 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
   Future<LoginPageSettings> getSettings({Session? session}) async {
     final conn = session ?? await _db.connection;
     final result = await conn.execute('''
-      SELECT id, is_enabled, headline, updated_at
+      SELECT id, is_enabled, headline, contact_phone, contact_address,
+             contact_hours, updated_at
         FROM login_page_settings
        WHERE id = 1
       ''');
@@ -54,6 +55,9 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
       id: (row['id'] as num).toInt(),
       isEnabled: row['is_enabled'] as bool? ?? true,
       headline: row['headline'] as String? ?? '',
+      contactPhone: row['contact_phone'] as String? ?? '',
+      contactAddress: row['contact_address'] as String? ?? '',
+      contactHours: row['contact_hours'] as String? ?? '',
       updatedAt: row['updated_at'] as DateTime?,
     );
   }
@@ -137,16 +141,23 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
       await session.execute(
         Sql.named('''
           INSERT INTO login_page_settings
-            (id, is_enabled, headline, updated_at)
-          VALUES (1, @enabled, @headline, NOW())
+            (id, is_enabled, headline, contact_phone, contact_address,
+             contact_hours, updated_at)
+          VALUES (1, @enabled, @headline, @phone, @address, @hours, NOW())
           ON CONFLICT (id) DO UPDATE SET
             is_enabled = EXCLUDED.is_enabled,
             headline = EXCLUDED.headline,
+            contact_phone = EXCLUDED.contact_phone,
+            contact_address = EXCLUDED.contact_address,
+            contact_hours = EXCLUDED.contact_hours,
             updated_at = NOW()
         '''),
         parameters: {
           'enabled': settings.isEnabled,
           'headline': settings.headline,
+          'phone': settings.contactPhone,
+          'address': settings.contactAddress,
+          'hours': settings.contactHours,
         },
       );
 

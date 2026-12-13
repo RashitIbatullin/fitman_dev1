@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
-  <title>Veyonex — symbol with icons (inverse)</title>
-  <rect width="200" height="200" fill="#1A2B4C"/>
-  
+  <title>ФитСинтез — symbol with icons (inverse)</title>
   <defs>
     <mask id="bld-sym-inv">
       <rect width="200" height="200" fill="white"/>

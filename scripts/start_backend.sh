@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# Veyonex Backend Startup Script
+# ФитСинтез Backend Startup Script
 # Запуск Dart Frog backend сервера
 
 set -e  # Выход при ошибке
 
-echo "🚀 Starting Veyonex Backend..."
+echo "🚀 Starting ФитСинтез Backend..."
 echo "================================"
 
 # Проверка установки Dart

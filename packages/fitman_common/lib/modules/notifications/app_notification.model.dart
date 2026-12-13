@@ -14,6 +14,7 @@ enum NotificationType {
   closureCancelled('closure_cancelled'),
   groupAnnouncement('group_announcement'),
   slotBooking('slot_booking'),
+  loginLead('login_lead'),
   other('other');
 
   const NotificationType(this.code);

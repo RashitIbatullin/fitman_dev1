@@ -681,7 +681,7 @@ class _JsonBlock extends StatelessWidget {
           constraints: const BoxConstraints(maxHeight: 240),
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: Colors.grey.shade100,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(6),
           ),
           child: SingleChildScrollView(
