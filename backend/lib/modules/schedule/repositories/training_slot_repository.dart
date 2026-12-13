@@ -1,4 +1,5 @@
 import 'package:fitman_backend/config/database.dart';
+import 'dart:convert';
 import 'package:fitman_backend/errors/app_exception.dart';
 import 'package:fitman_backend/modules/schedule/models/schedule_inputs.dart';
 import 'package:fitman_common/fitman_common.dart';
@@ -88,7 +89,7 @@ class TrainingSlotRepository {
           format, trainer_id, instructor_id, venue_type, room_id,
           room_zone_id, meeting_point, location_note, capacity_min, capacity_max,
           duration_minutes, group_id, plan_id, program_mode, subgroup_count,
-          equipment_type_ids,
+          equipment_type_ids, equipment_intervals,
           created_by, updated_by
         ) VALUES (
           @format, CAST(@trainerId AS uuid), CAST(@instructorId AS uuid),
@@ -99,6 +100,7 @@ class TrainingSlotRepository {
           @programMode, @subgroupCount,
           CASE WHEN @equipmentTypeIds = '' THEN '{}'::uuid[]
                ELSE string_to_array(@equipmentTypeIds, ',')::uuid[] END,
+          CAST(@equipmentIntervals AS jsonb),
           CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
         ) RETURNING id
       '''),
@@ -139,6 +141,7 @@ class TrainingSlotRepository {
           equipment_type_ids =
             CASE WHEN @equipmentTypeIds = '' THEN '{}'::uuid[]
                  ELSE string_to_array(@equipmentTypeIds, ',')::uuid[] END,
+          equipment_intervals = CAST(@equipmentIntervals AS jsonb),
           updated_at = NOW(),
           updated_by = CAST(@updatedBy AS uuid)
         WHERE id = CAST(@id AS uuid) AND archived_at IS NULL
@@ -557,7 +560,7 @@ class TrainingSlotRepository {
     final result = await conn.execute(
       Sql.named('''
         SELECT id, name FROM equipment_types
-        WHERE archived_at IS NULL ORDER BY name
+        WHERE archived_at IS NULL AND bookable = TRUE ORDER BY name
       '''),
     );
     return result.map((row) => row.toColumnMap()).toList();
@@ -1905,7 +1908,7 @@ class TrainingSlotRepository {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named(
-        'SELECT id, name FROM equipment_types '
+        'SELECT id, name, bookable FROM equipment_types '
         'WHERE id = CAST(@id AS uuid) AND archived_at IS NULL',
       ),
       parameters: {'id': id},
@@ -1995,6 +1998,8 @@ class TrainingSlotRepository {
 
   Future<void> rescheduleBookings({
     required String lessonId,
+    required DateTime oldStart,
+    required DateTime oldEnd,
     required DateTime start,
     required DateTime end,
     Session? session,
@@ -2003,12 +2008,43 @@ class TrainingSlotRepository {
     await conn.execute(
       Sql.named('''
         UPDATE equipment_bookings SET
-          start_time = CAST(@startAt AS timestamptz),
-          end_time = CAST(@finishAt AS timestamptz)
+          start_time = start_time + (CAST(@startAt AS timestamptz)
+            - CAST(@oldStartAt AS timestamptz)),
+          end_time = CASE
+            WHEN end_time - start_time =
+              CAST(@oldEndAt AS timestamptz) - CAST(@oldStartAt AS timestamptz)
+            THEN CAST(@finishAt AS timestamptz)
+            ELSE end_time + (CAST(@startAt AS timestamptz)
+              - CAST(@oldStartAt AS timestamptz))
+          END
         WHERE lesson_id = CAST(@lessonId AS uuid) AND status IN (0, 1)
       '''),
-      parameters: {'lessonId': lessonId, 'startAt': start, 'finishAt': end},
+      parameters: {
+        'lessonId': lessonId,
+        'oldStartAt': oldStart,
+        'oldEndAt': oldEnd,
+        'startAt': start,
+        'finishAt': end,
+      },
     );
+  }
+
+  /// Брони оборудования занятия с фактическими интервалами.
+  Future<List<Map<String, dynamic>>> lessonEquipmentBookings(
+    String lessonId, {
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT equipment_item_id, start_time, end_time
+        FROM equipment_bookings
+        WHERE lesson_id = CAST(@lessonId AS uuid) AND status IN (0, 1)
+        ORDER BY start_time, equipment_item_id
+      '''),
+      parameters: {'lessonId': lessonId},
+    );
+    return result.map((row) => row.toColumnMap()).toList();
   }
 
   /// Экземпляры оборудования, забронированные под занятие.
@@ -2150,6 +2186,9 @@ class TrainingSlotRepository {
       'programMode': input.programMode,
       'subgroupCount': input.subgroupCount,
       'equipmentTypeIds': input.equipmentTypeIds.join(','),
+      'equipmentIntervals': jsonEncode([
+        for (final interval in input.equipmentIntervals) interval.toJson(),
+      ]),
       'createdBy': _idOrNull(userId),
     };
   }

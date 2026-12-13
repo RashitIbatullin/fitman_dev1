@@ -66,6 +66,7 @@ void main() {
   Future<Map<String, dynamic>> createSlot({
     String? trainer,
     List<String> equipment = const [],
+    List<EquipmentUsageInterval> intervals = const [],
     int format = 1,
     String? zoneId,
     int? capacityMax,
@@ -90,6 +91,7 @@ void main() {
         programMode: programMode,
         subgroupCount: subgroupCount,
         equipmentTypeIds: equipment,
+        equipmentIntervals: intervals,
         schedule: const [],
       ),
       audit(),
@@ -179,8 +181,8 @@ void main() {
 
     await connection.execute(
       Sql.named('''
-        INSERT INTO equipment_types (id, name, category)
-        VALUES (@id, @name, 0)
+        INSERT INTO equipment_types (id, name, category, bookable)
+        VALUES (@id, @name, 0, TRUE)
       '''),
       parameters: {'id': equipmentTypeId, 'name': 'Тип расписания $suffix'},
     );
@@ -500,6 +502,133 @@ void main() {
         isTrue,
       );
     });
+
+    test('оборудование бронируется на интервал упражнения', () async {
+      final slot = await createSlot(
+        equipment: [equipmentTypeId],
+        intervals: [
+          EquipmentUsageInterval(
+            equipmentTypeId: equipmentTypeId,
+            offsetMinutes: 10,
+            durationMinutes: 14,
+          ),
+        ],
+      );
+      final lessonStart = baseDate.add(const Duration(days: 4));
+      final result = await service.createLessons(
+        slot['id'].toString(),
+        dates: [lessonStart],
+        participants: [
+          SlotParticipantInput(
+            clientId: clientOneId,
+            serviceId: purchaseNormalId,
+          ),
+        ],
+        audit: audit(),
+      );
+      expect(result.conflicts, isEmpty);
+      expect(result.lessons, hasLength(1));
+
+      final lessonId = result.lessons.first['id'].toString();
+      final bookings = await connection.execute(
+        Sql.named('''
+          SELECT start_time, end_time FROM equipment_bookings
+           WHERE lesson_id = CAST(@lessonId AS uuid)
+             AND status IN (0, 1)
+        '''),
+        parameters: {'lessonId': lessonId},
+      );
+      expect(bookings, hasLength(1));
+      final booking = bookings.first.toColumnMap();
+      expect(
+        booking['start_time'],
+        lessonStart.add(const Duration(minutes: 10)),
+      );
+      expect(booking['end_time'], lessonStart.add(const Duration(minutes: 24)));
+    });
+
+    test(
+      'интервал оборудования не блокирует занятие вне своего времени',
+      () async {
+        final slot = await createSlot(
+          equipment: [equipmentTypeId],
+          intervals: [
+            EquipmentUsageInterval(
+              equipmentTypeId: equipmentTypeId,
+              offsetMinutes: 10,
+              durationMinutes: 14,
+            ),
+          ],
+        );
+        final day = baseDate.add(const Duration(days: 50));
+        // Бронь другого занятия позже интервала 10–24 мин.
+        await connection.execute(
+          Sql.named('''
+          INSERT INTO equipment_bookings (
+            equipment_item_id, booked_by, start_time, end_time, purpose, status
+          ) VALUES (
+            CAST(@itemId AS uuid), CAST(@actorId AS uuid),
+            CAST(@startAt AS timestamptz), CAST(@finishAt AS timestamptz),
+            'Тест', 0
+          )
+        '''),
+          parameters: {
+            'itemId': equipmentItemId,
+            'actorId': actorId,
+            'startAt': day.add(const Duration(minutes: 30)),
+            'finishAt': day.add(const Duration(minutes: 40)),
+          },
+        );
+        final free = await service.createLessons(
+          slot['id'].toString(),
+          dates: [day],
+          participants: [
+            SlotParticipantInput(
+              clientId: clientOneId,
+              serviceId: purchaseNormalId,
+            ),
+          ],
+          audit: audit(),
+        );
+        expect(free.conflicts, isEmpty);
+        expect(free.lessons, hasLength(1));
+
+        // Бронь внутри интервала 10–24 мин должна дать конфликт.
+        final busyDay = baseDate.add(const Duration(days: 51));
+        await connection.execute(
+          Sql.named('''
+          INSERT INTO equipment_bookings (
+            equipment_item_id, booked_by, start_time, end_time, purpose, status
+          ) VALUES (
+            CAST(@itemId AS uuid), CAST(@actorId AS uuid),
+            CAST(@startAt AS timestamptz), CAST(@finishAt AS timestamptz),
+            'Тест', 0
+          )
+        '''),
+          parameters: {
+            'itemId': equipmentItemId,
+            'actorId': actorId,
+            'startAt': busyDay.add(const Duration(minutes: 15)),
+            'finishAt': busyDay.add(const Duration(minutes: 20)),
+          },
+        );
+        final busy = await service.createLessons(
+          slot['id'].toString(),
+          dates: [busyDay],
+          participants: [
+            SlotParticipantInput(
+              clientId: clientOneId,
+              serviceId: purchaseNormalId,
+            ),
+          ],
+          audit: audit(),
+        );
+        expect(
+          busy.conflicts.any((conflict) => conflict['kind'] == 'equipment'),
+          isTrue,
+        );
+      },
+    );
 
     test(
       'серия резервирует услугу и оборудование, отмена освобождает',

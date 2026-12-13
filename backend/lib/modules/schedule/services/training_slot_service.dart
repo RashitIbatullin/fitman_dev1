@@ -1,4 +1,5 @@
 import 'package:fitman_backend/audit/audit_context.dart';
+import 'dart:convert';
 import 'package:fitman_backend/audit/audit_service.dart';
 import 'package:fitman_backend/config/database.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
@@ -1028,8 +1029,8 @@ class TrainingSlotService {
       await _repository.insertBooking(
         equipmentItemId: item['id'].toString(),
         lessonId: lessonId,
-        start: start,
-        end: end,
+        start: item['start'] as DateTime,
+        end: item['end'] as DateTime,
         userId: userId,
         session: session,
       );
@@ -1090,15 +1091,15 @@ class TrainingSlotService {
     required DateTime end,
   }) async {
     final plan = <Map<String, dynamic>>[];
-    for (final typeId in _equipmentIds(slot)) {
+    for (final window in _equipmentWindows(slot, start: start, end: end)) {
       final item = await _repository.findFreeEquipmentItem(
-        typeId,
-        start,
-        end,
+        window.typeId,
+        window.start,
+        window.end,
         session: session,
       );
       if (item == null) return null;
-      plan.add(item);
+      plan.add({...item, 'start': window.start, 'end': window.end});
     }
     return plan;
   }
@@ -1599,6 +1600,8 @@ class TrainingSlotService {
             ...await _equipmentMoveConflicts(
               session,
               lessonId: lessonId,
+              oldStart: row['start_plan_at'] as DateTime,
+              oldEnd: row['finish_plan_at'] as DateTime,
               start: startAt,
               end: end,
             ),
@@ -1618,6 +1621,8 @@ class TrainingSlotService {
           );
           await _repository.rescheduleBookings(
             lessonId: lessonId,
+            oldStart: row['start_plan_at'] as DateTime,
+            oldEnd: row['finish_plan_at'] as DateTime,
             start: startAt,
             end: end,
             session: session,
@@ -1751,6 +1756,32 @@ class TrainingSlotService {
         'Длительность должна быть от 5 до 480 минут',
       );
     }
+    final selectedEquipment = input.equipmentTypeIds.toSet();
+    final seenEquipment = <String>{};
+    for (final interval in input.equipmentIntervals) {
+      if (!selectedEquipment.contains(interval.equipmentTypeId)) {
+        throw const ValidationException(
+          'Интервал задан для несвязанного типа оборудования',
+        );
+      }
+      if (!seenEquipment.add(interval.equipmentTypeId)) {
+        throw const ValidationException(
+          'Для типа оборудования можно задать только один интервал',
+        );
+      }
+      if (interval.offsetMinutes < 0 || interval.durationMinutes < 1) {
+        throw const ValidationException(
+          'Интервал оборудования должен начинаться не раньше занятия '
+          'и длиться хотя бы минуту',
+        );
+      }
+      if (interval.offsetMinutes + interval.durationMinutes >
+          input.durationMinutes) {
+        throw const ValidationException(
+          'Интервал оборудования выходит за пределы занятия',
+        );
+      }
+    }
 
     final conn = await _db.connection;
     if (!await _repository.userExists(input.trainerId, session: conn)) {
@@ -1789,8 +1820,14 @@ class TrainingSlotService {
       throw const ValidationException('Группа не найдена');
     }
     for (final typeId in input.equipmentTypeIds) {
-      if (await _repository.equipmentType(typeId, session: conn) == null) {
+      final type = await _repository.equipmentType(typeId, session: conn);
+      if (type == null) {
         throw ValidationException('Тип оборудования не найден: $typeId');
+      }
+      if (type['bookable'] != true) {
+        throw const ValidationException(
+          'Это оборудование не предназначено для бронирования',
+        );
       }
     }
   }
@@ -1943,23 +1980,26 @@ class TrainingSlotService {
     required DateTime end,
   }) async {
     final conflicts = <Map<String, dynamic>>[];
-    for (final typeId in _equipmentIds(slot)) {
-      final type = await _repository.equipmentType(typeId, session: session);
+    for (final window in _equipmentWindows(slot, start: start, end: end)) {
+      final type = await _repository.equipmentType(
+        window.typeId,
+        session: session,
+      );
       if (type == null) {
         conflicts.add(
           _conflict(
             kind: 'equipment',
             reason: 'not_found',
-            at: start,
+            at: window.start,
             message: 'Тип оборудования не найден',
           ),
         );
         continue;
       }
       final item = await _repository.findFreeEquipmentItem(
-        typeId,
-        start,
-        end,
+        window.typeId,
+        window.start,
+        window.end,
         session: session,
       );
       if (item == null) {
@@ -1967,10 +2007,10 @@ class TrainingSlotService {
           _conflict(
             kind: 'equipment',
             reason: 'busy',
-            at: start,
+            at: window.start,
             message: 'Оборудование занято: ${type['name']}',
             name: type['name']?.toString(),
-            finishAt: end,
+            finishAt: window.end,
           ),
         );
       }
@@ -1981,19 +2021,30 @@ class TrainingSlotService {
   Future<List<Map<String, dynamic>>> _equipmentMoveConflicts(
     Session session, {
     required String lessonId,
+    required DateTime oldStart,
+    required DateTime oldEnd,
     required DateTime start,
     required DateTime end,
   }) async {
     final conflicts = <Map<String, dynamic>>[];
-    for (final itemId in await _repository.lessonEquipmentIds(
+    final delta = start.difference(oldStart);
+    final oldLessonDuration = oldEnd.difference(oldStart);
+    for (final booking in await _repository.lessonEquipmentBookings(
       lessonId,
       session: session,
     )) {
+      final itemId = booking['equipment_item_id'].toString();
+      final bookingStart = booking['start_time'] as DateTime;
+      final bookingEnd = booking['end_time'] as DateTime;
+      final isFullLesson =
+          bookingEnd.difference(bookingStart) == oldLessonDuration;
+      final shiftedStart = bookingStart.add(delta);
+      final shiftedEnd = isFullLesson ? end : bookingEnd.add(delta);
       final busy = await _repository.hasBookingConflict(
         equipmentItemId: itemId,
         lessonId: lessonId,
-        start: start,
-        end: end,
+        start: shiftedStart,
+        end: shiftedEnd,
         session: session,
       );
       if (busy) {
@@ -2001,14 +2052,63 @@ class TrainingSlotService {
           _conflict(
             kind: 'equipment',
             reason: 'busy',
-            at: start,
+            at: shiftedStart,
             message: 'Оборудование занято в новое время',
-            finishAt: end,
+            finishAt: shiftedEnd,
           ),
         );
       }
     }
     return conflicts;
+  }
+
+  /// Интервалы оборудования занятия: тип, начало и конец.
+  ///
+  /// Если для типа интервал не задан, оборудование занимается на всё
+  /// занятие — это прежнее поведение.
+  List<({String typeId, DateTime start, DateTime end})> _equipmentWindows(
+    Map<String, dynamic> slot, {
+    required DateTime start,
+    required DateTime end,
+  }) {
+    final totalMinutes = end.difference(start).inMinutes;
+    if (totalMinutes <= 0) return const [];
+    final specs = <String, List<int>>{};
+    var raw = slot['equipment_intervals'];
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        raw = jsonDecode(raw);
+      } catch (_) {
+        raw = null;
+      }
+    }
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final typeId = item['equipment_type_id']?.toString();
+        final offset = (item['offset_minutes'] as num?)?.toInt();
+        final duration = (item['duration_minutes'] as num?)?.toInt();
+        if (typeId == null || offset == null || duration == null) continue;
+        specs[typeId] = [offset, duration];
+      }
+    }
+
+    return [
+      for (final typeId in _equipmentIds(slot))
+        () {
+          final spec = specs[typeId];
+          final offset = (spec?[0] ?? 0).clamp(0, totalMinutes - 1);
+          final duration = (spec?[1] ?? totalMinutes).clamp(
+            1,
+            totalMinutes - offset,
+          );
+          return (
+            typeId: typeId,
+            start: start.add(Duration(minutes: offset)),
+            end: start.add(Duration(minutes: offset + duration)),
+          );
+        }(),
+    ];
   }
 
   Future<void> _bookEquipment(
@@ -2019,11 +2119,11 @@ class TrainingSlotService {
     required DateTime end,
     required String userId,
   }) async {
-    for (final typeId in _equipmentIds(slot)) {
+    for (final window in _equipmentWindows(slot, start: start, end: end)) {
       final item = await _repository.findFreeEquipmentItem(
-        typeId,
-        start,
-        end,
+        window.typeId,
+        window.start,
+        window.end,
         session: session,
       );
       if (item == null) {
@@ -2034,8 +2134,8 @@ class TrainingSlotService {
       await _repository.insertBooking(
         equipmentItemId: item['id'].toString(),
         lessonId: lessonId,
-        start: start,
-        end: end,
+        start: window.start,
+        end: window.end,
         userId: userId,
         session: session,
       );
@@ -2204,6 +2304,25 @@ class TrainingSlotService {
     result['equipment_type_ids'] = [
       for (final id in (result['equipment_type_ids'] as List? ?? const []))
         id.toString(),
+    ];
+    var intervals = result['equipment_intervals'];
+    if (intervals is String && intervals.isNotEmpty) {
+      try {
+        intervals = jsonDecode(intervals);
+      } catch (_) {
+        intervals = const [];
+      }
+    }
+    result['equipment_intervals'] = [
+      if (intervals is List)
+        for (final item in intervals)
+          if (item is Map)
+            {
+              'equipment_type_id': item['equipment_type_id']?.toString() ?? '',
+              'offset_minutes': (item['offset_minutes'] as num?)?.toInt() ?? 0,
+              'duration_minutes':
+                  (item['duration_minutes'] as num?)?.toInt() ?? 0,
+            },
     ];
     result['schedule'] = [
       for (final item in schedule)

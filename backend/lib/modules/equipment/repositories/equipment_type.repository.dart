@@ -43,12 +43,9 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
     final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named(
-          'UPDATE equipment_types SET archived_at = NOW(), archived_by = @userId, archived_reason = @reason WHERE id = @id'),
-      parameters: {
-        'id': id,
-        'reason': reason,
-        'userId': userId,
-      },
+        'UPDATE equipment_types SET archived_at = NOW(), archived_by = @userId, archived_reason = @reason WHERE id = @id',
+      ),
+      parameters: {'id': id, 'reason': reason, 'userId': userId},
     );
   }
 
@@ -57,10 +54,9 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
     final conn = session ?? await _db.connection;
     await conn.execute(
       Sql.named(
-          'UPDATE equipment_types SET archived_at = NULL, archived_by = NULL, archived_reason = NULL WHERE id = @id'),
-      parameters: {
-        'id': id,
-      },
+        'UPDATE equipment_types SET archived_at = NULL, archived_by = NULL, archived_reason = NULL WHERE id = @id',
+      ),
+      parameters: {'id': id},
     );
   }
 
@@ -74,10 +70,12 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
     final result = await conn.execute(
       Sql.named('''
         INSERT INTO equipment_types (
-          name, description, category, weight_range, dimensions, is_mobile, schematic_icon,
+          name, description, category, weight_range, dimensions, is_mobile,
+          bookable, schematic_icon,
           created_by, updated_by
         ) VALUES (
-          @name, @description, @category, @weightRange, @dimensions, @isMobile, @schematicIcon,
+          @name, @description, @category, @weightRange, @dimensions, @isMobile,
+          @bookable, @schematicIcon,
           @createdBy, @updatedBy
         ) RETURNING id;
       '''),
@@ -88,6 +86,7 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
         'weightRange': equipmentType.weightRange,
         'dimensions': equipmentType.dimensions,
         'isMobile': equipmentType.isMobile,
+        'bookable': equipmentType.bookable,
         'schematicIcon': equipmentType.schematicIcon,
         'createdBy': userId,
         'updatedBy': userId,
@@ -117,21 +116,22 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
         whereClause = 'WHERE archived_at IS NULL'; // Get only non-archived
       }
       final result = await conn.execute(
-          Sql.named('SELECT * FROM equipment_types $whereClause ORDER BY name ASC'));
+        Sql.named(
+          'SELECT * FROM equipment_types $whereClause ORDER BY name ASC',
+        ),
+      );
 
       return result.map((row) {
         final map = row.toColumnMap();
         if (map['archived_at'] is DateTime) {
-          map['archived_at'] =
-              (map['archived_at'] as DateTime).toIso8601String();
+          map['archived_at'] = (map['archived_at'] as DateTime)
+              .toIso8601String();
         }
         if (map['updated_at'] is DateTime) {
-          map['updated_at'] =
-              (map['updated_at'] as DateTime).toIso8601String();
+          map['updated_at'] = (map['updated_at'] as DateTime).toIso8601String();
         }
         if (map['created_at'] is DateTime) {
-          map['created_at'] =
-              (map['created_at'] as DateTime).toIso8601String();
+          map['created_at'] = (map['created_at'] as DateTime).toIso8601String();
         }
         return EquipmentType.fromJson(map);
       }).toList();
@@ -186,6 +186,7 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
           weight_range = @weightRange,
           dimensions = @dimensions,
           is_mobile = @isMobile,
+          bookable = @bookable,
           schematic_icon = @schematicIcon,
           updated_at = NOW(),
           updated_by = @updatedBy,
@@ -202,6 +203,7 @@ class EquipmentTypeRepositoryImpl implements EquipmentTypeRepository {
         'weightRange': equipmentType.weightRange,
         'dimensions': equipmentType.dimensions,
         'isMobile': equipmentType.isMobile,
+        'bookable': equipmentType.bookable,
         'schematicIcon': equipmentType.schematicIcon,
         'updatedBy': userId,
         'archivedAt': equipmentType.archivedAt,

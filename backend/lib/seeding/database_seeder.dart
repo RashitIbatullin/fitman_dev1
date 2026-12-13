@@ -268,6 +268,32 @@ class DatabaseSeeder {
         roomId: rooms['cardio']!,
       );
     }
+
+    // Спец. оборудование для бронирования.
+    for (var i = 1; i <= 6; i++) {
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['spin_bike']!,
+        inventoryNumber: 'САЙКЛ-00$i',
+        roomId: rooms['group']!,
+      );
+    }
+    for (var i = 1; i <= 2; i++) {
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['trampoline']!,
+        inventoryNumber: 'БАТУТ-00$i',
+        roomId: rooms['group']!,
+      );
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['hammock']!,
+        inventoryNumber: 'ГАМАК-00$i',
+        roomId: rooms['yoga']!,
+      );
+      await _infrastructureSeeder.createEquipmentItem(
+        typeId: equipmentTypes['reformer']!,
+        inventoryNumber: 'РЕФОРМЕР-00$i',
+        roomId: rooms['yoga']!,
+      );
+    }
     await _infrastructureSeeder.createEquipmentItem(
       typeId: equipmentTypes['rower']!,
       inventoryNumber: 'ГРЕБ-001',
