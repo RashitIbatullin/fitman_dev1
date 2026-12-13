@@ -291,14 +291,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton.icon(
+                child: FilledButton.icon(
                   onPressed: _openNewsList,
                   icon: const Icon(Icons.newspaper_outlined, size: 18),
                   label: const Text('Новости'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: LoginPageTheme.accent,
+                    foregroundColor: LoginPageTheme.ink,
                     padding: const EdgeInsets.symmetric(vertical: 13),
-                    side: BorderSide(color: Colors.white.withAlpha(110)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
