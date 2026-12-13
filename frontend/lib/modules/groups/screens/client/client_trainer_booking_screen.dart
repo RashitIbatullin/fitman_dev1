@@ -24,42 +24,36 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
               ),
             );
           }
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  const Icon(Icons.event_available, size: 56),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Выберите тренера и слот для записи',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  Center(
-                    child: FilledButton.icon(
-                      onPressed: () =>
-                          _openBooking(context, ref, slots, trainers),
-                      icon: const Icon(Icons.person_search),
-                      label: const Text('Выбрать тренера'),
-                    ),
-                  ),
-                  if (slots.any((slot) => slot.myStatus != 'none')) ...[
-                    const SizedBox(height: 24),
-                    const Text('Мои записи'),
-                    const SizedBox(height: 8),
-                    for (final slot in slots.where(
-                      (slot) => slot.myStatus != 'none',
-                    ))
-                      _DialogSlotCard(
-                        slot: slot,
-                        onPressed: () => _cancel(context, ref, slot),
-                      ),
-                  ],
-                ],
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Icon(Icons.event_available, size: 56),
+              const SizedBox(height: 12),
+              const Text(
+                'Выберите тренера и слот для записи',
+                textAlign: TextAlign.center,
               ),
-            ),
+              const SizedBox(height: 16),
+              Center(
+                child: FilledButton.icon(
+                  onPressed: () => _openBooking(context, ref, slots, trainers),
+                  icon: const Icon(Icons.person_search),
+                  label: const Text('Выбрать тренера'),
+                ),
+              ),
+              if (slots.any((slot) => slot.myStatus != 'none')) ...[
+                const SizedBox(height: 24),
+                const Text('Мои записи'),
+                const SizedBox(height: 8),
+                for (final slot in slots.where(
+                  (slot) => slot.myStatus != 'none',
+                ))
+                  _DialogSlotCard(
+                    slot: slot,
+                    onPressed: () => _cancel(context, ref, slot),
+                  ),
+              ],
+            ],
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
