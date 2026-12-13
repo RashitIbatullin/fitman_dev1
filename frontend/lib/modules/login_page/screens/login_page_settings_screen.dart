@@ -276,8 +276,8 @@ class _LoginPageSettingsScreenState
             const SizedBox(height: 12),
             if (_groups.isEmpty)
               const _EmptyHint(
-                'Нет активных групп с фотографиями. Сначала добавьте фото '
-                'в галерее группы.',
+                'Нет активных групп. Создайте группу и добавьте фотографии '
+                'в её галерею.',
               )
             else
               DropdownButtonFormField<String>(
@@ -293,7 +293,9 @@ class _LoginPageSettingsScreenState
                     DropdownMenuItem(
                       value: option.id,
                       child: Text(
-                        '${option.name} · ${option.photoUrls.length} фото',
+                        option.photoUrls.isEmpty
+                            ? '${option.name} · нет фото'
+                            : '${option.name} · ${option.photoUrls.length} фото',
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -306,7 +308,13 @@ class _LoginPageSettingsScreenState
               ),
             if (group != null) ...[
               const SizedBox(height: 12),
-              _buildPhotoGrid(group),
+              if (group.photoUrls.isEmpty)
+                _EmptyHint(
+                  'В галерее группы «${group.name}» пока нет фотографий. '
+                  'Добавьте их в карточке группы.',
+                )
+              else
+                _buildPhotoGrid(group),
             ],
             const SizedBox(height: 20),
             Text(

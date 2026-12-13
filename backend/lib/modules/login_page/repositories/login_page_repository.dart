@@ -91,9 +91,9 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
         FROM training_groups
        WHERE archived_at IS NULL
          AND COALESCE(is_active, TRUE)
-         AND photo_urls IS NOT NULL
-         AND jsonb_array_length(photo_urls) > 0
-       ORDER BY name
+       ORDER BY
+         (COALESCE(jsonb_array_length(photo_urls), 0) > 0) DESC,
+         name
       ''');
     return [
       for (final row in result)
