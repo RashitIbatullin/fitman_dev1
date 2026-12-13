@@ -368,4 +368,33 @@ class GroupsApiService extends BaseApiService {
       body: const {},
     );
   }
+
+  Future<List<TrainingGroup>> getClientGroups() async {
+    final data = await get('/api/client/groups');
+    return (data as List)
+        .map(
+          (json) =>
+              TrainingGroup.fromJson((json as Map).cast<String, dynamic>()),
+        )
+        .toList();
+  }
+
+  Future<List<GroupAnnouncement>> getClientGroupAnnouncements(
+    String groupId,
+  ) async {
+    final data = await get('/api/client/groups/$groupId/announcements');
+    return (data as List)
+        .map(
+          (json) =>
+              GroupAnnouncement.fromJson((json as Map).cast<String, dynamic>()),
+        )
+        .toList();
+  }
+
+  Future<void> markClientGroupAnnouncementsRead(String groupId) async {
+    await post(
+      '/api/client/groups/$groupId/announcements/read',
+      body: const {},
+    );
+  }
 }

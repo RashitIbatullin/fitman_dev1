@@ -115,6 +115,64 @@ class TrainingGroupsController {
     }
   }
 
+  /// Группы текущего клиента.
+  Future<Response> getClientGroups(Request request) async {
+    try {
+      final user = _user(request);
+      final groups = await _db.groups.getClientGroups(user.id);
+      return Response.ok(
+        jsonEncode([for (final group in groups) group.toJson()]),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> getClientGroupAnnouncements(
+    Request request,
+    String groupId,
+  ) async {
+    try {
+      final user = _user(request);
+      if (!await _db.groups.isGroupMember(groupId, user.id)) {
+        throw const ForbiddenException('Вы не состоите в этой группе');
+      }
+      final announcements = await _announcementService.list(groupId);
+      return Response.ok(
+        jsonEncode([for (final item in announcements) item.toJson()]),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> markClientAnnouncementsRead(
+    Request request,
+    String groupId,
+  ) async {
+    try {
+      final user = _user(request);
+      if (!await _db.groups.isGroupMember(groupId, user.id)) {
+        throw const ForbiddenException('Вы не состоите в этой группе');
+      }
+      final marked = await _announcementService.markRead(groupId, user: user);
+      return Response.ok(
+        jsonEncode({'marked': marked}),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   Future<Response> _getAllTrainingGroups(Request request) async {
     try {
       final queryParams = request.url.queryParameters;

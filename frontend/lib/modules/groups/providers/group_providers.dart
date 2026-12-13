@@ -362,3 +362,14 @@ final groupAnnouncementsProvider = FutureProvider.autoDispose
     .family<List<GroupAnnouncement>, String>(
       (ref, groupId) => ApiService.getGroupAnnouncements(groupId),
     );
+
+/// Группы текущего клиента.
+final clientGroupsProvider = FutureProvider.autoDispose<List<TrainingGroup>>(
+  (ref) => ApiService.getClientGroups(),
+);
+
+/// Объявления группы для клиента (без прав сотрудника).
+final clientGroupAnnouncementsProvider = FutureProvider.autoDispose
+    .family<List<GroupAnnouncement>, String>(
+      (ref, groupId) => ApiService.getClientGroupAnnouncements(groupId),
+    );

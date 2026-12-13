@@ -92,10 +92,7 @@ final _appointmentController = AppointmentController(_appointmentService);
 
 final _serviceRepository = ServiceRepositoryImpl(_db);
 final _servicePurchaseRepository = ServicePurchaseRepositoryImpl(_db);
-final _serviceCatalogService = ServiceCatalogService(
-  _serviceRepository,
-  _db,
-);
+final _serviceCatalogService = ServiceCatalogService(_serviceRepository, _db);
 final _servicePurchaseService = ServicePurchaseService(
   _servicePurchaseRepository,
   _serviceRepository,
@@ -222,9 +219,7 @@ Handler _protectedHandler(Handler handler) {
 /// действие — из HTTP-метода (GET — просмотр, POST — создание, PUT —
 /// изменение, DELETE и `/archive` — архивирование).
 Handler _guardByPath(Handler handler) {
-  return _protectedHandler(
-    requireResourcePath(_permissionService)(handler),
-  );
+  return _protectedHandler(requireResourcePath(_permissionService)(handler));
 }
 
 // Прежние имена обёрток сохранены, чтобы маршруты читались как раньше.
@@ -249,8 +244,6 @@ Handler _adminOnlyHandler(Handler handler) {
     requirePermission(Permissions.systemAdmin, _permissionService)(handler),
   );
 }
-
-
 
 final Router router = Router()
   // Public routes
@@ -395,7 +388,8 @@ final Router router = Router()
   // Матрица прав: просмотр и изменение — только администратор.
   ..get(
     '/api/permissions/matrix',
-    (Request request) => _adminHandler(_permissionController.getMatrix)(request),
+    (Request request) =>
+        _adminHandler(_permissionController.getMatrix)(request),
   )
   ..put(
     '/api/permissions/matrix',
@@ -478,14 +472,12 @@ final Router router = Router()
   )
   ..get(
     '/api/training/exercises',
-    (Request request) =>
-        _guardByPath(TrainingController.getExercises)(request),
+    (Request request) => _guardByPath(TrainingController.getExercises)(request),
   )
   // Schedule routes
   ..get(
     '/api/schedule',
-    (Request request) =>
-        _guardByPath(ScheduleController.getSchedule)(request),
+    (Request request) => _guardByPath(ScheduleController.getSchedule)(request),
   )
   ..post(
     '/api/schedule',
@@ -608,8 +600,7 @@ final Router router = Router()
   // Разовые закрытия центра: праздники, приостановка, техзакрытие.
   ..get(
     '/api/center-closures',
-    (Request request) =>
-        _guardByPath(_centerClosureController.list)(request),
+    (Request request) => _guardByPath(_centerClosureController.list)(request),
   )
   ..get(
     '/api/center-closures/preview',
@@ -618,8 +609,7 @@ final Router router = Router()
   )
   ..post(
     '/api/center-closures',
-    (Request request) =>
-        _guardByPath(_centerClosureController.create)(request),
+    (Request request) => _guardByPath(_centerClosureController.create)(request),
   )
   ..post(
     '/api/center-closures/<id>/cancel',
@@ -642,18 +632,15 @@ final Router router = Router()
   // Разовые закрытия помещений: приостановка и техзакрытие.
   ..get(
     '/api/room-closures',
-    (Request request) =>
-        _guardByPath(_roomClosureController.list)(request),
+    (Request request) => _guardByPath(_roomClosureController.list)(request),
   )
   ..get(
     '/api/room-closures/preview',
-    (Request request) =>
-        _guardByPath(_roomClosureController.preview)(request),
+    (Request request) => _guardByPath(_roomClosureController.preview)(request),
   )
   ..post(
     '/api/room-closures',
-    (Request request) =>
-        _guardByPath(_roomClosureController.create)(request),
+    (Request request) => _guardByPath(_roomClosureController.create)(request),
   )
   ..post(
     '/api/room-closures/<id>/cancel',
@@ -791,6 +778,25 @@ final Router router = Router()
     )(request),
   )
   // Client routes
+  ..get(
+    '/api/client/groups',
+    (Request request) =>
+        _protectedHandler(_trainingGroupsController.getClientGroups)(request),
+  )
+  ..get(
+    '/api/client/groups/<id>/announcements',
+    (Request request, String id) => _protectedHandler(
+      (Request req) =>
+          _trainingGroupsController.getClientGroupAnnouncements(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/client/groups/<id>/announcements/read',
+    (Request request, String id) => _protectedHandler(
+      (Request req) =>
+          _trainingGroupsController.markClientAnnouncementsRead(req, id),
+    )(request),
+  )
   ..put(
     '/api/client/profile',
     (Request request) =>
@@ -885,9 +891,8 @@ final Router router = Router()
   // администратору и менеджеру через `/api/clients/<id>/preferences`.
   ..get(
     '/api/client/preferences',
-    (Request request) => _protectedHandler(
-      ClientPreferenceController.getMyPreferences,
-    )(request),
+    (Request request) =>
+        _protectedHandler(ClientPreferenceController.getMyPreferences)(request),
   )
   // Admin routes for client anthropometry
   ..get(
@@ -984,8 +989,7 @@ final Router router = Router()
   // Chat routes
   ..get(
     '/api/chats',
-    (Request request) =>
-        _guardByPath(ChatHttpController.getChats)(request),
+    (Request request) => _guardByPath(ChatHttpController.getChats)(request),
   )
   ..get(
     '/api/chats/<id>/messages',
@@ -1024,12 +1028,15 @@ final Router router = Router()
     _adminHandler(_groupScheduleController.router.call),
   )
   // Infrastructure routes
-  ..mount('/api/rooms', _guardByPath((Request request) {
-    final router = Router();
-    router.mount('/', _roomController.router.call);
-    router.mount('/', _roomScheduleController.router.call);
-    return router.call(request);
-  }))
+  ..mount(
+    '/api/rooms',
+    _guardByPath((Request request) {
+      final router = Router();
+      router.mount('/', _roomController.router.call);
+      router.mount('/', _roomScheduleController.router.call);
+      return router.call(request);
+    }),
+  )
   ..mount('/api/equipment/items', (Request request) {
     final router = Router();
     router.mount('/', _equipmentItemController.handler);
@@ -1096,16 +1103,14 @@ final Router router = Router()
   })
   ..get(
     '/api/appointments',
-    (Request request) => _servicesStaffHandler(_appointmentController.getAll)(request),
+    (Request request) =>
+        _servicesStaffHandler(_appointmentController.getAll)(request),
   )
-  ..post(
-    '/api/appointments/<id>/complete',
-    (Request request, String id) {
-      return _appointmentsActHandler(
-        (Request req) => _appointmentController.complete(req, id),
-      )(request);
-    },
-  )
+  ..post('/api/appointments/<id>/complete', (Request request, String id) {
+    return _appointmentsActHandler(
+      (Request req) => _appointmentController.complete(req, id),
+    )(request);
+  })
   ..post('/api/appointments/<id>/skip', (Request request, String id) {
     return _appointmentsActHandler(
       (Request req) => _appointmentController.skip(req, id),
@@ -1124,9 +1129,8 @@ final Router router = Router()
   )
   ..get(
     '/api/services/specializations',
-    (Request request) => _guardByPath(
-      _serviceCatalogController.getSpecializations,
-    )(request),
+    (Request request) =>
+        _guardByPath(_serviceCatalogController.getSpecializations)(request),
   )
   ..get('/api/services/<id>', (Request request, String id) {
     return _guardByPath(
@@ -1201,8 +1205,7 @@ final Router router = Router()
   // изменение — по `clients.edit` (администратор и менеджер).
   ..get('/api/clients/<id>/preferences', (Request request, String id) {
     return _guardByPath(
-      (Request req) =>
-          ClientPreferenceController.getClientPreferences(req, id),
+      (Request req) => ClientPreferenceController.getClientPreferences(req, id),
     )(request);
   })
   ..put('/api/clients/<id>/preferences', (Request request, String id) {

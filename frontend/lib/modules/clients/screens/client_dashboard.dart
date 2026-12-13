@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'anthropometry_screen.dart';
 import 'client_preference_schedule.dart';
+import '../../groups/screens/client/client_groups_screen.dart';
 import '../../chat/screens/chat_list_screen.dart';
 import '../../services/providers/services_provider.dart';
 import '../../services/screens/my_services_screen.dart';
@@ -63,10 +64,7 @@ class ClientDashboard extends ConsumerWidget {
     final canSell = client != null && AppAccess.isManagerOrAdmin(currentUser);
 
     void navigateTo(Widget page) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => page),
-      );
+      Navigator.push(context, MaterialPageRoute(builder: (context) => page));
     }
 
     Future<void> openServiceSale() async {
@@ -114,15 +112,10 @@ class ClientDashboard extends ConsumerWidget {
           padding: EdgeInsets.zero,
           children: [
             DrawerHeader(
-              decoration: BoxDecoration(
-                color: Theme.of(context).primaryColor,
-              ),
+              decoration: BoxDecoration(color: Theme.of(context).primaryColor),
               child: Text(
                 user.fullName,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 24,
-                ),
+                style: const TextStyle(color: Colors.white, fontSize: 24),
               ),
             ),
             ListTile(
@@ -133,9 +126,12 @@ class ClientDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.card_membership),
               title: const Text('Мои услуги'),
-              onTap: () => handleDrawerTap(
-                MyServicesScreen(clientId: user.id),
-              ),
+              onTap: () => handleDrawerTap(MyServicesScreen(clientId: user.id)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.groups),
+              title: const Text('Мои группы'),
+              onTap: () => handleDrawerTap(const ClientGroupsScreen()),
             ),
             ListTile(
               leading: const Icon(Icons.account_circle),
@@ -161,7 +157,8 @@ class ClientDashboard extends ConsumerWidget {
               leading: const Icon(Icons.accessibility),
               title: const Text('Антропометрия'),
               onTap: () => handleDrawerTap(
-                  AnthropometryScreen(clientId: user.id.toString())),
+                AnthropometryScreen(clientId: user.id.toString()),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.fitness_center),
@@ -171,9 +168,8 @@ class ClientDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.schedule),
               title: const Text('Предпочтения по времени'),
-              onTap: () => handleDrawerTap(
-                ClientPreferenceSchedule(clientId: user.id),
-              ),
+              onTap: () =>
+                  handleDrawerTap(ClientPreferenceSchedule(clientId: user.id)),
             ),
             ListTile(
               leading: const Icon(Icons.track_changes),
@@ -248,8 +244,7 @@ class ClientDashboard extends ConsumerWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(CenterTime.format(data.time, 'd MMM y, HH:mm',
-                locale: 'ru')),
+            Text(CenterTime.format(data.time, 'd MMM y, HH:mm', locale: 'ru')),
             Text('До начала: $formattedDuration'),
           ],
         ),
@@ -303,7 +298,7 @@ class ClientDashboard extends ConsumerWidget {
   Widget _buildGoalProgressWidget(BuildContext context, GoalProgress data) {
     final progress =
         (data.targetWeight - data.currentWeight).abs() /
-            (data.targetWeight - 85).abs(); // Assuming starting weight is 85
+        (data.targetWeight - 85).abs(); // Assuming starting weight is 85
 
     return Card(
       child: Padding(
@@ -379,7 +374,9 @@ class ClientDashboard extends ConsumerWidget {
   }
 
   Widget _buildQuickMenu(
-      BuildContext context, void Function(Widget) navigateTo) {
+    BuildContext context,
+    void Function(Widget) navigateTo,
+  ) {
     return Row(
       children: [
         Expanded(
@@ -455,22 +452,32 @@ class _ProgressChart extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.all(16.0),
           child: Center(
-            child: Text('Недостаточно данных для построения графика прогресса.'),
+            child: Text(
+              'Недостаточно данных для построения графика прогресса.',
+            ),
           ),
         ),
       );
     }
-    
-    final sorted = List<AnthropometryMeasurement>.from(measurements)..sort((a,b) => a.dateTime.compareTo(b.dateTime));
+
+    final sorted = List<AnthropometryMeasurement>.from(measurements)
+      ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
 
     final weightColor = Theme.of(context).primaryColor;
     final waistColor = Colors.orange;
 
     final weightSpots = sorted
-        .map((m) => FlSpot(m.dateTime.millisecondsSinceEpoch.toDouble(), m.weight))
+        .map(
+          (m) => FlSpot(m.dateTime.millisecondsSinceEpoch.toDouble(), m.weight),
+        )
         .toList();
     final waistSpots = sorted
-        .map((m) => FlSpot(m.dateTime.millisecondsSinceEpoch.toDouble(), m.waistCirc.toDouble()))
+        .map(
+          (m) => FlSpot(
+            m.dateTime.millisecondsSinceEpoch.toDouble(),
+            m.waistCirc.toDouble(),
+          ),
+        )
         .toList();
 
     return Card(
@@ -479,8 +486,11 @@ class _ProgressChart extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-             Text('Динамика прогресса', style: Theme.of(context).textTheme.titleLarge),
-             const SizedBox(height: 24),
+            Text(
+              'Динамика прогресса',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 24),
             AspectRatio(
               aspectRatio: 20,
               child: LineChart(
@@ -488,10 +498,18 @@ class _ProgressChart extends StatelessWidget {
                   lineTouchData: const LineTouchData(),
                   gridData: const FlGridData(show: false),
                   titlesData: const FlTitlesData(
-                    leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    rightTitles: AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    topTitles: AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
                   ),
                   borderData: FlBorderData(show: false),
                   lineBarsData: [
@@ -519,27 +537,27 @@ class _ProgressChart extends StatelessWidget {
                 ),
               ),
             ),
-             const SizedBox(height: 12),
-             Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Row(
-                    children: [
-                      Container(width: 10, height: 10, color: weightColor),
-                      const SizedBox(width: 4),
-                      const Text('Вес, кг'),
-                    ],
-                  ),
-                  const SizedBox(width: 16),
-                   Row(
-                    children: [
-                      Container(width: 10, height: 10, color: waistColor),
-                      const SizedBox(width: 4),
-                      const Text('Талия, см'),
-                    ],
-                  ),
-                ],
-              )
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  children: [
+                    Container(width: 10, height: 10, color: weightColor),
+                    const SizedBox(width: 4),
+                    const Text('Вес, кг'),
+                  ],
+                ),
+                const SizedBox(width: 16),
+                Row(
+                  children: [
+                    Container(width: 10, height: 10, color: waistColor),
+                    const SizedBox(width: 4),
+                    const Text('Талия, см'),
+                  ],
+                ),
+              ],
+            ),
           ],
         ),
       ),

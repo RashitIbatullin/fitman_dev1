@@ -504,6 +504,16 @@ class ApiService {
   static Future<void> markGroupAnnouncementsRead(String groupId) =>
       _groupsApi.markGroupAnnouncementsRead(groupId);
 
+  static Future<List<TrainingGroup>> getClientGroups() =>
+      _groupsApi.getClientGroups();
+
+  static Future<List<GroupAnnouncement>> getClientGroupAnnouncements(
+    String groupId,
+  ) => _groupsApi.getClientGroupAnnouncements(groupId);
+
+  static Future<void> markClientGroupAnnouncementsRead(String groupId) =>
+      _groupsApi.markClientGroupAnnouncementsRead(groupId);
+
   static Future<void> replaceStaff({
     required String groupId,
     required String oldStaffId,

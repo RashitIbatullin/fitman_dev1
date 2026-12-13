@@ -278,6 +278,19 @@ void main() {
       );
     });
 
+    test('клиент видит свои группы и не видит чужие', () async {
+      final groups = await repository.getClientGroups(clientId);
+      expect(groups.any((group) => group.id == groupId), isTrue);
+      expect(await repository.isGroupMember(groupId, clientId), isTrue);
+
+      final foreignGroups = await repository.getClientGroups(foreignManagerId);
+      expect(foreignGroups.any((group) => group.id == groupId), isFalse);
+      expect(
+        await repository.isGroupMember(groupId, foreignManagerId),
+        isFalse,
+      );
+    });
+
     test('клиент группы не может публиковать', () async {
       await expectLater(
         service.create(
