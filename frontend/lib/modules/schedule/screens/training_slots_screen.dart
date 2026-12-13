@@ -147,6 +147,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         roomNames: _roomNames,
         groupNames: _groupNames,
         groupCapacities: _groupCapacities,
+        equipmentNames: _equipmentNames,
         initialSlot: slot,
         initialFormat: slot == null ? _formatFilter : null,
       ),
@@ -799,8 +800,23 @@ class _SlotCard extends StatelessWidget {
     final slotStatus = TrainingSlotStatus.fromValue(
       (slot['status'] as num?)?.toInt() ?? 1,
     );
+    final intervalByType = <String, Map>{};
+    for (final item in (slot['equipment_intervals'] as List? ?? const [])) {
+      if (item is Map && item['equipment_type_id'] != null) {
+        intervalByType[item['equipment_type_id'].toString()] = item;
+      }
+    }
     final equipment = (slot['equipment_type_ids'] as List? ?? const [])
-        .map((id) => equipmentNames[id.toString()])
+        .map((id) {
+          final name = equipmentNames[id.toString()];
+          if (name == null) return null;
+          final interval = intervalByType[id.toString()];
+          if (interval == null) return name;
+          final offset = (interval['offset_minutes'] as num?)?.toInt() ?? 0;
+          final duration = (interval['duration_minutes'] as num?)?.toInt();
+          if (duration == null) return name;
+          return '$name ($offset–${offset + duration} мин)';
+        })
         .whereType<String>()
         .toList();
     final lessonsTotal = slot['lessons_total'] as int? ?? 0;
@@ -1036,6 +1052,7 @@ class _TrainingSlotDialog extends StatefulWidget {
     required this.roomNames,
     required this.groupNames,
     required this.groupCapacities,
+    required this.equipmentNames,
     this.initialSlot,
     this.initialFormat,
   });
@@ -1044,6 +1061,7 @@ class _TrainingSlotDialog extends StatefulWidget {
   final Map<String, String> roomNames;
   final Map<String, String> groupNames;
   final Map<String, int> groupCapacities;
+  final Map<String, String> equipmentNames;
   final Map<String, dynamic>? initialSlot;
   final int? initialFormat;
 
@@ -1066,6 +1084,9 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   late Set<int> _weekdays;
   late TimeOfDay _startTime;
   String? _error;
+  final Set<String> _equipmentIds = {};
+  final Map<String, TextEditingController> _equipmentOffset = {};
+  final Map<String, TextEditingController> _equipmentDuration = {};
 
   bool get _isEditing => widget.initialSlot != null;
 
@@ -1098,6 +1119,28 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
     _capacityController = TextEditingController(
       text: '${slot?['capacity_max'] ?? (_format == 2 ? 4 : 1)}',
     );
+    final lessonDuration = int.tryParse(_durationController.text.trim()) ?? 60;
+    _equipmentIds.addAll(
+      (slot?['equipment_type_ids'] as List? ?? const []).map(
+        (id) => id.toString(),
+      ),
+    );
+    final intervals = <String, Map>{};
+    for (final item in (slot?['equipment_intervals'] as List? ?? const [])) {
+      if (item is Map && item['equipment_type_id'] != null) {
+        intervals[item['equipment_type_id'].toString()] = item;
+      }
+    }
+    for (final id in _equipmentIds) {
+      final interval = intervals[id];
+      _equipmentOffset[id] = TextEditingController(
+        text: '${(interval?['offset_minutes'] as num?)?.toInt() ?? 0}',
+      );
+      _equipmentDuration[id] = TextEditingController(
+        text:
+            '${(interval?['duration_minutes'] as num?)?.toInt() ?? lessonDuration}',
+      );
+    }
     _weekdays = {};
     _startTime = const TimeOfDay(hour: 10, minute: 0);
     final schedule = (slot?['schedule'] as List? ?? const [])
@@ -1169,7 +1212,111 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   void dispose() {
     _durationController.dispose();
     _capacityController.dispose();
+    for (final controller in _equipmentOffset.values) {
+      controller.dispose();
+    }
+    for (final controller in _equipmentDuration.values) {
+      controller.dispose();
+    }
     super.dispose();
+  }
+
+  void _toggleEquipment(String id, bool selected) {
+    setState(() {
+      if (selected) {
+        _equipmentIds.add(id);
+        final duration = int.tryParse(_durationController.text.trim()) ?? 60;
+        _equipmentOffset.putIfAbsent(
+          id,
+          () => TextEditingController(text: '0'),
+        );
+        _equipmentDuration.putIfAbsent(
+          id,
+          () => TextEditingController(text: '$duration'),
+        );
+      } else {
+        _equipmentIds.remove(id);
+        _equipmentOffset.remove(id)?.dispose();
+        _equipmentDuration.remove(id)?.dispose();
+      }
+    });
+  }
+
+  Widget _buildEquipmentSection() {
+    if (widget.equipmentNames.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        Text('Оборудование', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 2),
+        Text(
+          'Для каждого типа можно задать начало и длительность интервала. '
+          'Если не задавать — бронь на всё занятие.',
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 2,
+          children: [
+            for (final entry in widget.equipmentNames.entries)
+              FilterChip(
+                label: Text(entry.value),
+                selected: _equipmentIds.contains(entry.key),
+                onSelected: (selected) => _toggleEquipment(entry.key, selected),
+              ),
+          ],
+        ),
+        for (final id in _equipmentIds)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: Text(
+                      widget.equipmentNames[id] ?? 'Оборудование',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _equipmentOffset[id],
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      labelText: 'Начало',
+                      suffixText: 'мин',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _equipmentDuration[id],
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      labelText: 'Длительность',
+                      suffixText: 'мин',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   void _toggleWeekday(int day) {
@@ -1215,6 +1362,32 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       });
       return;
     }
+    final equipmentIntervals = <Map<String, dynamic>>[];
+    for (final id in _equipmentIds) {
+      final offset = int.tryParse(_equipmentOffset[id]?.text.trim() ?? '');
+      final intervalDuration = int.tryParse(
+        _equipmentDuration[id]?.text.trim() ?? '',
+      );
+      if (offset == null ||
+          offset < 0 ||
+          intervalDuration == null ||
+          intervalDuration < 1 ||
+          offset + intervalDuration > duration) {
+        setState(() {
+          _error =
+              'Интервал оборудования «${widget.equipmentNames[id] ?? id}» '
+              'выходит за пределы занятия';
+        });
+        return;
+      }
+      // Полное занятие оставляем без явного интервала — прежнее поведение.
+      if (offset == 0 && intervalDuration == duration) continue;
+      equipmentIntervals.add({
+        'equipment_type_id': id,
+        'offset_minutes': offset,
+        'duration_minutes': intervalDuration,
+      });
+    }
     if (_weekdays.isEmpty) {
       setState(() {
         _error = 'Выберите хотя бы один день недели';
@@ -1258,7 +1431,8 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       'capacity_min': _format == 2 ? 2 : 1,
       'capacity_max': capacityMax,
       'duration_minutes': duration,
-      'equipment_type_ids': const <String>[],
+      'equipment_type_ids': _equipmentIds.toList(),
+      'equipment_intervals': equipmentIntervals,
       'schedule': _buildSchedule(duration),
     });
   }
@@ -1390,6 +1564,8 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                   helperText: 'От 5 до 480 минут',
                 ),
               ),
+              const SizedBox(height: 12),
+              _buildEquipmentSection(),
               const SizedBox(height: 12),
               Text('Дни недели', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 6),

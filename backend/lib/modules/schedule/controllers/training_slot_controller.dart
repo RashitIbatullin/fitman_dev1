@@ -34,7 +34,9 @@ class TrainingSlotController {
     try {
       final includeArchived =
           request.url.queryParameters['include_archived'] == 'true';
-      return _json({'slots': await _service.list(includeArchived: includeArchived)});
+      return _json({
+        'slots': await _service.list(includeArchived: includeArchived),
+      });
     } on AppException {
       rethrow;
     } catch (error, stackTrace) {
@@ -232,8 +234,8 @@ class TrainingSlotController {
     try {
       final user = _user(request);
       final data = await _readJsonOptional(request);
-      final reasonCode =
-          (data['reason_code'] ?? data['reasonCode'])?.toString();
+      final reasonCode = (data['reason_code'] ?? data['reasonCode'])
+          ?.toString();
       if (reasonCode == null || reasonCode.isEmpty) {
         throw const ValidationException('Выберите причину отмены');
       }
@@ -255,7 +257,9 @@ class TrainingSlotController {
     try {
       final user = _user(request);
       final data = await _readJson(request);
-      final attendance = _attendance(data['attendance'] ?? data['participants']);
+      final attendance = _attendance(
+        data['attendance'] ?? data['participants'],
+      );
       final lesson = await _service.markAttendance(
         id,
         attendance,
@@ -276,8 +280,7 @@ class TrainingSlotController {
       final rawAttendance = data['attendance'] ?? data['participants'];
       final lesson = await _service.completeLesson(
         id,
-        attendance:
-            rawAttendance == null ? null : _attendance(rawAttendance),
+        attendance: rawAttendance == null ? null : _attendance(rawAttendance),
         note: data['note']?.toString(),
         audit: AuditContext.fromRequest(request, user: user),
       );
@@ -296,10 +299,7 @@ class TrainingSlotController {
         id,
         audit: AuditContext.fromRequest(request, user: user),
       );
-      return _json({
-        'moved': result.moved,
-        'conflicts': result.conflicts,
-      });
+      return _json({'moved': result.moved, 'conflicts': result.conflicts});
     } on AppException {
       rethrow;
     } catch (error, stackTrace) {
@@ -339,7 +339,8 @@ class TrainingSlotController {
             ? null
             : _asInt(data['duration_minutes'], 'duration_minutes'),
         roomId: data['room_id']?.toString(),
-        reasonCode: (data['reason_code'] ?? data['reasonCode'])?.toString() ??
+        reasonCode:
+            (data['reason_code'] ?? data['reasonCode'])?.toString() ??
             LessonRescheduleReasons.admin,
         comment: (data['comment'] ?? data['reason'])?.toString(),
         audit: AuditContext.fromRequest(request, user: user),
@@ -369,8 +370,10 @@ class TrainingSlotController {
     }
     final venueType = _asInt(data['venue_type'] ?? 1, 'venue_type');
     final capacityMin = _asInt(data['capacity_min'] ?? 1, 'capacity_min');
-    final capacityMax =
-        _asInt(data['capacity_max'] ?? capacityMin, 'capacity_max');
+    final capacityMax = _asInt(
+      data['capacity_max'] ?? capacityMin,
+      'capacity_max',
+    );
     final duration = _asInt(data['duration_minutes'] ?? 60, 'duration_minutes');
 
     return TrainingSlotInput(
@@ -390,8 +393,37 @@ class TrainingSlotController {
       programMode: _asInt(data['program_mode'] ?? 1, 'program_mode'),
       subgroupCount: _asInt(data['subgroup_count'] ?? 1, 'subgroup_count'),
       equipmentTypeIds: _parseStringList(data['equipment_type_ids']),
+      equipmentIntervals: _parseEquipmentIntervals(data['equipment_intervals']),
       schedule: _parseSchedule(data['schedule']),
     );
+  }
+
+  List<EquipmentUsageInterval> _parseEquipmentIntervals(Object? value) {
+    if (value == null) return const [];
+    if (value is! List) {
+      throw const ValidationException(
+        'equipment_intervals должен быть списком',
+      );
+    }
+    return [
+      for (final item in value)
+        if (item is Map)
+          EquipmentUsageInterval(
+            equipmentTypeId: item['equipment_type_id']?.toString() ?? '',
+            offsetMinutes: _asInt(
+              item['offset_minutes'] ?? 0,
+              'offset_minutes',
+            ),
+            durationMinutes: _asInt(
+              item['duration_minutes'],
+              'duration_minutes',
+            ),
+          )
+        else
+          throw const ValidationException(
+            'Элемент equipment_intervals должен быть объектом',
+          ),
+    ];
   }
 
   List<SlotScheduleInput> _parseSchedule(Object? value) {
@@ -563,8 +595,7 @@ class TrainingSlotController {
 
   static String _time(Object? value, String field) {
     final text = value?.toString() ?? '';
-    if (!RegExp(r'^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$')
-        .hasMatch(text)) {
+    if (!RegExp(r'^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$').hasMatch(text)) {
       throw ValidationException('Поле $field должно быть в формате ЧЧ:ММ');
     }
     return text;
