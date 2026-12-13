@@ -25,8 +25,13 @@ class AuthState {
 
 // 2. Notifier управляет единым состоянием AuthState
 class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
-  AuthNotifier() : super(const AsyncValue.loading()) {
-    _loadStoredUser();
+  AuthNotifier({bool loadStoredUser = true})
+    : super(const AsyncValue.loading()) {
+    if (loadStoredUser) {
+      _loadStoredUser();
+    } else {
+      state = const AsyncValue.data(AuthState());
+    }
   }
 
   Future<void> _loadStoredUser() async {

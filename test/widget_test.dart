@@ -1,30 +1,49 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:fitman_app/modules/login_page/providers/login_page_providers.dart';
+import 'package:fitman_app/modules/public_info/providers/public_info_providers.dart';
+import 'package:fitman_app/modules/users/providers/auth_provider.dart';
+import 'package:fitman_app/providers/center_config_provider.dart';
+import 'package:fitman_common/fitman_common.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fitman_dev1/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('приложение запускается и показывает экран входа', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(
+            (ref) => AuthNotifier(loadStoredUser: false),
+          ),
+          centerConfigProvider.overrideWith(
+            (ref) async => const CenterConfig(
+              timezone: 'Asia/Yekaterinburg',
+            ),
+          ),
+          publicLoginPageProvider.overrideWith(
+            (ref) async => const PublicLoginPageData(
+              settings: LoginPageSettings(),
+            ),
+          ),
+          publicCenterLoadProvider.overrideWith(
+            (ref) async => CenterLoad(
+              percent: 0,
+              asOf: DateTime.utc(2026, 12, 13),
+            ),
+          ),
+        ],
+        child: const MyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Вход в систему'), findsOneWidget);
+    expect(find.text('Войти'), findsOneWidget);
   });
 }
