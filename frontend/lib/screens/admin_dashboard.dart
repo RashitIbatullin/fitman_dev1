@@ -14,6 +14,9 @@ import '../modules/schedule/screens/training_slots_screen.dart';
 import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import '../modules/audit/screens/audit_log_screen.dart';
 import '../modules/permissions/screens/permissions_matrix_screen.dart';
+import '../modules/login_page/screens/login_page_settings_screen.dart';
+import '../modules/news/screens/news_admin_screen.dart';
+import '../widgets/dashboard_welcome.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
   final bool showBackButton;
@@ -72,7 +75,11 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                   ? NetworkImage(user.photoUrl!)
                   : null,
               child: user.photoUrl == null
-                  ? Text(user.shortName.isNotEmpty == true ? user.shortName[0] : '')
+                  ? Text(
+                      user.shortName.isNotEmpty == true
+                          ? user.shortName[0]
+                          : '',
+                    )
                   : null,
             ),
           ),
@@ -81,7 +88,12 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             title: const Text('Профиль'),
             onTap: () {
               Navigator.pop(context); // Close drawer
-              Navigator.push(context, MaterialPageRoute(builder: (context) => ProfileScreen(user: user)));
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ProfileScreen(user: user),
+                ),
+              );
             },
           ),
           ListTile(
@@ -89,7 +101,10 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             title: const Text('Каталоги'),
             onTap: () {
               Navigator.pop(context); // Close drawer
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const CatalogsScreen()));
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const CatalogsScreen()),
+              );
             },
           ),
           ListTile(
@@ -136,7 +151,12 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             title: const Text('Группы тренинга'),
             onTap: () {
               Navigator.pop(context); // Close drawer
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const TrainingGroupsScreen()));
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const TrainingGroupsScreen(),
+                ),
+              );
             },
           ),
           ListTile(
@@ -144,7 +164,38 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             title: const Text('Группы анализа'),
             onTap: () {
               Navigator.pop(context); // Close drawer
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const AnalyticGroupsScreen()));
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const AnalyticGroupsScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.login),
+            title: const Text('Настройка страницы входа'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const LoginPageSettingsScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.newspaper),
+            title: const Text('Блок новостей'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const NewsAdminScreen(),
+                ),
+              );
             },
           ),
           ListTile(
@@ -152,7 +203,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             title: const Text('Аналитика'),
             onTap: () {
               Navigator.pop(context); // Close drawer
-               ScaffoldMessenger.of(context).showSnackBar(
+              ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Аналитика - в разработке')),
               );
             },
@@ -164,9 +215,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               Navigator.pop(context);
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const AuditLogScreen(),
-                ),
+                MaterialPageRoute(builder: (context) => const AuditLogScreen()),
               );
             },
           ),
@@ -218,13 +267,17 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   Widget build(BuildContext context) {
     // Only include screens for IndexedStack. TrainingGroupsScreen will be pushed.
     final List<Widget> views = [
-      const Center(child: Text('Главное')),
+      DashboardWelcome(
+        user: ref.watch(authProvider).value?.user,
+        roleLabel: 'Администратор',
+      ),
       const UserListScreen(showToolbar: true),
       // TrainingGroupsScreen is removed from IndexedStack views
     ];
 
     void onItemTapped(int index) {
-      if (index == 2) { // 'Группы тренинга' bottom nav item
+      if (index == 2) {
+        // 'Группы тренинга' bottom nav item
         Navigator.of(context).push(
           MaterialPageRoute(builder: (context) => const TrainingGroupsScreen()),
         );
@@ -247,10 +300,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(_titles[_selectedIndex]),
-          actions: const [
-            NotificationBell(),
-            LogoutButton(),
-          ],
+          actions: const [NotificationBell(), LogoutButton()],
         ),
         drawer: _buildDrawer(context, ref),
         body: IndexedStack(index: _selectedIndex, children: views),
@@ -267,8 +317,8 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             ),
           ],
           currentIndex: _selectedIndex,
-          selectedItemColor: Colors.amber[800],
-          unselectedItemColor: Colors.grey,
+          selectedItemColor: Theme.of(context).colorScheme.primary,
+          unselectedItemColor: Theme.of(context).colorScheme.outline,
           onTap: onItemTapped,
           type: BottomNavigationBarType.fixed,
         ),

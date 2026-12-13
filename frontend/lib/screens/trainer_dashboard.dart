@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
+import 'package:fitman_app/widgets/dashboard_welcome.dart';
 
 import '../modules/users/providers/auth_provider.dart';
 import 'manager/schedule_page.dart';
@@ -15,7 +16,11 @@ import 'package:fitman_app/modules/groups/screens/training/training_groups_scree
 class TrainerDashboard extends ConsumerWidget {
   final User? trainer;
   final bool showBackButton;
-  const TrainerDashboard({super.key, this.trainer, required this.showBackButton});
+  const TrainerDashboard({
+    super.key,
+    this.trainer,
+    required this.showBackButton,
+  });
 
   Future<void> _showLogoutDialog(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
@@ -48,12 +53,9 @@ class TrainerDashboard extends ConsumerWidget {
     final user = trainer ?? ref.watch(authProvider).value!.user!;
 
     void navigateTo(Widget page) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => page),
-      );
+      Navigator.push(context, MaterialPageRoute(builder: (context) => page));
     }
-    
+
     void handleDrawerTap(Widget? page) {
       Navigator.pop(context); // Close drawer first
       if (page != null) {
@@ -95,8 +97,9 @@ class TrainerDashboard extends ConsumerWidget {
               accountName: Text(user.fullName),
               accountEmail: Text(user.email ?? ''),
               currentAccountPicture: CircleAvatar(
-                backgroundImage:
-                    user.photoUrl != null ? NetworkImage(user.photoUrl!) : null,
+                backgroundImage: user.photoUrl != null
+                    ? NetworkImage(user.photoUrl!)
+                    : null,
                 child: user.photoUrl == null
                     ? Text(user.shortName.isNotEmpty ? user.shortName[0] : '')
                     : null,
@@ -122,12 +125,14 @@ class TrainerDashboard extends ConsumerWidget {
               title: const Text('Слоты расписания'),
               onTap: () => handleDrawerTap(const TrainingSlotsScreen()),
             ),
-             ListTile(
+            ListTile(
               leading: const Icon(Icons.group),
               title: const Text('Группы тренинга'),
-              onTap: () => handleDrawerTap(TrainingGroupsScreen(userId: user.id, userRole: 'trainer')),
+              onTap: () => handleDrawerTap(
+                TrainingGroupsScreen(userId: user.id, userRole: 'trainer'),
+              ),
             ),
-             ListTile(
+            ListTile(
               leading: const Icon(Icons.school),
               title: const Text('Компетенции'),
               onTap: () => handleDrawerTap(
@@ -145,11 +150,11 @@ class TrainerDashboard extends ConsumerWidget {
                 Navigator.pop(context);
                 _showLogoutDialog(context, ref);
               },
-            )
+            ),
           ],
         ),
       ),
-      body: const Center(child: Text('Главный экран тренера')),
+      body: DashboardWelcome(user: user, roleLabel: 'Тренер'),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),
@@ -158,14 +163,11 @@ class TrainerDashboard extends ConsumerWidget {
             label: 'Профиль',
           ),
           BottomNavigationBarItem(icon: Icon(Icons.group), label: 'Клиенты'),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.schedule),
-            label: 'Занятия',
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.schedule), label: 'Занятия'),
         ],
         currentIndex: 0,
-        selectedItemColor: Colors.amber[800],
-        unselectedItemColor: Colors.grey,
+        selectedItemColor: Theme.of(context).colorScheme.primary,
+        unselectedItemColor: Theme.of(context).colorScheme.outline,
         onTap: onBottomNavTapped,
         type: BottomNavigationBarType.fixed,
       ),

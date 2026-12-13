@@ -557,8 +557,6 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
             onPressed: _isLoading ? null : _createUser,
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              backgroundColor: Colors.blue,
-              foregroundColor: Colors.white,
             ),
             child: _isLoading
                 ? const SizedBox(
@@ -601,4 +599,3 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
     super.dispose();
   }
 }
-

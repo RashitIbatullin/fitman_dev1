@@ -56,7 +56,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Нет изменений для сохранения.'),
-          backgroundColor: Colors.amber,
         ),
       );
       return;

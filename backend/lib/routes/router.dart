@@ -78,6 +78,15 @@ import '../modules/equipment/repositories/repair_time_standard_repository.dart';
 import '../modules/equipment/services/repair_time_standard_service.dart';
 import '../modules/employees/controllers/employee_competency_controller.dart';
 import '../controllers/measurements_controller.dart';
+import '../modules/login_page/controllers/login_page_controller.dart';
+import '../modules/login_page/repositories/login_page_repository.dart';
+import '../modules/login_page/services/login_page_service.dart';
+import '../modules/public_info/controllers/public_info_controller.dart';
+import '../modules/public_info/repositories/public_info_repository.dart';
+import '../modules/public_info/services/public_info_service.dart';
+import '../modules/news/controllers/news_controller.dart';
+import '../modules/news/repositories/news_repository.dart';
+import '../modules/news/services/news_service.dart';
 
 final Database _db = Database();
 
@@ -113,6 +122,16 @@ final _auditController = AuditController(_auditQueryService);
 final _permissionRepository = PermissionRepositoryImpl(_db);
 final _permissionService = PermissionService(_permissionRepository, _db);
 final _permissionController = PermissionController(_permissionService);
+
+final _loginPageRepository = LoginPageRepositoryImpl(_db);
+final _loginPageService = LoginPageService(_loginPageRepository);
+final _loginPageController = LoginPageController(_loginPageService);
+final _publicInfoRepository = PublicInfoRepositoryImpl(_db);
+final _publicInfoService = PublicInfoService(_publicInfoRepository);
+final _publicInfoController = PublicInfoController(_publicInfoService);
+final _newsRepository = NewsRepositoryImpl(_db);
+final _newsService = NewsService(_newsRepository);
+final _newsController = NewsController(_newsService);
 
 final _supportStaffRepository = SupportStaffRepositoryImpl(
   _db,
@@ -259,6 +278,46 @@ final Router router = Router()
   ..get('/api/config', CenterSettingsController.getPublicConfig)
   ..post('/api/auth/login', AuthController.login)
   ..post('/api/auth/register', AuthController.register)
+  // Публичная страница входа: настройки и карусель фотографий групп.
+  ..get('/api/public/login-page', _loginPageController.getPublic)
+  ..get(
+    '/api/public/login-page/slides/<id>/photo',
+    _loginPageController.getPublicPhoto,
+  )
+  ..get('/api/public/center-load', _publicInfoController.getCenterLoad)
+  ..get('/api/public/schedule', _publicInfoController.getSchedule)
+  ..get('/api/public/news', _newsController.getPublic)
+  // Настройка страницы входа — только администратор.
+  ..get(
+    '/api/admin/login-page',
+    (Request request) =>
+        _adminOnlyHandler(_loginPageController.getAdmin)(request),
+  )
+  ..put(
+    '/api/admin/login-page',
+    (Request request) =>
+        _adminOnlyHandler(_loginPageController.updateAdmin)(request),
+  )
+  ..get(
+    '/api/admin/news',
+    (Request request) => _adminOnlyHandler(_newsController.getAll)(request),
+  )
+  ..post(
+    '/api/admin/news',
+    (Request request) => _adminOnlyHandler(_newsController.create)(request),
+  )
+  ..put(
+    '/api/admin/news/<id>',
+    (Request request, String id) => _adminOnlyHandler(
+      (Request req) => _newsController.update(req, id),
+    )(request),
+  )
+  ..delete(
+    '/api/admin/news/<id>',
+    (Request request, String id) => _adminOnlyHandler(
+      (Request req) => _newsController.delete(req, id),
+    )(request),
+  )
   // Protected routes - общие
   ..get(
     '/api/auth/check',

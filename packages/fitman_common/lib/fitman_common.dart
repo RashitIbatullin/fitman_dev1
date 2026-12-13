@@ -48,4 +48,9 @@ export 'modules/groups/group_schedule_rule.model.dart';
 export 'modules/audit/audit_record.model.dart';
 export 'modules/services/service.model.dart';
 export 'modules/services/service_purchase.model.dart';
-
+export 'modules/login_page/login_page_settings.model.dart';
+export 'modules/login_page/login_page_slide.model.dart';
+export 'modules/login_page/login_page_data.model.dart';
+export 'modules/login_page/login_news.model.dart';
+export 'modules/public_info/center_load.model.dart';
+export 'modules/public_info/public_schedule.model.dart';

@@ -52,8 +52,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Расписание занятий'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -179,12 +177,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       final dt = CenterTime.from(DateTime.parse(dateTime));
       final now = CenterTime.now();
       final today = tz.TZDateTime(now.location, now.year, now.month, now.day);
-      final sessionDate = tz.TZDateTime(
-        dt.location,
-        dt.year,
-        dt.month,
-        dt.day,
-      );
+      final sessionDate = tz.TZDateTime(dt.location, dt.year, dt.month, dt.day);
 
       String datePart;
       if (sessionDate == today) {

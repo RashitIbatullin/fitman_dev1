@@ -23,6 +23,9 @@ import 'api/room_closure_api.dart';
 import 'api/support_staff_api.dart';
 import 'api/employee_api.dart';
 import 'api/notifications_api.dart';
+import 'api/login_page_api.dart';
+import 'api/public_info_api.dart';
+import 'api/news_api.dart';
 import 'package:fitman_common/modules/support_staff/competency.model.dart';
 import 'package:fitman_common/modules/support_staff/support_staff.model.dart';
 import 'package:fitman_common/modules/groups/training_group_replacement_employee.model.dart';
@@ -57,6 +60,9 @@ class ApiService {
   static final RoomClosureApi _roomClosureApi = RoomClosureApi();
   static final CenterApiService _centerApi = CenterApiService();
   static final NotificationsApi _notificationsApi = NotificationsApi();
+  static final LoginPageApiService _loginPageApi = LoginPageApiService();
+  static final PublicInfoApiService _publicInfoApi = PublicInfoApiService();
+  static final NewsApiService _newsApi = NewsApiService();
 
   // --- Token and Session Management ---
   static Future<void> init() => BaseApiService.init();
@@ -65,6 +71,53 @@ class ApiService {
   static Future<void> clearToken() => BaseApiService.clearToken();
   static String? get currentToken => BaseApiService.currentToken;
   static String get baseUrl => BaseApiService.baseUrl;
+
+  // --- Страница входа ---
+  static Future<PublicLoginPageData> getPublicLoginPage() =>
+      _loginPageApi.getPublicPage();
+
+  static Future<LoginPageAdminData> getAdminLoginPage() =>
+      _loginPageApi.getAdminPage();
+
+  static Future<LoginPageAdminData> saveAdminLoginPage({
+    required bool isEnabled,
+    required String headline,
+    required List<LoginPageSlide> slides,
+  }) => _loginPageApi.saveAdminPage(
+    isEnabled: isEnabled,
+    headline: headline,
+    slides: slides,
+  );
+
+  static Future<CenterLoad> getPublicCenterLoad() =>
+      _publicInfoApi.getCenterLoad();
+
+  static Future<PublicSchedule> getPublicSchedule(DateTime date) =>
+      _publicInfoApi.getSchedule(date);
+
+  static Future<List<LoginNews>> getPublicNews() => _newsApi.getPublicNews();
+
+  static Future<List<LoginNews>> getAdminNews() => _newsApi.getAdminNews();
+
+  static Future<LoginNews> createNews({
+    required String title,
+    required String body,
+    required bool isPublished,
+  }) => _newsApi.createNews(title: title, body: body, isPublished: isPublished);
+
+  static Future<LoginNews> updateNews({
+    required String id,
+    required String title,
+    required String body,
+    required bool isPublished,
+  }) => _newsApi.updateNews(
+    id: id,
+    title: title,
+    body: body,
+    isPublished: isPublished,
+  );
+
+  static Future<void> deleteNews(String id) => _newsApi.deleteNews(id);
 
   // --- Center settings ---
   static Future<Map<String, dynamic>> getPublicConfig() =>
