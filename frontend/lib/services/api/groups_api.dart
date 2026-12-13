@@ -391,6 +391,11 @@ class GroupsApiService extends BaseApiService {
         .toList();
   }
 
+  Future<Map<String, dynamic>> getClientGroupSchedule(String groupId) async {
+    final data = await get('/api/client/groups/$groupId/schedule');
+    return (data as Map).cast<String, dynamic>();
+  }
+
   Future<void> markClientGroupAnnouncementsRead(String groupId) async {
     await post(
       '/api/client/groups/$groupId/announcements/read',

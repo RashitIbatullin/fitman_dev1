@@ -511,6 +511,9 @@ class ApiService {
     String groupId,
   ) => _groupsApi.getClientGroupAnnouncements(groupId);
 
+  static Future<Map<String, dynamic>> getClientGroupSchedule(String groupId) =>
+      _groupsApi.getClientGroupSchedule(groupId);
+
   static Future<void> markClientGroupAnnouncementsRead(String groupId) =>
       _groupsApi.markClientGroupAnnouncementsRead(groupId);
 

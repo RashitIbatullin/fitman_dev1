@@ -1,4 +1,5 @@
 import 'package:fitman_common/fitman_common.dart';
+import 'package:fitman_common/custom/time_of_day_custom.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,12 +132,14 @@ class _ClientGroupScreenState extends ConsumerState<_ClientGroupScreen> {
     final announcementsAsync = ref.watch(
       clientGroupAnnouncementsProvider(group.id!),
     );
+    final scheduleAsync = ref.watch(clientGroupScheduleProvider(group.id!));
 
     return Scaffold(
       appBar: AppBar(title: Text(group.name)),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(clientGroupAnnouncementsProvider(group.id!));
+          ref.invalidate(clientGroupScheduleProvider(group.id!));
           ref.invalidate(clientGroupsProvider);
           await ref.read(clientGroupAnnouncementsProvider(group.id!).future);
         },
@@ -172,6 +175,10 @@ class _ClientGroupScreenState extends ConsumerState<_ClientGroupScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            Text('Расписание', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            _buildSchedule(scheduleAsync),
+            const SizedBox(height: 16),
             Text('Объявления', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             announcementsAsync.when(
@@ -202,6 +209,121 @@ class _ClientGroupScreenState extends ConsumerState<_ClientGroupScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildSchedule(AsyncValue<GroupScheduleRuleView> scheduleAsync) {
+    return scheduleAsync.when(
+      data: (view) {
+        final rule = view.rule;
+        if (rule == null) {
+          return const Card(
+            child: ListTile(
+              leading: Icon(Icons.event_busy),
+              title: Text('Расписание пока не задано'),
+            ),
+          );
+        }
+        final weekdays = GroupScheduleStep.usesWeekdays(rule.step)
+            ? rule.weekdays.map(_weekdayName).join(', ')
+            : null;
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.schedule),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${_timeText(rule.startTime)} · '
+                        '${rule.durationMinutes} мин',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    if (!rule.isActive)
+                      const Text(
+                        'Отключено',
+                        style: TextStyle(color: Colors.orange),
+                      ),
+                  ],
+                ),
+                if (weekdays != null) ...[
+                  const SizedBox(height: 6),
+                  Text(weekdays),
+                ],
+                const SizedBox(height: 6),
+                Text(
+                  view.periodEnd == null
+                      ? 'с ${CenterTime.format(view.periodStart, 'dd.MM.yyyy')}'
+                      : '${CenterTime.format(view.periodStart, 'dd.MM.yyyy')} — '
+                            '${CenterTime.format(view.periodEnd!, 'dd.MM.yyyy')}',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                ),
+                if (view.lessons.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Ближайшие занятия',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  for (final lesson in view.lessons.take(5))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        CenterTime.format(lesson.startAt, 'dd.MM.yyyy HH:mm'),
+                      ),
+                    ),
+                ] else if (view.dates.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Занятия ещё не созданы. Ближайшие даты:',
+                    style: TextStyle(color: Colors.orange),
+                  ),
+                  for (final date in view.dates.take(3))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(CenterTime.format(date, 'dd.MM.yyyy')),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+      loading: () => const Card(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ),
+      error: (error, stackTrace) => Card(
+        child: ListTile(
+          leading: const Icon(Icons.error_outline),
+          title: Text('Не удалось загрузить расписание: $error'),
+        ),
+      ),
+    );
+  }
+
+  String _weekdayName(int day) {
+    const names = [
+      '',
+      'Понедельник',
+      'Вторник',
+      'Среда',
+      'Четверг',
+      'Пятница',
+      'Суббота',
+      'Воскресенье',
+    ];
+    return day >= 1 && day <= 7 ? names[day] : '—';
+  }
+
+  String _timeText(TimeOfDayCustom time) {
+    return '${time.hour.toString().padLeft(2, '0')}:'
+        '${time.minute.toString().padLeft(2, '0')}';
   }
 }
 

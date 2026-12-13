@@ -790,6 +790,12 @@ final Router router = Router()
           _trainingGroupsController.getClientGroupAnnouncements(req, id),
     )(request),
   )
+  ..get(
+    '/api/client/groups/<id>/schedule',
+    (Request request, String id) => _protectedHandler(
+      (Request req) => _groupScheduleController.getClientSchedule(req, id),
+    )(request),
+  )
   ..post(
     '/api/client/groups/<id>/announcements/read',
     (Request request, String id) => _protectedHandler(

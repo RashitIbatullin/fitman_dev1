@@ -373,3 +373,10 @@ final clientGroupAnnouncementsProvider = FutureProvider.autoDispose
     .family<List<GroupAnnouncement>, String>(
       (ref, groupId) => ApiService.getClientGroupAnnouncements(groupId),
     );
+
+/// Расписание группы для клиента.
+final clientGroupScheduleProvider = FutureProvider.autoDispose
+    .family<GroupScheduleRuleView, String>((ref, groupId) async {
+      final data = await ApiService.getClientGroupSchedule(groupId);
+      return GroupScheduleRuleView.fromJson(data);
+    });

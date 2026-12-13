@@ -13,7 +13,29 @@ class GroupScheduleController {
   final GroupScheduleRuleService? _ruleService;
 
   GroupScheduleController(this._db, {GroupScheduleRuleService? ruleService})
-      : _ruleService = ruleService;
+    : _ruleService = ruleService;
+
+  /// Расписание группы для клиента, который в ней состоит.
+  Future<Response> getClientSchedule(Request request, String groupId) async {
+    try {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        throw const ForbiddenException('Требуется авторизация');
+      }
+      if (!await _db.groups.isGroupMember(groupId, user.id)) {
+        throw const ForbiddenException('Вы не состоите в этой группе');
+      }
+      final result = await _ruleService!.get(groupId);
+      return Response.ok(
+        jsonEncode(result),
+        headers: {'Content-Type': 'application/json'},
+      );
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
 
   Router get router {
     final router = Router();
