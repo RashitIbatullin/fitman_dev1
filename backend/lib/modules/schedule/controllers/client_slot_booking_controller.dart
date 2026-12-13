@@ -102,6 +102,39 @@ class ClientSlotBookingController {
     }
   }
 
+  Future<Response> trainers(Request request) async {
+    try {
+      final conn = await _db.connection;
+      final result = await conn.execute(
+        Sql.named('''
+          SELECT DISTINCT u.id, u.first_name, u.last_name
+            FROM users u
+            JOIN user_roles ur ON ur.user_id = u.id
+            JOIN roles r ON r.id = ur.role_id
+           WHERE r.name = 'trainer'
+             AND u.archived_at IS NULL
+             AND ur.archived_at IS NULL
+             AND r.archived_at IS NULL
+           ORDER BY u.last_name, u.first_name
+        '''),
+      );
+      return _json([
+        for (final row in result)
+          {
+            'id': row[0].toString(),
+            'name': [
+              row[1]?.toString(),
+              row[2]?.toString(),
+            ].whereType<String>().where((part) => part.isNotEmpty).join(' '),
+          },
+      ]);
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   Future<Response> book(Request request, String slotId) async {
     try {
       final user = _user(request);

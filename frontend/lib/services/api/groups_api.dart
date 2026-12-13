@@ -436,6 +436,13 @@ class GroupsApiService extends BaseApiService {
     ];
   }
 
+  Future<List<Map<String, dynamic>>> getClientTrainers() async {
+    final data = await get('/api/client/trainers');
+    return [
+      for (final item in data as List) (item as Map).cast<String, dynamic>(),
+    ];
+  }
+
   Future<Map<String, dynamic>> bookClientTrainerSlot(String slotId) async {
     final data = await post(
       '/api/client/trainer-slots/$slotId/book',

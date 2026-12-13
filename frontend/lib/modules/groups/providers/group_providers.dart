@@ -411,6 +411,26 @@ final clientTrainerSlotsProvider =
       return [for (final item in data) ClientTrainerSlotView.fromJson(item)];
     });
 
+class ClientTrainerOption {
+  const ClientTrainerOption({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  factory ClientTrainerOption.fromJson(Map<String, dynamic> json) {
+    return ClientTrainerOption(
+      id: json['id'].toString(),
+      name: json['name']?.toString() ?? 'Тренер',
+    );
+  }
+}
+
+final clientTrainersProvider =
+    FutureProvider.autoDispose<List<ClientTrainerOption>>((ref) async {
+      final data = await ApiService.getClientTrainers();
+      return [for (final item in data) ClientTrainerOption.fromJson(item)];
+    });
+
 /// Группы клиента. `null` — текущий пользователь.
 final clientGroupsProvider = FutureProvider.autoDispose
     .family<List<TrainingGroup>, String?>(

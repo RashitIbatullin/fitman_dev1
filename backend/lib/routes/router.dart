@@ -806,6 +806,11 @@ final Router router = Router()
     (Request request) =>
         _protectedHandler(_clientSlotBookingController.list)(request),
   )
+  ..get(
+    '/api/client/trainers',
+    (Request request) =>
+        _protectedHandler(_clientSlotBookingController.trainers)(request),
+  )
   ..post(
     '/api/client/trainer-slots/<id>/book',
     (Request request, String id) => _protectedHandler(

@@ -11,6 +11,7 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final slotsAsync = ref.watch(clientTrainerSlotsProvider);
+    final trainers = ref.watch(clientTrainersProvider).valueOrNull ?? const [];
     return Scaffold(
       appBar: AppBar(title: const Text('Запись к тренеру')),
       body: slotsAsync.when(
@@ -37,7 +38,8 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
-                    onPressed: () => _openBooking(context, ref, slots),
+                    onPressed: () =>
+                        _openBooking(context, ref, slots, trainers),
                     icon: const Icon(Icons.person_search),
                     label: const Text('Выбрать тренера'),
                   ),
@@ -57,10 +59,12 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     List<ClientTrainerSlotView> slots,
+    List<ClientTrainerOption> trainers,
   ) async {
     final message = await showDialog<String>(
       context: context,
-      builder: (context) => _TrainerSlotsDialog(slots: slots),
+      builder: (context) =>
+          _TrainerSlotsDialog(slots: slots, trainers: trainers),
     );
     if (message == null || !context.mounted) return;
     ref.invalidate(clientTrainerSlotsProvider);
@@ -71,9 +75,10 @@ class ClientTrainerBookingScreen extends ConsumerWidget {
 }
 
 class _TrainerSlotsDialog extends ConsumerStatefulWidget {
-  const _TrainerSlotsDialog({required this.slots});
+  const _TrainerSlotsDialog({required this.slots, required this.trainers});
 
   final List<ClientTrainerSlotView> slots;
+  final List<ClientTrainerOption> trainers;
 
   @override
   ConsumerState<_TrainerSlotsDialog> createState() =>
@@ -87,15 +92,24 @@ class _TrainerSlotsDialogState extends ConsumerState<_TrainerSlotsDialog> {
   @override
   void initState() {
     super.initState();
-    _trainerId = widget.slots.first.trainerId;
+    final withSlots = widget.slots.isNotEmpty
+        ? widget.slots.first.trainerId
+        : null;
+    _trainerId =
+        withSlots ??
+        (widget.trainers.isNotEmpty ? widget.trainers.first.id : '');
   }
 
-  List<MapEntry<String, String>> get _trainerOptions {
+  List<ClientTrainerOption> get _trainerOptions {
+    if (widget.trainers.isNotEmpty) return widget.trainers;
     final seen = <String, String>{};
     for (final slot in widget.slots) {
       seen.putIfAbsent(slot.trainerId, () => slot.trainerName);
     }
-    return seen.entries.toList();
+    return [
+      for (final entry in seen.entries)
+        ClientTrainerOption(id: entry.key, name: entry.value),
+    ];
   }
 
   List<ClientTrainerSlotView> get _visibleSlots => widget.slots
@@ -140,8 +154,11 @@ class _TrainerSlotsDialogState extends ConsumerState<_TrainerSlotsDialog> {
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Тренер'),
               items: [
-                for (final entry in options)
-                  DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                for (final trainer in options)
+                  DropdownMenuItem(
+                    value: trainer.id,
+                    child: Text(trainer.name),
+                  ),
               ],
               onChanged: (value) {
                 if (value == null) return;
