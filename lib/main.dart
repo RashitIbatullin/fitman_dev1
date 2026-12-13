@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_app/theme/app_theme.dart';
+import 'package:fitman_app/theme/theme_mode_provider.dart';
 
 // Global key for the navigator
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -31,15 +32,27 @@ void main() async {
   ));
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(appThemeModeProvider);
+    final themeMode = switch (mode) {
+      AppThemeMode.dark => ThemeMode.dark,
+      AppThemeMode.system => ThemeMode.system,
+      _ => ThemeMode.light,
+    };
+    final lightTheme = mode == AppThemeMode.light
+        ? AppTheme.light
+        : AppTheme.branded;
+
     return MaterialApp(
       title: 'Veyonex',
       navigatorKey: navigatorKey, // Assign the global key
-      theme: AppTheme.light,
+      theme: lightTheme,
+      darkTheme: AppTheme.dark,
+      themeMode: themeMode,
       scrollBehavior: MyCustomScrollBehavior(),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,

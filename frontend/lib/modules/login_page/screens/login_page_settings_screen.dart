@@ -52,50 +52,36 @@ class _LoginPageSettingsScreenState
       _initialize(data);
     }
 
-    return Theme(
-      data: Theme.of(context).copyWith(
-        colorScheme:
-            ColorScheme.fromSeed(
-              seedColor: LoginPageTheme.accent,
-              brightness: Brightness.light,
-            ).copyWith(
-              primary: LoginPageTheme.accent,
-              onPrimary: LoginPageTheme.ink,
-              surface: Colors.white,
-            ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Настройка страницы входа'),
+        actions: [
+          IconButton(
+            tooltip: 'Сохранить',
+            onPressed: data == null || _saving ? null : _save,
+            icon: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
-      child: Scaffold(
-        backgroundColor: LoginPageTheme.background,
-        appBar: AppBar(
-          title: const Text('Настройка страницы входа'),
-          actions: [
-            IconButton(
-              tooltip: 'Сохранить',
-              onPressed: data == null || _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save),
-            ),
-            const SizedBox(width: 4),
-          ],
-        ),
-        body: admin.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Не удалось загрузить настройки: $error',
-                textAlign: TextAlign.center,
-              ),
+      body: admin.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Не удалось загрузить настройки: $error',
+              textAlign: TextAlign.center,
             ),
           ),
-          data: (_) => _buildBody(),
         ),
+        data: (_) => _buildBody(),
       ),
     );
   }
