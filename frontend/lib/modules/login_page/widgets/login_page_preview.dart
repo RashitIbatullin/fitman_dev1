@@ -100,7 +100,7 @@ class LoginPagePreview extends StatelessWidget {
                 left: 20,
                 right: 20,
                 top: 28,
-                child: const VeyonexLogo(height: 24, inverse: true),
+                child: const VeyonexLogo(height: 30, inverse: true),
               ),
               if (slide != null)
                 Positioned(

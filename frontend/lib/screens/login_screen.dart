@@ -359,7 +359,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const VeyonexLogo(height: 34),
+              const VeyonexLogo(height: 48),
               const SizedBox(height: 22),
               Text(
                 'Вход в систему',
