@@ -186,6 +186,77 @@ class ApiService {
   static Future<void> archiveRoomZone(String roomId, String zoneId) =>
       _infrastructureApi.archiveRoomZone(roomId, zoneId);
 
+  static Future<List<RoomZoneInventory>> getRoomZoneInventory(
+    String roomId,
+    String zoneId,
+  ) => _infrastructureApi.getRoomZoneInventory(roomId, zoneId);
+
+  static Future<RoomZoneInventory> saveRoomZoneInventory(
+    String roomId,
+    String zoneId, {
+    required String equipmentTypeId,
+    required int quantity,
+    String? notes,
+  }) => _infrastructureApi.saveRoomZoneInventory(
+    roomId,
+    zoneId,
+    equipmentTypeId: equipmentTypeId,
+    quantity: quantity,
+    notes: notes,
+  );
+
+  static Future<void> deleteRoomZoneInventory(
+    String roomId,
+    String zoneId,
+    String inventoryId,
+  ) => _infrastructureApi.deleteRoomZoneInventory(roomId, zoneId, inventoryId);
+
+  static Future<List<RoomZoneInventoryCheck>> getRoomZoneInventoryChecks(
+    String roomId,
+    String zoneId,
+  ) => _infrastructureApi.getRoomZoneInventoryChecks(roomId, zoneId);
+
+  static Future<RoomZoneInventoryCheck> checkRoomZoneInventory(
+    String roomId,
+    String zoneId, {
+    required List<RoomZoneInventoryCheckItem> items,
+    String? notes,
+  }) => _infrastructureApi.checkRoomZoneInventory(
+    roomId,
+    zoneId,
+    items: items,
+    notes: notes,
+  );
+
+  static Future<List<RoomZoneInventory>> getRoomInventory(String roomId) =>
+      _infrastructureApi.getRoomInventory(roomId);
+
+  static Future<RoomZoneInventory> saveRoomInventory(
+    String roomId, {
+    required String equipmentTypeId,
+    required int quantity,
+    String? notes,
+  }) => _infrastructureApi.saveRoomInventory(
+    roomId,
+    equipmentTypeId: equipmentTypeId,
+    quantity: quantity,
+    notes: notes,
+  );
+
+  static Future<void> deleteRoomInventory(String roomId, String inventoryId) =>
+      _infrastructureApi.deleteRoomInventory(roomId, inventoryId);
+
+  static Future<List<RoomZoneInventoryCheck>> getRoomInventoryChecks(
+    String roomId,
+  ) => _infrastructureApi.getRoomInventoryChecks(roomId);
+
+  static Future<RoomZoneInventoryCheck> checkRoomInventory(
+    String roomId, {
+    required List<RoomZoneInventoryCheckItem> items,
+    String? notes,
+  }) =>
+      _infrastructureApi.checkRoomInventory(roomId, items: items, notes: notes);
+
   // --- Уведомления ---
 
   static Future<List<AppNotification>> getNotifications({

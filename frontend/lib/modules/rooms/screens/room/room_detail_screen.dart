@@ -1,4 +1,3 @@
-
 import 'package:file_picker/file_picker.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:fitman_app/services/api_service.dart';
@@ -17,6 +16,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:fitman_app/extensions/equipment_ui_extensions.dart';
 import 'room_edit_screen.dart'; // Import the edit screen
 import 'room_zones_tab.dart';
+import '../../widgets/room_inventory_tab.dart';
 import 'package:fitman_app/providers/room_schedule_provider.dart';
 
 import '../../../../utils/center_time.dart';
@@ -76,7 +76,7 @@ class RoomDetailScreen extends ConsumerWidget {
 
   Widget _buildRoomDetails(BuildContext context, WidgetRef ref, Room room) {
     return DefaultTabController(
-      length: 7, // Number of tabs
+      length: 8, // Number of tabs
       initialIndex: initialTabIndex,
       child: Column(
         children: [
@@ -88,6 +88,7 @@ class RoomDetailScreen extends ConsumerWidget {
               Tab(text: 'Расписание'),
               Tab(text: 'Загрузка'),
               Tab(text: 'Зоны'),
+              Tab(text: 'Инвентарь'),
               Tab(text: 'Оборудование'),
               Tab(text: 'Статистика'),
             ],
@@ -100,6 +101,7 @@ class RoomDetailScreen extends ConsumerWidget {
                 _buildScheduleTab(context, ref, room),
                 _RoomTimelineTab(roomId: room.id),
                 RoomZonesTab(roomId: room.id, roomName: room.name),
+                RoomInventoryTab(roomId: room.id),
                 _buildEquipmentTab(context, ref, room.id),
                 const Center(child: Text('Информация о статистике')),
               ],
@@ -164,12 +166,15 @@ class RoomDetailScreen extends ConsumerWidget {
               final fullUrl = photoUrl.startsWith('http')
                   ? photoUrl
                   : '$baseUrl/${photoUrl.startsWith('/') ? photoUrl.substring(1) : photoUrl}';
-              return Stack( // ADDED STACK FOR OVERLAY ICON
+              return Stack(
+                // ADDED STACK FOR OVERLAY ICON
                 children: [
                   Container(
                     margin: const EdgeInsets.symmetric(horizontal: 5.0),
                     child: ClipRRect(
-                      borderRadius: const BorderRadius.all(Radius.circular(8.0)),
+                      borderRadius: const BorderRadius.all(
+                        Radius.circular(8.0),
+                      ),
                       child: Image.network(
                         fullUrl,
                         fit: BoxFit.cover,
@@ -179,35 +184,51 @@ class RoomDetailScreen extends ConsumerWidget {
                           return Center(
                             child: CircularProgressIndicator(
                               value: loadingProgress.expectedTotalBytes != null
-                                  ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                                  ? loadingProgress.cumulativeBytesLoaded /
+                                        loadingProgress.expectedTotalBytes!
                                   : null,
                             ),
                           );
                         },
                         errorBuilder: (context, error, stackTrace) =>
-                            const Icon(Icons.error, color: Colors.red, size: 48),
+                            const Icon(
+                              Icons.error,
+                              color: Colors.red,
+                              size: 48,
+                            ),
                       ),
                     ),
                   ),
-                  Positioned( // ADDED DELETE ICON
+                  Positioned(
+                    // ADDED DELETE ICON
                     top: 8.0,
                     right: 8.0,
                     child: GestureDetector(
                       onTap: () async {
-                        final confirm = await _showDeleteConfirmationDialog(context);
+                        final confirm = await _showDeleteConfirmationDialog(
+                          context,
+                        );
                         if (confirm == true) {
                           try {
                             await ApiService.removeRoomPhoto(
-                                roomId: room.id, photoUrl: photoUrl);
-                            ref.invalidate(roomByIdProvider(room.id)); // Refresh UI
+                              roomId: room.id,
+                              photoUrl: photoUrl,
+                            );
+                            ref.invalidate(
+                              roomByIdProvider(room.id),
+                            ); // Refresh UI
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Фото успешно удалено')),
+                              const SnackBar(
+                                content: Text('Фото успешно удалено'),
+                              ),
                             );
                           } catch (e) {
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Ошибка удаления фото: $e')),
+                              SnackBar(
+                                content: Text('Ошибка удаления фото: $e'),
+                              ),
                             );
                           }
                         }
@@ -218,7 +239,11 @@ class RoomDetailScreen extends ConsumerWidget {
                           color: Colors.red.withAlpha((0.7 * 255).round()),
                           borderRadius: BorderRadius.circular(12.0),
                         ),
-                        child: const Icon(Icons.delete, color: Colors.white, size: 20),
+                        child: const Icon(
+                          Icons.delete,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                       ),
                     ),
                   ),
@@ -270,7 +295,11 @@ class RoomDetailScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _pickAndUploadPhoto(BuildContext context, WidgetRef ref, String roomId) async {
+  Future<void> _pickAndUploadPhoto(
+    BuildContext context,
+    WidgetRef ref,
+    String roomId,
+  ) async {
     final result = await FilePicker.pickFiles(
       type: FileType.image,
       withData: true,
@@ -288,19 +317,21 @@ class RoomDetailScreen extends ConsumerWidget {
         );
         ref.invalidate(roomByIdProvider(roomId));
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Фото успешно загружено')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Фото успешно загружено')));
       } catch (e) {
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Ошибка загрузки фото: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Ошибка загрузки фото: $e')));
       }
     } else {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Выбор фото отменен или файл недоступен.')),
+        const SnackBar(
+          content: Text('Выбор фото отменен или файл недоступен.'),
+        ),
       );
     }
   }
@@ -336,7 +367,10 @@ class RoomDetailScreen extends ConsumerWidget {
   }
 
   void _showArchiveDialog(
-      BuildContext context, WidgetRef ref, EquipmentItem item) {
+    BuildContext context,
+    WidgetRef ref,
+    EquipmentItem item,
+  ) {
     final reasonController = TextEditingController();
     final formKey = GlobalKey<FormState>();
 
@@ -370,10 +404,9 @@ class RoomDetailScreen extends ConsumerWidget {
             TextButton(
               onPressed: () {
                 if (formKey.currentState!.validate()) {
-                  ref.read(equipmentProvider.notifier).archiveItem(
-                        item.id,
-                        reasonController.text.trim(),
-                      );
+                  ref
+                      .read(equipmentProvider.notifier)
+                      .archiveItem(item.id, reasonController.text.trim());
                   Navigator.of(context).pop();
                   // Invalidate provider to refresh the list
                   ref.invalidate(equipmentInRoomProvider(roomId));
@@ -388,7 +421,10 @@ class RoomDetailScreen extends ConsumerWidget {
   }
 
   Widget _buildEquipmentTab(
-      BuildContext context, WidgetRef ref, String roomId) {
+    BuildContext context,
+    WidgetRef ref,
+    String roomId,
+  ) {
     final equipmentAsync = ref.watch(equipmentInRoomProvider(roomId));
 
     return equipmentAsync.when(
@@ -425,30 +461,33 @@ class RoomDetailScreen extends ConsumerWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) =>
-                              EquipmentItemEditScreen(itemId: item.id, equipmentItem: item),
+                          builder: (context) => EquipmentItemEditScreen(
+                            itemId: item.id,
+                            equipmentItem: item,
+                          ),
                         ),
                       );
                     } else if (value == 'archive') {
                       _showArchiveDialog(context, ref, item);
                     }
                   },
-                  itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                    const PopupMenuItem<String>(
-                      value: 'edit',
-                      child: ListTile(
-                        leading: Icon(Icons.edit_outlined),
-                        title: Text('Редактировать'),
-                      ),
-                    ),
-                    const PopupMenuItem<String>(
-                      value: 'archive',
-                      child: ListTile(
-                        leading: Icon(Icons.archive_outlined),
-                        title: Text('Архивировать'),
-                      ),
-                    ),
-                  ],
+                  itemBuilder: (BuildContext context) =>
+                      <PopupMenuEntry<String>>[
+                        const PopupMenuItem<String>(
+                          value: 'edit',
+                          child: ListTile(
+                            leading: Icon(Icons.edit_outlined),
+                            title: Text('Редактировать'),
+                          ),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'archive',
+                          child: ListTile(
+                            leading: Icon(Icons.archive_outlined),
+                            title: Text('Архивировать'),
+                          ),
+                        ),
+                      ],
                 ),
                 onTap: () {
                   Navigator.of(context).push(
@@ -491,7 +530,11 @@ class RoomDetailScreen extends ConsumerWidget {
           if (room.buildingName?.isNotEmpty == true)
             _buildInfoRow(context, 'Корпус:', room.buildingName!),
           if (room.floor != null) // Changed from isNotEmpty
-            _buildInfoRow(context, 'Этаж:', room.floor.toString()), // Changed to toString()
+            _buildInfoRow(
+              context,
+              'Этаж:',
+              room.floor.toString(),
+            ), // Changed to toString()
           if (room.roomNumber?.isNotEmpty == true)
             _buildInfoRow(context, 'Номер комнаты:', room.roomNumber!),
           _buildInfoRow(context, 'Площадь:', '${room.area ?? 'N/A'} м²'),
@@ -512,23 +555,37 @@ class RoomDetailScreen extends ConsumerWidget {
               '${room.areaPerPerson} м²',
             ),
           const SizedBox(height: 16.0),
-          _buildInfoRow(context, 'Статус:', room.isActive ? 'Активно' : 'Неактивно'),
+          _buildInfoRow(
+            context,
+            'Статус:',
+            room.isActive ? 'Активно' : 'Неактивно',
+          ),
           _buildInfoRow(
             context,
             'Загрузка центра:',
             room.isLoadTracked ? 'Учитывается' : 'Не учитывается',
           ),
-          
+
           // Дата, Кто (from archive)
           if (room.archivedAt != null) ...[
-            _buildInfoRow(context, 'Архивировано:', DateFormat('dd.MM.yyyy HH:mm').format(room.archivedAt!.toCenter())),
+            _buildInfoRow(
+              context,
+              'Архивировано:',
+              DateFormat(
+                'dd.MM.yyyy HH:mm',
+              ).format(room.archivedAt!.toCenter()),
+            ),
             if (room.archivedByName?.isNotEmpty == true)
               _buildInfoRow(context, 'Кем архивировано:', room.archivedByName!),
           ],
 
           // Причина (from deactivation)
           if (!room.isActive && room.deactivateReason?.isNotEmpty == true)
-            _buildInfoRow(context, 'Причина деактивации:', room.deactivateReason!),
+            _buildInfoRow(
+              context,
+              'Причина деактивации:',
+              room.deactivateReason!,
+            ),
         ],
       ),
     );
@@ -544,7 +601,9 @@ class RoomDetailScreen extends ConsumerWidget {
             width: 220,
             child: Text(
               label,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
           Expanded(
@@ -581,10 +640,7 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
   Future<List<Map<String, dynamic>>> _loadTimeline() {
     return Future.wait([
       for (var i = 0; i < _days; i++)
-        ApiService.getRoomTimeline(
-          widget.roomId,
-          _date.add(Duration(days: i)),
-        ),
+        ApiService.getRoomTimeline(widget.roomId, _date.add(Duration(days: i))),
     ]);
   }
 
@@ -637,9 +693,12 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
                       icon: const Icon(Icons.calendar_month, size: 18),
                       label: Text(
                         _days == 1
-                            ? DateFormat('EEEE, d MMMM yyyy', 'ru').format(_date)
+                            ? DateFormat(
+                                'EEEE, d MMMM yyyy',
+                                'ru',
+                              ).format(_date)
                             : '${DateFormat('d MMM', 'ru').format(_date)} — '
-                                '${DateFormat('d MMM yyyy', 'ru').format(_date.add(Duration(days: _days - 1)))}',
+                                  '${DateFormat('d MMM yyyy', 'ru').format(_date.add(Duration(days: _days - 1)))}',
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -676,9 +735,8 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
                       Navigator.push(
                         context,
                         MaterialPageRoute<void>(
-                          builder: (context) => TrainingSlotsScreen(
-                            initialRoomId: widget.roomId,
-                          ),
+                          builder: (context) =>
+                              TrainingSlotsScreen(initialRoomId: widget.roomId),
                         ),
                       );
                     },
@@ -730,10 +788,7 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
     );
   }
 
-  Widget _buildSummary(
-    BuildContext context,
-    List<Map<String, dynamic>> days,
-  ) {
+  Widget _buildSummary(BuildContext context, List<Map<String, dynamic>> days) {
     if (days.isEmpty) {
       return const Center(child: Text('Нет данных за период'));
     }
@@ -752,10 +807,7 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
       children: [
-        Text(
-          'Сводка загрузки',
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
+        Text('Сводка загрузки', style: Theme.of(context).textTheme.titleSmall),
         Text(
           'Занятий за период: $totalLessons. В ячейках — число людей, '
           'цвет — загрузка.',
@@ -802,9 +854,9 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
             const SizedBox(height: 6),
             Text(
               'Весь зал',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -833,8 +885,7 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
                         DataCell(
                           Text(
                             '${hour.toString().padLeft(2, '0')}:00',
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w600),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
                         for (final day in week)
@@ -843,8 +894,10 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
                               _hourParticipants(
                                 (day['lessons'] as List? ?? const [])
                                     .whereType<Map>()
-                                    .map((lesson) =>
-                                        Map<String, dynamic>.from(lesson))
+                                    .map(
+                                      (lesson) =>
+                                          Map<String, dynamic>.from(lesson),
+                                    )
                                     .toList(),
                                 hour,
                                 day: DateTime.parse(day['date'].toString()),
@@ -862,9 +915,9 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
               const SizedBox(height: 10),
               Text(
                 'По зонам',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
               _buildZoneWeekTable(
@@ -954,12 +1007,7 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
   }) {
     var peak = 0;
     for (var hour = startHour; hour < endHour; hour++) {
-      final count = _hourParticipants(
-        lessons,
-        hour,
-        zoneId: zoneId,
-        day: day,
-      );
+      final count = _hourParticipants(lessons, hour, zoneId: zoneId, day: day);
       if (count > peak) peak = count;
     }
     return peak;
@@ -1101,10 +1149,7 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
           ),
         ),
         const SizedBox(height: 12),
-        Text(
-          'Занятия',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+        Text('Занятия', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 4),
         if (lessons.isEmpty)
           const Padding(
@@ -1162,8 +1207,8 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
         participants == 0
             ? '—'
             : showPercent
-                ? '$participants · ${percent.round()}%'
-                : '$participants',
+            ? '$participants · ${percent.round()}%'
+            : '$participants',
         style: TextStyle(
           color: participants == 0 ? Colors.grey : null,
           fontWeight: participants == 0 ? null : FontWeight.w600,
@@ -1192,10 +1237,12 @@ class _RoomTimelineTabState extends State<_RoomTimelineTab> {
       if (zoneId != null && lesson['zone_id']?.toString() != zoneId) {
         continue;
       }
-      final lessonStart =
-          CenterTime.from(DateTime.parse(lesson['start_at'].toString()));
-      final lessonEnd =
-          CenterTime.from(DateTime.parse(lesson['finish_at'].toString()));
+      final lessonStart = CenterTime.from(
+        DateTime.parse(lesson['start_at'].toString()),
+      );
+      final lessonEnd = CenterTime.from(
+        DateTime.parse(lesson['finish_at'].toString()),
+      );
       if (lessonStart.isBefore(end) && lessonEnd.isAfter(start)) {
         total += (lesson['participants'] as num?)?.toInt() ?? 0;
       }

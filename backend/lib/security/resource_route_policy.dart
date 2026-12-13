@@ -103,6 +103,22 @@ abstract final class ResourceRoutePolicy {
     ResourceRouteRule(['api', 'chat'], 'chats'),
 
     // Инфраструктура.
+    ResourceRouteRule([
+      'api',
+      'rooms',
+      '*',
+      'inventory',
+      'checks',
+    ], 'inventory_checks'),
+    ResourceRouteRule([
+      'api',
+      'rooms',
+      '*',
+      'zones',
+      '*',
+      'inventory',
+      'checks',
+    ], 'inventory_checks'),
     ResourceRouteRule(['api', 'rooms'], 'rooms'),
     ResourceRouteRule(['api', 'buildings'], 'buildings'),
     ResourceRouteRule(['api', 'equipment'], 'equipment'),
