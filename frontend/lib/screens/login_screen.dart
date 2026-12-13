@@ -280,7 +280,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   icon: const Icon(Icons.calendar_month_outlined, size: 18),
                   label: const Text('Расписание'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
+                    backgroundColor: LoginPageTheme.accent,
                     foregroundColor: LoginPageTheme.ink,
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
