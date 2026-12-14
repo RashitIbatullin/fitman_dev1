@@ -148,7 +148,64 @@ class ApiService {
     consent: consent,
   );
 
-  static Future<List<LoginLead>> getAdminLeads() => _leadsApi.getAdminLeads();
+  static Future<List<LoginLead>> getAdminLeads({
+    int? status,
+    String? search,
+    String? assigneeId,
+  }) => _leadsApi.getAdminLeads(
+    status: status,
+    search: search,
+    assigneeId: assigneeId,
+  );
+
+  static Future<LoginLeadDetail> getAdminLead(String id) =>
+      _leadsApi.getAdminLead(id);
+
+  static Future<LoginLead> updateAdminLead(
+    String id, {
+    int? status,
+    bool assigneeProvided = false,
+    String? assigneeId,
+    bool nextContactProvided = false,
+    DateTime? nextContactAt,
+  }) => _leadsApi.updateAdminLead(
+    id,
+    status: status,
+    assigneeProvided: assigneeProvided,
+    assigneeId: assigneeId,
+    nextContactProvided: nextContactProvided,
+    nextContactAt: nextContactAt,
+  );
+
+  static Future<LoginLeadDetail> addLeadComment(String id, String body) =>
+      _leadsApi.addLeadComment(id, body);
+
+  static Future<List<LoginLeadTrialOption>> getLeadTrialOptions(String id) =>
+      _leadsApi.getLeadTrialOptions(id);
+
+  static Future<User?> getLeadClientCandidate(String id) =>
+      _leadsApi.getLeadClientCandidate(id);
+
+  static Future<LoginLeadDetail> bookLeadTrial(String id, String lessonId) =>
+      _leadsApi.bookLeadTrial(id, lessonId);
+
+  static Future<LoginLeadDetail> convertLead(
+    String id, {
+    String? userId,
+    String? password,
+    String? email,
+    String? firstName,
+    String? lastName,
+  }) => _leadsApi.convertLead(
+    id,
+    userId: userId,
+    password: password,
+    email: email,
+    firstName: firstName,
+    lastName: lastName,
+  );
+
+  static Future<List<User>> getLeadManagers() => _leadsApi.getLeadManagers();
 
   static Future<LoginLead> setLeadProcessed(String id, bool processed) =>
       _leadsApi.setLeadProcessed(id, processed);

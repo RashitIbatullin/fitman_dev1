@@ -41,6 +41,7 @@ abstract final class ResourceRoutePolicy {
     ResourceRouteRule(['api', 'roles'], 'roles'),
     ResourceRouteRule(['api', 'audit'], 'audit'),
     ResourceRouteRule(['api', 'employees'], 'competencies'),
+    ResourceRouteRule(['api', 'admin', 'leads'], 'catalog.leads'),
 
     // Каталоги.
     ResourceRouteRule([

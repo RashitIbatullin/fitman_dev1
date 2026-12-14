@@ -13,13 +13,39 @@ class LoginLead extends Equatable {
   final String direction;
   final String comment;
   final bool consent;
+
+  /// Числовой код статуса; значения — [LoginLeadStatus].
   final int status;
+
+  /// Ответственный менеджер.
+  final String? assigneeId;
+  final String? assigneeName;
+
+  /// Клиент, в которого сконвертирована заявка.
+  final String? clientId;
+  final String? clientName;
+
+  /// Пробное занятие: слот, занятие и время начала.
+  final String? trialSlotId;
+  final String? trialLessonId;
+
+  @NullableCustomDateTimeConverter()
+  final DateTime? trialStartAt;
+
+  @NullableCustomDateTimeConverter()
+  final DateTime? nextContactAt;
 
   @NullableCustomDateTimeConverter()
   final DateTime? createdAt;
 
   @NullableCustomDateTimeConverter()
   final DateTime? processedAt;
+
+  @NullableCustomDateTimeConverter()
+  final DateTime? statusChangedAt;
+
+  @NullableCustomDateTimeConverter()
+  final DateTime? updatedAt;
 
   const LoginLead({
     this.id,
@@ -29,8 +55,18 @@ class LoginLead extends Equatable {
     this.comment = '',
     this.consent = false,
     this.status = 0,
+    this.assigneeId,
+    this.assigneeName,
+    this.clientId,
+    this.clientName,
+    this.trialSlotId,
+    this.trialLessonId,
+    this.trialStartAt,
+    this.nextContactAt,
     this.createdAt,
     this.processedAt,
+    this.statusChangedAt,
+    this.updatedAt,
   });
 
   factory LoginLead.fromJson(Map<String, dynamic> json) =>
@@ -48,8 +84,18 @@ class LoginLead extends Equatable {
     String? comment,
     bool? consent,
     int? status,
+    String? assigneeId,
+    String? assigneeName,
+    String? clientId,
+    String? clientName,
+    String? trialSlotId,
+    String? trialLessonId,
+    DateTime? trialStartAt,
+    DateTime? nextContactAt,
     DateTime? createdAt,
     DateTime? processedAt,
+    DateTime? statusChangedAt,
+    DateTime? updatedAt,
   }) {
     return LoginLead(
       id: id ?? this.id,
@@ -59,8 +105,18 @@ class LoginLead extends Equatable {
       comment: comment ?? this.comment,
       consent: consent ?? this.consent,
       status: status ?? this.status,
+      assigneeId: assigneeId ?? this.assigneeId,
+      assigneeName: assigneeName ?? this.assigneeName,
+      clientId: clientId ?? this.clientId,
+      clientName: clientName ?? this.clientName,
+      trialSlotId: trialSlotId ?? this.trialSlotId,
+      trialLessonId: trialLessonId ?? this.trialLessonId,
+      trialStartAt: trialStartAt ?? this.trialStartAt,
+      nextContactAt: nextContactAt ?? this.nextContactAt,
       createdAt: createdAt ?? this.createdAt,
       processedAt: processedAt ?? this.processedAt,
+      statusChangedAt: statusChangedAt ?? this.statusChangedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
@@ -73,7 +129,17 @@ class LoginLead extends Equatable {
     comment,
     consent,
     status,
+    assigneeId,
+    assigneeName,
+    clientId,
+    clientName,
+    trialSlotId,
+    trialLessonId,
+    trialStartAt,
+    nextContactAt,
     createdAt,
     processedAt,
+    statusChangedAt,
+    updatedAt,
   ];
 }

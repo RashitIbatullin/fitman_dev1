@@ -1,4 +1,5 @@
 import 'package:fitman_app/modules/notifications/providers/notification_providers.dart';
+import 'package:fitman_app/modules/leads/screens/lead_detail_screen.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_app/utils/center_time.dart';
 import 'package:fitman_common/fitman_common.dart';
@@ -90,10 +91,19 @@ class NotificationsScreen extends ConsumerWidget {
                         ? const Icon(Icons.circle, size: 10)
                         : null,
                     onTap: () async {
-                      if (item.readAt != null) return;
-                      await ApiService.markNotificationRead(item.id);
-                      ref.invalidate(notificationsProvider);
-                      ref.invalidate(unreadNotificationsCountProvider);
+                      if (item.readAt == null) {
+                        await ApiService.markNotificationRead(item.id);
+                        ref.invalidate(notificationsProvider);
+                        ref.invalidate(unreadNotificationsCountProvider);
+                      }
+                      if (item.leadId != null && context.mounted) {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (context) =>
+                                LeadDetailScreen(leadId: item.leadId!),
+                          ),
+                        );
+                      }
                     },
                   ),
                 );
