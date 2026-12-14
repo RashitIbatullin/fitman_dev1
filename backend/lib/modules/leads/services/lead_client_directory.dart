@@ -10,6 +10,7 @@ class LeadClientDraft {
     required this.phone,
     required this.password,
     this.email,
+    this.note,
   });
 
   final String firstName;
@@ -17,6 +18,7 @@ class LeadClientDraft {
   final String phone;
   final String password;
   final String? email;
+  final String? note;
 }
 
 /// Доступ к пользователям и клиентам для конверсии заявки.
@@ -63,6 +65,7 @@ class UserServiceLeadClientDirectory implements LeadClientDirectory {
         lastName: draft.lastName,
         roles: const ['client'],
         phone: draft.phone,
+        clientProfile: draft.note == null ? null : {'note': draft.note},
       ),
       audit: audit,
     );

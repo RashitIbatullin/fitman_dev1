@@ -257,6 +257,9 @@ class LoginLeadService {
         );
       }
       final names = _clientNames(lead.name, firstName, lastName);
+      final clientNote = names.$2.trim().isEmpty
+          ? 'Фамилия не указана — уточнить при следующем контакте'
+          : null;
       client = await clients.createClient(
         LeadClientDraft(
           firstName: names.$1,
@@ -264,6 +267,7 @@ class LoginLeadService {
           phone: lead.phone,
           password: normalizedPassword,
           email: email?.trim().isEmpty == true ? null : email?.trim(),
+          note: clientNote,
         ),
         audit: audit,
       );

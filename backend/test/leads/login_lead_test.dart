@@ -257,6 +257,7 @@ void main() {
       );
       expect(detail.lead.clientId, _clientId);
       expect(clients.created, hasLength(1));
+      expect(clients.lastDraftNote, contains('Фамилия не указана'));
       expect(
         detail.events.any(
           (event) =>
@@ -571,12 +572,14 @@ class _FakeLeadRepository implements LoginLeadRepository {
 class _FakeClientDirectory implements LeadClientDirectory {
   final List<User> users = [];
   final List<User> created = [];
+  String? lastDraftNote;
 
   @override
   Future<User> createClient(
     LeadClientDraft draft, {
     required AuditContext audit,
   }) async {
+    lastDraftNote = draft.note;
     final user = _user(
       _clientId,
       'client',
