@@ -257,6 +257,14 @@ void main() {
       );
       expect(detail.lead.clientId, _clientId);
       expect(clients.created, hasLength(1));
+      expect(
+        detail.events.any(
+          (event) =>
+              event.type == LoginLeadEventType.converted &&
+              event.body.contains('Фамилия не указана'),
+        ),
+        isTrue,
+      );
     });
 
     test('не создаёт дубль по телефону', () async {
@@ -511,6 +519,7 @@ class _FakeLeadRepository implements LoginLeadRepository {
     String id, {
     required User actor,
     required String clientId,
+    String? note,
   }) async {
     final index = items.indexWhere((lead) => lead.id == id);
     if (index < 0) return null;
@@ -526,7 +535,9 @@ class _FakeLeadRepository implements LoginLeadRepository {
         id: 'e-convert-${eventsFor(id).length}',
         leadId: id,
         type: LoginLeadEventType.converted,
-        body: 'Связан с клиентом',
+        body: note == null
+            ? 'Связан с клиентом'
+            : 'Связан с клиентом. $note',
         actorId: actor.id,
         createdAt: DateTime.now(),
       ),

@@ -273,6 +273,9 @@ class LoginLeadService {
       id,
       actor: actor,
       clientId: client.id,
+      note: client.lastName.trim().isEmpty
+          ? 'Фамилия не указана — уточнить при следующем контакте'
+          : null,
     );
     if (updated == null) {
       throw const NotFoundException('Заявка не найдена');

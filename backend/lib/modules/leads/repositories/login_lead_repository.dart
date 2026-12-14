@@ -57,6 +57,7 @@ abstract class LoginLeadRepository {
     String id, {
     required User actor,
     required String clientId,
+    String? note,
   });
 
   /// Старый флаг «обработана»: true — «связались», false — «новая».
@@ -450,6 +451,7 @@ class LoginLeadRepositoryImpl implements LoginLeadRepository {
     String id, {
     required User actor,
     required String clientId,
+    String? note,
   }) async {
     return _db.runTx((session) async {
       final lead = await _getById(id, session: session);
@@ -468,7 +470,9 @@ class LoginLeadRepositoryImpl implements LoginLeadRepository {
         session,
         leadId: id,
         type: LoginLeadEventType.converted,
-        body: 'Связан с клиентом: $clientName',
+        body: note == null
+            ? 'Связан с клиентом: $clientName'
+            : 'Связан с клиентом: $clientName. $note',
         actorId: actor.id,
       );
       return updated;
