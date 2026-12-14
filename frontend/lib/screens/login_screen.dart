@@ -113,15 +113,74 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       children: [
         Expanded(
           flex: 6,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Expanded(child: _buildCarousel(settings, slides)),
-                const SizedBox(height: 12),
-                _buildHeroActions(context, centerLoad),
-              ],
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final carouselHeight = (constraints.maxHeight * 0.55).clamp(
+                320.0,
+                560.0,
+              );
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 16, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            settings.headline.isEmpty
+                                ? 'ФитСинтез'
+                                : settings.headline,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _openTodaySchedule,
+                          child: const Text('Расписание'),
+                        ),
+                        TextButton(
+                          onPressed: _openNewsList,
+                          child: const Text('Новости'),
+                        ),
+                        TextButton(
+                          onPressed: () => _openClubInfo(settings),
+                          child: const Text('О центре'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: carouselHeight,
+                      child: _buildCarousel(
+                        settings,
+                        slides,
+                        showHeadline: false,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildTrialBanner(context),
+                    const SizedBox(height: 4),
+                    LoginPageLandingSections(
+                      settings: settings,
+                      onTrial: _openTrial,
+                      showDirections: false,
+                      showContacts: false,
+                      padding: const EdgeInsets.fromLTRB(0, 8, 0, 0),
+                    ),
+                    const SizedBox(height: 8),
+                    _buildHeroActions(context, centerLoad),
+                    const SizedBox(height: 4),
+                    LoginPageLandingSections(
+                      settings: settings,
+                      onTrial: _openTrial,
+                      showUpcoming: false,
+                      padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
         Expanded(
