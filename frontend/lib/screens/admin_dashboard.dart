@@ -137,19 +137,6 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.insights),
-            title: const Text('Загрузка центра'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CenterLoadScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
             leading: const Icon(Icons.group),
             title: const Text('Группы тренинга'),
             onTap: () {
@@ -158,19 +145,6 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const TrainingGroupsScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.analytics),
-            title: const Text('Группы анализа'),
-            onTap: () {
-              Navigator.pop(context); // Close drawer
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AnalyticGroupsScreen(),
                 ),
               );
             },
@@ -201,15 +175,37 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               );
             },
           ),
-          ListTile(
+          ExpansionTile(
             leading: const Icon(Icons.bar_chart),
             title: const Text('Аналитика'),
-            onTap: () {
-              Navigator.pop(context); // Close drawer
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Аналитика - в разработке')),
-              );
-            },
+            children: [
+              ListTile(
+                leading: const Icon(Icons.analytics),
+                title: const Text('Группы анализа'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AnalyticGroupsScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.insights),
+                title: const Text('Загрузка центра'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const CenterLoadScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
           ListTile(
             leading: const Icon(Icons.history),
