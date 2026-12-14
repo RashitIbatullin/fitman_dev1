@@ -393,8 +393,8 @@ class LoginLeadService {
     final resolvedLast = last.isNotEmpty
         ? last
         : (parts.length > 1 ? parts.skip(1).join(' ') : '');
-    if (resolvedFirst.isEmpty || resolvedLast.isEmpty) {
-      throw const ValidationException('Укажите имя и фамилию клиента');
+    if (resolvedFirst.isEmpty) {
+      throw const ValidationException('Укажите имя клиента');
     }
     return (resolvedFirst, resolvedLast);
   }

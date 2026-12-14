@@ -1056,10 +1056,9 @@ class _ConvertLeadSheetState extends ConsumerState<_ConvertLeadSheet> {
               Expanded(
                 child: TextFormField(
                   controller: _lastName,
-                  decoration: const InputDecoration(labelText: 'Фамилия'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Укажите фамилию'
-                      : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Фамилия (необязательно)',
+                  ),
                 ),
               ),
             ],

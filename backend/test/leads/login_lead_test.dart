@@ -247,6 +247,18 @@ void main() {
       expect(clients.created, isEmpty);
     });
 
+    test('создаёт клиента без фамилии, если её не знают', () async {
+      final detail = await service.convert(
+        _leadId,
+        actor: _user(_managerId, 'manager'),
+        audit: _audit(_managerId),
+        password: 'StrongPass1!',
+        firstName: 'Иван',
+      );
+      expect(detail.lead.clientId, _clientId);
+      expect(clients.created, hasLength(1));
+    });
+
     test('не создаёт дубль по телефону', () async {
       clients.users.add(_user(_clientId, 'client', phone: '+79990000000'));
       await expectLater(
