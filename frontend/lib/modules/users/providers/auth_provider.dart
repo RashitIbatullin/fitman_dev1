@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fitman_common/fitman_common.dart';
 
 import '../../../services/api_service.dart';
+import '../../../utils/app_exit.dart';
 
 // 1. Единый класс состояния аутентификации
 @immutable
@@ -25,7 +26,7 @@ class AuthState {
 
 // 2. Notifier управляет единым состоянием AuthState
 class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
-  AuthNotifier({bool loadStoredUser = true})
+  AuthNotifier(this._ref, {bool loadStoredUser = true})
     : super(const AsyncValue.loading()) {
     if (loadStoredUser) {
       _loadStoredUser();
@@ -33,6 +34,8 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
       state = const AsyncValue.data(AuthState());
     }
   }
+
+  final Ref _ref;
 
   Future<void> _loadStoredUser() async {
     try {
@@ -76,10 +79,15 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
 
   Future<void> login(String phone, String password) async {
     print('[AuthNotifier] Login called for $phone');
-    state = const AsyncValue.loading();
+    // Не переводим весь authProvider в loading: иначе форма входа
+    // размонтируется и пользователь теряет введённые данные после ошибки.
+    _ref.read(loginInProgressProvider.notifier).state = true;
+    _ref.read(loginErrorProvider.notifier).state = null;
     try {
       final authResponse = await ApiService.login(phone, password);
       await _storeAuthData(authResponse);
+      _ref.read(loginFailedAttemptsProvider.notifier).state = 0;
+      _ref.read(loginErrorProvider.notifier).state = null;
 
       Role? selectedRole;
       if (authResponse.user.roles.length == 1) {
@@ -94,9 +102,26 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
       state = AsyncValue.data(
         AuthState(user: authResponse.user, selectedRole: selectedRole),
       );
-    } catch (e, st) {
+    } catch (e) {
       print('[AuthNotifier] Login error: $e');
-      state = AsyncValue.error(e, st);
+      // Не переводим authProvider в AsyncError: иначе интерфейс уходит
+      // с формы входа на полноэкранную ошибку. Оставляем пользователя
+      // на форме и показываем понятное сообщение с числом попыток.
+      state = const AsyncValue.data(AuthState(user: null, selectedRole: null));
+      final attempts = _ref.read(loginFailedAttemptsProvider) + 1;
+      _ref.read(loginFailedAttemptsProvider.notifier).state = attempts;
+      final baseMessage = e is ApiException
+          ? e.message
+          : 'Неверные учётные данные';
+      final remaining = 3 - attempts;
+      _ref.read(loginErrorProvider.notifier).state = remaining > 0
+          ? '$baseMessage. Осталось попыток: $remaining'
+          : '$baseMessage. Попытки исчерпаны';
+      if (attempts >= 3) {
+        await exitApp();
+      }
+    } finally {
+      _ref.read(loginInProgressProvider.notifier).state = false;
     }
   }
 
@@ -181,5 +206,14 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
 
 // 3. Провайдер теперь предоставляет AsyncValue<AuthState>
 final authProvider = StateNotifierProvider<AuthNotifier, AsyncValue<AuthState>>(
-  (ref) => AuthNotifier(),
+  (ref) => AuthNotifier(ref),
 );
+
+/// Последняя ошибка входа; сбрасывается после успешного входа.
+final loginErrorProvider = StateProvider<String?>((ref) => null);
+
+/// Число неудачных попыток входа в текущей сессии приложения.
+final loginFailedAttemptsProvider = StateProvider<int>((ref) => 0);
+
+/// Идёт запрос входа; нужен для индикатора на кнопке, не ломая форму.
+final loginInProgressProvider = StateProvider<bool>((ref) => false);

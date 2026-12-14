@@ -50,6 +50,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         Navigator.of(context).maybePop();
       }
     });
+    ref.listen<String?>(loginErrorProvider, (previous, next) {
+      if (next == null || next.isEmpty || next == previous) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(next), backgroundColor: Colors.red),
+      );
+    });
 
     final authState = ref.watch(authProvider);
     final publicPage = ref.watch(publicLoginPageProvider);
@@ -536,6 +542,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     bool mobile = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final loginError = ref.watch(loginErrorProvider);
+    final loginInProgress =
+        ref.watch(loginInProgressProvider) || authState.isLoading;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -630,12 +639,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   return null;
                 },
               ),
+              if (loginError != null && loginError.isNotEmpty) ...[
+                SizedBox(height: mobile ? 10 : 12),
+                Text(
+                  loginError,
+                  style: TextStyle(
+                    color: scheme.error,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
               SizedBox(height: mobile ? 16 : 20),
               SizedBox(
                 width: double.infinity,
                 height: mobile ? 48 : 52,
                 child: FilledButton(
-                  onPressed: authState.isLoading ? null : _handleLogin,
+                  onPressed: loginInProgress ? null : _handleLogin,
                   style: FilledButton.styleFrom(
                     backgroundColor: scheme.primary,
                     foregroundColor: scheme.onPrimary,
@@ -643,7 +663,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  child: authState.isLoading
+                  child: loginInProgress
                       ? SizedBox(
                           width: 20,
                           height: 20,
