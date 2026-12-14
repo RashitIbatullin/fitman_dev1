@@ -150,19 +150,6 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.newspaper),
-            title: const Text('Блок новостей'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const NewsAdminScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
             leading: const Icon(Icons.mark_email_unread_outlined),
             title: const Text('Заявки на пробное'),
             onTap: () {
@@ -271,6 +258,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                     context,
                     MaterialPageRoute<void>(
                       builder: (context) => const ClubInfoScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.newspaper),
+                title: const Text('Блок новостей'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const NewsAdminScreen(),
                     ),
                   );
                 },
