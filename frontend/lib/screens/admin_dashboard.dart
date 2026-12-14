@@ -176,32 +176,6 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.login),
-            title: const Text('Настройка страницы входа'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const LoginPageSettingsScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('О центре'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (context) => const ClubInfoScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
             leading: const Icon(Icons.newspaper),
             title: const Text('Блок новостей'),
             onTap: () {
@@ -248,33 +222,65 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               );
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.admin_panel_settings_outlined),
-            title: const Text('Права доступа'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const PermissionsMatrixScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
+          ExpansionTile(
             leading: const Icon(Icons.settings),
             title: const Text('Настройки'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CenterSettingsScreen(),
-                ),
-              );
-            },
+            children: [
+              ListTile(
+                leading: const Icon(Icons.tune),
+                title: const Text('Настройки центра'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const CenterSettingsScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('Права доступа'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const PermissionsMatrixScreen(),
+                    ),
+                  );
+                },
+              ),
+              const ThemeModeTile(),
+              ListTile(
+                leading: const Icon(Icons.login),
+                title: const Text('Страница входа'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const LoginPageSettingsScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('О центре'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (context) => const ClubInfoScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
-          const ThemeModeTile(),
           const Divider(),
           Builder(
             builder: (drawerContext) => ListTile(
