@@ -23,13 +23,23 @@ try {
         $sourceApkFileName = if ($Release) { "app-release.apk" } else { "app-debug.apk" }
         $sourcePath = Join-Path $projectRoot "build\app\outputs\flutter-apk\$sourceApkFileName"
 
-        $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
+        $timestampDate = Get-Date
+        $timestamp = $timestampDate.ToString("yyyyMMdd_HHmmss")
         $baseFileName = "app_$EnvName"
         if ($Release) { $baseFileName += "_release" } else { $baseFileName += "_debug" }
-        $newFileName = "$baseFileName" + "_$timestamp.apk"
+        $newFileName = "${baseFileName}_${timestamp}.apk"
         $destinationPath = Join-Path $projectRoot $newFileName
+        $counter = 2
+        while (Test-Path $destinationPath) {
+            $newFileName = "${baseFileName}_${timestamp}_${counter}.apk"
+            $destinationPath = Join-Path $projectRoot $newFileName
+            $counter++
+        }
 
         Copy-Item -Path $sourcePath -Destination $destinationPath
+        # Copy-Item сохраняет дату исходного APK; ставим фактическое время сборки,
+        # чтобы файлы разных запусков не выглядели созданными одновременно.
+        (Get-Item $destinationPath).LastWriteTime = $timestampDate
 
         Write-Host ""
         Write-Host "УСПЕХ!" -ForegroundColor Green
