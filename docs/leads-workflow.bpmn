@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_LeadWorkflow" targetNamespace="http://fitman.local/bpmn/leads">
+  <bpmn:message id="Message_PublicLead" name="Публичная заявка" />
+  <bpmn:process id="LeadWorkflow" name="Обработка заявки на пробное занятие" isExecutable="false">
+    <bpmn:documentation>
+      Процесс менеджера по заявке на пробное занятие. Публичная заявка
+      создаётся без авторизации; список и карточка доступны администратору
+      и менеджеру. Менеджер меняет свободную или свою заявку, чужую
+      закреплённую заявку меняет только администратор. Запись на пробное
+      создаётся в существующих training_slot_bookings и lesson_participants.
+    </bpmn:documentation>
+    <bpmn:startEvent id="StartLead" name="Заявка с публичной страницы">
+      <bpmn:documentation>POST /api/public/leads; согласие на обработку ПДн обязательно.</bpmn:documentation>
+      <bpmn:outgoing>Flow_Start_Create</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_PublicLead" messageRef="Message_PublicLead" />
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="CreateLead" name="Создать заявку (status = 0)">
+      <bpmn:documentation>login_leads: status = newLead, событие created.</bpmn:documentation>
+      <bpmn:incoming>Flow_Start_Create</bpmn:incoming>
+      <bpmn:outgoing>Flow_Create_Notify</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="NotifyManagers" name="Уведомить администратора и менеджеров">
+      <bpmn:documentation>Одно уведомление login_lead на заявку; notifications.lead_id.</bpmn:documentation>
+      <bpmn:incoming>Flow_Create_Notify</bpmn:incoming>
+      <bpmn:outgoing>Flow_Notify_Open</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="OpenLeadList" name="Открыть список «Заявки на пробное»">
+      <bpmn:incoming>Flow_Notify_Open</bpmn:incoming>
+      <bpmn:outgoing>Flow_Open_Assigned</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="GatewayAssigned" name="Заявка закреплена?" default="Flow_Assigned_Free">
+      <bpmn:incoming>Flow_Open_Assigned</bpmn:incoming>
+      <bpmn:outgoing>Flow_Assigned_Free</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Assigned_Mine</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Assigned_Other</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="TakeLead" name="Взять в работу">
+      <bpmn:documentation>assignee_id = текущий менеджер; событие assignee_changed; уведомление новому ответственному.</bpmn:documentation>
+      <bpmn:incoming>Flow_Assigned_Free</bpmn:incoming>
+      <bpmn:outgoing>Flow_Take_Work</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="ViewOnly" name="Просмотр карточки без изменений">
+      <bpmn:incoming>Flow_Assigned_Other</bpmn:incoming>
+      <bpmn:outgoing>Flow_View_End</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="EndNoChanges" name="Без изменений">
+      <bpmn:incoming>Flow_View_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="WorkLead" name="Работа в карточке">
+      <bpmn:documentation>Смена статуса, дата следующего контакта, комментарий; события status_changed, contact_scheduled, comment.</bpmn:documentation>
+      <bpmn:incoming>Flow_Assigned_Mine</bpmn:incoming>
+      <bpmn:incoming>Flow_Take_Work</bpmn:incoming>
+      <bpmn:outgoing>Flow_Work_Booking</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="GatewayBooking" name="Нужна запись на пробное?" default="Flow_Booking_No">
+      <bpmn:incoming>Flow_Work_Booking</bpmn:incoming>
+      <bpmn:outgoing>Flow_Booking_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Booking_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="GatewayPurchasedEarly" name="Клиент купил?" default="Flow_PurchasedEarly_No">
+      <bpmn:incoming>Flow_Booking_No</bpmn:incoming>
+      <bpmn:outgoing>Flow_PurchasedEarly_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_PurchasedEarly_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="RefuseEarly" name="Зафиксировать отказ (status = 5)">
+      <bpmn:incoming>Flow_PurchasedEarly_No</bpmn:incoming>
+      <bpmn:outgoing>Flow_RefuseEarly_End</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="EndRefusedEarly" name="Заявка закрыта отказом">
+      <bpmn:incoming>Flow_RefuseEarly_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="ConvertLead" name="Конверсия в клиента">
+      <bpmn:documentation>Сначала проверяется клиент по телефону заявки. Существующий клиент привязывается; иначе создаётся через UserService.createUser с ролью client и паролем, который задаёт менеджер.</bpmn:documentation>
+      <bpmn:incoming>Flow_Booking_Yes</bpmn:incoming>
+      <bpmn:incoming>Flow_PurchasedEarly_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Convert_ClientExists</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="GatewayClientExists" name="Клиент уже есть?" default="Flow_Client_No">
+      <bpmn:incoming>Flow_Convert_ClientExists</bpmn:incoming>
+      <bpmn:outgoing>Flow_Client_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Client_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="CreateClient" name="Создать клиента (пароль)">
+      <bpmn:incoming>Flow_Client_No</bpmn:incoming>
+      <bpmn:outgoing>Flow_CreateClient_Attach</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="AttachClient" name="Привязать client_id">
+      <bpmn:documentation>Проверка дубля по телефону; связь сохраняется в login_leads.client_id; событие converted.</bpmn:documentation>
+      <bpmn:incoming>Flow_Client_Yes</bpmn:incoming>
+      <bpmn:incoming>Flow_CreateClient_Attach</bpmn:incoming>
+      <bpmn:outgoing>Flow_Attach_Choose</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="ChooseLesson" name="Выбрать занятие">
+      <bpmn:documentation>Будущее опубликованное индивидуальное занятие; пробные слоты (is_trial) показываются первыми.</bpmn:documentation>
+      <bpmn:incoming>Flow_Attach_Choose</bpmn:incoming>
+      <bpmn:outgoing>Flow_Choose_Book</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="BookTrial" name="Записать на пробное">
+      <bpmn:documentation>Транзакция: training_slot_bookings + lesson_participants. Нет мест или занятие недоступно — 409.</bpmn:documentation>
+      <bpmn:incoming>Flow_Choose_Book</bpmn:incoming>
+      <bpmn:outgoing>Flow_Book_Status</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="SetTrialBooked" name="Статус «записан на пробное» (status = 2)">
+      <bpmn:documentation>Событие trial_booked; уведомление ответственного.</bpmn:documentation>
+      <bpmn:incoming>Flow_Book_Status</bpmn:incoming>
+      <bpmn:outgoing>Flow_Status_Conduct</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="ConductTrial" name="Провести пробное занятие">
+      <bpmn:incoming>Flow_Status_Conduct</bpmn:incoming>
+      <bpmn:outgoing>Flow_Conduct_Attended</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="GatewayAttended" name="Клиент пришёл?" default="Flow_Attended_No">
+      <bpmn:incoming>Flow_Conduct_Attended</bpmn:incoming>
+      <bpmn:outgoing>Flow_Attended_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Attended_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="SetAttended" name="Статус «пришёл» (status = 3)">
+      <bpmn:incoming>Flow_Attended_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Attended_Bought</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="GatewayBought" name="Клиент купил?" default="Flow_Bought_No">
+      <bpmn:incoming>Flow_Attended_Bought</bpmn:incoming>
+      <bpmn:outgoing>Flow_Bought_Yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Bought_No</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="SetPurchased" name="Статус «купил» (status = 4)">
+      <bpmn:incoming>Flow_Bought_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Purchased_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndPurchased" name="Заявка закрыта успехом">
+      <bpmn:incoming>Flow_Purchased_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="SetRefusedTrial" name="Статус «отказ» (status = 5)">
+      <bpmn:incoming>Flow_Attended_No</bpmn:incoming>
+      <bpmn:incoming>Flow_Bought_No</bpmn:incoming>
+      <bpmn:outgoing>Flow_RefusedTrial_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndRefusedTrial" name="Заявка закрыта отказом">
+      <bpmn:incoming>Flow_RefusedTrial_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Start_Create" sourceRef="StartLead" targetRef="CreateLead" />
+    <bpmn:sequenceFlow id="Flow_Create_Notify" sourceRef="CreateLead" targetRef="NotifyManagers" />
+    <bpmn:sequenceFlow id="Flow_Notify_Open" sourceRef="NotifyManagers" targetRef="OpenLeadList" />
+    <bpmn:sequenceFlow id="Flow_Open_Assigned" sourceRef="OpenLeadList" targetRef="GatewayAssigned" />
+    <bpmn:sequenceFlow id="Flow_Assigned_Free" name="Свободна" sourceRef="GatewayAssigned" targetRef="TakeLead" />
+    <bpmn:sequenceFlow id="Flow_Assigned_Mine" name="За мной" sourceRef="GatewayAssigned" targetRef="WorkLead" />
+    <bpmn:sequenceFlow id="Flow_Assigned_Other" name="За другим" sourceRef="GatewayAssigned" targetRef="ViewOnly" />
+    <bpmn:sequenceFlow id="Flow_Take_Work" sourceRef="TakeLead" targetRef="WorkLead" />
+    <bpmn:sequenceFlow id="Flow_View_End" sourceRef="ViewOnly" targetRef="EndNoChanges" />
+    <bpmn:sequenceFlow id="Flow_Work_Booking" sourceRef="WorkLead" targetRef="GatewayBooking" />
+    <bpmn:sequenceFlow id="Flow_Booking_Yes" name="Да" sourceRef="GatewayBooking" targetRef="ConvertLead" />
+    <bpmn:sequenceFlow id="Flow_Booking_No" name="Нет" sourceRef="GatewayBooking" targetRef="GatewayPurchasedEarly" />
+    <bpmn:sequenceFlow id="Flow_PurchasedEarly_Yes" name="Да" sourceRef="GatewayPurchasedEarly" targetRef="ConvertLead" />
+    <bpmn:sequenceFlow id="Flow_PurchasedEarly_No" name="Нет" sourceRef="GatewayPurchasedEarly" targetRef="RefuseEarly" />
+    <bpmn:sequenceFlow id="Flow_RefuseEarly_End" sourceRef="RefuseEarly" targetRef="EndRefusedEarly" />
+    <bpmn:sequenceFlow id="Flow_Convert_ClientExists" sourceRef="ConvertLead" targetRef="GatewayClientExists" />
+    <bpmn:sequenceFlow id="Flow_Client_Yes" name="Да" sourceRef="GatewayClientExists" targetRef="AttachClient" />
+    <bpmn:sequenceFlow id="Flow_Client_No" name="Нет" sourceRef="GatewayClientExists" targetRef="CreateClient" />
+    <bpmn:sequenceFlow id="Flow_CreateClient_Attach" sourceRef="CreateClient" targetRef="AttachClient" />
+    <bpmn:sequenceFlow id="Flow_Attach_Choose" sourceRef="AttachClient" targetRef="ChooseLesson" />
+    <bpmn:sequenceFlow id="Flow_Choose_Book" sourceRef="ChooseLesson" targetRef="BookTrial" />
+    <bpmn:sequenceFlow id="Flow_Book_Status" sourceRef="BookTrial" targetRef="SetTrialBooked" />
+    <bpmn:sequenceFlow id="Flow_Status_Conduct" sourceRef="SetTrialBooked" targetRef="ConductTrial" />
+    <bpmn:sequenceFlow id="Flow_Conduct_Attended" sourceRef="ConductTrial" targetRef="GatewayAttended" />
+    <bpmn:sequenceFlow id="Flow_Attended_Yes" name="Да" sourceRef="GatewayAttended" targetRef="SetAttended" />
+    <bpmn:sequenceFlow id="Flow_Attended_No" name="Нет" sourceRef="GatewayAttended" targetRef="SetRefusedTrial" />
+    <bpmn:sequenceFlow id="Flow_Attended_Bought" sourceRef="SetAttended" targetRef="GatewayBought" />
+    <bpmn:sequenceFlow id="Flow_Bought_Yes" name="Да" sourceRef="GatewayBought" targetRef="SetPurchased" />
+    <bpmn:sequenceFlow id="Flow_Bought_No" name="Нет" sourceRef="GatewayBought" targetRef="SetRefusedTrial" />
+    <bpmn:sequenceFlow id="Flow_Purchased_End" sourceRef="SetPurchased" targetRef="EndPurchased" />
+    <bpmn:sequenceFlow id="Flow_RefusedTrial_End" sourceRef="SetRefusedTrial" targetRef="EndRefusedTrial" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_LeadWorkflow">
+    <bpmndi:BPMNPlane id="BPMNPlane_LeadWorkflow" bpmnElement="LeadWorkflow">
+      <bpmndi:BPMNShape id="StartLead_di" bpmnElement="StartLead">
+        <dc:Bounds x="57" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CreateLead_di" bpmnElement="CreateLead">
+        <dc:Bounds x="175" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="NotifyManagers_di" bpmnElement="NotifyManagers">
+        <dc:Bounds x="325" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OpenLeadList_di" bpmnElement="OpenLeadList">
+        <dc:Bounds x="475" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GatewayAssigned_di" bpmnElement="GatewayAssigned" isMarkerVisible="true">
+        <dc:Bounds x="650" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TakeLead_di" bpmnElement="TakeLead">
+        <dc:Bounds x="775" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="WorkLead_di" bpmnElement="WorkLead">
+        <dc:Bounds x="925" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GatewayBooking_di" bpmnElement="GatewayBooking" isMarkerVisible="true">
+        <dc:Bounds x="1100" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GatewayPurchasedEarly_di" bpmnElement="GatewayPurchasedEarly" isMarkerVisible="true">
+        <dc:Bounds x="1250" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ConvertLead_di" bpmnElement="ConvertLead">
+        <dc:Bounds x="1375" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GatewayClientExists_di" bpmnElement="GatewayClientExists" isMarkerVisible="true">
+        <dc:Bounds x="1550" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CreateClient_di" bpmnElement="CreateClient">
+        <dc:Bounds x="1675" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AttachClient_di" bpmnElement="AttachClient">
+        <dc:Bounds x="1825" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ChooseLesson_di" bpmnElement="ChooseLesson">
+        <dc:Bounds x="1975" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BookTrial_di" bpmnElement="BookTrial">
+        <dc:Bounds x="2125" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SetTrialBooked_di" bpmnElement="SetTrialBooked">
+        <dc:Bounds x="2275" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ConductTrial_di" bpmnElement="ConductTrial">
+        <dc:Bounds x="2425" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GatewayAttended_di" bpmnElement="GatewayAttended" isMarkerVisible="true">
+        <dc:Bounds x="2600" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SetAttended_di" bpmnElement="SetAttended">
+        <dc:Bounds x="2725" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GatewayBought_di" bpmnElement="GatewayBought" isMarkerVisible="true">
+        <dc:Bounds x="2900" y="45" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SetPurchased_di" bpmnElement="SetPurchased">
+        <dc:Bounds x="3025" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndPurchased_di" bpmnElement="EndPurchased">
+        <dc:Bounds x="3207" y="52" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RefuseEarly_di" bpmnElement="RefuseEarly">
+        <dc:Bounds x="1375" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndRefusedEarly_di" bpmnElement="EndRefusedEarly">
+        <dc:Bounds x="1557" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SetRefusedTrial_di" bpmnElement="SetRefusedTrial">
+        <dc:Bounds x="3175" y="170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndRefusedTrial_di" bpmnElement="EndRefusedTrial">
+        <dc:Bounds x="3357" y="192" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ViewOnly_di" bpmnElement="ViewOnly">
+        <dc:Bounds x="775" y="310" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndNoChanges_di" bpmnElement="EndNoChanges">
+        <dc:Bounds x="957" y="332" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_Create_di" bpmnElement="Flow_Start_Create">
+        <di:waypoint x="93" y="70" />
+        <di:waypoint x="175" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Create_Notify_di" bpmnElement="Flow_Create_Notify">
+        <di:waypoint x="275" y="70" />
+        <di:waypoint x="325" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Notify_Open_di" bpmnElement="Flow_Notify_Open">
+        <di:waypoint x="425" y="70" />
+        <di:waypoint x="475" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Open_Assigned_di" bpmnElement="Flow_Open_Assigned">
+        <di:waypoint x="575" y="70" />
+        <di:waypoint x="650" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Assigned_Free_di" bpmnElement="Flow_Assigned_Free">
+        <di:waypoint x="700" y="70" />
+        <di:waypoint x="775" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Assigned_Mine_di" bpmnElement="Flow_Assigned_Mine">
+        <di:waypoint x="675" y="95" />
+        <di:waypoint x="675" y="140" />
+        <di:waypoint x="975" y="140" />
+        <di:waypoint x="975" y="110" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Assigned_Other_di" bpmnElement="Flow_Assigned_Other">
+        <di:waypoint x="675" y="95" />
+        <di:waypoint x="675" y="350" />
+        <di:waypoint x="775" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Take_Work_di" bpmnElement="Flow_Take_Work">
+        <di:waypoint x="875" y="70" />
+        <di:waypoint x="925" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Work_Booking_di" bpmnElement="Flow_Work_Booking">
+        <di:waypoint x="1025" y="70" />
+        <di:waypoint x="1100" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Booking_Yes_di" bpmnElement="Flow_Booking_Yes">
+        <di:waypoint x="1125" y="95" />
+        <di:waypoint x="1125" y="140" />
+        <di:waypoint x="1425" y="140" />
+        <di:waypoint x="1425" y="110" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Booking_No_di" bpmnElement="Flow_Booking_No">
+        <di:waypoint x="1150" y="70" />
+        <di:waypoint x="1250" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PurchasedEarly_Yes_di" bpmnElement="Flow_PurchasedEarly_Yes">
+        <di:waypoint x="1300" y="70" />
+        <di:waypoint x="1375" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PurchasedEarly_No_di" bpmnElement="Flow_PurchasedEarly_No">
+        <di:waypoint x="1275" y="95" />
+        <di:waypoint x="1275" y="210" />
+        <di:waypoint x="1375" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Convert_ClientExists_di" bpmnElement="Flow_Convert_ClientExists">
+        <di:waypoint x="1475" y="70" />
+        <di:waypoint x="1550" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Client_Yes_di" bpmnElement="Flow_Client_Yes">
+        <di:waypoint x="1575" y="95" />
+        <di:waypoint x="1575" y="140" />
+        <di:waypoint x="1875" y="140" />
+        <di:waypoint x="1875" y="110" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Client_No_di" bpmnElement="Flow_Client_No">
+        <di:waypoint x="1600" y="70" />
+        <di:waypoint x="1675" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_CreateClient_Attach_di" bpmnElement="Flow_CreateClient_Attach">
+        <di:waypoint x="1775" y="70" />
+        <di:waypoint x="1825" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Attach_Choose_di" bpmnElement="Flow_Attach_Choose">
+        <di:waypoint x="1925" y="70" />
+        <di:waypoint x="1975" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Choose_Book_di" bpmnElement="Flow_Choose_Book">
+        <di:waypoint x="2075" y="70" />
+        <di:waypoint x="2125" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Book_Status_di" bpmnElement="Flow_Book_Status">
+        <di:waypoint x="2225" y="70" />
+        <di:waypoint x="2275" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Status_Conduct_di" bpmnElement="Flow_Status_Conduct">
+        <di:waypoint x="2375" y="70" />
+        <di:waypoint x="2425" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Conduct_Attended_di" bpmnElement="Flow_Conduct_Attended">
+        <di:waypoint x="2525" y="70" />
+        <di:waypoint x="2600" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Attended_Yes_di" bpmnElement="Flow_Attended_Yes">
+        <di:waypoint x="2650" y="70" />
+        <di:waypoint x="2725" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Attended_No_di" bpmnElement="Flow_Attended_No">
+        <di:waypoint x="2625" y="95" />
+        <di:waypoint x="2625" y="210" />
+        <di:waypoint x="3175" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Attended_Bought_di" bpmnElement="Flow_Attended_Bought">
+        <di:waypoint x="2825" y="70" />
+        <di:waypoint x="2900" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Bought_Yes_di" bpmnElement="Flow_Bought_Yes">
+        <di:waypoint x="2950" y="70" />
+        <di:waypoint x="3025" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Bought_No_di" bpmnElement="Flow_Bought_No">
+        <di:waypoint x="2925" y="95" />
+        <di:waypoint x="2925" y="210" />
+        <di:waypoint x="3175" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Purchased_End_di" bpmnElement="Flow_Purchased_End">
+        <di:waypoint x="3125" y="70" />
+        <di:waypoint x="3207" y="70" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RefuseEarly_End_di" bpmnElement="Flow_RefuseEarly_End">
+        <di:waypoint x="1475" y="210" />
+        <di:waypoint x="1557" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_RefusedTrial_End_di" bpmnElement="Flow_RefusedTrial_End">
+        <di:waypoint x="3275" y="210" />
+        <di:waypoint x="3357" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_View_End_di" bpmnElement="Flow_View_End">
+        <di:waypoint x="875" y="350" />
+        <di:waypoint x="957" y="350" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
