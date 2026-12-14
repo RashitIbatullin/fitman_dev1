@@ -430,16 +430,17 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
             : null,
       );
     }
+    // До конверсии в клиента запись на пробное недоступна. Не показываем
+    // неактивную кнопку-подсказку: менеджеру достаточно кнопки конверсии.
+    if (_lead.clientId == null) {
+      return const SizedBox.shrink();
+    }
     return Align(
       alignment: Alignment.centerLeft,
       child: OutlinedButton.icon(
-        onPressed: canEdit && _lead.clientId != null ? _bookTrial : null,
+        onPressed: canEdit ? _bookTrial : null,
         icon: const Icon(Icons.event_available_outlined),
-        label: Text(
-          _lead.clientId == null
-              ? 'Сначала конвертируйте в клиента'
-              : 'Записать на пробное',
-        ),
+        label: const Text('Записать на пробное'),
       ),
     );
   }
