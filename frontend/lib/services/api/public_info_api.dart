@@ -1,4 +1,5 @@
 import 'package:fitman_common/fitman_common.dart';
+import 'package:http/http.dart' as http;
 
 import 'base_api.dart';
 
@@ -44,6 +45,36 @@ class PublicInfoApiService extends BaseApiService {
       for (final item in (data as List))
         PublicStaffMember.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
+  }
+
+  Future<List<CenterPhoto>> getCenterPhotos() async {
+    final data = await get('/api/public/center-photos');
+    return [
+      for (final item in (data as List))
+        CenterPhoto.fromJson(Map<String, dynamic>.from(item as Map)),
+    ];
+  }
+
+  Future<CenterPhoto> uploadCenterPhoto(
+    List<int> photoBytes,
+    String fileName, {
+    String caption = '',
+  }) async {
+    final file = http.MultipartFile.fromBytes(
+      'photo',
+      photoBytes,
+      filename: fileName,
+    );
+    final data = await multipartPost(
+      '/api/admin/center-photos',
+      fields: {'caption': caption},
+      file: file,
+    );
+    return CenterPhoto.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  Future<void> deleteCenterPhoto(String id) async {
+    await delete('/api/admin/center-photos/$id');
   }
 
   String _dateKey(DateTime date) {

@@ -2,6 +2,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../theme/app_colors.dart';
 import '../../../utils/center_time.dart';
@@ -372,6 +373,8 @@ class _ContactsSection extends StatelessWidget {
               _ContactLine(
                 icon: Icons.location_on_outlined,
                 text: settings.contactAddress.trim(),
+                onTap: () =>
+                    _openAddress(context, settings.contactAddress.trim()),
               ),
             if (settings.contactHours.trim().isNotEmpty)
               _ContactLine(
@@ -383,35 +386,73 @@ class _ContactsSection extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _openAddress(BuildContext context, String address) async {
+    final uri = Uri.parse(
+      'https://yandex.ru/maps/?text=${Uri.encodeComponent(address)}',
+    );
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось открыть карту')),
+      );
+    }
+  }
 }
 
 class _ContactLine extends StatelessWidget {
-  const _ContactLine({required this.icon, required this.text});
+  const _ContactLine({required this.icon, required this.text, this.onTap});
 
   final IconData icon;
   final String text;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: scheme.outline),
-          const SizedBox(width: 8),
-          Expanded(
-            child: SelectableText(
-              text,
-              style: TextStyle(
-                color: scheme.onSurface,
-                fontSize: 13,
-                height: 1.35,
-              ),
-            ),
-          ),
+    final content = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: scheme.outline),
+        const SizedBox(width: 8),
+        Expanded(
+          child: onTap == null
+              ? SelectableText(
+                  text,
+                  style: TextStyle(
+                    color: scheme.onSurface,
+                    fontSize: 13,
+                    height: 1.35,
+                  ),
+                )
+              : Text(
+                  text,
+                  style: TextStyle(
+                    color: scheme.primary,
+                    fontSize: 13,
+                    height: 1.35,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+        ),
+        if (onTap != null) ...[
+          const SizedBox(width: 6),
+          Icon(Icons.open_in_new, size: 15, color: scheme.primary),
         ],
+      ],
+    );
+    if (onTap == null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: content,
+      );
+    }
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: content,
       ),
     );
   }

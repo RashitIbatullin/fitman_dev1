@@ -15,6 +15,7 @@ import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import '../modules/audit/screens/audit_log_screen.dart';
 import '../modules/permissions/screens/permissions_matrix_screen.dart';
 import '../modules/login_page/screens/login_page_settings_screen.dart';
+import '../modules/login_page/screens/club_info_screen.dart';
 import '../modules/news/screens/news_admin_screen.dart';
 import '../modules/leads/screens/leads_admin_screen.dart';
 import '../widgets/dashboard_welcome.dart';
@@ -183,6 +184,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const LoginPageSettingsScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('О центре'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (context) => const ClubInfoScreen(),
                 ),
               );
             },

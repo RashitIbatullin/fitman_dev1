@@ -28,3 +28,8 @@ final publicStaffProvider =
     FutureProvider.autoDispose<List<PublicStaffMember>>(
       (ref) => ApiService.getPublicStaff(),
     );
+
+final publicCenterPhotosProvider =
+    FutureProvider.autoDispose<List<CenterPhoto>>(
+      (ref) => ApiService.getPublicCenterPhotos(),
+    );

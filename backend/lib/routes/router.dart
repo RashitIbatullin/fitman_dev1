@@ -84,6 +84,9 @@ import '../modules/login_page/services/login_page_service.dart';
 import '../modules/public_info/controllers/public_info_controller.dart';
 import '../modules/public_info/repositories/public_info_repository.dart';
 import '../modules/public_info/services/public_info_service.dart';
+import '../modules/center_photos/controllers/center_photo_controller.dart';
+import '../modules/center_photos/repositories/center_photo_repository.dart';
+import '../modules/center_photos/services/center_photo_service.dart';
 import '../modules/news/controllers/news_controller.dart';
 import '../modules/news/repositories/news_repository.dart';
 import '../modules/news/services/news_service.dart';
@@ -134,6 +137,9 @@ final _loginPageController = LoginPageController(_loginPageService);
 final _publicInfoRepository = PublicInfoRepositoryImpl(_db);
 final _publicInfoService = PublicInfoService(_publicInfoRepository);
 final _publicInfoController = PublicInfoController(_publicInfoService);
+final _centerPhotoRepository = CenterPhotoRepositoryImpl(_db);
+final _centerPhotoService = CenterPhotoService(_centerPhotoRepository);
+final _centerPhotoController = CenterPhotoController(_centerPhotoService);
 final _newsRepository = NewsRepositoryImpl(_db);
 final _newsService = NewsService(_newsRepository);
 final _newsController = NewsController(_newsService);
@@ -302,12 +308,25 @@ final Router router = Router()
   ..get('/api/public/schedule', _publicInfoController.getSchedule)
   ..get('/api/public/directions', _publicInfoController.getDirections)
   ..get('/api/public/staff', _publicInfoController.getStaff)
+  ..get('/api/public/center-photos', _centerPhotoController.getPublic)
   ..get(
     '/api/public/upcoming-lessons',
     _publicInfoController.getUpcomingLessons,
   )
   ..get('/api/public/news', _newsController.getPublic)
   ..post('/api/public/leads', _loginLeadController.createPublic)
+  // Фотографии страницы «О центре»: загрузка и удаление — только админ.
+  ..post(
+    '/api/admin/center-photos',
+    (Request request) =>
+        _adminOnlyHandler(_centerPhotoController.upload)(request),
+  )
+  ..delete(
+    '/api/admin/center-photos/<id>',
+    (Request request, String id) => _adminOnlyHandler(
+      (Request req) => _centerPhotoController.delete(req, id),
+    )(request),
+  )
   // Настройка страницы входа — только администратор.
   ..get(
     '/api/admin/login-page',

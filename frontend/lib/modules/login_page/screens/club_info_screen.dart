@@ -2,48 +2,78 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../services/api_service.dart';
+import '../../leads/screens/trial_lesson_sheet.dart';
 import '../../public_info/providers/public_info_providers.dart';
+import '../../users/providers/auth_provider.dart';
+import '../providers/login_page_providers.dart';
+import '../widgets/center_photo_carousel.dart';
 import '../widgets/login_page_landing_sections.dart';
+import 'public_directions_screen.dart';
+import 'public_staff_screen.dart';
 
-/// Информация о центре: описание, команда, направления и контакты.
+/// Хаб публичной информации о центре: фото, слоган, разделы и контакты.
 ///
 /// Ближайшие занятия остаются на главной странице входа и здесь не
-/// дублируются.
+/// дублируются. Кнопка загрузки фото показывается только администратору.
 class ClubInfoScreen extends ConsumerWidget {
-  const ClubInfoScreen({
-    super.key,
-    required this.settings,
-    required this.onTrial,
-  });
+  const ClubInfoScreen({super.key, this.settings, this.onTrial});
 
-  final LoginPageSettings settings;
-  final VoidCallback onTrial;
+  final LoginPageSettings? settings;
+  final VoidCallback? onTrial;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final staff = ref.watch(publicStaffProvider);
+    final resolvedSettings =
+        settings ??
+        ref.watch(publicLoginPageProvider).valueOrNull?.settings ??
+        const LoginPageSettings();
+    final trialAction = onTrial ?? () => _openTrialSheet(context);
+    final isAdmin =
+        ref
+            .watch(authProvider)
+            .valueOrNull
+            ?.user
+            ?.roles
+            .any((role) => role.name == 'admin') ??
+        false;
+    final photos =
+        ref.watch(publicCenterPhotosProvider).valueOrNull ??
+        const <CenterPhoto>[];
+
     return Scaffold(
       appBar: AppBar(title: const Text('О центре')),
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _AboutCenterSection(),
-            staff.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: CircularProgressIndicator()),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      CenterPhotoCarousel(photos: photos, isAdmin: isAdmin),
+                      const SizedBox(height: 16),
+                      const _HubHero(),
+                      const SizedBox(height: 16),
+                      _HubTiles(
+                        settings: resolvedSettings,
+                        onTrial: trialAction,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              error: (error, stackTrace) => _StaffError(
-                onRetry: () => ref.invalidate(publicStaffProvider),
-              ),
-              data: (items) => _StaffSections(items: items),
             ),
+            const SizedBox(height: 8),
             LoginPageLandingSections(
-              settings: settings,
-              onTrial: onTrial,
+              settings: resolvedSettings,
+              onTrial: trialAction,
               showUpcoming: false,
+              showDirections: false,
+              showContacts: true,
             ),
           ],
         ),
@@ -52,206 +82,241 @@ class ClubInfoScreen extends ConsumerWidget {
   }
 }
 
-class _AboutCenterSection extends StatelessWidget {
-  const _AboutCenterSection();
+class _HubHero extends StatelessWidget {
+  const _HubHero();
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1100),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.fitness_center, color: scheme.primary),
-                    const SizedBox(width: 10),
-                    Text(
-                      'ФитСинтез',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Фитнес-центр с индивидуальными и групповыми тренировками. '
-                  'Здесь работают тренеры и инструкторы по силовой подготовке, '
-                  'групповым программам, йоге и растяжке. Поможем подобрать '
-                  'нагрузку, составить план и записаться на пробное занятие.',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(height: 1.45),
-                ),
-              ],
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: scheme.onSurface.withAlpha(14),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Твой ритм. Твоя сила. Твой центр.',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              height: 1.15,
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StaffSections extends StatelessWidget {
-  const _StaffSections({required this.items});
-
-  final List<PublicStaffMember> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final trainers = items.where((item) => item.role == 'trainer').toList();
-    final instructors = items
-        .where((item) => item.role == 'instructor')
-        .toList();
-    final managers = items.where((item) => item.role == 'manager').toList();
-
-    if (items.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1100),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (trainers.isNotEmpty) ...[
-                _StaffGroup(
-                  title: 'Тренеры',
-                  items: trainers,
-                  fallbackRole: 'Тренер',
-                ),
-                const SizedBox(height: 20),
-              ],
-              if (instructors.isNotEmpty) ...[
-                _StaffGroup(
-                  title: 'Инструкторы',
-                  items: instructors,
-                  fallbackRole: 'Инструктор',
-                ),
-                const SizedBox(height: 20),
-              ],
-              if (managers.isNotEmpty) ...[
-                _StaffGroup(
-                  title: 'Менеджеры',
-                  items: managers,
-                  fallbackRole: 'Менеджер',
-                ),
-                const SizedBox(height: 12),
-              ],
+          const SizedBox(height: 10),
+          Text(
+            'ФитСинтез — место, где тренировка становится привычкой, '
+            'а результат — частью жизни. Индивидуальные и групповые '
+            'форматы, опытные тренеры и поддержка на каждом этапе.',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(height: 1.45),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: const [
+              _HeroChip(icon: Icons.person_outline, label: 'Индивидуально'),
+              _HeroChip(icon: Icons.groups_outlined, label: 'Группы'),
+              _HeroChip(icon: Icons.workspace_premium_outlined, label: 'Опыт'),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-class _StaffGroup extends StatelessWidget {
-  const _StaffGroup({
-    required this.title,
-    required this.items,
-    required this.fallbackRole,
-  });
+class _HeroChip extends StatelessWidget {
+  const _HeroChip({required this.icon, required this.label});
 
-  final String title;
-  final List<PublicStaffMember> items;
-  final String fallbackRole;
+  final IconData icon;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 10),
-        Wrap(
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: scheme.onSecondaryContainer),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              color: scheme.onSecondaryContainer,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HubTiles extends StatelessWidget {
+  const _HubTiles({required this.settings, required this.onTrial});
+
+  final LoginPageSettings settings;
+  final VoidCallback onTrial;
+
+  @override
+  Widget build(BuildContext context) {
+    final tiles = [
+      _HubTileData(
+        icon: Icons.explore_outlined,
+        title: 'Направления',
+        slogan: 'Выберите своё направление — остальное подскажем.',
+        onTap: () => _open(
+          context,
+          PublicDirectionsScreen(settings: settings, onTrial: onTrial),
+        ),
+      ),
+      _HubTileData(
+        icon: Icons.fitness_center,
+        title: 'Тренеры',
+        slogan: 'Опыт, внимание и программа, собранная под вас.',
+        onTap: () => _open(
+          context,
+          const PublicStaffScreen(
+            role: 'trainer',
+            title: 'Тренеры',
+            slogan: 'Опыт, внимание и программа, собранная под вас.',
+          ),
+        ),
+      ),
+      _HubTileData(
+        icon: Icons.groups_outlined,
+        title: 'Инструкторы',
+        slogan: 'Энергия группы и поддержка на каждом занятии.',
+        onTap: () => _open(
+          context,
+          const PublicStaffScreen(
+            role: 'instructor',
+            title: 'Инструкторы',
+            slogan: 'Энергия группы и поддержка на каждом занятии.',
+          ),
+        ),
+      ),
+      _HubTileData(
+        icon: Icons.support_agent,
+        title: 'Менеджеры',
+        slogan: 'Помогут с расписанием, абонементом и любым вопросом.',
+        onTap: () => _open(
+          context,
+          const PublicStaffScreen(
+            role: 'manager',
+            title: 'Менеджеры',
+            slogan: 'Помогут с расписанием, абонементом и любым вопросом.',
+          ),
+        ),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 760;
+        final width = wide ? (constraints.maxWidth - 12) / 2 : constraints.maxWidth;
+        return Wrap(
           spacing: 12,
           runSpacing: 12,
           children: [
-            for (final item in items)
-              _StaffCard(member: item, fallbackRole: fallbackRole),
+            for (final tile in tiles)
+              SizedBox(width: width, child: _HubTile(data: tile)),
           ],
-        ),
-      ],
+        );
+      },
     );
+  }
+
+  void _open(BuildContext context, Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 }
 
-class _StaffCard extends StatelessWidget {
-  const _StaffCard({required this.member, required this.fallbackRole});
+class _HubTileData {
+  const _HubTileData({
+    required this.icon,
+    required this.title,
+    required this.slogan,
+    required this.onTap,
+  });
 
-  final PublicStaffMember member;
-  final String fallbackRole;
+  final IconData icon;
+  final String title;
+  final String slogan;
+  final VoidCallback onTap;
+}
+
+class _HubTile extends StatelessWidget {
+  const _HubTile({required this.data});
+
+  final _HubTileData data;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final role = switch (member.role) {
-      'trainer' => 'Тренер',
-      'instructor' => 'Инструктор',
-      'manager' => 'Менеджер',
-      _ => fallbackRole,
-    };
-    final experience = _experienceLabel(member.workExperience);
-    return SizedBox(
-      width: 250,
-      child: Card(
-        margin: EdgeInsets.zero,
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: data.onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(16),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _StaffAvatar(member: member),
-              const SizedBox(width: 10),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: scheme.secondaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(data.icon, color: scheme.onSecondaryContainer),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      member.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      data.title,
                       style: TextStyle(
                         color: scheme.onSurface,
                         fontWeight: FontWeight.w700,
+                        fontSize: 16,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
-                      member.specialization.trim().isEmpty
-                          ? role
-                          : member.specialization.trim(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: scheme.outline, fontSize: 12),
-                    ),
-                    if (experience.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        experience,
-                        style: TextStyle(
-                          color: scheme.primary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      data.slogan,
+                      style: TextStyle(
+                        color: scheme.outline,
+                        fontSize: 12,
+                        height: 1.35,
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right, color: scheme.outline),
             ],
           ),
         ),
@@ -260,102 +325,18 @@ class _StaffCard extends StatelessWidget {
   }
 }
 
-class _StaffAvatar extends StatelessWidget {
-  const _StaffAvatar({required this.member});
-
-  final PublicStaffMember member;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final photoUrl = _fullPhotoUrl(member.photoUrl);
-    final fallback = Container(
-      width: 52,
-      height: 52,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        shape: BoxShape.circle,
-      ),
-      child: Text(
-        _initials(member.name),
-        style: TextStyle(
-          color: scheme.onSecondaryContainer,
-          fontWeight: FontWeight.w800,
-          fontSize: 16,
-        ),
-      ),
-    );
-    return ClipOval(
-      child: SizedBox(
-        width: 52,
-        height: 52,
-        child: photoUrl == null
-            ? fallback
-            : Image.network(
-                photoUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => fallback,
-              ),
-      ),
-    );
-  }
-}
-
-String? _fullPhotoUrl(String? url) {
-  if (url == null || url.trim().isEmpty) return null;
-  if (url.startsWith('http')) return url;
-  final base = ApiService.baseUrl;
-  return '$base/${url.startsWith('/') ? url.substring(1) : url}';
-}
-
-String _initials(String name) {
-  final parts = name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((part) => part.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '?';
-  if (parts.length == 1) return parts.first[0].toUpperCase();
-  return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-}
-
-String _experienceLabel(int? years) {
-  if (years == null || years <= 0) return '';
-  final mod10 = years % 10;
-  final mod100 = years % 100;
-  final word = mod10 == 1 && mod100 != 11
-      ? 'год'
-      : (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
-            ? 'года'
-            : 'лет');
-  return 'Стаж: $years $word';
-}
-
-class _StaffError extends StatelessWidget {
-  const _StaffError({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1100),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Не удалось загрузить информацию о команде',
-                style: TextStyle(color: Theme.of(context).colorScheme.outline),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: onRetry, child: const Text('Повторить')),
-            ],
-          ),
-        ),
+Future<void> _openTrialSheet(BuildContext context) async {
+  final sent = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => const TrialLessonSheet(),
+  );
+  if (sent == true && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Заявка отправлена. Администратор свяжется с вами.'),
+        backgroundColor: Colors.green,
       ),
     );
   }
