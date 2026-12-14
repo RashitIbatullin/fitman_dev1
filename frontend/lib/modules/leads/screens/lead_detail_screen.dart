@@ -402,10 +402,19 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
         trailing: const Icon(Icons.check_circle, color: Colors.green),
       );
     }
+    if (!canEdit) {
+      return const ListTile(
+        contentPadding: EdgeInsets.zero,
+        dense: true,
+        leading: Icon(Icons.lock_outline),
+        title: Text('Конверсия недоступна'),
+        subtitle: Text('Заявка закреплена за другим менеджером'),
+      );
+    }
     return Align(
       alignment: Alignment.centerLeft,
       child: OutlinedButton.icon(
-        onPressed: canEdit ? _convertToClient : null,
+        onPressed: _convertToClient,
         icon: const Icon(Icons.person_add_alt_1_outlined),
         label: const Text('Конвертировать в клиента'),
       ),
@@ -435,10 +444,13 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
     if (_lead.clientId == null) {
       return const SizedBox.shrink();
     }
+    if (!canEdit) {
+      return const SizedBox.shrink();
+    }
     return Align(
       alignment: Alignment.centerLeft,
       child: OutlinedButton.icon(
-        onPressed: canEdit ? _bookTrial : null,
+        onPressed: _bookTrial,
         icon: const Icon(Icons.event_available_outlined),
         label: const Text('Записать на пробное'),
       ),
