@@ -124,28 +124,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
+                    Text(
+                      settings.headline.isEmpty
+                          ? 'ФитСинтез'
+                          : settings.headline,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
                       children: [
-                        Expanded(
-                          child: Text(
-                            settings.headline.isEmpty
-                                ? 'ФитСинтез'
-                                : settings.headline,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w800),
-                          ),
+                        _wideNavButton(
+                          'Расписание',
+                          _openTodaySchedule,
                         ),
-                        TextButton(
-                          onPressed: _openTodaySchedule,
-                          child: const Text('Расписание'),
-                        ),
-                        TextButton(
-                          onPressed: _openNewsList,
-                          child: const Text('Новости'),
-                        ),
-                        TextButton(
-                          onPressed: () => _openClubInfo(settings),
-                          child: const Text('О центре'),
+                        _wideNavButton('Новости', _openNewsList),
+                        _wideNavButton(
+                          'О центре',
+                          () => _openClubInfo(settings),
                         ),
                       ],
                     ),
@@ -196,6 +195,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _wideNavButton(String label, VoidCallback onPressed) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
+      child: Text(label),
     );
   }
 
