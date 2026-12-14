@@ -9,26 +9,26 @@
       закреплённую заявку меняет только администратор. Запись на пробное
       создаётся в существующих training_slot_bookings и lesson_participants.
     </bpmn:documentation>
-    <bpmn:startEvent id="StartLead" name="Заявка с публичной страницы">
+    <bpmn:startEvent id="StartLead" name="Публичная заявка">
       <bpmn:documentation>POST /api/public/leads; согласие на обработку ПДн обязательно.</bpmn:documentation>
       <bpmn:outgoing>Flow_Start_Create</bpmn:outgoing>
       <bpmn:messageEventDefinition id="MessageEventDefinition_PublicLead" messageRef="Message_PublicLead" />
     </bpmn:startEvent>
-    <bpmn:serviceTask id="CreateLead" name="Создать заявку (status = 0)">
+    <bpmn:serviceTask id="CreateLead" name="Создать заявку">
       <bpmn:documentation>login_leads: status = newLead, событие created.</bpmn:documentation>
       <bpmn:incoming>Flow_Start_Create</bpmn:incoming>
       <bpmn:outgoing>Flow_Create_Notify</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="NotifyManagers" name="Уведомить администратора и менеджеров">
+    <bpmn:serviceTask id="NotifyManagers" name="Уведомить">
       <bpmn:documentation>Одно уведомление login_lead на заявку; notifications.lead_id.</bpmn:documentation>
       <bpmn:incoming>Flow_Create_Notify</bpmn:incoming>
       <bpmn:outgoing>Flow_Notify_Open</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:userTask id="OpenLeadList" name="Открыть список «Заявки на пробное»">
+    <bpmn:userTask id="OpenLeadList" name="Открыть список">
       <bpmn:incoming>Flow_Notify_Open</bpmn:incoming>
       <bpmn:outgoing>Flow_Open_Assigned</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:exclusiveGateway id="GatewayAssigned" name="Заявка закреплена?" default="Flow_Assigned_Free">
+    <bpmn:exclusiveGateway id="GatewayAssigned" name="Закреплена?" default="Flow_Assigned_Free">
       <bpmn:incoming>Flow_Open_Assigned</bpmn:incoming>
       <bpmn:outgoing>Flow_Assigned_Free</bpmn:outgoing>
       <bpmn:outgoing>Flow_Assigned_Mine</bpmn:outgoing>
@@ -39,7 +39,7 @@
       <bpmn:incoming>Flow_Assigned_Free</bpmn:incoming>
       <bpmn:outgoing>Flow_Take_Work</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="ViewOnly" name="Просмотр карточки без изменений">
+    <bpmn:userTask id="ViewOnly" name="Только просмотр">
       <bpmn:incoming>Flow_Assigned_Other</bpmn:incoming>
       <bpmn:outgoing>Flow_View_End</bpmn:outgoing>
     </bpmn:userTask>
@@ -52,39 +52,39 @@
       <bpmn:incoming>Flow_Take_Work</bpmn:incoming>
       <bpmn:outgoing>Flow_Work_Booking</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:exclusiveGateway id="GatewayBooking" name="Нужна запись на пробное?" default="Flow_Booking_No">
+    <bpmn:exclusiveGateway id="GatewayBooking" name="Нужна запись?" default="Flow_Booking_No">
       <bpmn:incoming>Flow_Work_Booking</bpmn:incoming>
       <bpmn:outgoing>Flow_Booking_Yes</bpmn:outgoing>
       <bpmn:outgoing>Flow_Booking_No</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:exclusiveGateway id="GatewayPurchasedEarly" name="Клиент купил?" default="Flow_PurchasedEarly_No">
+    <bpmn:exclusiveGateway id="GatewayPurchasedEarly" name="Купил?" default="Flow_PurchasedEarly_No">
       <bpmn:incoming>Flow_Booking_No</bpmn:incoming>
       <bpmn:outgoing>Flow_PurchasedEarly_Yes</bpmn:outgoing>
       <bpmn:outgoing>Flow_PurchasedEarly_No</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="RefuseEarly" name="Зафиксировать отказ (status = 5)">
+    <bpmn:userTask id="RefuseEarly" name="Отказ">
       <bpmn:incoming>Flow_PurchasedEarly_No</bpmn:incoming>
       <bpmn:outgoing>Flow_RefuseEarly_End</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:endEvent id="EndRefusedEarly" name="Заявка закрыта отказом">
+    <bpmn:endEvent id="EndRefusedEarly" name="Закрыто: отказ">
       <bpmn:incoming>Flow_RefuseEarly_End</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:userTask id="ConvertLead" name="Конверсия в клиента">
+    <bpmn:userTask id="ConvertLead" name="Конверсия">
       <bpmn:documentation>Сначала проверяется клиент по телефону заявки. Существующий клиент привязывается; иначе создаётся через UserService.createUser с ролью client и паролем, который задаёт менеджер.</bpmn:documentation>
       <bpmn:incoming>Flow_Booking_Yes</bpmn:incoming>
       <bpmn:incoming>Flow_PurchasedEarly_Yes</bpmn:incoming>
       <bpmn:outgoing>Flow_Convert_ClientExists</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:exclusiveGateway id="GatewayClientExists" name="Клиент уже есть?" default="Flow_Client_No">
+    <bpmn:exclusiveGateway id="GatewayClientExists" name="Клиент есть?" default="Flow_Client_No">
       <bpmn:incoming>Flow_Convert_ClientExists</bpmn:incoming>
       <bpmn:outgoing>Flow_Client_Yes</bpmn:outgoing>
       <bpmn:outgoing>Flow_Client_No</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="CreateClient" name="Создать клиента (пароль)">
+    <bpmn:userTask id="CreateClient" name="Создать клиента">
       <bpmn:incoming>Flow_Client_No</bpmn:incoming>
       <bpmn:outgoing>Flow_CreateClient_Attach</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:serviceTask id="AttachClient" name="Привязать client_id">
+    <bpmn:serviceTask id="AttachClient" name="Привязать клиента">
       <bpmn:documentation>Проверка дубля по телефону; связь сохраняется в login_leads.client_id; событие converted.</bpmn:documentation>
       <bpmn:incoming>Flow_Client_Yes</bpmn:incoming>
       <bpmn:incoming>Flow_CreateClient_Attach</bpmn:incoming>
@@ -100,42 +100,42 @@
       <bpmn:incoming>Flow_Choose_Book</bpmn:incoming>
       <bpmn:outgoing>Flow_Book_Status</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="SetTrialBooked" name="Статус «записан на пробное» (status = 2)">
+    <bpmn:serviceTask id="SetTrialBooked" name="Статус: записан">
       <bpmn:documentation>Событие trial_booked; уведомление ответственного.</bpmn:documentation>
       <bpmn:incoming>Flow_Book_Status</bpmn:incoming>
       <bpmn:outgoing>Flow_Status_Conduct</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:userTask id="ConductTrial" name="Провести пробное занятие">
+    <bpmn:userTask id="ConductTrial" name="Провести пробное">
       <bpmn:incoming>Flow_Status_Conduct</bpmn:incoming>
       <bpmn:outgoing>Flow_Conduct_Attended</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:exclusiveGateway id="GatewayAttended" name="Клиент пришёл?" default="Flow_Attended_No">
+    <bpmn:exclusiveGateway id="GatewayAttended" name="Пришёл?" default="Flow_Attended_No">
       <bpmn:incoming>Flow_Conduct_Attended</bpmn:incoming>
       <bpmn:outgoing>Flow_Attended_Yes</bpmn:outgoing>
       <bpmn:outgoing>Flow_Attended_No</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:serviceTask id="SetAttended" name="Статус «пришёл» (status = 3)">
+    <bpmn:serviceTask id="SetAttended" name="Статус: пришёл">
       <bpmn:incoming>Flow_Attended_Yes</bpmn:incoming>
       <bpmn:outgoing>Flow_Attended_Bought</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:exclusiveGateway id="GatewayBought" name="Клиент купил?" default="Flow_Bought_No">
+    <bpmn:exclusiveGateway id="GatewayBought" name="Купил?" default="Flow_Bought_No">
       <bpmn:incoming>Flow_Attended_Bought</bpmn:incoming>
       <bpmn:outgoing>Flow_Bought_Yes</bpmn:outgoing>
       <bpmn:outgoing>Flow_Bought_No</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:serviceTask id="SetPurchased" name="Статус «купил» (status = 4)">
+    <bpmn:serviceTask id="SetPurchased" name="Статус: купил">
       <bpmn:incoming>Flow_Bought_Yes</bpmn:incoming>
       <bpmn:outgoing>Flow_Purchased_End</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="EndPurchased" name="Заявка закрыта успехом">
+    <bpmn:endEvent id="EndPurchased" name="Закрыто: успех">
       <bpmn:incoming>Flow_Purchased_End</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:serviceTask id="SetRefusedTrial" name="Статус «отказ» (status = 5)">
+    <bpmn:serviceTask id="SetRefusedTrial" name="Статус: отказ">
       <bpmn:incoming>Flow_Attended_No</bpmn:incoming>
       <bpmn:incoming>Flow_Bought_No</bpmn:incoming>
       <bpmn:outgoing>Flow_RefusedTrial_End</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="EndRefusedTrial" name="Заявка закрыта отказом">
+    <bpmn:endEvent id="EndRefusedTrial" name="Закрыто: отказ">
       <bpmn:incoming>Flow_RefusedTrial_End</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_Start_Create" sourceRef="StartLead" targetRef="CreateLead" />
