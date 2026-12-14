@@ -80,7 +80,7 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
     super.didUpdateWidget(oldWidget);
     final oldUpdated = oldWidget.detail.lead.updatedAt;
     final newUpdated = widget.detail.lead.updatedAt;
-    if (oldUpdated != newUpdated && !_saving) {
+    if (oldUpdated != newUpdated && !_saving && !_hasLocalChanges) {
       _syncFromLead();
     }
   }
@@ -89,6 +89,27 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
     _status = _lead.status;
     _assigneeId = _lead.assigneeId;
     _nextContactAt = _lead.nextContactAt;
+  }
+
+  bool get _isAdmin {
+    final user = ref.read(authProvider).valueOrNull?.user;
+    return user?.roles.any((role) => role.name == 'admin') ?? false;
+  }
+
+  /// Есть ли в форме изменения, которых ещё нет на сервере.
+  bool get _hasLocalChanges {
+    if (_status != _lead.status) return true;
+    if (!_sameInstant(_nextContactAt, _lead.nextContactAt)) return true;
+    // Ответственного меняет только администратор; у менеджера это поле
+    // не редактируется и не должно считаться несохранённым изменением.
+    if (_isAdmin && _assigneeId != _lead.assigneeId) return true;
+    return false;
+  }
+
+  bool _sameInstant(DateTime? a, DateTime? b) {
+    if (a == null && b == null) return true;
+    if (a == null || b == null) return false;
+    return a.toUtc().isAtSameMomentAs(b.toUtc());
   }
 
   @override
@@ -113,7 +134,7 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
         actions: [
           IconButton(
             tooltip: 'Сохранить',
-            onPressed: canEdit && !_saving ? _save : null,
+            onPressed: canEdit && !_saving ? () => _save() : null,
             icon: _saving
                 ? const SizedBox(
                     width: 18,
@@ -262,9 +283,12 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
         child: DropdownButton<int>(
           isExpanded: true,
           value: _status,
-          onChanged: canEdit
+          onChanged: canEdit && !_saving
               ? (value) {
-                  if (value != null) setState(() => _status = value);
+                  if (value != null) {
+                    setState(() => _status = value);
+                    _save(message: 'Статус сохранён');
+                  }
                 }
               : null,
           items: [
@@ -308,11 +332,14 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
               child: DropdownButton<String>(
                 isExpanded: true,
                 value: _assigneeId ?? '',
-                onChanged: canEdit
-                    ? (value) => setState(
-                        () => _assigneeId =
-                            value == null || value.isEmpty ? null : value,
-                      )
+                onChanged: canEdit && !_saving
+                    ? (value) {
+                        setState(
+                          () => _assigneeId =
+                              value == null || value.isEmpty ? null : value,
+                        );
+                        _save(message: 'Ответственный сохранён');
+                      }
                     : null,
                 items: [
                   const DropdownMenuItem(value: '', child: Text('Не назначен')),
@@ -370,7 +397,7 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
             ? TextStyle(color: Theme.of(context).colorScheme.error)
             : null,
       ),
-      trailing: canEdit
+      trailing: canEdit && !_saving
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -382,7 +409,10 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
                 if (_nextContactAt != null)
                   IconButton(
                     tooltip: 'Очистить',
-                    onPressed: () => setState(() => _nextContactAt = null),
+                    onPressed: () {
+                      setState(() => _nextContactAt = null);
+                      _save(message: 'Дата контакта сохранена');
+                    },
                     icon: const Icon(Icons.clear),
                   ),
               ],
@@ -514,7 +544,8 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
     );
   }
 
-  Future<void> _save() async {
+  Future<void> _save({String message = 'Заявка сохранена'}) async {
+    if (_saving) return;
     setState(() => _saving = true);
     try {
       final user = ref.read(authProvider).valueOrNull?.user;
@@ -529,7 +560,7 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
       );
       ref.invalidate(leadDetailProvider(_lead.id!));
       ref.invalidate(adminLeadsProvider);
-      _showMessage('Заявка сохранена');
+      _showMessage(message);
     } catch (error) {
       _showError('Не удалось сохранить: $error');
     } finally {
@@ -594,6 +625,7 @@ class _LeadDetailViewState extends ConsumerState<_LeadDetailView> {
         time.minute,
       ).toUtc();
     });
+    _save(message: 'Дата контакта сохранена');
   }
 
   Future<void> _addComment() async {
