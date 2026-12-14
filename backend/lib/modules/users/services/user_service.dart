@@ -760,12 +760,17 @@ class UserService {
     User? oldUser,
   }) async {
     if (clientProfile != null) {
+      final note = clientProfile['note']?.toString();
+      if (note != null && note.length > 2000) {
+        throw const ValidationException('Примечание клиента слишком длинное');
+      }
       await _repository.updateClientProfile(
         userId: userId,
         goalTrainingId: clientProfile['goal_training_id']?.toString(),
         levelTrainingId: clientProfile['level_training_id']?.toString(),
         trackCalories: clientProfile['track_calories'] as bool?,
         coeffActivity: (clientProfile['coeff_activity'] as num?)?.toDouble(),
+        note: note,
         updatedBy: audit.actorId ?? userId,
         session: session,
       );

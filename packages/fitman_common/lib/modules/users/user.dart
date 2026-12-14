@@ -165,17 +165,25 @@ class User {
   }
 
   String get fullName {
-    if (middleName != null && middleName!.isNotEmpty) {
-      return '$lastName $firstName $middleName';
-    }
-    return '$lastName $firstName';
+    return [
+      lastName,
+      firstName,
+      if (middleName != null && middleName!.isNotEmpty) middleName!,
+    ].where((part) => part.trim().isNotEmpty).join(' ');
   }
 
   String get shortName {
+    if (firstName.isEmpty) {
+      return lastName;
+    }
     final String middleInitial = middleName != null && middleName!.isNotEmpty
         ? ' ${middleName![0]}.'
         : '';
-    return '$lastName ${firstName[0]}.$middleInitial';
+    final firstPart = firstName[0];
+    if (lastName.trim().isEmpty) {
+      return '$firstPart.$middleInitial';
+    }
+    return '$lastName $firstPart.$middleInitial';
   }
 
   User copyWith({

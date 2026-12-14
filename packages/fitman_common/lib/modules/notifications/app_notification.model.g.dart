@@ -20,6 +20,7 @@ _$AppNotificationImpl _$$AppNotificationImplFromJson(
   oldStartAt: json['old_start_at'] == null
       ? null
       : DateTime.parse(json['old_start_at'] as String),
+  leadId: json['lead_id'] as String?,
   readAt: json['read_at'] == null
       ? null
       : DateTime.parse(json['read_at'] as String),
@@ -36,6 +37,7 @@ Map<String, dynamic> _$$AppNotificationImplToJson(
   'lesson_id': instance.lessonId,
   'lesson_start_at': instance.lessonStartAt?.toIso8601String(),
   'old_start_at': instance.oldStartAt?.toIso8601String(),
+  'lead_id': instance.leadId,
   'read_at': instance.readAt?.toIso8601String(),
   'created_at': instance.createdAt.toIso8601String(),
 };

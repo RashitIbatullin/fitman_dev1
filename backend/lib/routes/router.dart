@@ -89,7 +89,9 @@ import '../modules/news/repositories/news_repository.dart';
 import '../modules/news/services/news_service.dart';
 import '../modules/leads/controllers/login_lead_controller.dart';
 import '../modules/leads/repositories/login_lead_repository.dart';
+import '../modules/leads/services/lead_client_directory.dart';
 import '../modules/leads/services/login_lead_service.dart';
+import '../modules/users/user_providers.dart';
 
 final Database _db = Database();
 
@@ -135,9 +137,6 @@ final _publicInfoController = PublicInfoController(_publicInfoService);
 final _newsRepository = NewsRepositoryImpl(_db);
 final _newsService = NewsService(_newsRepository);
 final _newsController = NewsController(_newsService);
-final _loginLeadRepository = LoginLeadRepositoryImpl(_db);
-final _loginLeadService = LoginLeadService(_loginLeadRepository);
-final _loginLeadController = LoginLeadController(_loginLeadService);
 
 final _supportStaffRepository = SupportStaffRepositoryImpl(
   _db,
@@ -159,6 +158,15 @@ final _trainingSlotRepository = TrainingSlotRepository(_db);
 final _notificationRepository = NotificationRepositoryImpl(_db);
 final _notificationService = NotificationService(_notificationRepository);
 final _notificationController = NotificationController(_notificationService);
+final _loginLeadRepository = LoginLeadRepositoryImpl(
+  _db,
+  notifications: _notificationService,
+);
+final _loginLeadService = LoginLeadService(
+  _loginLeadRepository,
+  clients: UserServiceLeadClientDirectory(UserProviders().userService),
+);
+final _loginLeadController = LoginLeadController(_loginLeadService);
 final _trainingSlotService = TrainingSlotService(
   _trainingSlotRepository,
   _db,
@@ -333,11 +341,58 @@ final Router router = Router()
   ..get(
     '/api/admin/leads',
     (Request request) =>
-        _protectedHandler(_loginLeadController.getAll)(request),
+        _managerHandler(_loginLeadController.getAll)(request),
+  )
+  ..get(
+    '/api/admin/leads/managers',
+    (Request request) =>
+        _managerHandler(_loginLeadController.managers)(request),
+  )
+  ..get(
+    '/api/admin/leads/<id>',
+    (Request request, String id) => _managerHandler(
+      (Request req) => _loginLeadController.getById(req, id),
+    )(request),
+  )
+  ..put(
+    '/api/admin/leads/<id>',
+    (Request request, String id) => _managerHandler(
+      (Request req) => _loginLeadController.update(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/admin/leads/<id>/comments',
+    (Request request, String id) => _managerHandler(
+      (Request req) => _loginLeadController.addComment(req, id),
+    )(request),
+  )
+  ..get(
+    '/api/admin/leads/<id>/trial-options',
+    (Request request, String id) => _managerHandler(
+      (Request req) => _loginLeadController.trialOptions(req, id),
+    )(request),
+  )
+  ..get(
+    '/api/admin/leads/<id>/client-candidate',
+    (Request request, String id) => _managerHandler(
+      (Request req) => _loginLeadController.clientCandidate(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/admin/leads/<id>/book-trial',
+    (Request request, String id) => _managerHandler(
+      (Request req) => _loginLeadController.bookTrial(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/admin/leads/<id>/convert',
+    (Request request, String id) => _managerHandler(
+      (Request req) => _loginLeadController.convert(req, id),
+    )(request),
   )
   ..put(
     '/api/admin/leads/<id>/process',
-    (Request request, String id) => _protectedHandler(
+    (Request request, String id) => _managerHandler(
       (Request req) => _loginLeadController.setProcessed(req, id),
     )(request),
   )

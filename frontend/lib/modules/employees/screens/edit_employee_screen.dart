@@ -33,6 +33,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   final _dateOfBirthController = TextEditingController();
   final _specializationController = TextEditingController();
   final _workExperienceController = TextEditingController();
+  final _clientNoteController = TextEditingController();
 
   String? _selectedGender;
   bool _sendNotification = true;
@@ -78,6 +79,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
 
     _trackCalories = user.clientProfile?.trackCalories ?? true;
     _coeffActivity = user.clientProfile?.coeffActivity ?? 1.2;
+    _clientNoteController.text = user.clientProfile?.note ?? '';
 
     _specializationController.text = user.employeeProfile?.specialization ?? '';
     _workExperienceController.text =
@@ -103,6 +105,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     _dateOfBirthController.dispose();
     _specializationController.dispose();
     _workExperienceController.dispose();
+    _clientNoteController.dispose();
     super.dispose();
   }
 
@@ -236,6 +239,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
         clientProfileData = {
           'track_calories': _trackCalories,
           'coeff_activity': _coeffActivity,
+          'note': _clientNoteController.text.trim(),
         };
       }
 
@@ -597,6 +601,18 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
                 },
               ),
             ],
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _clientNoteController,
+              minLines: 2,
+              maxLines: 4,
+              maxLength: 2000,
+              decoration: const InputDecoration(
+                labelText: 'Примечание',
+                hintText: 'Внутренняя заметка менеджера',
+                border: OutlineInputBorder(),
+              ),
+            ),
           ],
         ),
       ),

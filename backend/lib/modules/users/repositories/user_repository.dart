@@ -53,6 +53,7 @@ abstract class UserRepository {
     String? levelTrainingId,
     bool? trackCalories,
     double? coeffActivity,
+    String? note,
     required String updatedBy,
     Session? session,
   });
@@ -238,7 +239,7 @@ class UserRepositoryImpl implements UserRepository {
           COALESCE(us.notification_email, true) AS notification_email,
           COALESCE(us.notification_push, true) AS notification_push,
           cp.user_id AS cp_user_id, cp.goal_training_id,
-          cp.level_training_id, cp.track_calories, cp.coeff_activity,
+          cp.level_training_id, cp.track_calories, cp.coeff_activity, cp.note,
           ep.user_id AS ep_user_id, ep.specialization, ep.work_experience,
           ep.can_maintain_equipment,
           ip.user_id AS ip_user_id, ip.is_duty AS ip_is_duty,
@@ -363,6 +364,7 @@ class UserRepositoryImpl implements UserRepository {
         'level_training_id': userMap['level_training_id'],
         'track_calories': userMap['track_calories'],
         'coeff_activity': userMap['coeff_activity'],
+        'note': userMap['note'],
       });
     }
 
@@ -648,6 +650,7 @@ class UserRepositoryImpl implements UserRepository {
     String? levelTrainingId,
     bool? trackCalories,
     double? coeffActivity,
+    String? note,
     required String updatedBy,
     Session? session,
   }) async {
@@ -672,6 +675,10 @@ class UserRepositoryImpl implements UserRepository {
         setParts.add('coeff_activity = @coeffActivity');
         parameters['coeffActivity'] = coeffActivity;
       }
+      if (note != null) {
+        setParts.add('note = @note');
+        parameters['note'] = note;
+      }
 
       if (setParts.isEmpty) {
         return;
@@ -695,11 +702,11 @@ class UserRepositoryImpl implements UserRepository {
           Sql.named('''
             INSERT INTO client_profiles (
               user_id, goal_training_id, level_training_id, track_calories,
-              coeff_activity, created_by, updated_by
+              coeff_activity, note, created_by, updated_by
             )
             VALUES (
               @userId, @goalTrainingId, @levelTrainingId, @trackCalories,
-              @coeffActivity, @updatedBy, @updatedBy
+              @coeffActivity, COALESCE(@note, ''), @updatedBy, @updatedBy
             )
             ON CONFLICT (user_id) DO UPDATE SET
               goal_training_id = COALESCE(
@@ -714,6 +721,7 @@ class UserRepositoryImpl implements UserRepository {
               coeff_activity = COALESCE(
                 @coeffActivity, client_profiles.coeff_activity
               ),
+              note = COALESCE(@note, client_profiles.note),
               updated_at = NOW(),
               updated_by = @updatedBy
           '''),
@@ -723,6 +731,7 @@ class UserRepositoryImpl implements UserRepository {
             'levelTrainingId': levelTrainingId,
             'trackCalories': trackCalories,
             'coeffActivity': coeffActivity,
+            'note': note,
             'updatedBy': updatedBy,
           },
         );
@@ -1209,4 +1218,3 @@ class UserRepositoryImpl implements UserRepository {
     }
   }
 }
-
