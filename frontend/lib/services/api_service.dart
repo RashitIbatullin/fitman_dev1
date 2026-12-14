@@ -130,6 +130,9 @@ class ApiService {
   static Future<List<PublicDirection>> getPublicDirections() =>
       _publicInfoApi.getDirections();
 
+  static Future<List<PublicStaffMember>> getPublicStaff() =>
+      _publicInfoApi.getStaff();
+
   static Future<List<PublicScheduleLesson>> getPublicUpcomingLessons({
     int limit = 3,
   }) => _publicInfoApi.getUpcomingLessons(limit: limit);

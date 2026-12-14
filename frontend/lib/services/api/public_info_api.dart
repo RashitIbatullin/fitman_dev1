@@ -38,6 +38,14 @@ class PublicInfoApiService extends BaseApiService {
     ];
   }
 
+  Future<List<PublicStaffMember>> getStaff() async {
+    final data = await get('/api/public/staff');
+    return [
+      for (final item in (data as List))
+        PublicStaffMember.fromJson(Map<String, dynamic>.from(item as Map)),
+    ];
+  }
+
   String _dateKey(DateTime date) {
     final month = date.month.toString().padLeft(2, '0');
     final day = date.day.toString().padLeft(2, '0');

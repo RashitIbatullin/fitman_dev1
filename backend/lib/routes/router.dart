@@ -301,6 +301,7 @@ final Router router = Router()
   ..get('/api/public/center-load', _publicInfoController.getCenterLoad)
   ..get('/api/public/schedule', _publicInfoController.getSchedule)
   ..get('/api/public/directions', _publicInfoController.getDirections)
+  ..get('/api/public/staff', _publicInfoController.getStaff)
   ..get(
     '/api/public/upcoming-lessons',
     _publicInfoController.getUpcomingLessons,

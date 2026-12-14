@@ -71,6 +71,23 @@ void main() {
       throwsA(isA<ValidationException>()),
     );
   });
+
+  test('публичная команда отдаётся без контактов', () async {
+    final response = await controller.getStaff(
+      Request('GET', Uri.parse('http://localhost/api/public/staff')),
+    );
+
+    expect(response.statusCode, 200);
+    final body = jsonDecode(await response.readAsString()) as List;
+    expect(body, hasLength(1));
+    final member = body.first as Map<String, dynamic>;
+    expect(member['name'], 'Тренер Тренеров');
+    expect(member['role'], 'trainer');
+    expect(member['specialization'], 'Силовой тренинг');
+    expect(member['work_experience'], 5);
+    expect(member.containsKey('phone'), isFalse);
+    expect(member.containsKey('email'), isFalse);
+  });
 }
 
 class _FakeRepository implements PublicInfoRepository {
@@ -116,5 +133,18 @@ class _FakeRepository implements PublicInfoRepository {
   @override
   Future<List<PublicScheduleLesson>> getUpcomingLessons({int limit = 3}) async {
     return [];
+  }
+
+  @override
+  Future<List<PublicStaffMember>> getStaff() async {
+    return const [
+      PublicStaffMember(
+        id: 'staff-1',
+        name: 'Тренер Тренеров',
+        role: 'trainer',
+        specialization: 'Силовой тренинг',
+        workExperience: 5,
+      ),
+    ];
   }
 }
