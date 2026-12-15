@@ -13,9 +13,27 @@ import '../../roles/screens/unknown_role_screen.dart';
 import '../../appointments/screens/executor_dashboard.dart';
 import '../../employees/screens/edit_employee_screen.dart';
 import '../../roles/widgets/role_dialog_manager.dart';
+import 'create_user_role_screen.dart';
 import '../../../widgets/reset_password_dialog.dart';
-import '../../../widgets/filter_popup_menu.dart'; 
+import '../../../widgets/filter_popup_menu.dart';
+import '../providers/auth_provider.dart';
+import '../providers/viewing_as_provider.dart';
 
+const _adminCreatableRoles = [
+  'client',
+  'instructor',
+  'trainer',
+  'manager',
+  'executor',
+  'admin',
+];
+const _managerCreatableRoles = [
+  'client',
+  'instructor',
+  'trainer',
+  'manager',
+  'executor',
+];
 
 // 1. Providers for filters
 final userRoleFilterProvider = StateProvider<String?>((ref) => 'all');
@@ -104,9 +122,11 @@ class EmployeesNotifier extends AsyncNotifier<List<User>> {
   bool get hasMore => _hasMore;
 }
 
-final employeesProvider = AsyncNotifierProvider<EmployeesNotifier, List<User>>(() {
-  return EmployeesNotifier();
-});
+final employeesProvider = AsyncNotifierProvider<EmployeesNotifier, List<User>>(
+  () {
+    return EmployeesNotifier();
+  },
+);
 
 final newlyCreatedUserProvider = StateProvider<User?>((ref) => null);
 
@@ -128,7 +148,8 @@ class UserListScreen extends ConsumerStatefulWidget {
 
 class _UserListScreenState extends ConsumerState<UserListScreen> {
   final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _archiveReasonController = TextEditingController();
+  final TextEditingController _archiveReasonController =
+      TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
   late final ScrollController _scrollController;
@@ -138,7 +159,7 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
     super.initState();
     _scrollController = widget.scrollController ?? ScrollController();
     _scrollController.addListener(_scrollListener);
-    
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.initialFilter != null) {
         ref.read(userRoleFilterProvider.notifier).state = widget.initialFilter;
@@ -176,10 +197,14 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
           (user.email?.toLowerCase().contains(searchQuery) ?? false);
     }).toList();
   }
-  
-  Future<void> _navigateToDashboard(BuildContext context, User user, String roleName) async {
+
+  Future<void> _navigateToDashboard(
+    BuildContext context,
+    User user,
+    Role role,
+  ) async {
     Widget page;
-    switch (roleName) {
+    switch (role.name) {
       case 'admin':
         return;
       case 'manager':
@@ -200,61 +225,123 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
       default:
         page = const UnknownRoleScreen();
     }
-    await Navigator.push(context, MaterialPageRoute(builder: (context) => page));
-    ref.read(employeesProvider.notifier).refreshUsers();
+    final viewing = _viewingContextFor(context, user, role);
+    if (viewing != null) {
+      ref.read(viewingAsProvider.notifier).state = viewing;
+    }
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => page),
+      );
+    } finally {
+      if (viewing != null && identical(ref.read(viewingAsProvider), viewing)) {
+        ref.read(viewingAsProvider.notifier).state = viewing.previous;
+      }
+      ref.read(employeesProvider.notifier).refreshUsers();
+    }
+  }
+
+  ViewingAsContext? _viewingContextFor(
+    BuildContext context,
+    User user,
+    Role role, {
+    bool isEditing = false,
+  }) {
+    final actor = ref.read(authProvider).valueOrNull?.user;
+    if (actor == null || actor.id == user.id) return null;
+    return ViewingAsContext(
+      user: user,
+      role: role,
+      originRoute: ModalRoute.of(context),
+      isEditing: isEditing,
+      previous: ref.read(viewingAsProvider),
+    );
   }
 
   String _getRoleDisplayName(Role role) => role.title;
 
   Color _getRoleColor(String roleName) {
     switch (roleName) {
-      case 'admin': return Colors.purple;
-      case 'manager': return Colors.orange;
-      case 'trainer': return Colors.green;
-      case 'instructor': return Colors.teal;
-      case 'client': return Colors.blue;
-      case 'executor': return Colors.indigo;
-      default: return Colors.grey;
+      case 'admin':
+        return Colors.purple;
+      case 'manager':
+        return Colors.orange;
+      case 'trainer':
+        return Colors.green;
+      case 'instructor':
+        return Colors.teal;
+      case 'client':
+        return Colors.blue;
+      case 'executor':
+        return Colors.indigo;
+      default:
+        return Colors.grey;
     }
   }
 
   void _navigateToCreateUser(BuildContext context, String role) async {
     final newUser = await Navigator.push<User>(
       context,
-      MaterialPageRoute(builder: (context) => CreateEmployeeScreen(userRole: role)),
+      MaterialPageRoute(
+        builder: (context) => CreateEmployeeScreen(userRole: role),
+      ),
     );
     if (newUser != null) {
       ref.read(employeesProvider.notifier).refreshUsers();
       ref.read(newlyCreatedUserProvider.notifier).state = newUser;
     }
   }
-  
+
   void _navigateToEditScreen(BuildContext context, User user) async {
-     await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => EditEmployeeScreen(user: user),
-      ),
-    );
-    ref.read(employeesProvider.notifier).refreshUsers();
+    final role = user.roles.isNotEmpty
+        ? user.roles.first
+        : Role(id: '', name: '', title: 'Пользователь');
+    final viewing = _viewingContextFor(context, user, role, isEditing: true);
+    if (viewing != null) {
+      ref.read(viewingAsProvider.notifier).state = viewing;
+    }
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => EditEmployeeScreen(user: user)),
+      );
+    } finally {
+      if (viewing != null && identical(ref.read(viewingAsProvider), viewing)) {
+        ref.read(viewingAsProvider.notifier).state = viewing.previous;
+      }
+      ref.read(employeesProvider.notifier).refreshUsers();
+    }
   }
 
-  void _showCreateUserDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Создать пользователя'),
-        content: const Text('Выберите роль нового пользователя:'),
-        actions: [
-          TextButton(onPressed: () { Navigator.pop(context); _navigateToCreateUser(context, 'client'); }, child: const Text('Клиент')),
-          TextButton(onPressed: () { Navigator.pop(context); _navigateToCreateUser(context, 'instructor'); }, child: const Text('Инструктор')),
-          TextButton(onPressed: () { Navigator.pop(context); _navigateToCreateUser(context, 'trainer'); }, child: const Text('Тренер')),
-          TextButton(onPressed: () { Navigator.pop(context); _navigateToCreateUser(context, 'manager'); }, child: const Text('Менеджер')),
-          TextButton(onPressed: () { Navigator.pop(context); _navigateToCreateUser(context, 'admin'); }, child: const Text('Администратор')),
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
-        ],
+  Future<void> _selectRoleForNewUser(BuildContext context) async {
+    final user = ref.read(authProvider).valueOrNull?.user;
+    final roleNames =
+        user?.roles.map((role) => role.name).toSet() ?? const <String>{};
+    final isAdmin = roleNames.contains('admin');
+    final isManager = roleNames.contains('manager');
+    if (!isAdmin && !isManager) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Создавать пользователей могут только администратор и менеджер',
+          ),
+        ),
+      );
+      return;
+    }
+    final allowedRoles = isAdmin
+        ? _adminCreatableRoles
+        : _managerCreatableRoles;
+    final role = await Navigator.push<String>(
+      context,
+      MaterialPageRoute<String>(
+        builder: (_) => CreateUserRoleScreen(allowedRoleNames: allowedRoles),
       ),
     );
+    if (role != null && context.mounted) {
+      _navigateToCreateUser(context, role);
+    }
   }
 
   void _showArchiveUserDialog(BuildContext context, User user) async {
@@ -268,10 +355,14 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Вы уверены, что хотите архивировать пользователя "${user.fullName}"?'),
+              Text(
+                'Вы уверены, что хотите архивировать пользователя "${user.fullName}"?',
+              ),
               TextFormField(
                 controller: _archiveReasonController,
-                decoration: const InputDecoration(hintText: 'Причина архивации (не менее 5 символов)*'),
+                decoration: const InputDecoration(
+                  hintText: 'Причина архивации (не менее 5 символов)*',
+                ),
                 validator: (value) {
                   if (value == null || value.length < 5) {
                     return 'Причина должна содержать не менее 5 символов';
@@ -283,10 +374,15 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Отмена')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Отмена'),
+          ),
           TextButton(
             onPressed: () {
-              if (_formKey.currentState!.validate()) Navigator.of(context).pop(true);
+              if (_formKey.currentState!.validate()) {
+                Navigator.of(context).pop(true);
+              }
             },
             child: const Text('Архивировать'),
           ),
@@ -296,11 +392,22 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
 
     if (confirmed == true) {
       try {
-        await ApiService.archiveUser(user.id, reason: _archiveReasonController.text.trim());
+        await ApiService.archiveUser(
+          user.id,
+          reason: _archiveReasonController.text.trim(),
+        );
         ref.read(employeesProvider.notifier).refreshUsers();
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Пользователь "${user.fullName}" успешно архивирован.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Пользователь "${user.fullName}" успешно архивирован.',
+            ),
+          ),
+        );
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка архивации: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Ошибка архивации: $e')));
       }
     }
   }
@@ -310,21 +417,39 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Подтвердите деархивацию'),
-        content: Text('Вы уверены, что хотите деархивировать пользователя "${user.fullName}"?'),
+        content: Text(
+          'Вы уверены, что хотите деархивировать пользователя "${user.fullName}"?',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Отмена')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Деархивировать')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Деархивировать'),
+          ),
         ],
       ),
     );
 
     if (confirmed == true) {
       try {
-        await ApiService.updateUser(UpdateUserRequest(id: user.id, archivedAt: null));
+        await ApiService.updateUser(
+          UpdateUserRequest(id: user.id, archivedAt: null),
+        );
         ref.read(employeesProvider.notifier).refreshUsers();
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Пользователь "${user.fullName}" успешно деархивирован.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Пользователь "${user.fullName}" успешно деархивирован.',
+            ),
+          ),
+        );
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка деархивации: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Ошибка деархивации: $e')));
       }
     }
   }
@@ -332,17 +457,25 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
   void _showResetPasswordDialog(BuildContext context, User user) {
     showDialog(
       context: context,
-      builder: (BuildContext context) => ResetPasswordDialog(userId: user.id, userName: user.fullName),
+      builder: (BuildContext context) =>
+          ResetPasswordDialog(userId: user.id, userName: user.fullName),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final authUser = ref.watch(authProvider).valueOrNull?.user;
+    final canCreateUsers =
+        authUser?.roles.any(
+          (role) => role.name == 'admin' || role.name == 'manager',
+        ) ??
+        false;
     ref.listen<User?>(newlyCreatedUserProvider, (previous, next) {
       if (next != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          final roleName = next.roles.first.name;
-          _navigateToDashboard(context, next, roleName);
+          if (next.roles.isNotEmpty) {
+            _navigateToDashboard(context, next, next.roles.first);
+          }
           ref.read(newlyCreatedUserProvider.notifier).state = null;
         });
       }
@@ -364,12 +497,14 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
                   children: [
                     Row(
                       children: [
-                        ElevatedButton.icon(
-                          onPressed: () => _showCreateUserDialog(context),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Создать'),
-                        ),
-                        const SizedBox(width: 8),
+                        if (canCreateUsers) ...[
+                          ElevatedButton.icon(
+                            onPressed: () => _selectRoleForNewUser(context),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Создать'),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                         SizedBox(
                           width: 250,
                           child: TextField(
@@ -381,7 +516,8 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
                               suffixIcon: _searchController.text.isNotEmpty
                                   ? IconButton(
                                       icon: const Icon(Icons.clear),
-                                      onPressed: () => _searchController.clear(),
+                                      onPressed: () =>
+                                          _searchController.clear(),
                                     )
                                   : null,
                             ),
@@ -398,13 +534,26 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
                           FilterPopupMenuButton<String>(
                             tooltip: 'Фильтр по роли',
                             initialValue: ref.watch(userRoleFilterProvider),
-                            onSelected: (value) => ref.read(userRoleFilterProvider.notifier).state = value,
+                            onSelected: (value) =>
+                                ref
+                                        .read(userRoleFilterProvider.notifier)
+                                        .state =
+                                    value,
                             allOptionText: 'Все роли',
                             options: const [
-                              FilterOption(label: 'Администраторы', value: 'admin'),
-                              FilterOption(label: 'Менеджеры', value: 'manager'),
+                              FilterOption(
+                                label: 'Администраторы',
+                                value: 'admin',
+                              ),
+                              FilterOption(
+                                label: 'Менеджеры',
+                                value: 'manager',
+                              ),
                               FilterOption(label: 'Тренеры', value: 'trainer'),
-                              FilterOption(label: 'Инструкторы', value: 'instructor'),
+                              FilterOption(
+                                label: 'Инструкторы',
+                                value: 'instructor',
+                              ),
                               FilterOption(label: 'Клиенты', value: 'client'),
                             ],
                             avatar: const Icon(Icons.person_search_outlined),
@@ -416,7 +565,13 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
                               Switch(
                                 value: ref.watch(userIsArchivedFilterProvider),
                                 onChanged: (value) {
-                                  ref.read(userIsArchivedFilterProvider.notifier).state = value;
+                                  ref
+                                          .read(
+                                            userIsArchivedFilterProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      value;
                                 },
                               ),
                             ],
@@ -431,137 +586,251 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
           ),
         ),
         Expanded(
-          child: ref.watch(employeesProvider).when(
-            data: (allUsers) {
-              final filteredUsers = _filterUsers(allUsers);
-              final employeesNotifier = ref.read(employeesProvider.notifier);
+          child: ref
+              .watch(employeesProvider)
+              .when(
+                data: (allUsers) {
+                  final filteredUsers = _filterUsers(allUsers);
+                  final employeesNotifier = ref.read(
+                    employeesProvider.notifier,
+                  );
 
-              if (filteredUsers.isEmpty && !employeesNotifier.isLoadingMore) {
-                return const Center(child: Text('Пользователи не найдены'));
-              }
-              return ListView.builder(
-                controller: _scrollController,
-                itemCount: filteredUsers.length + (employeesNotifier.isLoadingMore ? 1 : 0),
-                itemBuilder: (context, index) {
-                  if (index == filteredUsers.length) {
-                    return const Padding(
-                      padding: EdgeInsets.all(8.0),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
+                  if (filteredUsers.isEmpty &&
+                      !employeesNotifier.isLoadingMore) {
+                    return const Center(child: Text('Пользователи не найдены'));
                   }
+                  return ListView.builder(
+                    controller: _scrollController,
+                    itemCount:
+                        filteredUsers.length +
+                        (employeesNotifier.isLoadingMore ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index == filteredUsers.length) {
+                        return const Padding(
+                          padding: EdgeInsets.all(8.0),
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      }
 
-                  final user = filteredUsers[index];
+                      final user = filteredUsers[index];
 
-                  return Card(
-                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    color: user.archivedAt != null
-                        ? Theme.of(context).colorScheme.surfaceContainerHighest
-                        : null,
-                    child: ListTile(
-                      dense: true,
-                      leading: CircleAvatar(
-                        radius: 20,
-                        backgroundImage: user.photoUrl != null
-                            ? NetworkImage(Uri.parse(ApiService.baseUrl).replace(path: user.photoUrl!).toString())
-                            : null,
-                        child: user.photoUrl == null ? Text(user.firstName.isNotEmpty ? user.firstName[0] : '?') : null,
-                      ),
-                      title: Row(
-                        children: [
-                          Text(user.fullName, style: Theme.of(context).textTheme.titleMedium),
-                          const SizedBox(width: 8),
-                          if (user.roles.isNotEmpty)
-                            Wrap(
-                              spacing: 4.0,
-                              runSpacing: 2.0,
-                              children: user.roles
-                                  .map((role) => Chip(
-                                        label: Text(_getRoleDisplayName(role), style: const TextStyle(fontSize: 10)),
-                                        backgroundColor: _getRoleColor(role.name),
-                                        labelStyle: const TextStyle(color: Colors.white),
-                                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                        padding: EdgeInsets.zero,
-                                      ))
-                                  .toList(),
-                            ),
-                        ],
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 4.0),
-                        child: Wrap(
-                          spacing: 8.0,
-                          runSpacing: 4.0,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Icon(Icons.email_outlined, size: 14, color: Theme.of(context).colorScheme.secondary),
-                            Text(user.email ?? 'Нет почты', style: Theme.of(context).textTheme.bodySmall),
-                            const Text('•'),
-                            Icon(Icons.phone_outlined, size: 14, color: Theme.of(context).colorScheme.secondary),
-                            Text(user.phone ?? 'Нет телефона', style: Theme.of(context).textTheme.bodySmall),
-                            if (user.roles.any((role) => role.name == 'client')) ...[
-                              const Text('•'),
-                              Icon(Icons.person_outline, size: 14, color: Theme.of(context).colorScheme.secondary),
-                              Text(user.gender ?? 'Пол Н/Д', style: Theme.of(context).textTheme.bodySmall),
-                              const Text('•'),
-                              Icon(Icons.numbers, size: 14, color: Theme.of(context).colorScheme.secondary),
-                              Text('Возраст: ${user.age?.toString() ?? 'Н/Д'}', style: Theme.of(context).textTheme.bodySmall),
-                            ],
-                            if(user.archivedAt != null) ...[
-                              const Text('•'),
-                              Icon(Icons.archive_outlined, size: 14, color: Colors.blueGrey),
-                              Text(
-                                'В архиве ${user.archivedReason != null && user.archivedReason!.isNotEmpty ? '(${user.archivedReason})' : ''}',
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.blueGrey)
-                              ),
-                            ]
-                          ],
+                      return Card(
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
                         ),
-                      ),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (value) {
-                          switch (value) {
-                            case 'edit':
-                              _navigateToEditScreen(context, user);
-                              break;
-                            case 'reset_password':
-                              _showResetPasswordDialog(context, user);
-                              break;
-                            case 'archive':
-                              _showArchiveUserDialog(context, user);
-                              break;
-                            case 'deactivate':
-                              _showDeArchiveUserDialog(context, user);
-                              break;
-                          }
-                        },
-                        itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                          if (user.archivedAt == null) ...[
-                            const PopupMenuItem<String>(value: 'edit', child: Text('Изменить')),
-                            const PopupMenuItem<String>(value: 'reset_password', child: Text('Сбросить пароль')),
-                            const PopupMenuItem<String>(value: 'archive', child: Text('Архивировать')),
-                          ] else ...[
-                            const PopupMenuItem<String>(value: 'deactivate', child: Text('Деархивировать')),
-                          ],
-                        ],
-                      ),
-                      onTap: () async {
-                        if (user.roles.length > 1) {
-                          final selectedRole = await RoleDialogManager.show(context, user.roles);
-                          if (selectedRole != null) await _navigateToDashboard(context, user, selectedRole.name);
-                        } else if (user.roles.isNotEmpty) {
-                          await _navigateToDashboard(context, user, user.roles.first.name);
-                        } else {
-                          await _navigateToDashboard(context, user, '');
-                        }
-                      },
-                    ),
+                        color: user.archivedAt != null
+                            ? Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerHighest
+                            : null,
+                        child: ListTile(
+                          dense: true,
+                          leading: CircleAvatar(
+                            radius: 20,
+                            backgroundImage: user.photoUrl != null
+                                ? NetworkImage(
+                                    Uri.parse(
+                                      ApiService.baseUrl,
+                                    ).replace(path: user.photoUrl!).toString(),
+                                  )
+                                : null,
+                            child: user.photoUrl == null
+                                ? Text(
+                                    user.firstName.isNotEmpty
+                                        ? user.firstName[0]
+                                        : '?',
+                                  )
+                                : null,
+                          ),
+                          title: Row(
+                            children: [
+                              Text(
+                                user.fullName,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(width: 8),
+                              if (user.roles.isNotEmpty)
+                                Wrap(
+                                  spacing: 4.0,
+                                  runSpacing: 2.0,
+                                  children: user.roles
+                                      .map(
+                                        (role) => Chip(
+                                          label: Text(
+                                            _getRoleDisplayName(role),
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                            ),
+                                          ),
+                                          backgroundColor: _getRoleColor(
+                                            role.name,
+                                          ),
+                                          labelStyle: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          padding: EdgeInsets.zero,
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                            ],
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4.0),
+                            child: Wrap(
+                              spacing: 8.0,
+                              runSpacing: 4.0,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.email_outlined,
+                                  size: 14,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.secondary,
+                                ),
+                                Text(
+                                  user.email ?? 'Нет почты',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                const Text('•'),
+                                Icon(
+                                  Icons.phone_outlined,
+                                  size: 14,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.secondary,
+                                ),
+                                Text(
+                                  user.phone ?? 'Нет телефона',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                if (user.roles.any(
+                                  (role) => role.name == 'client',
+                                )) ...[
+                                  const Text('•'),
+                                  Icon(
+                                    Icons.person_outline,
+                                    size: 14,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.secondary,
+                                  ),
+                                  Text(
+                                    user.gender ?? 'Пол Н/Д',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                  const Text('•'),
+                                  Icon(
+                                    Icons.numbers,
+                                    size: 14,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.secondary,
+                                  ),
+                                  Text(
+                                    'Возраст: ${user.age?.toString() ?? 'Н/Д'}',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ],
+                                if (user.archivedAt != null) ...[
+                                  const Text('•'),
+                                  Icon(
+                                    Icons.archive_outlined,
+                                    size: 14,
+                                    color: Colors.blueGrey,
+                                  ),
+                                  Text(
+                                    'В архиве ${user.archivedReason != null && user.archivedReason!.isNotEmpty ? '(${user.archivedReason})' : ''}',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: Colors.blueGrey),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          trailing: PopupMenuButton<String>(
+                            onSelected: (value) {
+                              switch (value) {
+                                case 'edit':
+                                  _navigateToEditScreen(context, user);
+                                  break;
+                                case 'reset_password':
+                                  _showResetPasswordDialog(context, user);
+                                  break;
+                                case 'archive':
+                                  _showArchiveUserDialog(context, user);
+                                  break;
+                                case 'deactivate':
+                                  _showDeArchiveUserDialog(context, user);
+                                  break;
+                              }
+                            },
+                            itemBuilder: (BuildContext context) =>
+                                <PopupMenuEntry<String>>[
+                                  if (user.archivedAt == null) ...[
+                                    const PopupMenuItem<String>(
+                                      value: 'edit',
+                                      child: Text('Изменить'),
+                                    ),
+                                    const PopupMenuItem<String>(
+                                      value: 'reset_password',
+                                      child: Text('Сбросить пароль'),
+                                    ),
+                                    const PopupMenuItem<String>(
+                                      value: 'archive',
+                                      child: Text('Архивировать'),
+                                    ),
+                                  ] else ...[
+                                    const PopupMenuItem<String>(
+                                      value: 'deactivate',
+                                      child: Text('Деархивировать'),
+                                    ),
+                                  ],
+                                ],
+                          ),
+                          onTap: () async {
+                            if (user.roles.length > 1) {
+                              final selectedRole = await RoleDialogManager.show(
+                                context,
+                                user.roles,
+                              );
+                              if (selectedRole != null) {
+                                await _navigateToDashboard(
+                                  context,
+                                  user,
+                                  selectedRole,
+                                );
+                              }
+                            } else if (user.roles.isNotEmpty) {
+                              await _navigateToDashboard(
+                                context,
+                                user,
+                                user.roles.first,
+                              );
+                            } else {
+                              await _navigateToDashboard(
+                                context,
+                                user,
+                                Role(id: '', name: '', title: 'Пользователь'),
+                              );
+                            }
+                          },
+                        ),
+                      );
+                    },
                   );
                 },
-              );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stack) => Center(child: Text('Ошибка: $error')),
-          ),
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, stack) => Center(child: Text('Ошибка: $error')),
+              ),
         ),
       ],
     );

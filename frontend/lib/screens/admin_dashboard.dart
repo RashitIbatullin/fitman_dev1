@@ -18,7 +18,6 @@ import '../modules/login_page/screens/login_page_settings_screen.dart';
 import '../modules/login_page/screens/club_info_screen.dart';
 import '../modules/news/screens/news_admin_screen.dart';
 import '../modules/leads/screens/leads_admin_screen.dart';
-import '../widgets/dashboard_welcome.dart';
 import '../theme/theme_mode_tile.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
@@ -306,7 +305,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   Widget build(BuildContext context) {
     // Only include screens for IndexedStack. TrainingGroupsScreen will be pushed.
     final List<Widget> views = [
-      DashboardWelcome(roleLabel: 'Администратор'),
+      const SizedBox.shrink(),
       const UserListScreen(showToolbar: true),
       // TrainingGroupsScreen is removed from IndexedStack views
     ];

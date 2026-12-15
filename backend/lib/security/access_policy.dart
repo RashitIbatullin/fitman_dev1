@@ -41,6 +41,10 @@ abstract final class RoleGroups {
 ///   и не редактируется администратором.
 abstract final class AccessPolicy {
   static const Set<ResourceAction> _v = {ResourceAction.view};
+  static const Set<ResourceAction> _vc = {
+    ResourceAction.view,
+    ResourceAction.create,
+  };
   static const Set<ResourceAction> _vce = {
     ResourceAction.view,
     ResourceAction.create,
@@ -57,7 +61,7 @@ abstract final class AccessPolicy {
   static const Map<String, Map<String, Set<ResourceAction>>> _staffDefaults = {
     'permissions': {'admin': _all},
     'audit': {'admin': _all},
-    'users': {'admin': _all, 'manager': _v, 'trainer': _v, 'instructor': _v},
+    'users': {'admin': _all, 'manager': _vc, 'trainer': _v, 'instructor': _v},
     'roles': {'admin': _all},
     'clients': {
       'admin': _all,
@@ -320,6 +324,13 @@ abstract final class AccessPolicy {
   static bool isAdmin(User user) => hasAnyRole(user, RoleGroups.admin);
   static bool isManagerOrAdmin(User user) =>
       hasAnyRole(user, RoleGroups.manager);
+  static bool canCreateUsers(User user) =>
+      isAdmin(user) || hasAnyRole(user, const {'manager'});
+  static bool canCreateUserWithRoles(User user, Iterable<String> roles) {
+    if (isAdmin(user)) return true;
+    if (!hasAnyRole(user, const {'manager'})) return false;
+    return !roles.contains('admin');
+  }
   static bool isStaff(User user) => hasAnyRole(user, RoleGroups.staff);
   static bool isClientsViewer(User user) =>
       hasAnyRole(user, RoleGroups.clientsView);

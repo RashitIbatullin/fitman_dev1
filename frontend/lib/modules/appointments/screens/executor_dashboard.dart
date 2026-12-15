@@ -11,7 +11,11 @@ import '../widgets/skip_appointment_dialog.dart';
 
 /// Кабинет исполнителя услуг: свои записи и отметки о выполнении.
 class ExecutorDashboard extends ConsumerStatefulWidget {
-  const ExecutorDashboard({super.key, this.executor, required this.showBackButton});
+  const ExecutorDashboard({
+    super.key,
+    this.executor,
+    required this.showBackButton,
+  });
 
   final User? executor;
   final bool showBackButton;
@@ -33,7 +37,11 @@ class _ExecutorDashboardState extends ConsumerState<ExecutorDashboard> {
   Future<List<Appointment>> _load() {
     final now = DateTime.now();
     return _api.getAppointments(
-      from: DateTime(now.year, now.month, now.day).subtract(const Duration(days: 7)),
+      from: DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).subtract(const Duration(days: 7)),
       to: DateTime(now.year, now.month, now.day).add(const Duration(days: 30)),
     );
   }
@@ -50,14 +58,18 @@ class _ExecutorDashboardState extends ConsumerState<ExecutorDashboard> {
       await _api.complete(appointment.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Услуга «${appointment.serviceName}» отмечена выполненной')),
+        SnackBar(
+          content: Text(
+            'Услуга «${appointment.serviceName}» отмечена выполненной',
+          ),
+        ),
       );
       await _refresh();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось отметить: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Не удалось отметить: $error')));
     }
   }
 
@@ -76,9 +88,9 @@ class _ExecutorDashboardState extends ConsumerState<ExecutorDashboard> {
         note: result.note,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Пропуск зафиксирован')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Пропуск зафиксирован')));
       await _refresh();
     } catch (error) {
       if (!mounted) return;
@@ -95,7 +107,7 @@ class _ExecutorDashboardState extends ConsumerState<ExecutorDashboard> {
         title: Text(
           widget.executor == null
               ? 'Кабинет исполнителя'
-              : widget.executor!.fullName,
+              : widget.executor!.shortName,
         ),
         automaticallyImplyLeading: widget.showBackButton,
         actions: [
@@ -218,7 +230,11 @@ class _AppointmentCard extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                const Icon(Icons.person_outline, size: 18, color: Colors.blueGrey),
+                const Icon(
+                  Icons.person_outline,
+                  size: 18,
+                  color: Colors.blueGrey,
+                ),
                 const SizedBox(width: 6),
                 Text(appointment.clientName ?? 'Клиент'),
               ],
@@ -228,7 +244,11 @@ class _AppointmentCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.sticky_note_2_outlined, size: 18, color: Colors.orange),
+                  const Icon(
+                    Icons.sticky_note_2_outlined,
+                    size: 18,
+                    color: Colors.orange,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -270,19 +290,35 @@ String _time(DateTime value) {
 }
 
 const List<String> _months = [
-  'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
-  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+  'января',
+  'февраля',
+  'марта',
+  'апреля',
+  'мая',
+  'июня',
+  'июля',
+  'августа',
+  'сентября',
+  'октября',
+  'ноября',
+  'декабря',
 ];
 
 const List<String> _weekdays = [
-  'понедельник', 'вторник', 'среда', 'четверг',
-  'пятница', 'суббота', 'воскресенье',
+  'понедельник',
+  'вторник',
+  'среда',
+  'четверг',
+  'пятница',
+  'суббота',
+  'воскресенье',
 ];
 
 String _date(DateTime value) =>
     '${value.day} ${_months[value.month - 1]}, ${_weekdays[value.weekday - 1]}';
 
-class _ErrorView extends StatelessWidget {  const _ErrorView({required this.error, required this.onRetry});
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({required this.error, required this.onRetry});
 
   final Object? error;
   final Future<void> Function() onRetry;
@@ -304,7 +340,10 @@ class _ErrorView extends StatelessWidget {  const _ErrorView({required this.erro
             const SizedBox(height: 8),
             Text('$error', textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => onRetry(), child: const Text('Повторить')),
+            FilledButton(
+              onPressed: () => onRetry(),
+              child: const Text('Повторить'),
+            ),
           ],
         ),
       ),

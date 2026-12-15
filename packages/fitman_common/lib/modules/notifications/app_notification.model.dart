@@ -11,6 +11,7 @@ enum NotificationType {
   lessonCancelled('lesson_cancelled'),
   lessonRescheduled('lesson_rescheduled'),
   lessonRoomChanged('lesson_room_changed'),
+  lessonReminder('lesson_reminder'),
   closureCancelled('closure_cancelled'),
   groupAnnouncement('group_announcement'),
   slotBooking('slot_booking'),

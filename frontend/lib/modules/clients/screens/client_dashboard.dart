@@ -89,7 +89,7 @@ class ClientDashboard extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: showBackButton ? const BackButton() : null,
-        title: Text(client == null ? 'Главное' : user.fullName),
+        title: Text(client == null ? 'Главное' : user.shortName),
         actions: [
           if (canSell)
             IconButton(

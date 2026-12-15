@@ -29,15 +29,48 @@ void main() {
       expect(AccessPolicy.allows(admin, 'unknown.permission'), isTrue);
     });
 
-    test('менеджер ведёт клиентов и каталоги, но не пользователей', () {
+    test('менеджер ведёт клиентов и каталоги и создаёт пользователей', () {
       final manager = _user(['manager']);
 
       expect(AccessPolicy.allows(manager, 'clients.create'), isTrue);
       expect(AccessPolicy.allows(manager, 'clients.edit'), isTrue);
       expect(AccessPolicy.allows(manager, 'clients.archive'), isFalse);
-      expect(AccessPolicy.allows(manager, 'users.create'), isFalse);
+      expect(AccessPolicy.allows(manager, 'users.create'), isTrue);
+      expect(AccessPolicy.allows(manager, 'users.edit'), isFalse);
       expect(AccessPolicy.allows(manager, 'audit.view'), isFalse);
       expect(AccessPolicy.isManagerOrAdmin(manager), isTrue);
+    });
+
+    test('создание пользователей: админ — все роли, менеджер — кроме админа', () {
+      final admin = _user(['admin']);
+      final manager = _user(['manager']);
+      final trainer = _user(['trainer']);
+
+      expect(AccessPolicy.canCreateUsers(admin), isTrue);
+      expect(AccessPolicy.canCreateUsers(manager), isTrue);
+      expect(AccessPolicy.canCreateUsers(trainer), isFalse);
+
+      expect(AccessPolicy.canCreateUserWithRoles(admin, const ['admin']), isTrue);
+      expect(
+        AccessPolicy.canCreateUserWithRoles(manager, const ['client']),
+        isTrue,
+      );
+      expect(
+        AccessPolicy.canCreateUserWithRoles(manager, const ['manager']),
+        isTrue,
+      );
+      expect(
+        AccessPolicy.canCreateUserWithRoles(manager, const ['admin']),
+        isFalse,
+      );
+      expect(
+        AccessPolicy.canCreateUserWithRoles(manager, const ['admin', 'client']),
+        isFalse,
+      );
+      expect(
+        AccessPolicy.canCreateUserWithRoles(trainer, const ['client']),
+        isFalse,
+      );
     });
 
     test('расписание работы центра выдаётся отдельно от других каталогов', () {

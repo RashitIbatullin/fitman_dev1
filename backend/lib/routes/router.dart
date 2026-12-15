@@ -465,7 +465,8 @@ final Router router = Router()
     (Request request) =>
         _protectedHandler(_trainingGroupTypesController.router.call)(request),
   )
-  // User management routes (только для админа)
+  // Управление пользователями: просмотр — сотрудникам, создание — админу
+  // и менеджеру (роль admin менеджеру недоступна).
   ..get(
     '/api/users',
     (Request request) =>
@@ -473,7 +474,7 @@ final Router router = Router()
   )
   ..post(
     '/api/users',
-    (Request request) => _adminHandler(_usersController.createUser)(request),
+    (Request request) => _guardByPath(_usersController.createUser)(request),
   )
   ..get(
     '/api/users/<id>',

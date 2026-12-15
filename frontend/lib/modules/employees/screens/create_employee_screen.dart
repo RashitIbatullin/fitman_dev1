@@ -11,7 +11,8 @@ class CreateEmployeeScreen extends ConsumerStatefulWidget {
   const CreateEmployeeScreen({super.key, required this.userRole});
 
   @override
-  ConsumerState<CreateEmployeeScreen> createState() => _CreateEmployeeScreenState();
+  ConsumerState<CreateEmployeeScreen> createState() =>
+      _CreateEmployeeScreenState();
 }
 
 class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
@@ -29,9 +30,7 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
 
   final List<String> _selectedRoleNames = [];
   String? _selectedGender;
-  bool _sendNotification = true;
   bool _trackCalories = true;
-  int _hourNotification = 1;
   double _coeffActivity = 1.2;
 
   bool _canMaintainEquipment = false;
@@ -99,18 +98,22 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
           'note': _clientNoteController.text.trim(),
         };
       }
-      
+
       Map<String, dynamic>? employeeProfileData;
       Map<String, dynamic>? instructorProfileData;
       Map<String, dynamic>? managerProfileData;
       Map<String, dynamic>? trainerProfileData;
 
-      bool isEmployee = _selectedRoleNames.any((r) => ['manager', 'trainer', 'instructor', 'executor'].contains(r));
+      bool isEmployee = _selectedRoleNames.any(
+        (r) => ['manager', 'trainer', 'instructor', 'executor'].contains(r),
+      );
 
       if (isEmployee) {
         employeeProfileData = {
           'specialization': _specializationController.text.trim(),
-          'work_experience': int.tryParse(_workExperienceController.text.trim()),
+          'work_experience': int.tryParse(
+            _workExperienceController.text.trim(),
+          ),
           'can_maintain_equipment': _canMaintainEquipment,
         };
 
@@ -122,9 +125,7 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
           };
         }
         if (_selectedRoleNames.contains('manager')) {
-          managerProfileData = {
-            'is_duty': _isDuty,
-          };
+          managerProfileData = {'is_duty': _isDuty};
         }
         if (_selectedRoleNames.contains('trainer')) {
           trainerProfileData = {}; // Empty map as it has no specific fields
@@ -149,8 +150,6 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
         dateOfBirth: _dateOfBirthController.text.trim().isNotEmpty
             ? DateTime.parse(_dateOfBirthController.text.trim())
             : null,
-        sendNotification: _sendNotification,
-        hourNotification: _hourNotification,
         clientProfile: clientProfileData,
         employeeProfile: employeeProfileData,
         instructorProfile: instructorProfileData,
@@ -163,7 +162,9 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Пользователь ${request.email ?? 'без почты'} успешно создан'),
+            content: Text(
+              'Пользователь ${request.email ?? 'без почты'} успешно создан',
+            ),
             backgroundColor: Colors.green,
           ),
         );
@@ -184,10 +185,17 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    bool isEmployee = ['manager', 'trainer', 'instructor'].contains(widget.userRole);
+    bool isEmployee = [
+      'manager',
+      'trainer',
+      'instructor',
+      'executor',
+    ].contains(widget.userRole);
 
     return Scaffold(
-      appBar: AppBar(title: Text('Создание: ${_getRoleDisplayName(widget.userRole)}')),
+      appBar: AppBar(
+        title: Text('Создание: ${_getRoleDisplayName(widget.userRole)}'),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Form(
@@ -198,10 +206,7 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
               const SizedBox(height: 20),
               if (_selectedRoleNames.contains('client'))
                 _buildClientSpecificSection(),
-              if (isEmployee)
-                _buildEmployeeInfoSection(),
-              if (widget.userRole != 'admin')
-                _buildNotificationSection(),
+              if (isEmployee) _buildEmployeeInfoSection(),
               const SizedBox(height: 20),
               _buildActionButtons(),
             ],
@@ -235,7 +240,9 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
                 if (value == null || value.isEmpty) {
                   return 'Введите телефон';
                 }
-                final phoneRegExp = RegExp(r'^(\+7|8)?[\s-]?\(?[489][0-9]{2}\)?[\s-]?[0-9]{3}[\s-]?[0-9]{2}[\s-]?[0-9]{2}$');
+                final phoneRegExp = RegExp(
+                  r'^(\+7|8)?[\s-]?\(?[489][0-9]{2}\)?[\s-]?[0-9]{3}[\s-]?[0-9]{2}[\s-]?[0-9]{2}$',
+                );
                 if (!phoneRegExp.hasMatch(value)) {
                   return 'Неверный формат телефона';
                 }
@@ -353,7 +360,10 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
                   lastDate: DateTime.now(),
                 );
                 if (selectedDate != null) {
-                  _dateOfBirthController.text = selectedDate.toIso8601String().split('T').first;
+                  _dateOfBirthController.text = selectedDate
+                      .toIso8601String()
+                      .split('T')
+                      .first;
                 }
               },
               validator: (value) {
@@ -499,56 +509,6 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
                 border: OutlineInputBorder(),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNotificationSection() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Настройки уведомлений',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            SwitchListTile(
-              title: const Text('Посылать уведомления'),
-              value: _sendNotification,
-              onChanged: (value) {
-                setState(() {
-                  _sendNotification = value;
-                });
-              },
-            ),
-            if (_sendNotification) ...[
-              const SizedBox(height: 8),
-              DropdownButtonFormField<int>(
-                initialValue: _hourNotification,
-                decoration: const InputDecoration(
-                  labelText: 'Уведомление до начала занятий (часов)',
-                  border: OutlineInputBorder(),
-                ),
-                items: [1, 2, 3, 4, 5, 6, 12, 24]
-                    .map(
-                      (hour) => DropdownMenuItem(
-                        value: hour,
-                        child: Text('$hour час(а/ов)'),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _hourNotification = value!;
-                  });
-                },
-              ),
-            ],
           ],
         ),
       ),

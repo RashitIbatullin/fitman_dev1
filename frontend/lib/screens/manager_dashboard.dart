@@ -15,7 +15,6 @@ import 'package:fitman_app/modules/groups/screens/training/training_groups_scree
 
 import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
-import 'package:fitman_app/widgets/dashboard_welcome.dart';
 import 'package:fitman_app/theme/theme_mode_tile.dart';
 import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
 
@@ -89,7 +88,7 @@ class ManagerDashboard extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: showBackButton ? const BackButton() : null,
-        title: Text(manager == null ? 'Главное' : user.fullName),
+        title: Text(manager == null ? 'Главное' : user.shortName),
         actions: [
           const NotificationBell(),
           if (manager == null) const LogoutButton(),
@@ -183,7 +182,7 @@ class ManagerDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: const DashboardWelcome(roleLabel: 'Менеджер'),
+      body: const SizedBox.shrink(),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),

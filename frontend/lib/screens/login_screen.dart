@@ -27,7 +27,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
+  final ValueNotifier<bool> _obscurePassword = ValueNotifier(true);
+  bool _isLoginSheetOpen = false;
 
   @override
   void initState() {
@@ -157,6 +158,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: _buildCarousel(
                         settings,
                         slides,
+                        autoPlay: !_isLoginSheetOpen,
                         showHeadline: false,
                       ),
                     ),
@@ -173,6 +175,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     LoginPageLandingSections(
                       settings: settings,
                       showUpcoming: false,
+                      showDirections: false,
                       padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
                     ),
                   ],
@@ -241,7 +244,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: SizedBox(
               height: carouselHeight,
               width: double.infinity,
-              child: _buildCarousel(settings, slides, showHeadline: false),
+              child: _buildCarousel(
+                settings,
+                slides,
+                autoPlay: !_isLoginSheetOpen,
+                showHeadline: false,
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -260,6 +268,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           LoginPageLandingSections(
             settings: settings,
             showUpcoming: false,
+            showDirections: false,
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
           ),
         ],
@@ -401,28 +410,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  void _openLoginForm() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-            child: _buildLoginCard(
-              sheetContext,
-              ref.read(authProvider),
-              mobile: true,
+  Future<void> _openLoginForm() async {
+    if (_isLoginSheetOpen) return;
+    setState(() => _isLoginSheetOpen = true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (sheetContext) {
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
             ),
-          ),
-        );
-      },
-    );
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+              child: _buildLoginCard(
+                sheetContext,
+                ref.read(authProvider),
+                mobile: true,
+              ),
+            ),
+          );
+        },
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoginSheetOpen = false);
+      }
+    }
   }
 
   void _openTodaySchedule() {
@@ -533,36 +550,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 },
               ),
               SizedBox(height: mobile ? 12 : 14),
-              TextFormField(
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                textInputAction: TextInputAction.done,
-                autofillHints: kDebugMode
-                    ? const [AutofillHints.password]
-                    : null,
-                onFieldSubmitted: (_) => _handleLogin(),
-                decoration: InputDecoration(
-                  labelText: 'Пароль',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(
-                    tooltip: _obscurePassword
-                        ? 'Показать пароль'
-                        : 'Скрыть пароль',
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+              ValueListenableBuilder<bool>(
+                valueListenable: _obscurePassword,
+                builder: (context, obscured, _) {
+                  return TextFormField(
+                    controller: _passwordController,
+                    obscureText: obscured,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: kDebugMode
+                        ? const [AutofillHints.password]
+                        : null,
+                    onFieldSubmitted: (_) => _handleLogin(),
+                    decoration: InputDecoration(
+                      labelText: 'Пароль',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        tooltip: obscured ? 'Показать пароль' : 'Скрыть пароль',
+                        onPressed: () => _obscurePassword.value = !obscured,
+                        icon: Icon(
+                          obscured
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) return 'Введите пароль';
-                  if (value.length < 6) {
-                    return 'Пароль должен быть не менее 6 символов';
-                  }
-                  return null;
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Введите пароль';
+                      }
+                      if (value.length < 6) {
+                        return 'Пароль должен быть не менее 6 символов';
+                      }
+                      return null;
+                    },
+                  );
                 },
               ),
               if (loginError != null && loginError.isNotEmpty) ...[
@@ -720,6 +741,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void dispose() {
     _phoneController.dispose();
     _passwordController.dispose();
+    _obscurePassword.dispose();
     super.dispose();
   }
 }
