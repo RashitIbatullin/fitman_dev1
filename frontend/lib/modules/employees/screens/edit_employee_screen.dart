@@ -36,9 +36,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   final _clientNoteController = TextEditingController();
 
   String? _selectedGender;
-  bool _sendNotification = true;
   bool _trackCalories = true;
-  int _hourNotification = 1;
   double _coeffActivity = 1.2;
   String? _photoUrl;
 
@@ -74,7 +72,6 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     _dateOfBirthController.text =
         user.dateOfBirth?.toIso8601String().split('T').first ?? '';
     _selectedGender = user.gender;
-    _sendNotification = user.sendNotification;
     _photoUrl = user.photoUrl;
 
     _trackCalories = user.clientProfile?.trackCalories ?? true;
@@ -371,8 +368,6 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
               _buildClientSpecificSection(),
             if (isEmployee) _buildEmployeeInfoSection(),
             if (!widget.user.roles.any((r) => r.name == 'admin')) ...[
-              _buildNotificationSection(),
-              const SizedBox(height: 20),
               _buildRolesSection(),
               const SizedBox(height: 20),
             ],
@@ -687,56 +682,6 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
                 onChanged: (value) {
                   setState(() {
                     _canCreatePlan = value;
-                  });
-                },
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNotificationSection() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Настройки уведомлений',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            SwitchListTile(
-              title: const Text('Посылать уведомления'),
-              value: _sendNotification,
-              onChanged: (value) {
-                setState(() {
-                  _sendNotification = value;
-                });
-              },
-            ),
-            if (_sendNotification) ...[
-              const SizedBox(height: 8),
-              DropdownButtonFormField<int>(
-                initialValue: _hourNotification,
-                decoration: const InputDecoration(
-                  labelText: 'Уведомление до начала занятий (часов)',
-                  border: OutlineInputBorder(),
-                ),
-                items: [1, 2, 3, 4, 5, 6, 12, 24]
-                    .map(
-                      (hour) => DropdownMenuItem(
-                        value: hour,
-                        child: Text('$hour час(а/ов)'),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _hourNotification = value!;
                   });
                 },
               ),

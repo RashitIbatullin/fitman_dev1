@@ -8,6 +8,7 @@ import 'package:fitman_backend/middleware/access_log_middleware.dart';
 import 'package:fitman_backend/middleware/cors_middleware.dart';
 import 'package:fitman_backend/middleware/error_handler_middleware.dart';
 import 'package:fitman_backend/middleware/request_id_middleware.dart';
+import 'package:fitman_backend/modules/notifications/services/lesson_reminder_service.dart';
 import 'package:fitman_backend/modules/services/repositories/service_purchase_repository.dart';
 import 'package:fitman_backend/modules/services/services/service_purchase_maintenance.dart';
 import 'package:fitman_backend/routes/router.dart';
@@ -25,9 +26,10 @@ Future<void> main(List<String> args) async {
 
   // Формируем абсолютный путь к директории uploads
   final scriptPath = Platform.script.toFilePath(windows: Platform.isWindows);
-  final projectRoot = path.normalize(path.join(path.dirname(scriptPath), '..', '..'));
+  final projectRoot = path.normalize(
+    path.join(path.dirname(scriptPath), '..', '..'),
+  );
   final uploadPath = path.join(projectRoot, 'uploads');
-
 
   // Создаем директорию для загрузок, если она не существует
   final uploadDir = Directory(uploadPath);
@@ -37,12 +39,15 @@ Future<void> main(List<String> args) async {
 
   // Создаем router для статических файлов
   final staticRouter = Router();
-  staticRouter.mount('/uploads/', createStaticHandler(uploadPath, listDirectories: false).call);
+  staticRouter.mount(
+    '/uploads/',
+    createStaticHandler(uploadPath, listDirectories: false).call,
+  );
 
   // Создаем каскад для объединения роутеров
   final cascade = Cascade()
       .add(staticRouter.call) // Сначала проверяем статику
-      .add(router.call);      // Потом API
+      .add(router.call); // Потом API
 
   final handler = const Pipeline()
       .addMiddleware(requestIdMiddleware())
@@ -55,11 +60,7 @@ Future<void> main(List<String> args) async {
       .addHandler(cascade.handler);
 
   // Запускаем сервер
-  final server = await io.serve(
-    handler,
-    config.serverHost,
-    config.serverPort,
-  );
+  final server = await io.serve(handler, config.serverHost, config.serverPort);
 
   appLog.info(
     'ФитСинтез backend запущен',
@@ -93,9 +94,36 @@ Future<void> main(List<String> args) async {
     (_) => runMaintenance(),
   );
 
+  // Напоминания о занятиях: клиентам — за 24 часа, 2 часа и 15 минут,
+  // сотрудникам — за 15 минут. Проверяем раз в минуту.
+  final reminderService = LessonReminderService(Database());
+  var reminderRunning = false;
+  Future<void> runReminders() async {
+    if (reminderRunning) return;
+    reminderRunning = true;
+    try {
+      await reminderService.sendDueReminders();
+    } catch (error, stackTrace) {
+      appLog.error(
+        'Ошибка отправки напоминаний о занятиях',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      reminderRunning = false;
+    }
+  }
+
+  unawaited(runReminders());
+  final reminderTimer = Timer.periodic(
+    const Duration(minutes: 1),
+    (_) => runReminders(),
+  );
+
   // Обработка graceful shutdown
   ProcessSignal.sigint.watch().listen((_) async {
     maintenanceTimer.cancel();
+    reminderTimer.cancel();
     appLog.info('Остановка сервера');
     await server.close();
     await Database().disconnect();

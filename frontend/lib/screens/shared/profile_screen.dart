@@ -30,7 +30,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   late bool _trackCalories;
   late double _coeffActivity;
 
-
   @override
   void initState() {
     super.initState();
@@ -54,9 +53,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (!_isDirty()) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Нет изменений для сохранения.'),
-        ),
+        const SnackBar(content: Text('Нет изменений для сохранения.')),
       );
       return;
     }
@@ -102,15 +99,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Профиль успешно обновлен', style: TextStyle(color: Colors.white)),
+          content: Text(
+            'Профиль успешно обновлен',
+            style: TextStyle(color: Colors.white),
+          ),
           backgroundColor: Colors.green,
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ошибка обновления профиля: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Ошибка обновления профиля: $e')));
     } finally {
       if (mounted) {
         setState(() {
@@ -125,12 +125,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final authState = ref.watch(authProvider);
     final currentUser = authState.value?.user;
     // Allow editing if the current user is not a client.
-    final canEditClientProfile = currentUser != null && !currentUser.roles.any((r) => r.name == 'client');
+    final canEditClientProfile =
+        currentUser != null &&
+        !currentUser.roles.any((r) => r.name == 'client');
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Профиль'),
-      ),
+      appBar: AppBar(title: const Text('Профиль')),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: <Widget>[
@@ -150,7 +150,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         maxScale: 4,
                         child: _photoUrl != null
                             ? Image.network(
-                                Uri.parse(ApiService.baseUrl).replace(path: _photoUrl!).toString(),
+                                Uri.parse(
+                                  ApiService.baseUrl,
+                                ).replace(path: _photoUrl!).toString(),
                                 fit: BoxFit.cover,
                               )
                             : const Icon(Icons.person, size: 50),
@@ -159,9 +161,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                ),
+                Row(mainAxisAlignment: MainAxisAlignment.center),
               ],
             ),
           ),
@@ -183,21 +183,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildInfoRow(label: 'ФИО', value: widget.user.fullName),
-            _buildInfoRow(label: 'Телефон', value: widget.user.phone ?? 'не указан'),
-            _buildInfoRow(label: 'Пол', value: widget.user.gender ?? 'не указан'),
             _buildInfoRow(
-                label: 'Дата рождения',
-                value: widget.user.dateOfBirth != null
-                    ? '${widget.user.dateOfBirth!.day}.${widget.user.dateOfBirth!.month}.${widget.user.dateOfBirth!.year}'
-                    : 'не указана'),
+              label: 'Телефон',
+              value: widget.user.phone ?? 'не указан',
+            ),
             _buildInfoRow(
-                label: 'Возраст',
-                value: widget.user.age?.toString() ?? 'не указан'),
+              label: 'Пол',
+              value: widget.user.gender ?? 'не указан',
+            ),
+            _buildInfoRow(
+              label: 'Дата рождения',
+              value: widget.user.dateOfBirth != null
+                  ? '${widget.user.dateOfBirth!.day}.${widget.user.dateOfBirth!.month}.${widget.user.dateOfBirth!.year}'
+                  : 'не указана',
+            ),
+            _buildInfoRow(
+              label: 'Возраст',
+              value: widget.user.age?.toString() ?? 'не указан',
+            ),
             _buildInfoRow(label: 'Email', value: widget.user.email ?? ''),
-            if (widget.user.roles.length > 1 && widget.user.roles.every((r) => r.name != 'client'))
+            if (widget.user.roles.length > 1 &&
+                widget.user.roles.every((r) => r.name != 'client'))
               _buildRolesSection(),
-            const Divider(height: 30),
-            _buildSettingsSection(canEditClientProfile),
+            if (isClientProfile && widget.user.clientProfile != null) ...[
+              const Divider(height: 30),
+              _buildSettingsSection(canEditClientProfile),
+            ],
             if (isClientProfile && canEditClientProfile) ...[
               const SizedBox(height: 24),
               Center(
@@ -207,8 +218,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         onPressed: _saveProfile,
                         child: const Text('Сохранить изменения'),
                       ),
-              )
-            ]
+              ),
+            ],
           ],
         ),
       ),
@@ -239,49 +250,69 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SelectableText('Настройки', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SelectableText(
+          'Настройки',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 8),
-        SwitchListTile(
-          title: const SelectableText('Получать уведомления'),
-          value: widget.user.sendNotification,
-          onChanged: null, // TODO: Implement settings change
-        ),
-        _buildInfoRow(
-          label: 'Уведомлять за (часы)',
-          value: widget.user.hourNotification.toString(),
-        ),
         if (isClientRole && clientProfile != null) ...[
-            SwitchListTile(
-              title: const SelectableText('Отслеживать калории'),
-              value: _trackCalories,
-              onChanged: canEdit ? (value) => setState(() => _trackCalories = value) : null,
-            ),
-            _buildActivityCoeffRow(canEdit: canEdit),
-            const SizedBox(height: 16),
-            goalsAsync.when(
-              data: (goals) => DropdownButtonFormField<String>(
-                key: ValueKey<String>('goal_$_selectedGoalId'),
-                initialValue: _selectedGoalId,
-                decoration: const InputDecoration(labelText: 'Цель тренировок', border: OutlineInputBorder()),
-                items: goals.map((goal) => DropdownMenuItem<String>(value: goal.id, child: Text(goal.name))).toList(),
-                onChanged: canEdit ? (value) => setState(() => _selectedGoalId = value) : null,
+          SwitchListTile(
+            title: const SelectableText('Отслеживать калории'),
+            value: _trackCalories,
+            onChanged: canEdit
+                ? (value) => setState(() => _trackCalories = value)
+                : null,
+          ),
+          _buildActivityCoeffRow(canEdit: canEdit),
+          const SizedBox(height: 16),
+          goalsAsync.when(
+            data: (goals) => DropdownButtonFormField<String>(
+              key: ValueKey<String>('goal_$_selectedGoalId'),
+              initialValue: _selectedGoalId,
+              decoration: const InputDecoration(
+                labelText: 'Цель тренировок',
+                border: OutlineInputBorder(),
               ),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Text('Ошибка загрузки: $err'),
+              items: goals
+                  .map(
+                    (goal) => DropdownMenuItem<String>(
+                      value: goal.id,
+                      child: Text(goal.name),
+                    ),
+                  )
+                  .toList(),
+              onChanged: canEdit
+                  ? (value) => setState(() => _selectedGoalId = value)
+                  : null,
             ),
-            const SizedBox(height: 16),
-            levelsAsync.when(
-              data: (levels) => DropdownButtonFormField<String>(
-                key: ValueKey<String>('level_$_selectedLevelId'),
-                initialValue: _selectedLevelId,
-                decoration: const InputDecoration(labelText: 'Уровень подготовки', border: OutlineInputBorder()),
-                items: levels.map((level) => DropdownMenuItem<String>(value: level.id, child: Text(level.name))).toList(),
-                onChanged: canEdit ? (value) => setState(() => _selectedLevelId = value) : null,
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, stack) => Text('Ошибка загрузки: $err'),
+          ),
+          const SizedBox(height: 16),
+          levelsAsync.when(
+            data: (levels) => DropdownButtonFormField<String>(
+              key: ValueKey<String>('level_$_selectedLevelId'),
+              initialValue: _selectedLevelId,
+              decoration: const InputDecoration(
+                labelText: 'Уровень подготовки',
+                border: OutlineInputBorder(),
               ),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Text('Ошибка загрузки: $err'),
+              items: levels
+                  .map(
+                    (level) => DropdownMenuItem<String>(
+                      value: level.id,
+                      child: Text(level.name),
+                    ),
+                  )
+                  .toList(),
+              onChanged: canEdit
+                  ? (value) => setState(() => _selectedLevelId = value)
+                  : null,
             ),
-        ]
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, stack) => Text('Ошибка загрузки: $err'),
+          ),
+        ],
       ],
     );
   }
@@ -292,7 +323,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          SelectableText(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+          SelectableText(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
           SelectableText(value),
         ],
       ),
@@ -308,15 +342,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 1.9 - Экстремальная активность (тяжелые тренировки 2 раза в день)''';
 
     final List<double> coefficients = [1.2, 1.375, 1.55, 1.725, 1.9];
-    final currentCoeff = coefficients.contains(_coeffActivity) ? _coeffActivity : coefficients.first;
+    final currentCoeff = coefficients.contains(_coeffActivity)
+        ? _coeffActivity
+        : coefficients.first;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text('Коэффициент активности',
-              style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text(
+            'Коэффициент активности',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
           Expanded(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -325,8 +363,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   DropdownButton<double>(
                     value: currentCoeff,
                     items: coefficients
-                        .map((coeff) => DropdownMenuItem(
-                            value: coeff, child: Text(coeff.toString())))
+                        .map(
+                          (coeff) => DropdownMenuItem(
+                            value: coeff,
+                            child: Text(coeff.toString()),
+                          ),
+                        )
                         .toList(),
                     onChanged: (newValue) {
                       if (newValue != null) {
