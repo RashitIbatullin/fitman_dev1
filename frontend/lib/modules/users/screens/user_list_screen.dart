@@ -236,7 +236,7 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
       );
     } finally {
       if (viewing != null && identical(ref.read(viewingAsProvider), viewing)) {
-        ref.read(viewingAsProvider.notifier).state = null;
+        ref.read(viewingAsProvider.notifier).state = viewing.previous;
       }
       ref.read(employeesProvider.notifier).refreshUsers();
     }
@@ -255,6 +255,7 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
       role: role,
       originRoute: ModalRoute.of(context),
       isEditing: isEditing,
+      previous: ref.read(viewingAsProvider),
     );
   }
 
@@ -307,7 +308,7 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
       );
     } finally {
       if (viewing != null && identical(ref.read(viewingAsProvider), viewing)) {
-        ref.read(viewingAsProvider.notifier).state = null;
+        ref.read(viewingAsProvider.notifier).state = viewing.previous;
       }
       ref.read(employeesProvider.notifier).refreshUsers();
     }

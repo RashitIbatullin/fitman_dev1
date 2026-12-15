@@ -119,7 +119,7 @@ class ViewingAsBanner extends ConsumerWidget {
   void _exitViewing(WidgetRef ref, ViewingAsContext viewing) {
     final navigator = navigatorKey.currentState;
     final originRoute = viewing.originRoute;
-    ref.read(viewingAsProvider.notifier).state = null;
+    ref.read(viewingAsProvider.notifier).state = viewing.previous;
     if (navigator == null) return;
     if (originRoute != null) {
       navigator.popUntil((route) => identical(route, originRoute));

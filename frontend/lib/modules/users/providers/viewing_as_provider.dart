@@ -12,12 +12,16 @@ class ViewingAsContext {
     required this.role,
     this.originRoute,
     this.isEditing = false,
+    this.previous,
   });
 
   final User user;
   final Role role;
   final Route<dynamic>? originRoute;
   final bool isEditing;
+
+  /// Предыдущий режим просмотра, если карточка открыта из другого просмотра.
+  final ViewingAsContext? previous;
 }
 
 final viewingAsProvider = StateProvider<ViewingAsContext?>((ref) => null);
