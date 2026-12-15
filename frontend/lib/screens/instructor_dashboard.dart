@@ -87,7 +87,7 @@ class InstructorDashboard extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: showBackButton ? const BackButton() : null,
-        title: const Text('Главное'),
+        title: Text(instructor == null ? 'Главное' : user.fullName),
         actions: [
           const NotificationBell(),
           if (instructor == null) const LogoutButton(),
