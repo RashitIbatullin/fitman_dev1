@@ -92,7 +92,11 @@ class _ExecutorDashboardState extends ConsumerState<ExecutorDashboard> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Кабинет исполнителя'),
+        title: Text(
+          widget.executor == null
+              ? 'Кабинет исполнителя'
+              : widget.executor!.fullName,
+        ),
         automaticallyImplyLeading: widget.showBackButton,
         actions: [
           IconButton(

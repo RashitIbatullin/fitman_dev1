@@ -59,6 +59,17 @@ class PublicInfoController {
     }
   }
 
+  Future<Response> getStaff(Request request) async {
+    try {
+      final data = await _service.getStaff();
+      return _json([for (final item in data) item.toJson()]);
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   Response _json(Object body) {
     return Response.ok(
       jsonEncode(body),

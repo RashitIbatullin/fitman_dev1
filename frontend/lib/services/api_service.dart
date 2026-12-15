@@ -130,6 +130,25 @@ class ApiService {
   static Future<List<PublicDirection>> getPublicDirections() =>
       _publicInfoApi.getDirections();
 
+  static Future<List<PublicStaffMember>> getPublicStaff() =>
+      _publicInfoApi.getStaff();
+
+  static Future<List<CenterPhoto>> getPublicCenterPhotos() =>
+      _publicInfoApi.getCenterPhotos();
+
+  static Future<CenterPhoto> uploadCenterPhoto(
+    List<int> photoBytes,
+    String fileName, {
+    String caption = '',
+  }) => _publicInfoApi.uploadCenterPhoto(
+    photoBytes,
+    fileName,
+    caption: caption,
+  );
+
+  static Future<void> deleteCenterPhoto(String id) =>
+      _publicInfoApi.deleteCenterPhoto(id);
+
   static Future<List<PublicScheduleLesson>> getPublicUpcomingLessons({
     int limit = 3,
   }) => _publicInfoApi.getUpcomingLessons(limit: limit);
@@ -225,7 +244,7 @@ class ApiService {
       _authApi.login(phone, password);
 
   static Future<AuthResponse> register({
-    required String email,
+    required String? email,
     required String password,
     required String firstName,
     required String lastName,

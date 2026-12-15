@@ -12,6 +12,8 @@ abstract class PublicInfoRepository {
   Future<List<PublicDirection>> getDirections();
 
   Future<List<PublicScheduleLesson>> getUpcomingLessons({int limit = 3});
+
+  Future<List<PublicStaffMember>> getStaff();
 }
 
 class PublicInfoRepositoryImpl implements PublicInfoRepository {
@@ -222,6 +224,61 @@ class PublicInfoRepositoryImpl implements PublicInfoRepository {
           finishAt: (row[6] as DateTime).toUtc(),
           capacity: (row[7] as num?)?.toInt() ?? 0,
           participants: (row[8] as num?)?.toInt() ?? 0,
+        ),
+    ];
+  }
+
+  @override
+  Future<List<PublicStaffMember>> getStaff() async {
+    final conn = await _db.connection;
+    final result = await conn.execute('''
+      WITH staff AS (
+        SELECT DISTINCT ON (u.id)
+               u.id,
+               NULLIF(TRIM(
+                 COALESCE(u.last_name, '') || ' ' ||
+                 COALESCE(u.first_name, '') || ' ' ||
+                 COALESCE(u.middle_name, '')
+               ), '') AS name,
+               r.name AS role,
+               COALESCE(ep.specialization, '') AS specialization,
+               ep.work_experience,
+               u.photo_url
+          FROM users u
+          JOIN user_roles ur
+            ON ur.user_id = u.id AND ur.archived_at IS NULL
+          JOIN roles r
+            ON r.id = ur.role_id AND r.archived_at IS NULL
+          LEFT JOIN employee_profiles ep
+            ON ep.user_id = u.id AND ep.archived_at IS NULL
+         WHERE u.archived_at IS NULL
+           AND r.name IN ('trainer', 'instructor', 'manager')
+         ORDER BY u.id,
+                  CASE r.name
+                    WHEN 'trainer' THEN 1
+                    WHEN 'instructor' THEN 2
+                    ELSE 3
+                  END
+      )
+      SELECT id, name, role, specialization, work_experience, photo_url
+        FROM staff
+       WHERE name IS NOT NULL AND name <> ''
+       ORDER BY CASE role
+                  WHEN 'trainer' THEN 1
+                  WHEN 'instructor' THEN 2
+                  ELSE 3
+                END,
+                name
+    ''');
+    return [
+      for (final row in result)
+        PublicStaffMember(
+          id: row[0].toString(),
+          name: row[1].toString(),
+          role: row[2].toString(),
+          specialization: row[3]?.toString() ?? '',
+          workExperience: (row[4] as num?)?.toInt(),
+          photoUrl: row[5]?.toString(),
         ),
     ];
   }

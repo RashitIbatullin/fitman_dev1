@@ -60,3 +60,5 @@ export 'modules/login_page/login_lead_trial_option.model.dart';
 export 'modules/public_info/center_load.model.dart';
 export 'modules/public_info/public_schedule.model.dart';
 export 'modules/public_info/public_direction.model.dart';
+export 'modules/public_info/public_staff_member.model.dart';
+export 'modules/public_info/center_photo.model.dart';

@@ -15,6 +15,7 @@ import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import '../modules/audit/screens/audit_log_screen.dart';
 import '../modules/permissions/screens/permissions_matrix_screen.dart';
 import '../modules/login_page/screens/login_page_settings_screen.dart';
+import '../modules/login_page/screens/club_info_screen.dart';
 import '../modules/news/screens/news_admin_screen.dart';
 import '../modules/leads/screens/leads_admin_screen.dart';
 import '../widgets/dashboard_welcome.dart';
@@ -136,19 +137,6 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.insights),
-            title: const Text('Загрузка центра'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CenterLoadScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
             leading: const Icon(Icons.group),
             title: const Text('Группы тренинга'),
             onTap: () {
@@ -161,67 +149,57 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               );
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.analytics),
-            title: const Text('Группы анализа'),
-            onTap: () {
-              Navigator.pop(context); // Close drawer
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const AnalyticGroupsScreen(),
-                ),
-              );
-            },
+          ExpansionTile(
+            leading: const Icon(Icons.person_add_alt_1_outlined),
+            title: const Text('Лидинг'),
+            children: [
+              ListTile(
+                leading: const Icon(Icons.mark_email_unread_outlined),
+                title: const Text('Заявки на пробное'),
+                subtitle: const Text('Ручные заявки с ресепшена и звонков'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const LeadsAdminScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
-          ListTile(
-            leading: const Icon(Icons.login),
-            title: const Text('Настройка страницы входа'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const LoginPageSettingsScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.newspaper),
-            title: const Text('Блок новостей'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const NewsAdminScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.mark_email_unread_outlined),
-            title: const Text('Заявки на пробное'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const LeadsAdminScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
+          ExpansionTile(
             leading: const Icon(Icons.bar_chart),
             title: const Text('Аналитика'),
-            onTap: () {
-              Navigator.pop(context); // Close drawer
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Аналитика - в разработке')),
-              );
-            },
+            children: [
+              ListTile(
+                leading: const Icon(Icons.analytics),
+                title: const Text('Группы анализа'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AnalyticGroupsScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.insights),
+                title: const Text('Загрузка центра'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const CenterLoadScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
           ListTile(
             leading: const Icon(Icons.history),
@@ -234,33 +212,78 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               );
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.admin_panel_settings_outlined),
-            title: const Text('Права доступа'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const PermissionsMatrixScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
+          ExpansionTile(
             leading: const Icon(Icons.settings),
             title: const Text('Настройки'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CenterSettingsScreen(),
-                ),
-              );
-            },
+            children: [
+              ListTile(
+                leading: const Icon(Icons.tune),
+                title: const Text('Настройки центра'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const CenterSettingsScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('Права доступа'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const PermissionsMatrixScreen(),
+                    ),
+                  );
+                },
+              ),
+              const ThemeModeTile(),
+              ListTile(
+                leading: const Icon(Icons.login),
+                title: const Text('Страница входа'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const LoginPageSettingsScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('О центре'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (context) => const ClubInfoScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.newspaper),
+                title: const Text('Блок новостей'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const NewsAdminScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
-          const ThemeModeTile(),
           const Divider(),
           Builder(
             builder: (drawerContext) => ListTile(

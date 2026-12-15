@@ -84,7 +84,7 @@ class TrainerDashboard extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: showBackButton ? const BackButton() : null,
-        title: const Text('Главное'),
+        title: Text(trainer == null ? 'Главное' : user.fullName),
         actions: [
           const NotificationBell(),
           if (trainer == null) const LogoutButton(),

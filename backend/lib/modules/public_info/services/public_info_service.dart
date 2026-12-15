@@ -29,4 +29,6 @@ class PublicInfoService {
   Future<List<PublicScheduleLesson>> getUpcomingLessons({int limit = 3}) {
     return _repository.getUpcomingLessons(limit: limit);
   }
+
+  Future<List<PublicStaffMember>> getStaff() => _repository.getStaff();
 }

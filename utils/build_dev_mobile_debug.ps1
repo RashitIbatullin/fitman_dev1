@@ -1,33 +1,54 @@
 # Сборка дебажного APK для Mobile Dev
 $EnvName = "dev.mobile"
 $Release = $false
+$projectRoot = (Get-Item $PSScriptRoot).Parent.FullName
 
 Write-Host "Начинаю сборку Flutter APK для окружения '$EnvName' (Debug)..." -ForegroundColor Cyan
 
-# Формируем команду сборки
-$buildCommand = "flutter build apk --dart-define=env=$EnvName"
-if ($Release) {
-    $buildCommand += " --release"
+Push-Location $projectRoot
+try {
+    # Формируем команду сборки
+    $buildCommand = "flutter build apk"
+    if ($Release) {
+        $buildCommand += " --release"
+    } else {
+        $buildCommand += " --debug"
+    }
+    $buildCommand += " --dart-define=env=$EnvName"
+
+    Write-Host "Выполняемая команда: $buildCommand" -ForegroundColor DarkGray
+    Invoke-Expression $buildCommand
+
+    if ($LASTEXITCODE -eq 0) {
+        $sourceApkFileName = if ($Release) { "app-release.apk" } else { "app-debug.apk" }
+        $sourcePath = Join-Path $projectRoot "build\app\outputs\flutter-apk\$sourceApkFileName"
+
+        $timestampDate = Get-Date
+        $timestamp = $timestampDate.ToString("yyyyMMdd_HHmmss")
+        $baseFileName = "app_$EnvName"
+        if ($Release) { $baseFileName += "_release" } else { $baseFileName += "_debug" }
+        $newFileName = "${baseFileName}_${timestamp}.apk"
+        $destinationPath = Join-Path $projectRoot $newFileName
+        $counter = 2
+        while (Test-Path $destinationPath) {
+            $newFileName = "${baseFileName}_${timestamp}_${counter}.apk"
+            $destinationPath = Join-Path $projectRoot $newFileName
+            $counter++
+        }
+
+        Copy-Item -Path $sourcePath -Destination $destinationPath
+        # Copy-Item сохраняет дату исходного APK; ставим фактическое время сборки,
+        # чтобы файлы разных запусков не выглядели созданными одновременно.
+        (Get-Item $destinationPath).LastWriteTime = $timestampDate
+
+        Write-Host ""
+        Write-Host "УСПЕХ!" -ForegroundColor Green
+        Write-Host "Создан файл: $destinationPath" -ForegroundColor Yellow
+        Write-Host "Размер: $([math]::Round((Get-Item $destinationPath).Length/1MB, 2)) MB" -ForegroundColor Cyan
+    } else {
+        Write-Host "Ошибка при сборке! Код выхода: $LASTEXITCODE" -ForegroundColor Red
+    }
 }
-
-Write-Host "Выполняемая команда: $buildCommand" -ForegroundColor DarkGray
-Invoke-Expression $buildCommand
-
-if ($LASTEXITCODE -eq 0) {
-    $sourceApkFileName = if ($Release) { "app-release.apk" } else { "app-debug.apk" }
-    $sourcePath = "build\app\outputs\flutter-apk\$sourceApkFileName"
-    
-    $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
-    $newFileName = "app_$EnvName"
-    if ($Release) { $newFileName += "_release" } else { $newFileName += "_debug" }
-    $newFileName += "_$timestamp.apk"
-    
-    Copy-Item -Path $sourcePath -Destination $newFileName
-    
-    Write-Host ""
-    Write-Host "УСПЕХ!" -ForegroundColor Green
-    Write-Host "Создан файл: $newFileName" -ForegroundColor Yellow
-    Write-Host "Размер: $([math]::Round((Get-Item $newFileName).Length/1MB, 2)) MB" -ForegroundColor Cyan
-} else {
-    Write-Host "Ошибка при сборке! Код выхода: $LASTEXITCODE" -ForegroundColor Red
+finally {
+    Pop-Location
 }

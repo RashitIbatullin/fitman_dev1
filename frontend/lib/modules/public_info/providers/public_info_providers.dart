@@ -23,3 +23,13 @@ final publicUpcomingLessonsProvider =
     FutureProvider.autoDispose<List<PublicScheduleLesson>>(
       (ref) => ApiService.getPublicUpcomingLessons(),
     );
+
+final publicStaffProvider =
+    FutureProvider.autoDispose<List<PublicStaffMember>>(
+      (ref) => ApiService.getPublicStaff(),
+    );
+
+final publicCenterPhotosProvider =
+    FutureProvider.autoDispose<List<CenterPhoto>>(
+      (ref) => ApiService.getPublicCenterPhotos(),
+    );

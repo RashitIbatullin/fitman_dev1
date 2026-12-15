@@ -2,6 +2,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../theme/app_colors.dart';
 import '../../../utils/center_time.dart';
@@ -14,7 +15,6 @@ class LoginPageLandingSections extends ConsumerWidget {
   const LoginPageLandingSections({
     super.key,
     required this.settings,
-    required this.onTrial,
     this.showUpcoming = true,
     this.showDirections = true,
     this.showContacts = true,
@@ -22,7 +22,6 @@ class LoginPageLandingSections extends ConsumerWidget {
   });
 
   final LoginPageSettings settings;
-  final VoidCallback onTrial;
   final bool showUpcoming;
   final bool showDirections;
   final bool showContacts;
@@ -52,7 +51,7 @@ class LoginPageLandingSections extends ConsumerWidget {
                 directions.maybeWhen(
                   data: (items) => items.isEmpty
                       ? const SizedBox.shrink()
-                      : _DirectionsSection(items: items, onTrial: onTrial),
+                      : _DirectionsSection(items: items),
                   orElse: () => const SizedBox.shrink(),
                 ),
               if (showContacts && _hasContacts)
@@ -199,10 +198,9 @@ class _UpcomingLessonCard extends StatelessWidget {
 }
 
 class _DirectionsSection extends StatelessWidget {
-  const _DirectionsSection({required this.items, required this.onTrial});
+  const _DirectionsSection({required this.items});
 
   final List<PublicDirection> items;
-  final VoidCallback onTrial;
 
   @override
   Widget build(BuildContext context) {
@@ -220,10 +218,7 @@ class _DirectionsSection extends StatelessWidget {
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
-                return _DirectionCard(
-                  direction: items[index],
-                  onTrial: onTrial,
-                );
+                return _DirectionCard(direction: items[index]);
               },
             ),
           ),
@@ -234,10 +229,9 @@ class _DirectionsSection extends StatelessWidget {
 }
 
 class _DirectionCard extends StatelessWidget {
-  const _DirectionCard({required this.direction, required this.onTrial});
+  const _DirectionCard({required this.direction});
 
   final PublicDirection direction;
-  final VoidCallback onTrial;
 
   @override
   Widget build(BuildContext context) {
@@ -247,91 +241,88 @@ class _DirectionCard extends StatelessWidget {
       child: Card(
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTrial,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                height: 100,
-                width: double.infinity,
-                child: direction.photoUrl == null
-                    ? DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              AppColors.gradientStart,
-                              AppColors.gradientEnd,
-                            ],
-                          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 100,
+              width: double.infinity,
+              child: direction.photoUrl == null
+                  ? DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            AppColors.gradientStart,
+                            AppColors.gradientEnd,
+                          ],
                         ),
+                      ),
+                      child: Center(
+                        child: Icon(
+                          Icons.fitness_center,
+                          color: scheme.secondary,
+                          size: 30,
+                        ),
+                      ),
+                    )
+                  : Image.network(
+                      _fullUrl(direction.photoUrl!),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => ColoredBox(
+                        color: AppColors.gradientEnd,
                         child: Center(
                           child: Icon(
                             Icons.fitness_center,
                             color: scheme.secondary,
-                            size: 30,
-                          ),
-                        ),
-                      )
-                    : Image.network(
-                        _fullUrl(direction.photoUrl!),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => ColoredBox(
-                          color: AppColors.gradientEnd,
-                          child: Center(
-                            child: Icon(
-                              Icons.fitness_center,
-                              color: scheme.secondary,
-                            ),
                           ),
                         ),
                       ),
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    direction.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    direction.description.isEmpty
+                        ? 'Групповые тренировки'
+                        : direction.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: scheme.outline,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    direction.nextLessonAt == null
+                        ? 'Ближайшее занятие уточняется'
+                        : 'Ближайшее: ${_nextLesson(direction.nextLessonAt!)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: scheme.onSurface,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      direction.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      direction.description.isEmpty
-                          ? 'Групповые тренировки'
-                          : direction.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: scheme.outline,
-                        fontSize: 12,
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      direction.nextLessonAt == null
-                          ? 'Записаться на пробное'
-                          : 'Ближайшее: ${_nextLesson(direction.nextLessonAt!)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: scheme.onSurface,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -372,6 +363,8 @@ class _ContactsSection extends StatelessWidget {
               _ContactLine(
                 icon: Icons.location_on_outlined,
                 text: settings.contactAddress.trim(),
+                onTap: () =>
+                    _openAddress(context, settings.contactAddress.trim()),
               ),
             if (settings.contactHours.trim().isNotEmpty)
               _ContactLine(
@@ -383,36 +376,68 @@ class _ContactsSection extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _openAddress(BuildContext context, String address) async {
+    final uri = Uri.parse(
+      'https://yandex.ru/maps/?text=${Uri.encodeComponent(address)}',
+    );
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Не удалось открыть карту')));
+    }
+  }
 }
 
 class _ContactLine extends StatelessWidget {
-  const _ContactLine({required this.icon, required this.text});
+  const _ContactLine({required this.icon, required this.text, this.onTap});
 
   final IconData icon;
   final String text;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: scheme.outline),
-          const SizedBox(width: 8),
-          Expanded(
-            child: SelectableText(
-              text,
-              style: TextStyle(
-                color: scheme.onSurface,
-                fontSize: 13,
-                height: 1.35,
-              ),
-            ),
-          ),
+    final content = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: scheme.outline),
+        const SizedBox(width: 8),
+        Expanded(
+          child: onTap == null
+              ? SelectableText(
+                  text,
+                  style: TextStyle(
+                    color: scheme.onSurface,
+                    fontSize: 13,
+                    height: 1.35,
+                  ),
+                )
+              : Text(
+                  text,
+                  style: TextStyle(
+                    color: scheme.primary,
+                    fontSize: 13,
+                    height: 1.35,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+        ),
+        if (onTap != null) ...[
+          const SizedBox(width: 6),
+          Icon(Icons.open_in_new, size: 15, color: scheme.primary),
         ],
-      ),
+      ],
+    );
+    if (onTap == null) {
+      return Padding(padding: const EdgeInsets.only(bottom: 8), child: content);
+    }
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(padding: const EdgeInsets.only(bottom: 8), child: content),
     );
   }
 }

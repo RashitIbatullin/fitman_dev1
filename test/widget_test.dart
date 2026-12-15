@@ -19,7 +19,7 @@ void main() {
       ProviderScope(
         overrides: [
           authProvider.overrideWith(
-            (ref) => AuthNotifier(loadStoredUser: false),
+            (ref) => AuthNotifier(ref, loadStoredUser: false),
           ),
           centerConfigProvider.overrideWith(
             (ref) async => const CenterConfig(

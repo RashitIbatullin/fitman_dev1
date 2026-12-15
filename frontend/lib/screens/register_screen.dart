@@ -55,7 +55,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   prefixIcon: Icon(Icons.person),
                 ),
                 validator: (value) {
-                  if (value == null || value.isEmpty) {
+                  if (value == null || value.trim().isEmpty) {
                     return 'Введите имя';
                   }
                   return null;
@@ -70,26 +70,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   prefixIcon: Icon(Icons.person_outline),
                 ),
                 validator: (value) {
-                  if (value == null || value.isEmpty) {
+                  if (value == null || value.trim().isEmpty) {
                     return 'Введите фамилию';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _emailController,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.email),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Введите email';
-                  }
-                  if (!value.contains('@')) {
-                    return 'Введите корректный email';
                   }
                   return null;
                 },
@@ -98,11 +80,45 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               TextFormField(
                 controller: _phoneController,
                 decoration: const InputDecoration(
-                  labelText: 'Телефон (необязательно)',
+                  labelText: 'Телефон',
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.phone),
                 ),
                 keyboardType: TextInputType.phone,
+                validator: (value) {
+                  final phone = value?.trim() ?? '';
+                  if (phone.isEmpty) {
+                    return 'Введите телефон';
+                  }
+                  final phoneRegExp = RegExp(r'^\+?[0-9\s-]{7,15}$');
+                  if (!phoneRegExp.hasMatch(phone)) {
+                    return 'Неверный формат телефона';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _emailController,
+                decoration: const InputDecoration(
+                  labelText: 'Email (необязательно)',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.email),
+                ),
+                keyboardType: TextInputType.emailAddress,
+                validator: (value) {
+                  final email = value?.trim() ?? '';
+                  if (email.isEmpty) {
+                    return null;
+                  }
+                  final emailRegExp = RegExp(
+                    r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
+                  );
+                  if (!emailRegExp.hasMatch(email)) {
+                    return 'Введите корректный email';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
@@ -247,14 +263,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       ref
           .read(authProvider.notifier)
           .register(
-            _emailController.text.trim(),
+            _emailController.text.trim().isEmpty
+                ? null
+                : _emailController.text.trim(),
             _passwordController.text,
             _firstNameController.text.trim(),
             _lastNameController.text.trim(),
             [_selectedRole],
-            _phoneController.text.trim().isNotEmpty
-                ? _phoneController.text.trim()
-                : null,
+            _phoneController.text.trim(),
             _selectedGender,
             _dateOfBirthController.text.trim().isNotEmpty
                 ? DateTime.parse(_dateOfBirthController.text.trim())

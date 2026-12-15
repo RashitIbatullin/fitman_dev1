@@ -132,7 +132,9 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
       }
 
       final request = CreateUserRequest(
-        email: _emailController.text.trim(),
+        email: _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
         password: _passwordController.text,
         firstName: _firstNameController.text.trim(),
         lastName: _lastNameController.text.trim(),
@@ -244,14 +246,14 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
             TextFormField(
               controller: _emailController,
               decoration: const InputDecoration(
-                labelText: 'Email *',
+                labelText: 'Email (необязательно)',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.email),
               ),
               validator: (value) {
-                if (value == null || value.isEmpty) return 'Введите email';
+                if (value == null || value.trim().isEmpty) return null;
                 final emailRegExp = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
-                if (!emailRegExp.hasMatch(value)) {
+                if (!emailRegExp.hasMatch(value.trim())) {
                   return 'Неверный формат email';
                 }
                 return null;

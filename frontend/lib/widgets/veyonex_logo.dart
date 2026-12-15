@@ -6,15 +6,16 @@ class FitSintezLogo extends StatelessWidget {
   const FitSintezLogo({
     super.key,
     this.height = 48,
-    this.inverse = false,
+    this.inverse,
     this.horizontal = true,
   });
 
   final double height;
-  final bool inverse;
+  /// `null` — выбрать светлый вариант автоматически для тёмной темы.
+  final bool? inverse;
   final bool horizontal;
 
-  String get _asset {
+  String _asset(bool inverse) {
     if (horizontal) {
       return inverse
           ? 'assets/images/veyonex-horizontal-icons-inverse.svg'
@@ -27,8 +28,10 @@ class FitSintezLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final useInverse =
+        inverse ?? Theme.of(context).brightness == Brightness.dark;
     return SvgPicture.asset(
-      _asset,
+      _asset(useInverse),
       // Приложение — отдельная оболочка в корне репозитория, а логотипы
       // лежат в пакете fitman_app. Для ассетов зависимости Flutter
       // использует префикс packages/<имя пакета>/.
