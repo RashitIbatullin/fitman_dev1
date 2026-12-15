@@ -20,7 +20,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _lastNameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _dateOfBirthController = TextEditingController();
-  String _selectedRole = 'client';
   String? _selectedGender;
 
   @override
@@ -163,22 +162,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 },
               ),
               const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedRole,
-                decoration: const InputDecoration(
-                  labelText: 'Роль',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.work),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'client', child: Text('Клиент')),
-                  DropdownMenuItem(value: 'trainer', child: Text('Тренер')),
-                ],
-                onChanged: (value) {
-                  setState(() {
-                    _selectedRole = value!;
-                  });
-                },
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.work_outline,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 12),
+                    const Text(
+                      'Роль: клиент',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -269,7 +278,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             _passwordController.text,
             _firstNameController.text.trim(),
             _lastNameController.text.trim(),
-            [_selectedRole],
+            const ['client'],
             _phoneController.text.trim(),
             _selectedGender,
             _dateOfBirthController.text.trim().isNotEmpty
