@@ -16,6 +16,23 @@ import '../../roles/widgets/role_dialog_manager.dart';
 import 'create_user_role_screen.dart';
 import '../../../widgets/reset_password_dialog.dart';
 import '../../../widgets/filter_popup_menu.dart';
+import '../providers/auth_provider.dart';
+
+const _adminCreatableRoles = [
+  'client',
+  'instructor',
+  'trainer',
+  'manager',
+  'executor',
+  'admin',
+];
+const _managerCreatableRoles = [
+  'client',
+  'instructor',
+  'trainer',
+  'manager',
+  'executor',
+];
 
 // 1. Providers for filters
 final userRoleFilterProvider = StateProvider<String?>((ref) => 'all');
@@ -257,9 +274,29 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
   }
 
   Future<void> _selectRoleForNewUser(BuildContext context) async {
+    final user = ref.read(authProvider).valueOrNull?.user;
+    final roleNames =
+        user?.roles.map((role) => role.name).toSet() ?? const <String>{};
+    final isAdmin = roleNames.contains('admin');
+    final isManager = roleNames.contains('manager');
+    if (!isAdmin && !isManager) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Создавать пользователей могут только администратор и менеджер',
+          ),
+        ),
+      );
+      return;
+    }
+    final allowedRoles = isAdmin
+        ? _adminCreatableRoles
+        : _managerCreatableRoles;
     final role = await Navigator.push<String>(
       context,
-      MaterialPageRoute<String>(builder: (_) => const CreateUserRoleScreen()),
+      MaterialPageRoute<String>(
+        builder: (_) => CreateUserRoleScreen(allowedRoleNames: allowedRoles),
+      ),
     );
     if (role != null && context.mounted) {
       _navigateToCreateUser(context, role);
@@ -386,6 +423,12 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authUser = ref.watch(authProvider).valueOrNull?.user;
+    final canCreateUsers =
+        authUser?.roles.any(
+          (role) => role.name == 'admin' || role.name == 'manager',
+        ) ??
+        false;
     ref.listen<User?>(newlyCreatedUserProvider, (previous, next) {
       if (next != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -412,12 +455,14 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
                   children: [
                     Row(
                       children: [
-                        ElevatedButton.icon(
-                          onPressed: () => _selectRoleForNewUser(context),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Создать'),
-                        ),
-                        const SizedBox(width: 8),
+                        if (canCreateUsers) ...[
+                          ElevatedButton.icon(
+                            onPressed: () => _selectRoleForNewUser(context),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Создать'),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                         SizedBox(
                           width: 250,
                           child: TextField(

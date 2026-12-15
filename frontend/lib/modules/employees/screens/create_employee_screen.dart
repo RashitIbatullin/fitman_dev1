@@ -184,7 +184,8 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    bool isEmployee = ['manager', 'trainer', 'instructor'].contains(widget.userRole);
+    bool isEmployee = ['manager', 'trainer', 'instructor', 'executor']
+        .contains(widget.userRole);
 
     return Scaffold(
       appBar: AppBar(title: Text('Создание: ${_getRoleDisplayName(widget.userRole)}')),

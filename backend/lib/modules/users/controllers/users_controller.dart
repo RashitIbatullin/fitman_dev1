@@ -52,9 +52,20 @@ class UsersController {
     return _handle(() async {
       final actor = _requireUser(request);
       final data = await _readBody(request);
+      final input = _createInput(data);
+      if (!AccessPolicy.canCreateUsers(actor)) {
+        throw const ForbiddenException(
+          'Создавать пользователей могут только администратор и менеджер',
+        );
+      }
+      if (!AccessPolicy.canCreateUserWithRoles(actor, input.roles)) {
+        throw const ForbiddenException(
+          'Менеджер не может создать администратора',
+        );
+      }
 
       final created = await _userService.createUser(
-        _createInput(data),
+        input,
         audit: AuditContext.fromRequest(request, user: actor),
       );
 
