@@ -87,14 +87,6 @@ class ManagerDashboard extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        leading: showBackButton ? const BackButton() : null,
-        title: Text(manager == null ? 'Главное' : user.shortName),
-        actions: [
-          const NotificationBell(),
-          if (manager == null) const LogoutButton(),
-        ],
-      ),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -183,7 +175,21 @@ class ManagerDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: const DashboardWelcome(roleLabel: 'Менеджер'),
+      body: Column(
+        children: [
+          DashboardTopActions(
+            leading: [
+              if (showBackButton) const BackButton(),
+              const DrawerButton(),
+            ],
+            actions: [
+              const NotificationBell(),
+              if (manager == null) const LogoutButton(),
+            ],
+          ),
+          const Expanded(child: DashboardWelcome(roleLabel: 'Менеджер')),
+        ],
+      ),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),

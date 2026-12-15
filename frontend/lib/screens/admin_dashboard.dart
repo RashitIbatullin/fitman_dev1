@@ -32,12 +32,6 @@ class AdminDashboard extends ConsumerStatefulWidget {
 class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   int _selectedIndex = 0;
 
-  final List<String> _titles = const [
-    'Главное',
-    'Пользователи',
-    'Группы тренинга', // This title is now associated with a push, not IndexedStack
-  ];
-
   Future<void> _showLogoutDialog(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -334,12 +328,18 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
         _showLogoutDialog(context, ref);
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(_titles[_selectedIndex]),
-          actions: const [NotificationBell(), LogoutButton()],
-        ),
         drawer: _buildDrawer(context, ref),
-        body: IndexedStack(index: _selectedIndex, children: views),
+        body: Column(
+          children: [
+            const DashboardTopActions(
+              leading: [DrawerButton()],
+              actions: [NotificationBell(), LogoutButton()],
+            ),
+            Expanded(
+              child: IndexedStack(index: _selectedIndex, children: views),
+            ),
+          ],
+        ),
         bottomNavigationBar: BottomNavigationBar(
           items: const <BottomNavigationBarItem>[
             BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),

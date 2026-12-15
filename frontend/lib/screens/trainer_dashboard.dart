@@ -82,14 +82,6 @@ class TrainerDashboard extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        leading: showBackButton ? const BackButton() : null,
-        title: Text(trainer == null ? 'Главное' : user.shortName),
-        actions: [
-          const NotificationBell(),
-          if (trainer == null) const LogoutButton(),
-        ],
-      ),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -157,7 +149,21 @@ class TrainerDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: const DashboardWelcome(roleLabel: 'Тренер'),
+      body: Column(
+        children: [
+          DashboardTopActions(
+            leading: [
+              if (showBackButton) const BackButton(),
+              const DrawerButton(),
+            ],
+            actions: [
+              const NotificationBell(),
+              if (trainer == null) const LogoutButton(),
+            ],
+          ),
+          const Expanded(child: DashboardWelcome(roleLabel: 'Тренер')),
+        ],
+      ),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),

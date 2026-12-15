@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fitman_app/widgets/logout_button.dart';
+import 'package:fitman_app/widgets/dashboard_welcome.dart';
 import 'package:fitman_app/theme/theme_mode_dialog.dart';
 
 import '../../../services/api/appointments_api.dart';
@@ -103,72 +104,77 @@ class _ExecutorDashboardState extends ConsumerState<ExecutorDashboard> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.executor == null
-              ? 'Кабинет исполнителя'
-              : widget.executor!.shortName,
-        ),
-        automaticallyImplyLeading: widget.showBackButton,
-        actions: [
-          IconButton(
-            tooltip: 'Тема оформления',
-            onPressed: () => showThemeModeDialog(context),
-            icon: const Icon(Icons.palette_outlined),
-          ),
-          const LogoutButton(),
-        ],
-      ),
-      body: FutureBuilder<List<Appointment>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return _ErrorView(error: snapshot.error, onRetry: _refresh);
-          }
-
-          final items = snapshot.data ?? const <Appointment>[];
-          final upcoming = items
-              .where((item) => item.status == AppointmentStatus.scheduled)
-              .toList();
-
-          if (upcoming.isEmpty) {
-            return RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                children: const [
-                  SizedBox(height: 120),
-                  Icon(Icons.event_available, size: 64, color: Colors.grey),
-                  SizedBox(height: 16),
-                  Center(
-                    child: Text(
-                      'Записей на ближайшее время нет',
-                      style: TextStyle(fontSize: 16, color: Colors.grey),
-                    ),
-                  ),
-                ],
+      body: Column(
+        children: [
+          DashboardTopActions(
+            leading: [if (widget.showBackButton) const BackButton()],
+            actions: [
+              IconButton(
+                tooltip: 'Тема оформления',
+                onPressed: () => showThemeModeDialog(context),
+                icon: const Icon(Icons.palette_outlined),
               ),
-            );
-          }
+              const LogoutButton(),
+            ],
+          ),
+          Expanded(
+            child: FutureBuilder<List<Appointment>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return _ErrorView(error: snapshot.error, onRetry: _refresh);
+                }
 
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: upcoming.length,
-              itemBuilder: (context, index) {
-                final appointment = upcoming[index];
-                return _AppointmentCard(
-                  appointment: appointment,
-                  onComplete: () => _complete(appointment),
-                  onSkip: () => _skip(appointment),
+                final items = snapshot.data ?? const <Appointment>[];
+                final upcoming = items
+                    .where((item) => item.status == AppointmentStatus.scheduled)
+                    .toList();
+
+                if (upcoming.isEmpty) {
+                  return RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: ListView(
+                      children: const [
+                        SizedBox(height: 120),
+                        Icon(
+                          Icons.event_available,
+                          size: 64,
+                          color: Colors.grey,
+                        ),
+                        SizedBox(height: 16),
+                        Center(
+                          child: Text(
+                            'Записей на ближайшее время нет',
+                            style: TextStyle(fontSize: 16, color: Colors.grey),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: upcoming.length,
+                    itemBuilder: (context, index) {
+                      final appointment = upcoming[index];
+                      return _AppointmentCard(
+                        appointment: appointment,
+                        onComplete: () => _complete(appointment),
+                        onSkip: () => _skip(appointment),
+                      );
+                    },
+                  ),
                 );
               },
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }

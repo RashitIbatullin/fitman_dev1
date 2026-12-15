@@ -9,6 +9,7 @@ import 'package:fl_chart/fl_chart.dart';
 import '../../../screens/shared/profile_screen.dart';
 import '../../../utils/center_time.dart';
 import '../../../widgets/logout_button.dart';
+import '../../../widgets/dashboard_welcome.dart';
 import '../../../theme/theme_mode_tile.dart';
 import '../../users/access_policy.dart';
 import '../../notifications/widgets/notification_bell.dart';
@@ -87,28 +88,6 @@ class ClientDashboard extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        leading: showBackButton ? const BackButton() : null,
-        title: Text(client == null ? 'Главное' : user.shortName),
-        actions: [
-          if (canSell)
-            IconButton(
-              icon: const Icon(Icons.add_shopping_cart),
-              tooltip: 'Оформить услугу',
-              onPressed: openServiceSale,
-            ),
-          const NotificationBell(),
-          if (client == null) const LogoutButton(),
-          if (showBackButton)
-            Builder(
-              builder: (context) => IconButton(
-                icon: const Icon(Icons.menu),
-                onPressed: () => Scaffold.of(context).openDrawer(),
-                tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
-              ),
-            ),
-        ],
-      ),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -208,31 +187,58 @@ class ClientDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: dashboardData.when(
-        data: (data) => RefreshIndicator(
-          onRefresh: () => ref.refresh(dashboardDataProvider(user.id).future),
-          child: ListView(
-            padding: const EdgeInsets.all(16.0),
-            children: [
-              if (data.nextTraining != null)
-                _buildNextTrainingWidget(context, data.nextTraining!),
-              const SizedBox(height: 16),
-              _ProgressChart(measurements: data.recentMeasurements ?? []),
-              const SizedBox(height: 16),
-              if (data.trainingProgress != null)
-                _buildTrainingProgressWidget(context, data.trainingProgress!),
-              const SizedBox(height: 16),
-              if (data.goalProgress != null)
-                _buildGoalProgressWidget(context, data.goalProgress!),
-              const SizedBox(height: 16),
-              _buildAchievementsWidget(context, data.achievements),
-              const SizedBox(height: 16),
-              _buildQuickMenu(context, navigateTo),
+      body: Column(
+        children: [
+          DashboardTopActions(
+            leading: [
+              if (showBackButton) const BackButton(),
+              const DrawerButton(),
+            ],
+            actions: [
+              if (canSell)
+                IconButton(
+                  icon: const Icon(Icons.add_shopping_cart),
+                  tooltip: 'Оформить услугу',
+                  onPressed: openServiceSale,
+                ),
+              const NotificationBell(),
+              if (client == null) const LogoutButton(),
             ],
           ),
-        ),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => Center(child: Text('Ошибка: $error')),
+          Expanded(
+            child: dashboardData.when(
+              data: (data) => RefreshIndicator(
+                onRefresh: () =>
+                    ref.refresh(dashboardDataProvider(user.id).future),
+                child: ListView(
+                  padding: const EdgeInsets.all(16.0),
+                  children: [
+                    if (data.nextTraining != null)
+                      _buildNextTrainingWidget(context, data.nextTraining!),
+                    const SizedBox(height: 16),
+                    _ProgressChart(measurements: data.recentMeasurements ?? []),
+                    const SizedBox(height: 16),
+                    if (data.trainingProgress != null)
+                      _buildTrainingProgressWidget(
+                        context,
+                        data.trainingProgress!,
+                      ),
+                    const SizedBox(height: 16),
+                    if (data.goalProgress != null)
+                      _buildGoalProgressWidget(context, data.goalProgress!),
+                    const SizedBox(height: 16),
+                    _buildAchievementsWidget(context, data.achievements),
+                    const SizedBox(height: 16),
+                    _buildQuickMenu(context, navigateTo),
+                  ],
+                ),
+              ),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) =>
+                  Center(child: Text('Ошибка: $error')),
+            ),
+          ),
+        ],
       ),
     );
   }
