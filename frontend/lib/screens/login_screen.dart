@@ -27,7 +27,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
+  final ValueNotifier<bool> _obscurePassword = ValueNotifier(true);
 
   @override
   void initState() {
@@ -535,36 +535,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 },
               ),
               SizedBox(height: mobile ? 12 : 14),
-              TextFormField(
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                textInputAction: TextInputAction.done,
-                autofillHints: kDebugMode
-                    ? const [AutofillHints.password]
-                    : null,
-                onFieldSubmitted: (_) => _handleLogin(),
-                decoration: InputDecoration(
-                  labelText: 'Пароль',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(
-                    tooltip: _obscurePassword
-                        ? 'Показать пароль'
-                        : 'Скрыть пароль',
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+              ValueListenableBuilder<bool>(
+                valueListenable: _obscurePassword,
+                builder: (context, obscured, _) {
+                  return TextFormField(
+                    controller: _passwordController,
+                    obscureText: obscured,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: kDebugMode
+                        ? const [AutofillHints.password]
+                        : null,
+                    onFieldSubmitted: (_) => _handleLogin(),
+                    decoration: InputDecoration(
+                      labelText: 'Пароль',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        tooltip: obscured ? 'Показать пароль' : 'Скрыть пароль',
+                        onPressed: () => _obscurePassword.value = !obscured,
+                        icon: Icon(
+                          obscured
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) return 'Введите пароль';
-                  if (value.length < 6) {
-                    return 'Пароль должен быть не менее 6 символов';
-                  }
-                  return null;
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Введите пароль';
+                      }
+                      if (value.length < 6) {
+                        return 'Пароль должен быть не менее 6 символов';
+                      }
+                      return null;
+                    },
+                  );
                 },
               ),
               if (loginError != null && loginError.isNotEmpty) ...[
@@ -722,6 +726,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void dispose() {
     _phoneController.dispose();
     _passwordController.dispose();
+    _obscurePassword.dispose();
     super.dispose();
   }
 }
