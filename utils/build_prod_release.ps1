@@ -1,6 +1,7 @@
 # Сборка релизного APK для Production
 $EnvName = "prod"
 $Release = $true
+$buildNumber = [int]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 1700000000)
 
 Write-Host "Начинаю сборку Flutter APK для окружения '$EnvName' (Release)..." -ForegroundColor Cyan
 
@@ -9,6 +10,7 @@ $buildCommand = "flutter build apk --dart-define=env=$EnvName"
 if ($Release) {
     $buildCommand += " --release"
 }
+$buildCommand += " --build-number=$buildNumber"
 
 Write-Host "Выполняемая команда: $buildCommand" -ForegroundColor DarkGray
 Invoke-Expression $buildCommand
@@ -27,6 +29,7 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host ""
     Write-Host "УСПЕХ!" -ForegroundColor Green
     Write-Host "Создан файл: $newFileName" -ForegroundColor Yellow
+    Write-Host "Версия (versionCode): $buildNumber" -ForegroundColor Yellow
     Write-Host "Размер: $([math]::Round((Get-Item $newFileName).Length/1MB, 2)) MB" -ForegroundColor Cyan
 } else {
     Write-Host "Ошибка при сборке! Код выхода: $LASTEXITCODE" -ForegroundColor Red
