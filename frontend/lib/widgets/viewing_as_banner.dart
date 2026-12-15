@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../modules/users/providers/auth_provider.dart';
 import '../modules/users/providers/viewing_as_provider.dart';
 
-/// Постоянная плашка режима просмотра другого пользователя.
+/// Компактная кнопка выхода из режима просмотра другого пользователя.
 ///
-/// Оборачивает всё приложение, поэтому остаётся видимой на любой глубине
-/// навигации внутри карточки сотрудника или клиента.
+/// Оборачивает всё приложение и показывается поверх него, поэтому остаётся
+/// доступной на любой глубине навигации, не занимая место в шапке.
 class ViewingAsBanner extends ConsumerWidget {
   const ViewingAsBanner({
     super.key,
@@ -24,13 +23,6 @@ class ViewingAsBanner extends ConsumerWidget {
     if (viewing == null) return child;
 
     final scheme = Theme.of(context).colorScheme;
-    final auth = ref.watch(authProvider).valueOrNull;
-    final actor = auth?.user;
-    final actorRole = auth?.selectedRole;
-    final actorLabel = [
-      if (actor != null) actor.fullName,
-      if (actorRole != null) actorRole.title,
-    ].join(' · ');
     final title = viewing.isEditing
         ? 'Редактирование: ${viewing.user.fullName}'
         : 'Просмотр: ${viewing.user.fullName}';
@@ -38,78 +30,50 @@ class ViewingAsBanner extends ConsumerWidget {
         ? viewing.role.title.trim()
         : viewing.role.name;
 
-    return Column(
+    return Stack(
+      fit: StackFit.expand,
       children: [
-        Material(
-          color: scheme.tertiaryContainer,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-              child: Row(
-                children: [
-                  Icon(
-                    viewing.isEditing
-                        ? Icons.edit_outlined
-                        : Icons.visibility_outlined,
-                    size: 18,
-                    color: scheme.onTertiaryContainer,
+        child,
+        Positioned(
+          right: 12,
+          bottom: MediaQuery.paddingOf(context).bottom + 80,
+          child: Semantics(
+            label: '$title · $roleLabel',
+            button: true,
+            child: Material(
+              elevation: 4,
+              color: scheme.tertiaryContainer,
+              borderRadius: BorderRadius.circular(24),
+              child: InkWell(
+                onTap: () => _exitViewing(ref, viewing),
+                borderRadius: BorderRadius.circular(24),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '$title · $roleLabel',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: scheme.onTertiaryContainer,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (actorLabel.isNotEmpty)
-                          Text(
-                            'Вы работаете как: $actorLabel',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: scheme.onTertiaryContainer.withAlpha(210),
-                              fontSize: 11,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => _exitViewing(ref, viewing),
-                    style: TextButton.styleFrom(
-                      foregroundColor: scheme.onTertiaryContainer,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: const Size(0, 32),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text(
-                      'Выйти из просмотра',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.logout,
+                        size: 16,
+                        color: scheme.onTertiaryContainer,
                       ),
-                    ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Выйти из просмотра',
+                        style: TextStyle(
+                          color: scheme.onTertiaryContainer,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-        Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: child,
           ),
         ),
       ],
