@@ -17,6 +17,7 @@ import 'create_user_role_screen.dart';
 import '../../../widgets/reset_password_dialog.dart';
 import '../../../widgets/filter_popup_menu.dart';
 import '../providers/auth_provider.dart';
+import '../providers/viewing_as_provider.dart';
 
 const _adminCreatableRoles = [
   'client',
@@ -200,10 +201,10 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
   Future<void> _navigateToDashboard(
     BuildContext context,
     User user,
-    String roleName,
+    Role role,
   ) async {
     Widget page;
-    switch (roleName) {
+    switch (role.name) {
       case 'admin':
         return;
       case 'manager':
@@ -224,11 +225,37 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
       default:
         page = const UnknownRoleScreen();
     }
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => page),
+    final viewing = _viewingContextFor(context, user, role);
+    if (viewing != null) {
+      ref.read(viewingAsProvider.notifier).state = viewing;
+    }
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => page),
+      );
+    } finally {
+      if (viewing != null && identical(ref.read(viewingAsProvider), viewing)) {
+        ref.read(viewingAsProvider.notifier).state = null;
+      }
+      ref.read(employeesProvider.notifier).refreshUsers();
+    }
+  }
+
+  ViewingAsContext? _viewingContextFor(
+    BuildContext context,
+    User user,
+    Role role, {
+    bool isEditing = false,
+  }) {
+    final actor = ref.read(authProvider).valueOrNull?.user;
+    if (actor == null || actor.id == user.id) return null;
+    return ViewingAsContext(
+      user: user,
+      role: role,
+      originRoute: ModalRoute.of(context),
+      isEditing: isEditing,
     );
-    ref.read(employeesProvider.notifier).refreshUsers();
   }
 
   String _getRoleDisplayName(Role role) => role.title;
@@ -266,11 +293,24 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
   }
 
   void _navigateToEditScreen(BuildContext context, User user) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => EditEmployeeScreen(user: user)),
-    );
-    ref.read(employeesProvider.notifier).refreshUsers();
+    final role = user.roles.isNotEmpty
+        ? user.roles.first
+        : Role(id: '', name: '', title: 'Пользователь');
+    final viewing = _viewingContextFor(context, user, role, isEditing: true);
+    if (viewing != null) {
+      ref.read(viewingAsProvider.notifier).state = viewing;
+    }
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => EditEmployeeScreen(user: user)),
+      );
+    } finally {
+      if (viewing != null && identical(ref.read(viewingAsProvider), viewing)) {
+        ref.read(viewingAsProvider.notifier).state = null;
+      }
+      ref.read(employeesProvider.notifier).refreshUsers();
+    }
   }
 
   Future<void> _selectRoleForNewUser(BuildContext context) async {
@@ -432,8 +472,9 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
     ref.listen<User?>(newlyCreatedUserProvider, (previous, next) {
       if (next != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          final roleName = next.roles.first.name;
-          _navigateToDashboard(context, next, roleName);
+          if (next.roles.isNotEmpty) {
+            _navigateToDashboard(context, next, next.roles.first);
+          }
           ref.read(newlyCreatedUserProvider.notifier).state = null;
         });
       }
@@ -764,17 +805,21 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
                                 await _navigateToDashboard(
                                   context,
                                   user,
-                                  selectedRole.name,
+                                  selectedRole,
                                 );
                               }
                             } else if (user.roles.isNotEmpty) {
                               await _navigateToDashboard(
                                 context,
                                 user,
-                                user.roles.first.name,
+                                user.roles.first,
                               );
                             } else {
-                              await _navigateToDashboard(context, user, '');
+                              await _navigateToDashboard(
+                                context,
+                                user,
+                                Role(id: '', name: '', title: 'Пользователь'),
+                              );
                             }
                           },
                         ),

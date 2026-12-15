@@ -7,6 +7,7 @@ import 'package:fitman_common/fitman_common.dart';
 
 import '../../../services/api_service.dart';
 import '../../../utils/app_exit.dart';
+import 'viewing_as_provider.dart';
 
 // 1. Единый класс состояния аутентификации
 @immutable
@@ -41,16 +42,18 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
     try {
       // First, ensure the token is loaded from prefs into the ApiService
       await ApiService.init();
-      
+
       // If there's no token, we are not logged in.
       if (ApiService.currentToken == null) {
-        state = AsyncValue.data(const AuthState(user: null, selectedRole: null));
+        state = AsyncValue.data(
+          const AuthState(user: null, selectedRole: null),
+        );
         return;
       }
 
       // Validate the token and get fresh user data
       final user = await ApiService.checkTokenAndGetUser();
-      
+
       // If validation is successful, update user data in storage
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('user_data', jsonEncode(user.toJson()));
@@ -59,11 +62,10 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
       if (user.roles.length == 1) {
         selectedRole = user.roles.first;
       }
-      
+
       state = AsyncValue.data(
         AuthState(user: user, selectedRole: selectedRole),
       );
-
     } catch (e) {
       // This catch block is CRUCIAL. If checkTokenAndGetUser fails (e.g., 401 error),
       // we land here. We must log out the user.
@@ -128,6 +130,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
   Future<void> logout() async {
     print('[AuthNotifier] Logout called.');
     print('[AuthNotifier] State before logout: ${state.value}');
+    _ref.read(viewingAsProvider.notifier).state = null;
     state = const AsyncValue.loading();
     try {
       await ApiService.clearToken();

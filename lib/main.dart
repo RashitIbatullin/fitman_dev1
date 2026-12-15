@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_app/theme/app_theme.dart';
 import 'package:fitman_app/theme/theme_mode_provider.dart';
+import 'package:fitman_app/widgets/viewing_as_banner.dart';
 
 // Global key for the navigator
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -60,7 +61,10 @@ class MyApp extends ConsumerWidget {
         initialEntries: [
           OverlayEntry(
             builder: (context) => SelectionArea(
-              child: child ?? const SizedBox.shrink(),
+              child: ViewingAsBanner(
+                navigatorKey: navigatorKey,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         ],
