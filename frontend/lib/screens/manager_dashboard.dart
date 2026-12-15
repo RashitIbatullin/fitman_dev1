@@ -89,7 +89,7 @@ class ManagerDashboard extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: showBackButton ? const BackButton() : null,
-        title: Text(manager == null ? 'Главное' : user.fullName),
+        title: Text(manager == null ? 'Главное' : user.shortName),
         actions: [
           const NotificationBell(),
           if (manager == null) const LogoutButton(),
