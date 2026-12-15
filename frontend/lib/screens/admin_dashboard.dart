@@ -149,18 +149,25 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               );
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.mark_email_unread_outlined),
-            title: const Text('Заявки на пробное'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const LeadsAdminScreen(),
-                ),
-              );
-            },
+          ExpansionTile(
+            leading: const Icon(Icons.person_add_alt_1_outlined),
+            title: const Text('Лидинг'),
+            children: [
+              ListTile(
+                leading: const Icon(Icons.mark_email_unread_outlined),
+                title: const Text('Заявки на пробное'),
+                subtitle: const Text('Ручные заявки с ресепшена и звонков'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const LeadsAdminScreen(),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
           ExpansionTile(
             leading: const Icon(Icons.bar_chart),

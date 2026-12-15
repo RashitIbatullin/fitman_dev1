@@ -2,7 +2,6 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../leads/screens/trial_lesson_sheet.dart';
 import '../../public_info/providers/public_info_providers.dart';
 import '../../users/providers/auth_provider.dart';
 import '../providers/login_page_providers.dart';
@@ -16,10 +15,9 @@ import 'public_staff_screen.dart';
 /// Ближайшие занятия остаются на главной странице входа и здесь не
 /// дублируются. Кнопка загрузки фото показывается только администратору.
 class ClubInfoScreen extends ConsumerWidget {
-  const ClubInfoScreen({super.key, this.settings, this.onTrial});
+  const ClubInfoScreen({super.key, this.settings});
 
   final LoginPageSettings? settings;
-  final VoidCallback? onTrial;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,7 +25,6 @@ class ClubInfoScreen extends ConsumerWidget {
         settings ??
         ref.watch(publicLoginPageProvider).valueOrNull?.settings ??
         const LoginPageSettings();
-    final trialAction = onTrial ?? () => _openTrialSheet(context);
     final isAdmin =
         ref
             .watch(authProvider)
@@ -58,10 +55,7 @@ class ClubInfoScreen extends ConsumerWidget {
                       const SizedBox(height: 16),
                       const _HubHero(),
                       const SizedBox(height: 16),
-                      _HubTiles(
-                        settings: resolvedSettings,
-                        onTrial: trialAction,
-                      ),
+                      _HubTiles(settings: resolvedSettings),
                     ],
                   ),
                 ),
@@ -70,7 +64,6 @@ class ClubInfoScreen extends ConsumerWidget {
             const SizedBox(height: 8),
             LoginPageLandingSections(
               settings: resolvedSettings,
-              onTrial: trialAction,
               showUpcoming: false,
               showDirections: false,
               showContacts: true,
@@ -171,10 +164,9 @@ class _HeroChip extends StatelessWidget {
 }
 
 class _HubTiles extends StatelessWidget {
-  const _HubTiles({required this.settings, required this.onTrial});
+  const _HubTiles({required this.settings});
 
   final LoginPageSettings settings;
-  final VoidCallback onTrial;
 
   @override
   Widget build(BuildContext context) {
@@ -183,10 +175,7 @@ class _HubTiles extends StatelessWidget {
         icon: Icons.explore_outlined,
         title: 'Направления',
         slogan: 'Выберите своё направление — остальное подскажем.',
-        onTap: () => _open(
-          context,
-          PublicDirectionsScreen(settings: settings, onTrial: onTrial),
-        ),
+        onTap: () => _open(context, PublicDirectionsScreen(settings: settings)),
       ),
       _HubTileData(
         icon: Icons.fitness_center,
@@ -232,13 +221,18 @@ class _HubTiles extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 760;
-        final width = wide ? (constraints.maxWidth - 12) / 2 : constraints.maxWidth;
+        final width = wide
+            ? (constraints.maxWidth - 12) / 2
+            : constraints.maxWidth;
         return Wrap(
           spacing: 12,
           runSpacing: 12,
           children: [
             for (final tile in tiles)
-              SizedBox(width: width, child: _HubTile(data: tile)),
+              SizedBox(
+                width: width,
+                child: _HubTile(data: tile),
+              ),
           ],
         );
       },
@@ -320,23 +314,6 @@ class _HubTile extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-Future<void> _openTrialSheet(BuildContext context) async {
-  final sent = await showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => const TrialLessonSheet(),
-  );
-  if (sent == true && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Заявка отправлена. Администратор свяжется с вами.'),
-        backgroundColor: Colors.green,
       ),
     );
   }

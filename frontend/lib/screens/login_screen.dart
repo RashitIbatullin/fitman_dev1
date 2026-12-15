@@ -8,7 +8,6 @@ import '../modules/login_page/login_page_theme.dart';
 import '../modules/login_page/widgets/login_page_carousel.dart';
 import '../modules/login_page/widgets/login_page_landing_sections.dart';
 import '../modules/login_page/screens/club_info_screen.dart';
-import '../modules/leads/screens/trial_lesson_sheet.dart';
 import '../modules/public_info/providers/public_info_providers.dart';
 import '../modules/public_info/screens/today_schedule_screen.dart';
 import '../modules/news/screens/news_list_screen.dart';
@@ -144,10 +143,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       spacing: 4,
                       runSpacing: 4,
                       children: [
-                        _wideNavButton(
-                          'Расписание',
-                          _openTodaySchedule,
-                        ),
+                        _wideNavButton('Расписание', _openTodaySchedule),
                         _wideNavButton('Новости', _openNewsList),
                         _wideNavButton(
                           'О центре',
@@ -165,21 +161,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    _buildTrialBanner(context),
+                    _buildHeroActions(context, centerLoad),
                     const SizedBox(height: 4),
                     LoginPageLandingSections(
                       settings: settings,
-                      onTrial: _openTrial,
                       showDirections: false,
                       showContacts: false,
                       padding: const EdgeInsets.fromLTRB(0, 8, 0, 0),
                     ),
                     const SizedBox(height: 8),
-                    _buildHeroActions(context, centerLoad),
-                    const SizedBox(height: 4),
                     LoginPageLandingSections(
                       settings: settings,
-                      onTrial: _openTrial,
                       showUpcoming: false,
                       padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
                     ),
@@ -239,9 +231,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Text(
               settings.headline.isEmpty ? 'ФитСинтез' : settings.headline,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
           Padding(
@@ -255,25 +247,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: _buildTrialBanner(context),
-          ),
-          const SizedBox(height: 4),
-          LoginPageLandingSections(
-            settings: settings,
-            onTrial: _openTrial,
-            showDirections: false,
-            showContacts: false,
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: _buildHeroActions(context, centerLoad),
           ),
           const SizedBox(height: 4),
           LoginPageLandingSections(
             settings: settings,
-            onTrial: _openTrial,
+            showDirections: false,
+            showContacts: false,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          ),
+          const SizedBox(height: 8),
+          LoginPageLandingSections(
+            settings: settings,
             showUpcoming: false,
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
           ),
@@ -322,7 +307,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Текущая загрузка центра',
+                      'Загрузка центра',
                       style: TextStyle(
                         color: Colors.white.withAlpha(190),
                         fontSize: 12,
@@ -416,60 +401,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _buildTrialBanner(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: scheme.secondaryContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.card_giftcard,
-                    color: scheme.onSecondaryContainer,
-                    size: 21,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Пробное занятие',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Первое знакомство с центром — бесплатно.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: scheme.outline),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _openTrial,
-                child: const Text('Записаться на пробное'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _openLoginForm() {
     showModalBottomSheet<void>(
       context: context,
@@ -514,27 +445,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (context) =>
-            ClubInfoScreen(settings: settings, onTrial: _openTrial),
+        builder: (context) => ClubInfoScreen(settings: settings),
       ),
     );
-  }
-
-  Future<void> _openTrial() async {
-    final sent = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => const TrialLessonSheet(),
-    );
-    if (sent == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Заявка отправлена. Администратор свяжется с вами.'),
-          backgroundColor: Colors.green,
-        ),
-      );
-    }
   }
 
   Widget _buildLoginCard(
@@ -635,9 +548,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     tooltip: _obscurePassword
                         ? 'Показать пароль'
                         : 'Скрыть пароль',
-                    onPressed: () => setState(
-                      () => _obscurePassword = !_obscurePassword,
-                    ),
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
                     icon: Icon(
                       _obscurePassword
                           ? Icons.visibility_outlined

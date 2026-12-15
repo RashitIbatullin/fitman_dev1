@@ -76,9 +76,7 @@ class LoginPagePreview extends StatelessWidget {
                                   6,
                                 ),
                                 child: Text(
-                                  headline.isEmpty
-                                      ? 'ФитСинтез'
-                                      : headline,
+                                  headline.isEmpty ? 'ФитСинтез' : headline,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -109,15 +107,10 @@ class LoginPagePreview extends StatelessWidget {
                               const SizedBox(height: 8),
                               const Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 9),
-                                child: _PreviewTrialBanner(),
+                                child: _PreviewLoadPanel(),
                               ),
                               const SizedBox(height: 6),
                               const _PreviewUpcomingSection(),
-                              const SizedBox(height: 8),
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 9),
-                                child: _PreviewLoadPanel(),
-                              ),
                               const SizedBox(height: 10),
                             ],
                           ),
@@ -131,77 +124,6 @@ class LoginPagePreview extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _PreviewTrialBanner extends StatelessWidget {
-  const _PreviewTrialBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.card_giftcard,
-                  color: scheme.onSecondaryContainer,
-                  size: 16,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Пробное занятие',
-                  style: TextStyle(
-                    color: scheme.onSurface,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Первое знакомство с центром — бесплатно.',
-            style: TextStyle(color: scheme.outline, fontSize: 8.5),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            height: 29,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: scheme.primary,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Text(
-              'Записаться на пробное',
-              style: TextStyle(
-                color: scheme.onPrimary,
-                fontSize: 9.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -565,7 +487,7 @@ class _PreviewLoadPanel extends StatelessWidget {
               const SizedBox(width: 7),
               const Expanded(
                 child: Text(
-                  'Текущая загрузка центра',
+                  'Загрузка центра',
                   style: TextStyle(color: Colors.white70, fontSize: 8),
                 ),
               ),

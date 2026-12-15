@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../services/api_service.dart';
 import '../../public_info/providers/public_info_providers.dart';
 
-/// Форма заявки на пробное занятие со страницы входа.
+/// Форма заявки на пробное занятие для будущего лендинга и ручных сценариев.
+///
+/// С публичных экранов приложения не открывается.
 class TrialLessonSheet extends ConsumerStatefulWidget {
   const TrialLessonSheet({super.key});
 

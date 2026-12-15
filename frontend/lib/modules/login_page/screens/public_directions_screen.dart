@@ -6,14 +6,9 @@ import '../widgets/public_page_slogan.dart';
 
 /// Отдельная публичная страница направлений центра.
 class PublicDirectionsScreen extends StatelessWidget {
-  const PublicDirectionsScreen({
-    super.key,
-    required this.settings,
-    required this.onTrial,
-  });
+  const PublicDirectionsScreen({super.key, required this.settings});
 
   final LoginPageSettings settings;
-  final VoidCallback onTrial;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +23,6 @@ class PublicDirectionsScreen extends StatelessWidget {
             ),
             LoginPageLandingSections(
               settings: settings,
-              onTrial: onTrial,
               showUpcoming: false,
               showContacts: false,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
