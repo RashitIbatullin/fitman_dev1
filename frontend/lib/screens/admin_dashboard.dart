@@ -18,7 +18,6 @@ import '../modules/login_page/screens/login_page_settings_screen.dart';
 import '../modules/login_page/screens/club_info_screen.dart';
 import '../modules/news/screens/news_admin_screen.dart';
 import '../modules/leads/screens/leads_admin_screen.dart';
-import '../widgets/dashboard_welcome.dart';
 import '../theme/theme_mode_tile.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
@@ -31,6 +30,12 @@ class AdminDashboard extends ConsumerStatefulWidget {
 
 class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   int _selectedIndex = 0;
+
+  final List<String> _titles = const [
+    'Главное',
+    'Пользователи',
+    'Группы тренинга', // This title is now associated with a push, not IndexedStack
+  ];
 
   Future<void> _showLogoutDialog(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
@@ -300,7 +305,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   Widget build(BuildContext context) {
     // Only include screens for IndexedStack. TrainingGroupsScreen will be pushed.
     final List<Widget> views = [
-      DashboardWelcome(roleLabel: 'Администратор'),
+      const SizedBox.shrink(),
       const UserListScreen(showToolbar: true),
       // TrainingGroupsScreen is removed from IndexedStack views
     ];
@@ -328,18 +333,12 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
         _showLogoutDialog(context, ref);
       },
       child: Scaffold(
-        drawer: _buildDrawer(context, ref),
-        body: Column(
-          children: [
-            const DashboardTopActions(
-              leading: [DrawerButton()],
-              actions: [NotificationBell(), LogoutButton()],
-            ),
-            Expanded(
-              child: IndexedStack(index: _selectedIndex, children: views),
-            ),
-          ],
+        appBar: AppBar(
+          title: Text(_titles[_selectedIndex]),
+          actions: const [NotificationBell(), LogoutButton()],
         ),
+        drawer: _buildDrawer(context, ref),
+        body: IndexedStack(index: _selectedIndex, children: views),
         bottomNavigationBar: BottomNavigationBar(
           items: const <BottomNavigationBarItem>[
             BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),
