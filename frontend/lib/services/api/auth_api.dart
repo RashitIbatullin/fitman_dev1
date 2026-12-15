@@ -23,7 +23,7 @@ class AuthApiService extends BaseApiService {
 
   /// Registers a new user.
   Future<AuthResponse> register({
-    required String email,
+    required String? email,
     required String password,
     required String firstName,
     required String lastName,

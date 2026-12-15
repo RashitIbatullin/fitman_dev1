@@ -167,7 +167,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
   }
 
   Future<void> register(
-    String email,
+    String? email,
     String password,
     String firstName,
     String lastName,
