@@ -173,6 +173,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     LoginPageLandingSections(
                       settings: settings,
                       showUpcoming: false,
+                      showDirections: false,
                       padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
                     ),
                   ],
@@ -260,6 +261,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           LoginPageLandingSections(
             settings: settings,
             showUpcoming: false,
+            showDirections: false,
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
           ),
         ],
