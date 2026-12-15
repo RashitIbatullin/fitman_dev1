@@ -1,0 +1,572 @@
+import 'package:postgres/postgres.dart';
+
+import '../../../config/database.dart';
+import '../catalog_kind.dart';
+
+/// Описание записываемого поля: имя в API и в таблице + тип приведения.
+class _Column {
+  const _Column(this.apiKey, this.column, [this.cast]);
+
+  final String apiKey;
+  final String column;
+  final String? cast;
+}
+
+/// Связь «шаблон — элементы» (наборы упражнений, упражнения в наборе).
+class _Relation {
+  const _Relation({
+    required this.table,
+    required this.ownerColumn,
+    required this.targetColumn,
+    required this.apiKey,
+  });
+
+  final String table;
+  final String ownerColumn;
+  final String targetColumn;
+  final String apiKey;
+}
+
+/// SQL-слой каталогов: чтение с расчётными показателями и запись.
+class CatalogAdminRepository {
+  CatalogAdminRepository(this._db);
+
+  final Database _db;
+
+  Future<List<Map<String, Object?>>> list(
+    CatalogKind kind, {
+    required bool archived,
+  }) async {
+    final conn = await _db.connection;
+    final where = archived
+        ? 'WHERE t.archived_at IS NOT NULL'
+        : 'WHERE t.archived_at IS NULL';
+    final sql = '${_selectSql(kind)} $where ORDER BY ${_orderBy(kind)}';
+    final result = await conn.execute(sql);
+    return result.map(_row).toList();
+  }
+
+  Future<Map<String, Object?>?> getById(
+    CatalogKind kind,
+    String id, {
+    Session? session,
+  }) async {
+    final runner = session ?? await _db.connection;
+    final sql = '${_selectSql(kind)} WHERE t.id = CAST(@id AS uuid)';
+    final result = await runner.execute(Sql.named(sql), parameters: {'id': id});
+    if (result.isEmpty) return null;
+    return _row(result.first);
+  }
+
+  Future<String> create(
+    CatalogKind kind,
+    Map<String, Object?> data, {
+    required String actorId,
+    required Session session,
+  }) async {
+    final columns = _columnsFor(kind);
+    final present = columns.where((c) => data.containsKey(c.apiKey)).toList();
+    final params = <String, Object?>{};
+    final placeholders = <String>[];
+    for (var i = 0; i < present.length; i++) {
+      final column = present[i];
+      final param = 'p$i';
+      params[param] = data[column.apiKey];
+      placeholders.add(_cast(column.cast, param));
+    }
+    params['createdBy'] = actorId;
+
+    final fieldList = present.map((c) => c.column).join(', ');
+    final sql = 'INSERT INTO ${kind.table} '
+        '($fieldList, created_by, updated_by) VALUES '
+        '(${placeholders.join(', ')}, '
+        'CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)) RETURNING id';
+    final result = await session.execute(Sql.named(sql), parameters: params);
+    final id = result.first[0].toString();
+
+    final relation = _relationFor(kind);
+    if (relation != null && data.containsKey(relation.apiKey)) {
+      await _replaceRelation(
+        relation,
+        ownerId: id,
+        targets: _stringList(data[relation.apiKey]),
+        actorId: actorId,
+        session: session,
+      );
+    }
+    return id;
+  }
+
+  Future<void> update(
+    CatalogKind kind,
+    String id,
+    Map<String, Object?> data, {
+    required String actorId,
+    required Session session,
+  }) async {
+    final columns = _columnsFor(kind);
+    final present = columns.where((c) => data.containsKey(c.apiKey)).toList();
+    final params = <String, Object?>{};
+    final assignments = <String>[];
+    for (var i = 0; i < present.length; i++) {
+      final column = present[i];
+      final param = 'p$i';
+      params[param] = data[column.apiKey];
+      assignments.add('${column.column} = ${_cast(column.cast, param)}');
+    }
+    params['id'] = id;
+    params['updatedBy'] = actorId;
+
+    final sql = 'UPDATE ${kind.table} SET '
+        '${assignments.join(', ')}, '
+        'updated_at = NOW(), updated_by = CAST(@updatedBy AS uuid) '
+        'WHERE id = CAST(@id AS uuid) RETURNING id';
+    await session.execute(Sql.named(sql), parameters: params);
+
+    final relation = _relationFor(kind);
+    if (relation != null && data.containsKey(relation.apiKey)) {
+      await _replaceRelation(
+        relation,
+        ownerId: id,
+        targets: _stringList(data[relation.apiKey]),
+        actorId: actorId,
+        session: session,
+      );
+    }
+  }
+
+  Future<void> archive(
+    CatalogKind kind,
+    String id, {
+    required String reason,
+    required String actorId,
+    required Session session,
+  }) async {
+    await session.execute(
+      Sql.named('''
+        UPDATE ${kind.table}
+        SET archived_at = NOW(),
+            archived_by = CAST(@actorId AS uuid),
+            archived_reason = @reason,
+            updated_at = NOW(),
+            updated_by = CAST(@actorId AS uuid)
+        WHERE id = CAST(@id AS uuid)
+      '''),
+      parameters: {'id': id, 'reason': reason, 'actorId': actorId},
+    );
+  }
+
+  Future<void> unarchive(
+    CatalogKind kind,
+    String id, {
+    required String actorId,
+    required Session session,
+  }) async {
+    await session.execute(
+      Sql.named('''
+        UPDATE ${kind.table}
+        SET archived_at = NULL,
+            archived_by = NULL,
+            archived_reason = NULL,
+            updated_at = NOW(),
+            updated_by = CAST(@actorId AS uuid)
+        WHERE id = CAST(@id AS uuid)
+      '''),
+      parameters: {'id': id, 'actorId': actorId},
+    );
+  }
+
+  Future<void> _replaceRelation(
+    _Relation relation, {
+    required String ownerId,
+    required List<String> targets,
+    required String actorId,
+    required Session session,
+  }) async {
+    await session.execute(
+      Sql.named(
+        'DELETE FROM ${relation.table} '
+        'WHERE ${relation.ownerColumn} = CAST(@ownerId AS uuid)',
+      ),
+      parameters: {'ownerId': ownerId},
+    );
+    for (final target in targets) {
+      await session.execute(
+        Sql.named('''
+          INSERT INTO ${relation.table}
+            (${relation.ownerColumn}, ${relation.targetColumn}, created_by)
+          VALUES (
+            CAST(@ownerId AS uuid),
+            CAST(@targetId AS uuid),
+            CAST(@actorId AS uuid)
+          )
+          ON CONFLICT (${relation.ownerColumn}, ${relation.targetColumn})
+          DO NOTHING
+        '''),
+        parameters: {
+          'ownerId': ownerId,
+          'targetId': target,
+          'actorId': actorId,
+        },
+      );
+    }
+  }
+
+  Map<String, Object?> _row(ResultRow row) {
+    final result = <String, Object?>{};
+    for (final entry in row.toColumnMap().entries) {
+      result[entry.key] = _normalize(entry.value);
+    }
+    return result;
+  }
+
+  Object? _normalize(Object? value) {
+    if (value == null || value is String || value is num || value is bool) {
+      return value;
+    }
+    if (value is DateTime) return value.toIso8601String();
+    if (value is List) return value.map(_normalize).toList();
+    if (value is Map) {
+      return {
+        for (final entry in value.entries)
+          entry.key.toString(): _normalize(entry.value),
+      };
+    }
+    return value.toString();
+  }
+
+  List<String> _stringList(Object? value) {
+    if (value is! List) return const [];
+    return value.map((item) => item.toString()).toList();
+  }
+
+  String _cast(String? cast, String param) {
+    if (cast == null || cast.isEmpty) return '@$param';
+    return 'CAST(@$param AS $cast)';
+  }
+
+  String _orderBy(CatalogKind kind) {
+    switch (kind) {
+      case CatalogKind.dutySchedule:
+        return 't.duty_start_at DESC';
+      case CatalogKind.qualifications:
+        return 't.qualification_date DESC NULLS LAST';
+      default:
+        return 't.name';
+    }
+  }
+
+  _Relation? _relationFor(CatalogKind kind) {
+    switch (kind) {
+      case CatalogKind.exerciseSets:
+        return const _Relation(
+          table: 'set_exercises_templates_exercis_templates',
+          ownerColumn: 'set_exercises_template_id',
+          targetColumn: 'exercis_template_id',
+          apiKey: 'exerciseIds',
+        );
+      case CatalogKind.trainingPlans:
+        return const _Relation(
+          table: 'training_plan__templates_set_exercises_templates',
+          ownerColumn: 'training_plan_template_id',
+          targetColumn: 'set_exercises_template_id',
+          apiKey: 'setIds',
+        );
+      default:
+        return null;
+    }
+  }
+
+  List<_Column> _columnsFor(CatalogKind kind) {
+    switch (kind) {
+      case CatalogKind.goalsTraining:
+        return const [
+          _Column('name', 'name'),
+          _Column('note', 'note'),
+        ];
+      case CatalogKind.levelsTraining:
+        return const [
+          _Column('name', 'name'),
+          _Column('description', 'description'),
+          _Column('note', 'note'),
+        ];
+      case CatalogKind.activityTypes:
+        return const [
+          _Column('name', 'name'),
+          _Column('coeffActivity', 'coeff_activity', 'double precision'),
+          _Column('note', 'note'),
+        ];
+      case CatalogKind.exerciseKinds:
+        return const [
+          _Column('name', 'name'),
+          _Column('note', 'note'),
+        ];
+      case CatalogKind.exerciseTypes:
+        return const [
+          _Column('name', 'name'),
+          _Column('kindId', 'kind_exercis_id', 'uuid'),
+          _Column('equipmentTypeId', 'equipment_type_id', 'uuid'),
+          _Column('note', 'note'),
+        ];
+      case CatalogKind.exercises:
+        return const [
+          _Column('name', 'name'),
+          _Column('repeatQty', 'repeat_qty', 'integer'),
+          _Column('durationExec', 'duration_exec', 'double precision'),
+          _Column('durationRest', 'duration_rest', 'double precision'),
+          _Column('caloriesOut', 'calories_out', 'double precision'),
+          _Column('isGroup', 'is_group', 'boolean'),
+          _Column('typeId', 'type_exercis_id', 'uuid'),
+          _Column('note', 'note'),
+        ];
+      case CatalogKind.exerciseSets:
+        return const [
+          _Column('name', 'name'),
+          _Column('levelTrainingId', 'level_training_id', 'uuid'),
+          _Column('description', 'description'),
+          _Column('note', 'note'),
+        ];
+      case CatalogKind.trainingPlans:
+        return const [
+          _Column('name', 'name'),
+          _Column('goalTrainingId', 'goal_training_id', 'uuid'),
+          _Column('note', 'note'),
+        ];
+      case CatalogKind.dutySchedule:
+        return const [
+          _Column('userId', 'user_id', 'uuid'),
+          _Column('dutyStartAt', 'duty_start_at', 'timestamptz'),
+          _Column('dutyFinishAt', 'duty_finish_at', 'timestamptz'),
+          _Column('note', 'note'),
+        ];
+      case CatalogKind.qualifications:
+        return const [
+          _Column('userId', 'user_id', 'uuid'),
+          _Column('educationLevel', 'education_level', 'integer'),
+          _Column('specialization', 'specialization', 'integer'),
+          _Column('qualificationDate', 'qualification_date', 'timestamptz'),
+          _Column('educationDocument', 'education_document'),
+          _Column('note', 'note'),
+        ];
+    }
+  }
+
+  String _selectSql(CatalogKind kind) {
+    switch (kind) {
+      case CatalogKind.goalsTraining:
+        return '''
+          SELECT t.id, t.name, t.note,
+                 t.archived_at AS "archivedAt",
+                 t.created_by AS "createdBy",
+                 t.created_at AS "createdAt",
+                 t.updated_at AS "updatedAt"
+          FROM goals_training t
+        ''';
+      case CatalogKind.levelsTraining:
+        return '''
+          SELECT t.id, t.name, t.description, t.note,
+                 t.archived_at AS "archivedAt",
+                 t.created_by AS "createdBy",
+                 t.created_at AS "createdAt",
+                 t.updated_at AS "updatedAt"
+          FROM levels_training t
+        ''';
+      case CatalogKind.activityTypes:
+        return '''
+          SELECT t.id, t.name,
+                 t.coeff_activity AS "coeffActivity",
+                 t.note,
+                 t.archived_at AS "archivedAt",
+                 t.created_by AS "createdBy",
+                 t.created_at AS "createdAt",
+                 t.updated_at AS "updatedAt"
+          FROM kinds_activity_client t
+        ''';
+      case CatalogKind.exerciseKinds:
+        return '''
+          SELECT t.id, t.name, t.note,
+                 t.archived_at AS "archivedAt",
+                 t.created_by AS "createdBy",
+                 t.created_at AS "createdAt",
+                 t.updated_at AS "updatedAt"
+          FROM kinds_exercis t
+        ''';
+      case CatalogKind.exerciseTypes:
+        return '''
+          SELECT t.id, t.name,
+                 t.kind_exercis_id AS "kindId",
+                 k.name AS "kindName",
+                 t.equipment_type_id AS "equipmentTypeId",
+                 e.name AS "equipmentTypeName",
+                 t.note,
+                 t.archived_at AS "archivedAt",
+                 t.created_by AS "createdBy",
+                 t.created_at AS "createdAt",
+                 t.updated_at AS "updatedAt"
+          FROM types_exercis t
+          LEFT JOIN kinds_exercis k ON k.id = t.kind_exercis_id
+          LEFT JOIN equipment_types e ON e.id = t.equipment_type_id
+        ''';
+      case CatalogKind.exercises:
+        return '''
+          SELECT t.id, t.name,
+                 t.repeat_qty AS "repeatQty",
+                 t.duration_exec AS "durationExec",
+                 t.duration_rest AS "durationRest",
+                 t.calories_out AS "caloriesOut",
+                 t.is_group AS "isGroup",
+                 t.type_exercis_id AS "typeId",
+                 ty.name AS "typeName",
+                 t.note,
+                 t.archived_at AS "archivedAt",
+                 t.created_by AS "createdBy",
+                 t.created_at AS "createdAt",
+                 t.updated_at AS "updatedAt"
+          FROM exercises_templates t
+          LEFT JOIN types_exercis ty ON ty.id = t.type_exercis_id
+        ''';
+      case CatalogKind.exerciseSets:
+        return '''
+          SELECT t.id, t.name,
+                 t.level_training_id AS "levelTrainingId",
+                 l.name AS "levelName",
+                 t.description,
+                 t.note,
+                 t.archived_at AS "archivedAt",
+                 t.created_by AS "createdBy",
+                 t.created_at AS "createdAt",
+                 t.updated_at AS "updatedAt",
+                 (SELECT count(*)
+                    FROM set_exercises_templates_exercis_templates r
+                   WHERE r.set_exercises_template_id = t.id)::int
+                   AS "exerciseQty",
+                 COALESCE((SELECT sum(COALESCE(e.duration_exec, 0))
+                    FROM set_exercises_templates_exercis_templates r
+                    JOIN exercises_templates e
+                      ON e.id = r.exercis_template_id
+                   WHERE r.set_exercises_template_id = t.id), 0)::double precision
+                   AS "durationExecSum",
+                 COALESCE((SELECT sum(COALESCE(e.duration_rest, 0))
+                    FROM set_exercises_templates_exercis_templates r
+                    JOIN exercises_templates e
+                      ON e.id = r.exercis_template_id
+                   WHERE r.set_exercises_template_id = t.id), 0)::double precision
+                   AS "durationRestSum",
+                 COALESCE((SELECT sum(COALESCE(e.duration_exec, 0)
+                                      + COALESCE(e.duration_rest, 0))
+                    FROM set_exercises_templates_exercis_templates r
+                    JOIN exercises_templates e
+                      ON e.id = r.exercis_template_id
+                   WHERE r.set_exercises_template_id = t.id), 0)::double precision
+                   AS "durationSum",
+                 COALESCE((SELECT sum(COALESCE(e.calories_out, 0))
+                    FROM set_exercises_templates_exercis_templates r
+                    JOIN exercises_templates e
+                      ON e.id = r.exercis_template_id
+                   WHERE r.set_exercises_template_id = t.id), 0)::double precision
+                   AS "caloriesOutSum",
+                 COALESCE((SELECT jsonb_agg(r.exercis_template_id ORDER BY r.created_at)
+                    FROM set_exercises_templates_exercis_templates r
+                   WHERE r.set_exercises_template_id = t.id), '[]'::jsonb)
+                   AS "exerciseIds"
+          FROM sets_exercises_templates t
+          LEFT JOIN levels_training l ON l.id = t.level_training_id
+        ''';
+      case CatalogKind.trainingPlans:
+        return '''
+          SELECT t.id, t.name,
+                 t.goal_training_id AS "goalTrainingId",
+                 g.name AS "goalName",
+                 t.note,
+                 t.archived_at AS "archivedAt",
+                 t.created_by AS "createdBy",
+                 t.created_at AS "createdAt",
+                 t.updated_at AS "updatedAt",
+                 (SELECT count(*)
+                    FROM training_plan__templates_set_exercises_templates r
+                   WHERE r.training_plan_template_id = t.id)::int
+                   AS "setQty",
+                 COALESCE((SELECT count(*)
+                    FROM training_plan__templates_set_exercises_templates r
+                    JOIN set_exercises_templates_exercis_templates se
+                      ON se.set_exercises_template_id = r.set_exercises_template_id
+                   WHERE r.training_plan_template_id = t.id), 0)::int
+                   AS "exerciseQty",
+                 COALESCE((SELECT sum(COALESCE(e.duration_exec, 0))
+                    FROM training_plan__templates_set_exercises_templates r
+                    JOIN set_exercises_templates_exercis_templates se
+                      ON se.set_exercises_template_id = r.set_exercises_template_id
+                    JOIN exercises_templates e
+                      ON e.id = se.exercis_template_id
+                   WHERE r.training_plan_template_id = t.id), 0)::double precision
+                   AS "durationExecSum",
+                 COALESCE((SELECT sum(COALESCE(e.duration_rest, 0))
+                    FROM training_plan__templates_set_exercises_templates r
+                    JOIN set_exercises_templates_exercis_templates se
+                      ON se.set_exercises_template_id = r.set_exercises_template_id
+                    JOIN exercises_templates e
+                      ON e.id = se.exercis_template_id
+                   WHERE r.training_plan_template_id = t.id), 0)::double precision
+                   AS "durationRestSum",
+                 COALESCE((SELECT sum(COALESCE(e.duration_exec, 0)
+                                      + COALESCE(e.duration_rest, 0))
+                    FROM training_plan__templates_set_exercises_templates r
+                    JOIN set_exercises_templates_exercis_templates se
+                      ON se.set_exercises_template_id = r.set_exercises_template_id
+                    JOIN exercises_templates e
+                      ON e.id = se.exercis_template_id
+                   WHERE r.training_plan_template_id = t.id), 0)::double precision
+                   AS "durationSum",
+                 COALESCE((SELECT sum(COALESCE(e.calories_out, 0))
+                    FROM training_plan__templates_set_exercises_templates r
+                    JOIN set_exercises_templates_exercis_templates se
+                      ON se.set_exercises_template_id = r.set_exercises_template_id
+                    JOIN exercises_templates e
+                      ON e.id = se.exercis_template_id
+                   WHERE r.training_plan_template_id = t.id), 0)::double precision
+                   AS "caloriesOutSum",
+                 COALESCE((SELECT jsonb_agg(r.set_exercises_template_id
+                                            ORDER BY r.created_at)
+                    FROM training_plan__templates_set_exercises_templates r
+                   WHERE r.training_plan_template_id = t.id), '[]'::jsonb)
+                   AS "setIds"
+          FROM training_plan_templates t
+          LEFT JOIN goals_training g ON g.id = t.goal_training_id
+        ''';
+      case CatalogKind.dutySchedule:
+        return '''
+          SELECT t.id,
+                 t.user_id AS "userId",
+                 NULLIF(TRIM(CONCAT_WS(' ', u.last_name, u.first_name,
+                                       u.middle_name)), '') AS "userName",
+                 t.duty_start_at AS "dutyStartAt",
+                 t.duty_finish_at AS "dutyFinishAt",
+                 t.note,
+                 t.archived_at AS "archivedAt",
+                 t.created_by AS "createdBy",
+                 t.created_at AS "createdAt",
+                 t.updated_at AS "updatedAt"
+          FROM employees_duty t
+          LEFT JOIN users u ON u.id = t.user_id
+        ''';
+      case CatalogKind.qualifications:
+        return '''
+          SELECT t.id,
+                 t.user_id AS "userId",
+                 NULLIF(TRIM(CONCAT_WS(' ', u.last_name, u.first_name,
+                                       u.middle_name)), '') AS "userName",
+                 t.education_level AS "educationLevel",
+                 t.specialization AS "specialization",
+                 t.qualification_date AS "qualificationDate",
+                 t.education_document AS "educationDocument",
+                 t.note,
+                 t.archived_at AS "archivedAt",
+                 t.created_by AS "createdBy",
+                 t.created_at AS "createdAt",
+                 t.updated_at AS "updatedAt"
+          FROM employees_qualifications t
+          LEFT JOIN users u ON u.id = t.user_id
+        ''';
+    }
+  }
+}

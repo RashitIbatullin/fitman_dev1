@@ -174,6 +174,36 @@ void main() {
       );
     });
 
+    test('маршруты /api/catalog/* привязаны к своим сущностям', () {
+      const paths = {
+        'goals-training': 'catalog.goals_training',
+        'levels-training': 'catalog.levels_training',
+        'activity-types': 'catalog.activity_types',
+        'exercise-kinds': 'catalog.exercise_kinds',
+        'exercise-types': 'catalog.exercise_types',
+        'exercises': 'catalog.exercises',
+        'exercise-sets': 'catalog.exercise_sets',
+        'training-plans': 'catalog.training_plans',
+        'duty-schedule': 'catalog.duty_schedule',
+        'qualifications': 'catalog.qualifications',
+      };
+      for (final entry in paths.entries) {
+        final base = '/api/catalog/${entry.key}';
+        expect(_resolve('GET', base)?.resource, entry.value);
+        expect(_resolve('GET', base)?.action, ResourceAction.view);
+        expect(_resolve('POST', base)?.action, ResourceAction.create);
+        expect(_resolve('PUT', '$base/42')?.action, ResourceAction.edit);
+        expect(
+          _resolve('POST', '$base/42/archive')?.action,
+          ResourceAction.archive,
+        );
+        expect(
+          _resolve('POST', '$base/42/unarchive')?.action,
+          ResourceAction.archive,
+        );
+      }
+    });
+
     test('неизвестный маршрут не получает права', () {
       expect(_resolve('GET', '/api/unknown'), isNull);
       expect(_resolve('GET', '/api/profile'), isNull);

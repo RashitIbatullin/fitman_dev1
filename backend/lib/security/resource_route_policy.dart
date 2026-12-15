@@ -57,6 +57,43 @@ abstract final class ResourceRoutePolicy {
     ResourceRouteRule(['api', 'training', 'plans'], 'catalog.training_plans'),
     ResourceRouteRule(['api', 'training', 'exercises'], 'catalog.exercises'),
     ResourceRouteRule(['api', 'work-schedules'], 'catalog.work_schedule'),
+    ResourceRouteRule(
+      ['api', 'catalog', 'goals-training'],
+      'catalog.goals_training',
+    ),
+    ResourceRouteRule(
+      ['api', 'catalog', 'levels-training'],
+      'catalog.levels_training',
+    ),
+    ResourceRouteRule(
+      ['api', 'catalog', 'activity-types'],
+      'catalog.activity_types',
+    ),
+    ResourceRouteRule(
+      ['api', 'catalog', 'exercise-kinds'],
+      'catalog.exercise_kinds',
+    ),
+    ResourceRouteRule(
+      ['api', 'catalog', 'exercise-types'],
+      'catalog.exercise_types',
+    ),
+    ResourceRouteRule(['api', 'catalog', 'exercises'], 'catalog.exercises'),
+    ResourceRouteRule(
+      ['api', 'catalog', 'exercise-sets'],
+      'catalog.exercise_sets',
+    ),
+    ResourceRouteRule(
+      ['api', 'catalog', 'training-plans'],
+      'catalog.training_plans',
+    ),
+    ResourceRouteRule(
+      ['api', 'catalog', 'duty-schedule'],
+      'catalog.duty_schedule',
+    ),
+    ResourceRouteRule(
+      ['api', 'catalog', 'qualifications'],
+      'catalog.qualifications',
+    ),
 
     // Группы и расписание.
     ResourceRouteRule(['api', 'training_group_types'], 'training_groups'),

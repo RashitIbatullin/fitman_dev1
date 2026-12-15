@@ -2653,3 +2653,86 @@ RLS и контекст актора остаются на потом.
   системного установщика; чистая установка после удаления проходит.
   `versionCode` и подпись APK проверены, проблема требует отдельной
   диагностики на устройстве (`adb logcat`), на код приложения не влияет.
+
+## Изменение: ревизия каталогов и экраны каталогов-заглушек
+
+**Дата:** 15.12.2026  
+**Ветка:** `feature/catalog-ui-audit`
+
+### Матрица ревизии
+
+| Каталог | Схема | API до работ | Экран до работ | Статус |
+| --- | --- | --- | --- | --- |
+| `goals_training` | `goals_training` | GET чтения | `GenericCatalogScreen` | заглушка |
+| `levels_training` | `levels_training` | GET чтения | `GenericCatalogScreen` | заглушка |
+| `activity_types` | `kinds_activity_client` | нет | `GenericCatalogScreen` | заглушка, нет API |
+| `exercise_kinds` | `kinds_exercis` | нет | `GenericCatalogScreen` | заглушка, нет API |
+| `exercise_types` | `types_exercis` | нет | `GenericCatalogScreen` | заглушка, нет API |
+| `exercises` | `exercises_templates` | GET-мок | `GenericCatalogScreen` | заглушка, API-мок |
+| `exercise_sets` | `sets_exercises_templates` + связь | нет | `GenericCatalogScreen` | заглушка, нет API |
+| `training_plans` | `training_plan_templates` + связь | GET-мок | `GenericCatalogScreen` | заглушка, API-мок |
+| `leads` | `login_leads` (0052–0053) | `/api/admin/leads/*` | `LeadsAdminScreen` | готово |
+| `work_schedule` | `work_schedules` | `/api/work-schedules` | `WorkScheduleScreen` | готово |
+| `duty_schedule` | нет таблицы | нет | `GenericCatalogScreen` | заглушка, нет API/таблицы |
+| `qualifications` | нет таблицы | нет | `GenericCatalogScreen` | заглушка, нет API/таблицы |
+
+Все 12 сущностей уже были в `ResourceCatalog` с четырьмя правами
+(`view/create/edit/archive`). В `ResourceRoutePolicy` не хватало правил
+для новых путей — добавлены.
+
+### Что реализовано
+
+- Миграции `0058_catalogs.sql` и `0059_catalog_plan_note.sql`:
+  поля `note`/`archived_reason` у каталогов, таблицы `employees_duty`
+  и `employees_qualifications`. Существующие поля не удалялись.
+- Backend-срез каталогов: `modules/catalogs/`
+  (`repository` → `service` → `controller`), единые маршруты
+  `/api/catalog/<path>`: список с параметром `archived`, карточка,
+  создание, изменение, архивация с причиной, восстановление.
+  Запись идёт в транзакции с аудитом.
+- Каталоги упражнений, наборов и планов проверяют владельца:
+  тренер меняет только созданные им записи (администратор и менеджер —
+  любые); остальные роли ограничены матрицей прав.
+- Права: добавлены правила `ResourceRoutePolicy` для всех десяти
+  `/api/catalog/*`; чтение справочников клиентом/исполнителем работает
+  через их фиксированные наборы прав.
+- Модели `fitman_common`: расширены `GoalTraining`/`LevelTraining`,
+  добавлены `ActivityType`, `ExerciseKind`, `ExerciseType`,
+  `ExerciseTemplate`, `ExerciseSet`, `TrainingPlanTemplate`,
+  `EmployeeDuty`, `EmployeeQualification` (freezed/json_serializable).
+- Frontend: общий каркас каталога (`modules/catalogs/ui/`):
+  фильтры (поиск, комбобокс раздела/типа с «Все», переключатель
+  «Архив»), `ListView.builder`, пустое/ошибочное состояние, меню ⋮,
+  FAB с уникальным `heroTag`, отдельный экран карточки/формы с иконкой
+  дискеты и сообщениями, права из `/api/permissions/me`, тренер видит
+  действия только у своих записей.
+- Плашки показателей показываются только на широких экранах
+  (веб/десктоп), на смартфоне скрыты — по решению пользователя;
+  показатели считаются по всем данным (активные + архивные).
+- Экраны каталогов-заглушек подключены в `CatalogsScreen` вместо
+  `GenericCatalogScreen`.
+- Старые маршруты `/api/catalogs/goals-training`,
+  `/api/catalogs/levels-training`, `/api/training/plans`,
+  `/api/training/exercises` оставлены без изменений для обратной
+  совместимости.
+
+### Проверки
+
+- `dart analyze` в `backend` и `fitman_common` — без замечаний;
+- `dart test` в `backend` — пройдено, включая новые тесты
+  `test/catalogs/catalog_access_test.dart` и проверки маршрутов
+  каталогов в `resource_route_policy_test.dart`; интеграционные тесты
+  с БД по-прежнему включаются через `RUN_DB_TESTS=true`;
+- `flutter analyze` и `flutter test` во `frontend` — без замечаний;
+- миграции `0058` и `0059` применены к `fitman_dev1`; SELECT-запросы
+  каталогов и INSERT-ы проверены на ней же (в откатываемой транзакции);
+- ручная проверка на смартфоне и десктопе не выполнялась.
+
+### Осталось
+
+- привести `leads` и `work_schedule` к шаблону дашборда
+  (плашки на широких экранах, фильтр «Архив»), не ломая существующие
+  сценарии;
+- ручная проверка экранов каталогов на смартфоне и десктопе;
+- при необходимости — заполнение новых справочников стартовыми
+  значениями (сейчас пустое состояние).
