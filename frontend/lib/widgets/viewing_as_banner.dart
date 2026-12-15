@@ -36,7 +36,7 @@ class ViewingAsBanner extends ConsumerWidget {
         child,
         Positioned(
           right: 12,
-          bottom: MediaQuery.paddingOf(context).bottom + 80,
+          top: MediaQuery.paddingOf(context).top + kToolbarHeight + 8,
           child: Semantics(
             label: '$title · $roleLabel',
             button: true,
