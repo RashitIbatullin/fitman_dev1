@@ -28,6 +28,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final ValueNotifier<bool> _obscurePassword = ValueNotifier(true);
+  bool _isLoginSheetOpen = false;
 
   @override
   void initState() {
@@ -157,6 +158,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: _buildCarousel(
                         settings,
                         slides,
+                        autoPlay: !_isLoginSheetOpen,
                         showHeadline: false,
                       ),
                     ),
@@ -242,7 +244,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: SizedBox(
               height: carouselHeight,
               width: double.infinity,
-              child: _buildCarousel(settings, slides, showHeadline: false),
+              child: _buildCarousel(
+                settings,
+                slides,
+                autoPlay: !_isLoginSheetOpen,
+                showHeadline: false,
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -403,28 +410,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  void _openLoginForm() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-            child: _buildLoginCard(
-              sheetContext,
-              ref.read(authProvider),
-              mobile: true,
+  Future<void> _openLoginForm() async {
+    if (_isLoginSheetOpen) return;
+    setState(() => _isLoginSheetOpen = true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (sheetContext) {
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
             ),
-          ),
-        );
-      },
-    );
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+              child: _buildLoginCard(
+                sheetContext,
+                ref.read(authProvider),
+                mobile: true,
+              ),
+            ),
+          );
+        },
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoginSheetOpen = false);
+      }
+    }
   }
 
   void _openTodaySchedule() {
