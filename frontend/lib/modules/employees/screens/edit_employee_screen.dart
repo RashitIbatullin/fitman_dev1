@@ -62,7 +62,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   String? _error;
 
   bool get isEmployee => widget.user.roles.any(
-    (r) => ['manager', 'trainer', 'instructor'].contains(r.name),
+    (r) => ['admin', 'manager', 'trainer', 'instructor'].contains(r.name),
   );
 
   bool get isClient => widget.user.roles.any((r) => r.name == 'client');
@@ -261,7 +261,8 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   }
 
   Future<void> _updateUser() async {
-    if (!_formKey.currentState!.validate()) return;
+    final formState = _formKey.currentState;
+    if (formState != null && !formState.validate()) return;
     final isClientTarget = widget.user.roles.any((role) => role.name == 'client');
     if (!isClientTarget && _selectedRoleNames.isEmpty) {
       setState(() => _error = 'У пользователя должна быть хотя бы одна роль.');
@@ -356,6 +357,9 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
       setState(() {
         _error = e.toString().replaceFirst('Exception: ', '');
       });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось сохранить: $_error')),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -383,7 +387,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
           bottom: TabBar(
             controller: _tabController,
             tabs: const [
-              Tab(text: 'Основная информация'),
+              Tab(text: 'Основное'),
               Tab(text: 'Компетенции ТО'),
               Tab(text: 'Роли'),
             ],
@@ -406,7 +410,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
           bottom: TabBar(
             controller: _tabController,
             tabs: const [
-              Tab(text: 'Основная информация'),
+              Tab(text: 'Основное'),
               Tab(text: 'Роли'),
             ],
           ),

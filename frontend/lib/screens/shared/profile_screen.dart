@@ -6,6 +6,7 @@ import 'package:fitman_app/modules/clients/providers/training_catalogs_provider.
 
 import '../../modules/users/providers/auth_provider.dart';
 import '../../modules/users/providers/viewing_as_provider.dart';
+import '../../modules/employees/widgets/competency_view.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final User user;
@@ -141,7 +142,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final appBar = AppBar(
       title: const Text('Профиль'),
       actions: [
-        if (canEditClientProfile)
+        if (isClientProfile && canEditClientProfile)
           IconButton(
             tooltip: 'Сохранить изменения',
             onPressed: _isLoading || !_isDirty() ? null : _saveProfile,
@@ -191,6 +192,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         const SizedBox(height: 16),
         _buildProfileInfoCard(canEditClientProfile),
+        if (!isClientProfile && widget.user.roles.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _buildEmployeeDataCard(),
+        ],
       ],
     );
 
@@ -199,14 +204,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: appBar.title,
           actions: appBar.actions,
           bottom: const TabBar(
             tabs: [
-              Tab(text: 'Профиль'),
+              Tab(text: 'Основное'),
+              Tab(text: 'Компетенции ТО'),
               Tab(text: 'Роли'),
             ],
           ),
@@ -215,9 +221,71 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           children: [
             content,
             ListView(
+              padding: const EdgeInsets.all(8.0),
+              children: [CompetencyView(employeeId: widget.user.id)],
+            ),
+            ListView(
               padding: const EdgeInsets.all(16.0),
               children: [_buildRolesSection()],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmployeeDataCard() {
+    final user = widget.user;
+    final isInstructor = user.roles.any((role) => role.name == 'instructor');
+    final isManager = user.roles.any((role) => role.name == 'manager');
+    final employee = user.employeeProfile;
+    final instructor = user.instructorProfile;
+    final manager = user.managerProfile;
+
+    return Card(
+      elevation: 4,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SelectableText(
+              'Данные сотрудника',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            _buildInfoRow(
+              label: 'Специализация',
+              value: employee?.specialization ?? 'не указана',
+            ),
+            _buildInfoRow(
+              label: 'Опыт работы',
+              value: employee?.workExperience == null
+                  ? 'не указан'
+                  : '${employee!.workExperience} лет',
+            ),
+            _buildInfoRow(
+              label: 'Обслуживает оборудование',
+              value: employee?.canMaintainEquipment == true ? 'Да' : 'Нет',
+            ),
+            if (isInstructor || isManager)
+              _buildInfoRow(
+                label: 'Дежурный',
+                value:
+                    (instructor?.isDuty ?? manager?.isDuty ?? false)
+                        ? 'Да'
+                        : 'Нет',
+              ),
+            if (isInstructor) ...[
+              _buildInfoRow(
+                label: 'Может заменять тренера',
+                value: instructor?.canReplaceTrainer == true ? 'Да' : 'Нет',
+              ),
+              _buildInfoRow(
+                label: 'Может составлять планы',
+                value: instructor?.canCreatePlan == true ? 'Да' : 'Нет',
+              ),
+            ],
           ],
         ),
       ),
