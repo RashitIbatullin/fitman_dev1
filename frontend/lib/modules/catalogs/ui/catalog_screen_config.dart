@@ -72,6 +72,7 @@ class CatalogScreenConfig<T> {
     required this.extraStatLabel,
     required this.extraStatValue,
     this.trainerOwned = false,
+    this.listOnly = false,
   });
 
   /// Сегмент `/api/catalog/<path>`.
@@ -111,4 +112,7 @@ class CatalogScreenConfig<T> {
 
   /// Тренер может менять только созданные им записи.
   final bool trainerOwned;
+
+  /// Показывать только список без плашек показателей и фильтров.
+  final bool listOnly;
 }

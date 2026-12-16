@@ -121,7 +121,7 @@ class _CatalogDashboardScreenState<T>
           final wide = constraints.maxWidth >= 900;
           return Column(
             children: [
-              if (wide)
+              if (wide && !config.listOnly)
                 _CatalogStatsBar(
                   stats: [
                     _CatalogStat('Всего', all.length, () {
@@ -142,7 +142,8 @@ class _CatalogDashboardScreenState<T>
                     ),
                   ],
                 ),
-              _buildFilters(context, groups, effectiveGroup),
+              if (!config.listOnly)
+                _buildFilters(context, groups, effectiveGroup),
               Expanded(
                 child: currentAsync.when(
                   loading: () => const Center(child: CircularProgressIndicator()),

@@ -136,6 +136,7 @@ final goalsCatalogConfig = CatalogScreenConfig<GoalTraining>(
   title: 'Цели тренировок',
   singular: 'Цель тренировки',
   icon: Icons.flag,
+  listOnly: true,
   provider: goalsCatalogProvider,
   parse: GoalTraining.fromJson,
   toJson: (item) => item.toJson(),
