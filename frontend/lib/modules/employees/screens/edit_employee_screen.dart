@@ -338,7 +338,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
         trainerProfile: trainerProfileData,
       );
 
-      final updatedUser = await ApiService.updateUser(request);
+      await ApiService.updateUser(request);
 
       final isClient = widget.user.roles.any((role) => role.name == 'client');
       final rolesChanged =
@@ -350,13 +350,16 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
       ref.invalidate(employeesProvider);
 
       if (!mounted) return;
+      setState(() {
+        _initialRoleNames = List<String>.from(_selectedRoleNames);
+        _error = null;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Пользователь успешно обновлен'),
+          content: Text('Изменения сохранены'),
           backgroundColor: Colors.green,
         ),
       );
-      Navigator.pop(context, updatedUser);
     } catch (e) {
       if (!mounted) return;
       setState(() {
