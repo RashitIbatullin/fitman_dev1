@@ -49,7 +49,7 @@ void main() {
     test('каталоги без тренерских шаблонов не ограничены владельцем', () {
       expect(
         CatalogAccess.canModify(
-          CatalogKind.activityTypes,
+          CatalogKind.exerciseKinds,
           trainer,
           createdBy: 'someone',
         ),

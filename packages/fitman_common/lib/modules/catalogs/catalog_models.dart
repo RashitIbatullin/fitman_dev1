@@ -3,24 +3,6 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'catalog_models.freezed.dart';
 part 'catalog_models.g.dart';
 
-/// Вид активности клиента (каталог `kinds_activity_client`).
-@freezed
-class ActivityType with _$ActivityType {
-  const factory ActivityType({
-    required String id,
-    required String name,
-    @Default(1.2) double coeffActivity,
-    String? note,
-    String? archivedAt,
-    String? createdBy,
-    String? createdAt,
-    String? updatedAt,
-  }) = _ActivityType;
-
-  factory ActivityType.fromJson(Map<String, dynamic> json) =>
-      _$ActivityTypeFromJson(json);
-}
-
 /// Вид упражнения (каталог `kinds_exercis`).
 @freezed
 class ExerciseKind with _$ExerciseKind {

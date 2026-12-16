@@ -178,7 +178,6 @@ void main() {
       const paths = {
         'goals-training': 'catalog.goals_training',
         'levels-training': 'catalog.levels_training',
-        'activity-types': 'catalog.activity_types',
         'exercise-kinds': 'catalog.exercise_kinds',
         'exercise-types': 'catalog.exercise_types',
         'exercises': 'catalog.exercises',

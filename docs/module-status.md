@@ -67,7 +67,7 @@
 
 ### Следующая сессия
 
-Сессия 3 — справочники: цели, уровни, виды активности, типы тела,
+Сессия 3 — справочники: цели, уровни, типы тела,
 типы упражнений, BMR-формулы; API справочников и экраны-заглушки.
 
 ## Итерация: аудит оставшихся write-path MVP
@@ -162,7 +162,7 @@
 ### Что сделано
 
 - каждая сущность получает четыре права: `view`, `create`, `edit`,
-  `archive` (33 сущности, 132 права);
+  `archive` (32 сущности, 128 прав);
 - каталоги живут в своих разделах и помечаются в списке: право на
   «Расписание работы центра» не открывает остальные справочники;
 - экран «Права доступа»: раздел → список сущностей и каталогов →
@@ -2665,7 +2665,7 @@ RLS и контекст актора остаются на потом.
 | --- | --- | --- | --- | --- |
 | `goals_training` | `goals_training` | GET чтения | `GenericCatalogScreen` | заглушка |
 | `levels_training` | `levels_training` | GET чтения | `GenericCatalogScreen` | заглушка |
-| `activity_types` | `kinds_activity_client` | нет | `GenericCatalogScreen` | заглушка, нет API |
+| `activity_types` | — | — | — | удалён (миграция 0060) |
 | `exercise_kinds` | `kinds_exercis` | нет | `GenericCatalogScreen` | заглушка, нет API |
 | `exercise_types` | `types_exercis` | нет | `GenericCatalogScreen` | заглушка, нет API |
 | `exercises` | `exercises_templates` | GET-мок | `GenericCatalogScreen` | заглушка, API-мок |
@@ -2676,7 +2676,8 @@ RLS и контекст актора остаются на потом.
 | `duty_schedule` | нет таблицы | нет | `GenericCatalogScreen` | заглушка, нет API/таблицы |
 | `qualifications` | нет таблицы | нет | `GenericCatalogScreen` | заглушка, нет API/таблицы |
 
-Все 12 сущностей уже были в `ResourceCatalog` с четырьмя правами
+До удаления каталога видов активности все 12 сущностей уже были
+в `ResourceCatalog` с четырьмя правами
 (`view/create/edit/archive`). В `ResourceRoutePolicy` не хватало правил
 для новых путей — добавлены.
 
@@ -2693,11 +2694,11 @@ RLS и контекст актора остаются на потом.
 - Каталоги упражнений, наборов и планов проверяют владельца:
   тренер меняет только созданные им записи (администратор и менеджер —
   любые); остальные роли ограничены матрицей прав.
-- Права: добавлены правила `ResourceRoutePolicy` для всех десяти
+- Права: добавлены правила `ResourceRoutePolicy` для всех девяти
   `/api/catalog/*`; чтение справочников клиентом/исполнителем работает
   через их фиксированные наборы прав.
 - Модели `fitman_common`: расширены `GoalTraining`/`LevelTraining`,
-  добавлены `ActivityType`, `ExerciseKind`, `ExerciseType`,
+  добавлены `ExerciseKind`, `ExerciseType`,
   `ExerciseTemplate`, `ExerciseSet`, `TrainingPlanTemplate`,
   `EmployeeDuty`, `EmployeeQualification` (freezed/json_serializable).
 - Frontend: общий каркас каталога (`modules/catalogs/ui/`):
@@ -2716,6 +2717,19 @@ RLS и контекст актора остаются на потом.
   `/api/training/exercises` оставлены без изменений для обратной
   совместимости.
 
+### Удаление каталога «Виды активности клиента»
+
+**Дата:** 16.12.2026
+
+- каталог и таблица `kinds_activity_client` убраны полностью по решению
+  пользователя: из `ResourceCatalog`/`AccessPolicy`, `ResourceRoutePolicy`,
+  backend-среза `/api/catalog/activity-types`, моделей `fitman_common`,
+  frontend-провайдеров и экранов, а также из `CatalogsScreen`;
+- `infrastructure.sql` больше не создаёт таблицу; миграция
+  `0060_drop_activity_types.sql` удаляет её в существующих базах;
+- поле коэффициента активности в профиле клиента (`client_profiles`)
+  не затронуто.
+
 ### Проверки
 
 - `dart analyze` в `backend` и `fitman_common` — без замечаний;
@@ -2724,7 +2738,7 @@ RLS и контекст актора остаются на потом.
   каталогов в `resource_route_policy_test.dart`; интеграционные тесты
   с БД по-прежнему включаются через `RUN_DB_TESTS=true`;
 - `flutter analyze` и `flutter test` во `frontend` — без замечаний;
-- миграции `0058` и `0059` применены к `fitman_dev1`; SELECT-запросы
+- миграции `0058`, `0059` и `0060` применены к `fitman_dev1`; SELECT-запросы
   каталогов и INSERT-ы проверены на ней же (в откатываемой транзакции);
 - ручная проверка на смартфоне и десктопе не выполнялась.
 

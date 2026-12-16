@@ -130,12 +130,6 @@ const _specializationOptions = [
   CatalogOption('2', 'Реабилитация'),
 ];
 
-String _activityGroup(double coeff) {
-  if (coeff < 1.4) return 'Низкая активность';
-  if (coeff < 1.7) return 'Средняя активность';
-  return 'Высокая активность';
-}
-
 final goalsCatalogConfig = CatalogScreenConfig<GoalTraining>(
   path: 'goals-training',
   resource: 'catalog.goals_training',
@@ -189,43 +183,6 @@ final levelsCatalogConfig = CatalogScreenConfig<LevelTraining>(
   extraStatLabel: 'С описанием',
   extraStatValue: (all) =>
       all.where((item) => item.description != null).length.toString(),
-);
-
-final activityTypesCatalogConfig = CatalogScreenConfig<ActivityType>(
-  path: 'activity-types',
-  resource: 'catalog.activity_types',
-  title: 'Виды активности клиента',
-  singular: 'Вид активности',
-  icon: Icons.directions_walk,
-  provider: activityTypesCatalogProvider,
-  parse: ActivityType.fromJson,
-  toJson: (item) => item.toJson(),
-  titleOf: (item) => item.name,
-  groupOf: (item) => _activityGroup(item.coeffActivity),
-  metricOf: (item) =>
-      'Коэффициент активности: ${item.coeffActivity.toStringAsFixed(2)}',
-  searchTextOf: (item) =>
-      '${item.name} ${item.note ?? ''} ${item.coeffActivity}',
-  archivedAtOf: (item) => item.archivedAt,
-  createdByOf: (item) => item.createdBy,
-  groupLabel: 'Активность',
-  fields: const [
-    CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
-    CatalogFieldSpec(
-      key: 'coeffActivity',
-      label: 'Коэффициент активности',
-      kind: CatalogFieldKind.decimal,
-      required: true,
-      hint: 'Например, 1.2',
-    ),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
-  ],
-  extraStatLabel: 'Средний коэффициент',
-  extraStatValue: (all) {
-    if (all.isEmpty) return '—';
-    final sum = all.fold<double>(0, (acc, item) => acc + item.coeffActivity);
-    return (sum / all.length).toStringAsFixed(2);
-  },
 );
 
 final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(

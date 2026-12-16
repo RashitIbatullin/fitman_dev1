@@ -37,11 +37,6 @@ final levelsCatalogProvider =
   return _load(ref, 'levels-training', LevelTraining.fromJson, archived);
 });
 
-final activityTypesCatalogProvider =
-    FutureProvider.family<List<ActivityType>, bool>((ref, archived) {
-  return _load(ref, 'activity-types', ActivityType.fromJson, archived);
-});
-
 final exerciseKindsCatalogProvider =
     FutureProvider.family<List<ExerciseKind>, bool>((ref, archived) {
   return _load(ref, 'exercise-kinds', ExerciseKind.fromJson, archived);

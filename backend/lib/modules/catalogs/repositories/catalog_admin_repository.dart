@@ -290,12 +290,6 @@ class CatalogAdminRepository {
           _Column('description', 'description'),
           _Column('note', 'note'),
         ];
-      case CatalogKind.activityTypes:
-        return const [
-          _Column('name', 'name'),
-          _Column('coeffActivity', 'coeff_activity', 'double precision'),
-          _Column('note', 'note'),
-        ];
       case CatalogKind.exerciseKinds:
         return const [
           _Column('name', 'name'),
@@ -370,17 +364,6 @@ class CatalogAdminRepository {
                  t.created_at AS "createdAt",
                  t.updated_at AS "updatedAt"
           FROM levels_training t
-        ''';
-      case CatalogKind.activityTypes:
-        return '''
-          SELECT t.id, t.name,
-                 t.coeff_activity AS "coeffActivity",
-                 t.note,
-                 t.archived_at AS "archivedAt",
-                 t.created_by AS "createdBy",
-                 t.created_at AS "createdAt",
-                 t.updated_at AS "updatedAt"
-          FROM kinds_activity_client t
         ''';
       case CatalogKind.exerciseKinds:
         return '''

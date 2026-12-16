@@ -66,10 +66,6 @@ abstract final class ResourceRoutePolicy {
       'catalog.levels_training',
     ),
     ResourceRouteRule(
-      ['api', 'catalog', 'activity-types'],
-      'catalog.activity_types',
-    ),
-    ResourceRouteRule(
       ['api', 'catalog', 'exercise-kinds'],
       'catalog.exercise_kinds',
     ),

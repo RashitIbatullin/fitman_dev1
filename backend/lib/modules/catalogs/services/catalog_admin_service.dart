@@ -237,17 +237,6 @@ class CatalogAdminService {
           'description': _optionalText(data, 'description'),
           'note': _note(data),
         };
-      case CatalogKind.activityTypes:
-        final coeff = _requiredDouble(data, 'coeffActivity');
-        if (coeff <= 0) {
-          throw const ValidationException('Коэффициент активности '
-              'должен быть больше нуля');
-        }
-        return {
-          'name': _requiredText(data, 'name'),
-          'coeffActivity': coeff,
-          'note': _note(data),
-        };
       case CatalogKind.exerciseKinds:
         return {'name': _requiredText(data, 'name'), 'note': _note(data)};
       case CatalogKind.exerciseTypes:
@@ -439,14 +428,6 @@ class CatalogAdminService {
     }
     if (min != null && value < min) {
       throw ValidationException('Поле $field не может быть меньше $min');
-    }
-    return value;
-  }
-
-  double _requiredDouble(Map<String, dynamic> data, String field) {
-    final value = _optionalDouble(data, field);
-    if (value == null) {
-      throw ValidationException('Поле $field обязательно');
     }
     return value;
   }

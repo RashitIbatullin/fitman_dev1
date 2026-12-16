@@ -7,9 +7,6 @@ enum CatalogKind {
   levelsTraining(
       'levels-training', 'catalog.levels_training', 'levels_training',
       'Уровни фитнес-подготовки'),
-  activityTypes(
-      'activity-types', 'catalog.activity_types', 'kinds_activity_client',
-      'Виды активности клиента'),
   exerciseKinds('exercise-kinds', 'catalog.exercise_kinds', 'kinds_exercis',
       'Виды упражнений'),
   exerciseTypes('exercise-types', 'catalog.exercise_types', 'types_exercis',

@@ -6,30 +6,6 @@ part of 'catalog_models.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-_$ActivityTypeImpl _$$ActivityTypeImplFromJson(Map<String, dynamic> json) =>
-    _$ActivityTypeImpl(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      coeffActivity: (json['coeff_activity'] as num?)?.toDouble() ?? 1.2,
-      note: json['note'] as String?,
-      archivedAt: json['archived_at'] as String?,
-      createdBy: json['created_by'] as String?,
-      createdAt: json['created_at'] as String?,
-      updatedAt: json['updated_at'] as String?,
-    );
-
-Map<String, dynamic> _$$ActivityTypeImplToJson(_$ActivityTypeImpl instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'name': instance.name,
-      'coeff_activity': instance.coeffActivity,
-      'note': instance.note,
-      'archived_at': instance.archivedAt,
-      'created_by': instance.createdBy,
-      'created_at': instance.createdAt,
-      'updated_at': instance.updatedAt,
-    };
-
 _$ExerciseKindImpl _$$ExerciseKindImplFromJson(Map<String, dynamic> json) =>
     _$ExerciseKindImpl(
       id: json['id'] as String,

@@ -6,7 +6,6 @@ ALTER TABLE goals_training ADD COLUMN IF NOT EXISTS note VARCHAR(100);
 ALTER TABLE goals_training ADD COLUMN IF NOT EXISTS archived_reason TEXT;
 ALTER TABLE levels_training ADD COLUMN IF NOT EXISTS note VARCHAR(100);
 ALTER TABLE levels_training ADD COLUMN IF NOT EXISTS archived_reason TEXT;
-ALTER TABLE kinds_activity_client ADD COLUMN IF NOT EXISTS archived_reason TEXT;
 ALTER TABLE kinds_exercis ADD COLUMN IF NOT EXISTS archived_reason TEXT;
 ALTER TABLE types_exercis ADD COLUMN IF NOT EXISTS archived_reason TEXT;
 ALTER TABLE exercises_templates ADD COLUMN IF NOT EXISTS archived_reason TEXT;
