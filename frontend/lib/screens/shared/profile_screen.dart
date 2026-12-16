@@ -134,62 +134,92 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         currentUser != null &&
         !currentUser.roles.any((r) => r.name == 'client') &&
         !isReadOnlyViewing;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Профиль'),
-        actions: [
-          if (canEditClientProfile)
-            IconButton(
-              tooltip: 'Сохранить изменения',
-              onPressed: _isLoading || !_isDirty() ? null : _saveProfile,
-              icon: _isLoading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save),
-            ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16.0),
-        children: <Widget>[
-          Center(
-            child: Column(
-              children: [
-                RepaintBoundary(
-                  key: _repaintBoundaryKey,
-                  child: ClipOval(
-                    child: SizedBox(
-                      width: 100,
-                      height: 100,
-                      child: InteractiveViewer(
-                        transformationController: _transformationController,
-                        boundaryMargin: const EdgeInsets.all(double.infinity),
-                        minScale: 1,
-                        maxScale: 4,
-                        child: _photoUrl != null
-                            ? Image.network(
-                                Uri.parse(
-                                  ApiService.baseUrl,
-                                ).replace(path: _photoUrl!).toString(),
-                                fit: BoxFit.cover,
-                              )
-                            : const Icon(Icons.person, size: 50),
-                      ),
+    final isClientProfile = widget.user.roles.any(
+      (role) => role.name == 'client',
+    );
+    final showRolesTab = !isClientProfile && widget.user.roles.isNotEmpty;
+    final appBar = AppBar(
+      title: const Text('Профиль'),
+      actions: [
+        if (canEditClientProfile)
+          IconButton(
+            tooltip: 'Сохранить изменения',
+            onPressed: _isLoading || !_isDirty() ? null : _saveProfile,
+            icon: _isLoading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save),
+          ),
+      ],
+    );
+    final content = ListView(
+      padding: const EdgeInsets.all(16.0),
+      children: <Widget>[
+        Center(
+          child: Column(
+            children: [
+              RepaintBoundary(
+                key: _repaintBoundaryKey,
+                child: ClipOval(
+                  child: SizedBox(
+                    width: 100,
+                    height: 100,
+                    child: InteractiveViewer(
+                      transformationController: _transformationController,
+                      boundaryMargin: const EdgeInsets.all(double.infinity),
+                      minScale: 1,
+                      maxScale: 4,
+                      child: _photoUrl != null
+                          ? Image.network(
+                              Uri.parse(
+                                ApiService.baseUrl,
+                              ).replace(path: _photoUrl!).toString(),
+                              fit: BoxFit.cover,
+                            )
+                          : const Icon(Icons.person, size: 50),
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Row(mainAxisAlignment: MainAxisAlignment.center),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.center),
+            ],
           ),
-          const SizedBox(height: 16),
-          _buildProfileInfoCard(canEditClientProfile),
-        ],
+        ),
+        const SizedBox(height: 16),
+        _buildProfileInfoCard(canEditClientProfile),
+      ],
+    );
+
+    if (!showRolesTab) {
+      return Scaffold(appBar: appBar, body: content);
+    }
+
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: appBar.title,
+          actions: appBar.actions,
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Профиль'),
+              Tab(text: 'Роли'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            content,
+            ListView(
+              padding: const EdgeInsets.all(16.0),
+              children: [_buildRolesSection()],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -224,9 +254,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               value: widget.user.age?.toString() ?? 'не указан',
             ),
             _buildInfoRow(label: 'Email', value: widget.user.email ?? ''),
-            if (widget.user.roles.length > 1 &&
-                widget.user.roles.every((r) => r.name != 'client'))
-              _buildRolesSection(),
             if (isClientProfile && widget.user.clientProfile != null) ...[
               const Divider(height: 30),
               _buildSettingsSection(canEditClientProfile),

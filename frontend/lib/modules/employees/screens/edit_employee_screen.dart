@@ -65,10 +65,14 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     (r) => ['manager', 'trainer', 'instructor'].contains(r.name),
   );
 
+  bool get isClient => widget.user.roles.any((r) => r.name == 'client');
+
   @override
   void initState() {
     super.initState();
     if (isEmployee) {
+      _tabController = TabController(length: 3, vsync: this);
+    } else if (!isClient) {
       _tabController = TabController(length: 2, vsync: this);
     }
     final user = widget.user;
@@ -381,6 +385,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             tabs: const [
               Tab(text: 'Основная информация'),
               Tab(text: 'Компетенции ТО'),
+              Tab(text: 'Роли'),
             ],
           ),
         ),
@@ -389,6 +394,28 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
           children: [
             _buildInfoForm(),
             CompetencyTab(employeeId: widget.user.id.toString()),
+            _buildRolesTab(),
+          ],
+        ),
+      );
+    } else if (!isClient) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text('Редактирование: ${widget.user.shortName}'),
+          actions: [_buildSaveAction()],
+          bottom: TabBar(
+            controller: _tabController,
+            tabs: const [
+              Tab(text: 'Основная информация'),
+              Tab(text: 'Роли'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          controller: _tabController,
+          children: [
+            _buildInfoForm(),
+            _buildRolesTab(),
           ],
         ),
       );
@@ -444,9 +471,6 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             if (isEmployee) ...[
               _buildEmployeeInfoSection(),
               const SizedBox(height: 20),
-            ],
-            if (!widget.user.roles.any((r) => r.name == 'client')) ...[
-              _buildRolesSection(),
             ],
             if (_error != null) ...[
               const SizedBox(height: 16),
@@ -942,6 +966,13 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildRolesTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16.0),
+      children: [_buildRolesSection()],
     );
   }
 }
