@@ -8,6 +8,11 @@ class GoalTraining with _$GoalTraining {
   const factory GoalTraining({
     required String id,
     required String name,
+    String? note,
+    String? archivedAt,
+    String? createdBy,
+    String? createdAt,
+    String? updatedAt,
   }) = _GoalTraining;
 
   factory GoalTraining.fromJson(Map<String, dynamic> json) =>
@@ -19,6 +24,12 @@ class LevelTraining with _$LevelTraining {
   const factory LevelTraining({
     required String id,
     required String name,
+    String? description,
+    String? note,
+    String? archivedAt,
+    String? createdBy,
+    String? createdAt,
+    String? updatedAt,
   }) = _LevelTraining;
 
   factory LevelTraining.fromJson(Map<String, dynamic> json) =>

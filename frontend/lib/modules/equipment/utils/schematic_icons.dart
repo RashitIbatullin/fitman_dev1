@@ -34,6 +34,8 @@ IconData getSchematicIcon(String? iconName) {
       return Icons.spa; // Using spa for yoga mat
     case 'scales':
       return Icons.scale;
+    case 'pec_deck':
+      return Icons.fitness_center;
     case 'crossover':
       return Icons.cable; // Placeholder icon
     case 'kettlebell':
@@ -90,6 +92,7 @@ List<String> getSchematicIconNames() {
     'fitball',
     'yoga_mat',
     'scales',
+    'pec_deck',
     'crossover',
     'kettlebell',
     'pull_block',
@@ -141,6 +144,8 @@ String getSchematicIconDisplayName(String iconName) {
       return 'Коврик для йоги';
     case 'scales':
       return 'Весы';
+    case 'pec_deck':
+      return 'Пек-дек';
     case 'crossover':
       return 'Кроссовер';
     case 'kettlebell':

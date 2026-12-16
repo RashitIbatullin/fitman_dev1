@@ -28,6 +28,10 @@ import '../modules/clients/controllers/progress_controller.dart';
 import '../controllers/catalogs/work_schedule_controller.dart';
 import '../modules/clients/controllers/client_preference_controller.dart';
 import '../controllers/catalogs_controller.dart';
+import '../modules/catalogs/catalog_kind.dart';
+import '../modules/catalogs/controllers/catalog_admin_controller.dart';
+import '../modules/catalogs/repositories/catalog_admin_repository.dart';
+import '../modules/catalogs/services/catalog_admin_service.dart';
 import '../controllers/recommendations_controller.dart';
 import '../modules/chat/controllers/chat_http_controller.dart';
 import '../modules/chat/controllers/chat_ws_controller.dart';
@@ -130,6 +134,9 @@ final _auditController = AuditController(_auditQueryService);
 final _permissionRepository = PermissionRepositoryImpl(_db);
 final _permissionService = PermissionService(_permissionRepository, _db);
 final _permissionController = PermissionController(_permissionService);
+final _catalogAdminRepository = CatalogAdminRepository(_db);
+final _catalogAdminService = CatalogAdminService(_catalogAdminRepository, _db);
+final _catalogAdminController = CatalogAdminController(_catalogAdminService);
 
 final _loginPageRepository = LoginPageRepositoryImpl(_db);
 final _loginPageService = LoginPageService(_loginPageRepository);
@@ -287,6 +294,39 @@ Handler _adminOnlyHandler(Handler handler) {
   return _protectedHandler(
     requirePermission(Permissions.systemAdmin, _permissionService)(handler),
   );
+}
+
+/// Маршруты каталогов: чтение, создание, изменение, архивация.
+Handler _catalogAdminRouter(CatalogAdminController controller) {
+  final router = Router();
+  for (final kind in CatalogKind.values) {
+    final path = '/${kind.path}';
+    router.get(
+      path,
+      (Request request) => controller.list(request, kind),
+    );
+    router.get(
+      '$path/<id>',
+      (Request request, String id) => controller.getById(request, kind, id),
+    );
+    router.post(
+      path,
+      (Request request) => controller.create(request, kind),
+    );
+    router.put(
+      '$path/<id>',
+      (Request request, String id) => controller.update(request, kind, id),
+    );
+    router.post(
+      '$path/<id>/archive',
+      (Request request, String id) => controller.archive(request, kind, id),
+    );
+    router.post(
+      '$path/<id>/unarchive',
+      (Request request, String id) => controller.unarchive(request, kind, id),
+    );
+  }
+  return router.call;
 }
 
 final Router router = Router()
@@ -459,6 +499,10 @@ final Router router = Router()
     '/api/catalogs/levels-training',
     (Request request) =>
         _guardByPath(CatalogsController.getLevelsTraining)(request),
+  )
+  ..mount(
+    '/api/catalog',
+    _guardByPath(_catalogAdminRouter(_catalogAdminController)),
   )
   ..mount(
     '/api/training_group_types',

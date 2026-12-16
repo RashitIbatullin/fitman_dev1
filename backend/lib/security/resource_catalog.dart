@@ -87,11 +87,6 @@ abstract final class ResourceCatalog {
       group: 'Клиенты',
     ),
     ResourceInfo(
-      code: 'catalog.activity_types',
-      title: 'Виды активности клиента',
-      group: 'Клиенты',
-    ),
-    ResourceInfo(
       code: 'catalog.leads',
       title: 'Заявки (лид-менеджмент)',
       group: 'Клиенты',

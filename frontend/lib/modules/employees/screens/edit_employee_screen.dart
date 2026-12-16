@@ -6,10 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fitman_common/fitman_common.dart';
 import '../../../services/api_service.dart';
+import '../../clients/providers/training_catalogs_provider.dart';
 import '../../clients/screens/full_screen_photo_editor.dart';
 import '../../users/providers/auth_provider.dart';
 import '../../users/screens/user_list_screen.dart';
-import 'manage_user_roles_screen.dart';
 import '../widgets/competency_tab.dart';
 
 class EditEmployeeScreen extends ConsumerStatefulWidget {
@@ -24,6 +24,8 @@ class EditEmployeeScreen extends ConsumerStatefulWidget {
 class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     with SingleTickerProviderStateMixin {
   TabController? _tabController;
+  final GlobalKey<CompetencyTabState> _competencyKey =
+      GlobalKey<CompetencyTabState>();
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _firstNameController = TextEditingController();
@@ -38,9 +40,18 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   String? _selectedGender;
   bool _trackCalories = true;
   double _coeffActivity = 1.2;
+  String? _selectedGoalId;
+  String? _selectedLevelId;
   String? _photoUrl;
 
+  List<Role> _allRoles = [];
+  List<String> _selectedRoleNames = [];
+  List<String> _initialRoleNames = [];
+  bool _rolesLoading = false;
+  String? _rolesError;
+
   bool _canMaintainEquipment = false;
+  QualificationLevel _qualificationLevel = QualificationLevel.experienced;
   bool _isDuty = false;
   bool _canReplaceTrainer = false;
   bool _canCreatePlan = false;
@@ -54,13 +65,17 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   String? _error;
 
   bool get isEmployee => widget.user.roles.any(
-    (r) => ['manager', 'trainer', 'instructor'].contains(r.name),
+    (r) => ['admin', 'manager', 'trainer', 'instructor'].contains(r.name),
   );
+
+  bool get isClient => widget.user.roles.any((r) => r.name == 'client');
 
   @override
   void initState() {
     super.initState();
     if (isEmployee) {
+      _tabController = TabController(length: 3, vsync: this);
+    } else if (!isClient) {
       _tabController = TabController(length: 2, vsync: this);
     }
     final user = widget.user;
@@ -76,12 +91,24 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
 
     _trackCalories = user.clientProfile?.trackCalories ?? true;
     _coeffActivity = user.clientProfile?.coeffActivity ?? 1.2;
+    _selectedGoalId = user.clientProfile?.goalTrainingId;
+    _selectedLevelId = user.clientProfile?.levelTrainingId;
     _clientNoteController.text = user.clientProfile?.note ?? '';
+
+    _selectedRoleNames = user.roles.map((role) => role.name).toList();
+    _initialRoleNames = List<String>.from(_selectedRoleNames);
+    if (!user.roles.any((role) => role.name == 'client')) {
+      _rolesLoading = true;
+      _loadRoles();
+    }
 
     _specializationController.text = user.employeeProfile?.specialization ?? '';
     _workExperienceController.text =
         user.employeeProfile?.workExperience?.toString() ?? '';
     _canMaintainEquipment = user.employeeProfile?.canMaintainEquipment ?? false;
+    _qualificationLevel =
+        user.employeeProfile?.qualificationLevel ??
+        QualificationLevel.experienced;
     _isDuty =
         (user.instructorProfile?.isDuty ?? user.managerProfile?.isDuty) ??
         false;
@@ -89,6 +116,23 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     _canCreatePlan = user.instructorProfile?.canCreatePlan ?? false;
 
     _updateAvatarUrlForCacheBusting();
+  }
+
+  Future<void> _loadRoles() async {
+    try {
+      final roles = await ApiService.getAllRoles();
+      if (!mounted) return;
+      setState(() {
+        _allRoles = roles.where((role) => role.name != 'client').toList();
+        _rolesLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _rolesError = 'Не удалось загрузить роли: $error';
+        _rolesLoading = false;
+      });
+    }
   }
 
   @override
@@ -223,7 +267,13 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   }
 
   Future<void> _updateUser() async {
-    if (!_formKey.currentState!.validate()) return;
+    final formState = _formKey.currentState;
+    if (formState != null && !formState.validate()) return;
+    final isClientTarget = widget.user.roles.any((role) => role.name == 'client');
+    if (!isClientTarget && _selectedRoleNames.isEmpty) {
+      setState(() => _error = 'У пользователя должна быть хотя бы одна роль.');
+      return;
+    }
 
     setState(() {
       _isLoading = true;
@@ -234,6 +284,8 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
       Map<String, dynamic>? clientProfileData;
       if (widget.user.roles.any((r) => r.name == 'client')) {
         clientProfileData = {
+          'goal_training_id': _selectedGoalId,
+          'level_training_id': _selectedLevelId,
           'track_calories': _trackCalories,
           'coeff_activity': _coeffActivity,
           'note': _clientNoteController.text.trim(),
@@ -252,6 +304,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             _workExperienceController.text.trim(),
           ),
           'can_maintain_equipment': _canMaintainEquipment,
+          'qualification_level': _qualificationLevel.code,
         };
 
         if (widget.user.roles.any((r) => r.name == 'instructor')) {
@@ -287,23 +340,36 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
         trainerProfile: trainerProfileData,
       );
 
-      final updatedUser = await ApiService.updateUser(request);
+      await ApiService.updateUser(request);
+
+      final isClient = widget.user.roles.any((role) => role.name == 'client');
+      final rolesChanged =
+          !_sameRoleSets(_selectedRoleNames, _initialRoleNames);
+      if (!isClient && rolesChanged) {
+        await ApiService.updateUserRoles(widget.user.id, _selectedRoleNames);
+      }
 
       ref.invalidate(employeesProvider);
 
       if (!mounted) return;
+      setState(() {
+        _initialRoleNames = List<String>.from(_selectedRoleNames);
+        _error = null;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Пользователь успешно обновлен'),
+          content: Text('Изменения сохранены'),
           backgroundColor: Colors.green,
         ),
       );
-      Navigator.pop(context, updatedUser);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e.toString().replaceFirst('Exception: ', '');
       });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось сохранить: $_error')),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -313,6 +379,13 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     }
   }
 
+  bool _sameRoleSets(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    final setA = a.toSet();
+    final setB = b.toSet();
+    return setA.length == setB.length && setA.containsAll(setB);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (isEmployee) {
@@ -320,11 +393,13 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
       return Scaffold(
         appBar: AppBar(
           title: Text('Редактирование: ${widget.user.shortName}'),
+          actions: [_buildSaveAction()],
           bottom: TabBar(
             controller: _tabController,
             tabs: const [
-              Tab(text: 'Основная информация'),
+              Tab(text: 'Основное'),
               Tab(text: 'Компетенции ТО'),
+              Tab(text: 'Роли'),
             ],
           ),
         ),
@@ -332,17 +407,68 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
           controller: _tabController,
           children: [
             _buildInfoForm(),
-            CompetencyTab(employeeId: widget.user.id.toString()),
+            CompetencyTab(
+              key: _competencyKey,
+              employeeId: widget.user.id.toString(),
+            ),
+            _buildRolesTab(),
+          ],
+        ),
+      );
+    } else if (!isClient) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text('Редактирование: ${widget.user.shortName}'),
+          actions: [_buildSaveAction()],
+          bottom: TabBar(
+            controller: _tabController,
+            tabs: const [
+              Tab(text: 'Основное'),
+              Tab(text: 'Роли'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          controller: _tabController,
+          children: [
+            _buildInfoForm(),
+            _buildRolesTab(),
           ],
         ),
       );
     } else {
       // Build UI without tabs for clients
       return Scaffold(
-        appBar: AppBar(title: Text('Редактирование: ${widget.user.shortName}')),
+        appBar: AppBar(
+          title: Text('Редактирование: ${widget.user.shortName}'),
+          actions: [_buildSaveAction()],
+        ),
         body: _buildInfoForm(),
       );
     }
+  }
+
+  Widget _buildSaveAction() {
+    return IconButton(
+      tooltip: 'Сохранить изменения',
+      onPressed: _isLoading ? null : _saveCurrentTab,
+      icon: _isLoading
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.save),
+    );
+  }
+
+  Future<void> _saveCurrentTab() async {
+    final competencyState = _competencyKey.currentState;
+    if (isEmployee && _tabController?.index == 1 && competencyState != null) {
+      await competencyState.saveChanges();
+      return;
+    }
+    await _updateUser();
   }
 
   Widget _buildInfoForm() {
@@ -364,14 +490,22 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             ],
             _buildBasicInfoSection(),
             const SizedBox(height: 20),
-            if (widget.user.roles.any((r) => r.name == 'client'))
+            if (widget.user.roles.any((r) => r.name == 'client')) ...[
               _buildClientSpecificSection(),
-            if (isEmployee) _buildEmployeeInfoSection(),
-            if (!widget.user.roles.any((r) => r.name == 'admin')) ...[
-              _buildRolesSection(),
               const SizedBox(height: 20),
             ],
-            _buildActionButtons(),
+            if (isEmployee) ...[
+              _buildEmployeeInfoSection(),
+              const SizedBox(height: 20),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                _error!,
+                style: const TextStyle(color: Colors.red),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ],
         ),
       ),
@@ -556,6 +690,13 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   }
 
   Widget _buildClientSpecificSection() {
+    final goalsAsync = ref.watch(trainingGoalsProvider);
+    final levelsAsync = ref.watch(trainingLevelsProvider);
+    const coefficients = [1.2, 1.375, 1.55, 1.725, 1.9];
+    final currentCoeff = coefficients.contains(_coeffActivity)
+        ? _coeffActivity
+        : coefficients.first;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -563,12 +704,13 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Данные клиента',
+              'Настройки',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
             SwitchListTile(
-              title: const Text('Учет калорий'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Отслеживать калории'),
               value: _trackCalories,
               onChanged: (value) {
                 setState(() {
@@ -576,26 +718,102 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
                 });
               },
             ),
-            if (_trackCalories) ...[
-              const SizedBox(height: 8),
-              TextFormField(
-                initialValue: _coeffActivity.toString(),
-                decoration: const InputDecoration(
-                  labelText: 'Коэффициент активности',
-                  border: OutlineInputBorder(),
-                  helperText: 'Минимальный коэффициент активности: 1.2',
+            const SizedBox(height: 8),
+            DropdownButtonFormField<double>(
+              key: ValueKey<String>('client-coeff-$currentCoeff'),
+              initialValue: currentCoeff,
+              decoration: InputDecoration(
+                labelText: 'Коэффициент активности',
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  tooltip: 'Пояснение',
+                  icon: const Icon(Icons.info_outline),
+                  onPressed: _showActivityCoeffHelp,
                 ),
-                keyboardType: TextInputType.number,
-                onChanged: (value) {
-                  final coeff = double.tryParse(value);
-                  if (coeff != null && coeff >= 1.2) {
-                    setState(() {
-                      _coeffActivity = coeff;
-                    });
-                  }
-                },
               ),
-            ],
+              items: [
+                for (final coeff in coefficients)
+                  DropdownMenuItem<double>(
+                    value: coeff,
+                    child: Text(coeff.toString()),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _coeffActivity = value);
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+            goalsAsync.when(
+              data: (goals) {
+                final items = [
+                  for (final goal in goals)
+                    DropdownMenuItem<String>(
+                      value: goal.id,
+                      child: Text(goal.name),
+                    ),
+                ];
+                if (_selectedGoalId != null &&
+                    !goals.any((goal) => goal.id == _selectedGoalId)) {
+                  items.add(
+                    DropdownMenuItem<String>(
+                      value: _selectedGoalId,
+                      child: const Text('Текущее значение'),
+                    ),
+                  );
+                }
+                return DropdownButtonFormField<String>(
+                  key: ValueKey<String>('edit-goal-$_selectedGoalId'),
+                  initialValue: _selectedGoalId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Цель тренировок',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: items,
+                  onChanged: (value) =>
+                      setState(() => _selectedGoalId = value),
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, stack) => Text('Ошибка загрузки целей: $err'),
+            ),
+            const SizedBox(height: 16),
+            levelsAsync.when(
+              data: (levels) {
+                final items = [
+                  for (final level in levels)
+                    DropdownMenuItem<String>(
+                      value: level.id,
+                      child: Text(level.name),
+                    ),
+                ];
+                if (_selectedLevelId != null &&
+                    !levels.any((level) => level.id == _selectedLevelId)) {
+                  items.add(
+                    DropdownMenuItem<String>(
+                      value: _selectedLevelId,
+                      child: const Text('Текущее значение'),
+                    ),
+                  );
+                }
+                return DropdownButtonFormField<String>(
+                  key: ValueKey<String>('edit-level-$_selectedLevelId'),
+                  initialValue: _selectedLevelId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Уровень подготовки',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: items,
+                  onChanged: (value) =>
+                      setState(() => _selectedLevelId = value),
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, stack) => Text('Ошибка загрузки уровней: $err'),
+            ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _clientNoteController,
@@ -614,6 +832,28 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     );
   }
 
+  void _showActivityCoeffHelp() {
+    const helpText = '''Коэффициент физической активности:
+1.2 - Сидячий образ жизни (мало или нет физических нагрузок),
+1.375 - Легкая активность (1-3 тренировки в неделю),
+1.55 - Средняя активность (3-5 тренировок в неделю),
+1.725 - Высокая активность (6-7 тренировок в неделю),
+1.9 - Экстремальная активность (тяжелые тренировки 2 раза в день)''';
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Коэффициент активности'),
+        content: const SelectableText(helpText),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildEmployeeInfoSection() {
     final user = widget.user;
     final isInstructor = user.roles.any((r) => r.name == 'instructor');
@@ -626,7 +866,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Данные сотрудника',
+              'Данные о работе',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
@@ -645,6 +885,26 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<QualificationLevel>(
+              initialValue: _qualificationLevel,
+              decoration: const InputDecoration(
+                labelText: 'Уровень квалификации',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final level in QualificationLevel.values)
+                  DropdownMenuItem(
+                    value: level,
+                    child: Text(level.displayName),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _qualificationLevel = value);
+                }
+              },
             ),
             const SizedBox(height: 16),
             SwitchListTile(
@@ -692,52 +952,6 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     );
   }
 
-  Widget _buildActionButtons() {
-    return Column(
-      children: [
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Text(
-              _error!,
-              style: const TextStyle(color: Colors.red),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: _isLoading ? null : _updateUser,
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-            ),
-            child: _isLoading
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    ),
-                  )
-                : const Text(
-                    'Сохранить изменения',
-                    style: TextStyle(fontSize: 16),
-                  ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: TextButton(
-            onPressed: _isLoading ? null : () => Navigator.pop(context),
-            child: const Text('Отмена'),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildRolesSection() {
     return Card(
       child: Padding(
@@ -750,31 +964,61 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          ManageUserRolesScreen(user: widget.user),
-                    ),
-                  );
-                  ref.invalidate(employeesProvider);
-                },
-                icon: const Icon(Icons.manage_accounts),
-                label: const Text('Изменить роли пользователя'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Theme.of(context).primaryColor,
-                  foregroundColor: Colors.white,
+            if (_rolesLoading)
+              const Center(child: CircularProgressIndicator())
+            else if (_allRoles.isNotEmpty) ...[
+              for (final role in _allRoles)
+                Builder(
+                  builder: (context) {
+                    final selected = _selectedRoleNames.contains(role.name);
+                    final isOnlyRole =
+                        selected && _selectedRoleNames.length == 1;
+                    return CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(role.title),
+                      value: selected,
+                      onChanged: isOnlyRole
+                          ? null
+                          : (value) {
+                              setState(() {
+                                if (value == true) {
+                                  if (!_selectedRoleNames.contains(role.name)) {
+                                    _selectedRoleNames.add(role.name);
+                                  }
+                                } else {
+                                  _selectedRoleNames.remove(role.name);
+                                }
+                              });
+                            },
+                    );
+                  },
                 ),
+            ] else ...[
+              for (final role in widget.user.roles)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(role.title),
+                  value: true,
+                  onChanged: null,
+                ),
+            ],
+            if (_rolesError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _rolesError!,
+                style: const TextStyle(color: Colors.red),
               ),
-            ),
+            ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildRolesTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16.0),
+      children: [_buildRolesSection()],
     );
   }
 }

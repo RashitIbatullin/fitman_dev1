@@ -153,6 +153,19 @@ class _ServiceEditScreenState extends ConsumerState<ServiceEditScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'Изменить услугу' : 'Новая услуга'),
+        actions: [
+          IconButton(
+            tooltip: _isEdit ? 'Сохранить' : 'Создать услугу',
+            onPressed: _saving ? null : _save,
+            icon: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save),
+          ),
+        ],
       ),
       body: Form(
         key: _formKey,
@@ -456,18 +469,6 @@ class _ServiceEditScreenState extends ConsumerState<ServiceEditScreen> {
                   onChanged: (value) => setState(() => _isActive = value),
                 ),
               ],
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save),
-              label: Text(_isEdit ? 'Сохранить' : 'Создать услугу'),
             ),
           ],
         ),

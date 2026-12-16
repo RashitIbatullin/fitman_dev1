@@ -1,244 +1,128 @@
 import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
-import 'package:fitman_app/modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
-import 'package:flutter/material.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
-import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
-import 'package:fitman_app/modules/support_staff/screens/support_staff_list_screen.dart'; // Import the SupportStaffListScreen
-import 'work_schedule_screen.dart'; // Import the WorkScheduleScreen
-import 'generic_catalog_screen.dart'; // Import the GenericCatalogScreen
+import 'package:fitman_app/modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
+import 'package:fitman_app/modules/support_staff/screens/support_staff_list_screen.dart';
+import 'package:flutter/material.dart';
 
+import '../../modules/catalogs/configs/catalog_configs.dart';
+import '../../modules/catalogs/ui/catalog_dashboard_screen.dart';
+import 'work_schedule_screen.dart';
+
+/// Список каталогов для администратора.
 class CatalogsScreen extends StatelessWidget {
   const CatalogsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Каталоги'),
-      ),
+      appBar: AppBar(title: const Text('Каталоги')),
       body: ListView(
         children: [
-          ListTile(
-            leading: const Icon(Icons.room),
-            title: const Text('Помещения'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const RoomsDashboardScreen(),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.room,
+            title: 'Помещения',
+            builder: (_) => const RoomsDashboardScreen(),
           ),
-          ListTile(
-            leading: const Icon(Icons.fitness_center),
-            title: const Text('Оборудование'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const EquipmentDashboardScreen(),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.fitness_center,
+            title: 'Оборудование',
+            builder: (_) => const EquipmentDashboardScreen(),
           ),
-          ListTile(
-            leading: const Icon(Icons.spa_outlined),
-            title: const Text('Услуги'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const ServicesDashboardScreen(),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.build,
+            title: 'ТО оборудования',
+            builder: (_) => const MaintenanceDashboardScreen(),
           ),
-          ListTile(
-            leading: const Icon(Icons.build),
-            title: const Text('ТО оборудования'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const MaintenanceDashboardScreen(),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.schedule,
+            title: 'Расписание работы центра',
+            builder: (_) => const WorkScheduleScreen(),
           ),
-          ListTile(
-            leading: const Icon(Icons.schedule),
-            title: const Text('Расписание работы центра'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const WorkScheduleScreen(),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.flag,
+            title: 'Цели тренировок',
+            builder: (_) => CatalogDashboardScreen(config: goalsCatalogConfig),
           ),
-          ListTile(
-            leading: const Icon(Icons.directions_run),
-            title: const Text('Виды активности клиента'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const GenericCatalogScreen(
-                    catalogName: 'Виды активности клиента',
-                  ),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.directions_run,
+            title: 'Виды упражнений',
+            builder: (_) =>
+                CatalogDashboardScreen(config: exerciseKindsCatalogConfig),
           ),
-          ListTile(
-            leading: const Icon(Icons.sports_gymnastics),
-            title: const Text('Уровни фитнес-подготовки'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const GenericCatalogScreen(
-                    catalogName: 'Уровни фитнес-подготовки',
-                  ),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.list_alt,
+            title: 'Типы упражнений',
+            builder: (_) =>
+                CatalogDashboardScreen(config: exerciseTypesCatalogConfig),
           ),
-          ListTile(
-            leading: const Icon(Icons.flag),
-            title: const Text('Цели тренировок'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      const GenericCatalogScreen(catalogName: 'Цели тренировок'),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.accessibility,
+            title: 'Упражнения',
+            builder: (_) =>
+                CatalogDashboardScreen(config: exercisesCatalogConfig),
           ),
-          ListTile(
-            leading: const Icon(Icons.directions_walk),
-            title: const Text('Виды Упражнений'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      const GenericCatalogScreen(catalogName: 'Виды Упражнений'),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.assignment,
+            title: 'Наборы упражнений',
+            builder: (_) =>
+                CatalogDashboardScreen(config: exerciseSetsCatalogConfig),
           ),
-          ListTile(
-            leading: const Icon(Icons.list_alt),
-            title: const Text('Типы Упражнений'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      const GenericCatalogScreen(catalogName: 'Типы Упражнений'),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.library_books,
+            title: 'Планы тренировок',
+            builder: (_) =>
+                CatalogDashboardScreen(config: trainingPlansCatalogConfig),
           ),
-          ListTile(
-            leading: const Icon(Icons.accessibility), // Moved from "Типы телосложения"
-            title: const Text('Упражнения'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      const GenericCatalogScreen(catalogName: 'Упражнения'),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.calendar_month,
+            title: 'Дежурства сотрудников',
+            builder: (_) =>
+                CatalogDashboardScreen(config: dutyScheduleCatalogConfig),
           ),
-          ListTile(
-            leading: const Icon(Icons.assignment),
-            title: const Text('Набор упражнений'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      const GenericCatalogScreen(catalogName: 'Набор упражнений'),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.school,
+            title: 'Квалификации',
+            builder: (_) =>
+                CatalogDashboardScreen(config: qualificationsCatalogConfig),
           ),
-          ListTile(
-            leading: const Icon(Icons.library_books),
-            title: const Text('Планы тренировок'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      const GenericCatalogScreen(catalogName: 'Планы тренировок'),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.person_add),
-            title: const Text('Заявки (Лид-менеджмент)'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const GenericCatalogScreen(
-                    catalogName: 'Заявки (Лид-менеджмент)',
-                  ),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.calendar_month),
-            title: const Text('Дежурства сотрудников'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const GenericCatalogScreen(
-                    catalogName: 'Дежурства сотрудников',
-                  ),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.school),
-            title: const Text('Квалификации'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      const GenericCatalogScreen(catalogName: 'Квалификации'),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.people), // A suitable icon for staff
-            title: const Text('Вспом. персонал'),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const SupportStaffListScreen(),
-                ),
-              );
-            },
+          _tile(
+            context,
+            icon: Icons.people,
+            title: 'Вспом. персонал',
+            builder: (_) => const SupportStaffListScreen(),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required WidgetBuilder builder,
+  }) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: builder),
+        );
+      },
     );
   }
 }

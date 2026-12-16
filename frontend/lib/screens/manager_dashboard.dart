@@ -92,6 +92,14 @@ class ManagerDashboard extends ConsumerWidget {
         actions: [
           const NotificationBell(),
           if (manager == null) const LogoutButton(),
+          if (showBackButton)
+            Builder(
+              builder: (context) => IconButton(
+                icon: const Icon(Icons.menu),
+                onPressed: () => Scaffold.of(context).openDrawer(),
+                tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
+              ),
+            ),
         ],
       ),
       drawer: Drawer(
@@ -100,7 +108,7 @@ class ManagerDashboard extends ConsumerWidget {
           children: [
             UserAccountsDrawerHeader(
               accountName: Text(user.fullName),
-              accountEmail: Text(user.email ?? ''),
+              accountEmail: const SizedBox.shrink(),
               currentAccountPicture: CircleAvatar(
                 backgroundImage: user.photoUrl != null
                     ? NetworkImage(user.photoUrl!)

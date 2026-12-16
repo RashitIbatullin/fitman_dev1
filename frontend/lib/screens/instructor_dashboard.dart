@@ -90,6 +90,14 @@ class InstructorDashboard extends ConsumerWidget {
         actions: [
           const NotificationBell(),
           if (instructor == null) const LogoutButton(),
+          if (showBackButton)
+            Builder(
+              builder: (context) => IconButton(
+                icon: const Icon(Icons.menu),
+                onPressed: () => Scaffold.of(context).openDrawer(),
+                tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
+              ),
+            ),
         ],
       ),
       drawer: Drawer(
@@ -98,7 +106,7 @@ class InstructorDashboard extends ConsumerWidget {
           children: [
             UserAccountsDrawerHeader(
               accountName: Text(user.fullName),
-              accountEmail: Text(user.email ?? ''),
+              accountEmail: const SizedBox.shrink(),
               currentAccountPicture: CircleAvatar(
                 backgroundImage: user.photoUrl != null
                     ? NetworkImage(user.photoUrl!)

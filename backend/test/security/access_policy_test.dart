@@ -204,13 +204,12 @@ void main() {
       expect(ResourceCatalog.groups, isNot(contains('Каталоги')));
     });
 
-    test('все двенадцать каталогов разложены по разделам', () {
+    test('все одиннадцать каталогов разложены по разделам', () {
       const expected = {
         'catalog.work_schedule': 'Система',
         'catalog.duty_schedule': 'Система',
         'catalog.goals_training': 'Клиенты',
         'catalog.levels_training': 'Клиенты',
-        'catalog.activity_types': 'Клиенты',
         'catalog.leads': 'Клиенты',
         'catalog.qualifications': 'Сотрудники',
         'catalog.exercise_kinds': 'Упражнения',
@@ -226,7 +225,7 @@ void main() {
       };
 
       expect(catalogs, expected);
-      expect(catalogs.length, 12);
+      expect(catalogs.length, 11);
     });
 
     test('JSON права содержит сущность и действие', () {

@@ -152,8 +152,11 @@ DELETE /api/users/{id}. Архивирование пользователя (л�
 └── services/
     └── user_service.dart       # Бизнес-логика для пользователей
 ```
+```
 
 Фронтенд (`/frontend/lib/modules/users/`)
+
+```
 ```
 /users/
 ├── models/

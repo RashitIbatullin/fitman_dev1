@@ -62,6 +62,7 @@ abstract class UserRepository {
     String? specialization,
     int? workExperience,
     bool? canMaintainEquipment,
+    int? qualificationLevel,
     required String updatedBy,
     Session? session,
   });
@@ -241,7 +242,7 @@ class UserRepositoryImpl implements UserRepository {
           cp.user_id AS cp_user_id, cp.goal_training_id,
           cp.level_training_id, cp.track_calories, cp.coeff_activity, cp.note,
           ep.user_id AS ep_user_id, ep.specialization, ep.work_experience,
-          ep.can_maintain_equipment,
+          ep.can_maintain_equipment, ep.qualification_level,
           ip.user_id AS ip_user_id, ip.is_duty AS ip_is_duty,
           ip.can_replace_trainer, ip.can_create_plan,
           tp.user_id AS tp_user_id,
@@ -375,6 +376,7 @@ class UserRepositoryImpl implements UserRepository {
         'specialization': userMap['specialization'],
         'work_experience': userMap['work_experience'],
         'can_maintain_equipment': userMap['can_maintain_equipment'],
+        'qualification_level': userMap['qualification_level'],
       });
     }
 
@@ -748,6 +750,7 @@ class UserRepositoryImpl implements UserRepository {
     String? specialization,
     int? workExperience,
     bool? canMaintainEquipment,
+    int? qualificationLevel,
     required String updatedBy,
     Session? session,
   }) async {
@@ -767,6 +770,10 @@ class UserRepositoryImpl implements UserRepository {
       if (canMaintainEquipment != null) {
         setParts.add('can_maintain_equipment = @canMaintainEquipment');
         parameters['canMaintainEquipment'] = canMaintainEquipment;
+      }
+      if (qualificationLevel != null) {
+        setParts.add('qualification_level = @qualificationLevel');
+        parameters['qualificationLevel'] = qualificationLevel;
       }
 
       if (setParts.isEmpty) {
@@ -791,11 +798,13 @@ class UserRepositoryImpl implements UserRepository {
           Sql.named('''
             INSERT INTO employee_profiles (
               user_id, specialization, work_experience, can_maintain_equipment,
+              qualification_level,
               created_by, updated_by
             )
             VALUES (
               @userId, @specialization, @workExperience,
-              @canMaintainEquipment, @updatedBy, @updatedBy
+              @canMaintainEquipment, COALESCE(@qualificationLevel, 1),
+              @updatedBy, @updatedBy
             )
             ON CONFLICT (user_id) DO UPDATE SET
               specialization = COALESCE(
@@ -808,6 +817,9 @@ class UserRepositoryImpl implements UserRepository {
                 @canMaintainEquipment,
                 employee_profiles.can_maintain_equipment
               ),
+              qualification_level = COALESCE(
+                @qualificationLevel, employee_profiles.qualification_level
+              ),
               updated_at = NOW(),
               updated_by = @updatedBy
           '''),
@@ -816,6 +828,7 @@ class UserRepositoryImpl implements UserRepository {
             'specialization': specialization,
             'workExperience': workExperience,
             'canMaintainEquipment': canMaintainEquipment,
+            'qualificationLevel': qualificationLevel,
             'updatedBy': updatedBy,
           },
         );

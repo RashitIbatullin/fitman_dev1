@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// Тип поля формы каталога.
+enum CatalogFieldKind {
+  text,
+  multiline,
+  integer,
+  decimal,
+  boolean,
+  select,
+  multiSelect,
+  date,
+  dateTime,
+}
+
+/// Вариант выпадающего списка.
+class CatalogOption {
+  const CatalogOption(this.value, this.label);
+
+  final String value;
+  final String label;
+}
+
+typedef CatalogOptionsLoader = List<CatalogOption> Function(WidgetRef ref);
+
+/// Описание поля формы каталога.
+class CatalogFieldSpec {
+  const CatalogFieldSpec({
+    required this.key,
+    required this.label,
+    this.kind = CatalogFieldKind.text,
+    this.required = false,
+    this.options,
+    this.allowEmpty = false,
+    this.hint,
+  });
+
+  final String key;
+  final String label;
+  final CatalogFieldKind kind;
+  final bool required;
+
+  /// Загрузчик вариантов для select/multiSelect.
+  final CatalogOptionsLoader? options;
+
+  /// Для select: разрешить пустое значение («Не выбрано»).
+  final bool allowEmpty;
+
+  final String? hint;
+}
+
+/// Описание экрана каталога для общего каркаса.
+class CatalogScreenConfig<T> {
+  const CatalogScreenConfig({
+    required this.path,
+    required this.resource,
+    required this.title,
+    required this.singular,
+    required this.icon,
+    required this.provider,
+    required this.parse,
+    required this.toJson,
+    required this.titleOf,
+    required this.groupOf,
+    required this.metricOf,
+    required this.searchTextOf,
+    required this.archivedAtOf,
+    required this.createdByOf,
+    required this.groupLabel,
+    required this.fields,
+    required this.extraStatLabel,
+    required this.extraStatValue,
+    this.trainerOwned = false,
+    this.listOnly = false,
+  });
+
+  /// Сегмент `/api/catalog/<path>`.
+  final String path;
+
+  /// Код сущности в матрице прав (`catalog.*`).
+  final String resource;
+
+  final String title;
+
+  /// Название одной записи («Цель тренировки»).
+  final String singular;
+
+  final IconData icon;
+
+  final FutureProviderFamily<List<T>, bool> provider;
+  final T Function(Map<String, dynamic> json) parse;
+  final Map<String, dynamic> Function(T item) toJson;
+
+  final String Function(T item) titleOf;
+
+  /// Раздел/тип для фильтра и строки списка; пустая строка — без раздела.
+  final String Function(T item) groupOf;
+
+  /// Ключевой показатель строки (коэффициент, длительность, дата).
+  final String Function(T item) metricOf;
+
+  final String Function(T item) searchTextOf;
+  final String? Function(T item) archivedAtOf;
+  final String? Function(T item) createdByOf;
+
+  final String groupLabel;
+  final List<CatalogFieldSpec> fields;
+
+  final String extraStatLabel;
+  final String Function(List<T> all) extraStatValue;
+
+  /// Тренер может менять только созданные им записи.
+  final bool trainerOwned;
+
+  /// Показывать только список без плашек показателей и фильтров.
+  final bool listOnly;
+}

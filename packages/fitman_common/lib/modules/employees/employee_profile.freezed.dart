@@ -25,6 +25,9 @@ mixin _$EmployeeProfile {
   String? get specialization => throw _privateConstructorUsedError;
   int? get workExperience => throw _privateConstructorUsedError;
   bool get canMaintainEquipment => throw _privateConstructorUsedError;
+  @QualificationLevelConverter()
+  QualificationLevel get qualificationLevel =>
+      throw _privateConstructorUsedError;
 
   /// Serializes this EmployeeProfile to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -48,6 +51,7 @@ abstract class $EmployeeProfileCopyWith<$Res> {
     String? specialization,
     int? workExperience,
     bool canMaintainEquipment,
+    @QualificationLevelConverter() QualificationLevel qualificationLevel,
   });
 }
 
@@ -70,6 +74,7 @@ class _$EmployeeProfileCopyWithImpl<$Res, $Val extends EmployeeProfile>
     Object? specialization = freezed,
     Object? workExperience = freezed,
     Object? canMaintainEquipment = null,
+    Object? qualificationLevel = null,
   }) {
     return _then(
       _value.copyWith(
@@ -89,6 +94,10 @@ class _$EmployeeProfileCopyWithImpl<$Res, $Val extends EmployeeProfile>
                 ? _value.canMaintainEquipment
                 : canMaintainEquipment // ignore: cast_nullable_to_non_nullable
                       as bool,
+            qualificationLevel: null == qualificationLevel
+                ? _value.qualificationLevel
+                : qualificationLevel // ignore: cast_nullable_to_non_nullable
+                      as QualificationLevel,
           )
           as $Val,
     );
@@ -109,6 +118,7 @@ abstract class _$$EmployeeProfileImplCopyWith<$Res>
     String? specialization,
     int? workExperience,
     bool canMaintainEquipment,
+    @QualificationLevelConverter() QualificationLevel qualificationLevel,
   });
 }
 
@@ -130,6 +140,7 @@ class __$$EmployeeProfileImplCopyWithImpl<$Res>
     Object? specialization = freezed,
     Object? workExperience = freezed,
     Object? canMaintainEquipment = null,
+    Object? qualificationLevel = null,
   }) {
     return _then(
       _$EmployeeProfileImpl(
@@ -149,6 +160,10 @@ class __$$EmployeeProfileImplCopyWithImpl<$Res>
             ? _value.canMaintainEquipment
             : canMaintainEquipment // ignore: cast_nullable_to_non_nullable
                   as bool,
+        qualificationLevel: null == qualificationLevel
+            ? _value.qualificationLevel
+            : qualificationLevel // ignore: cast_nullable_to_non_nullable
+                  as QualificationLevel,
       ),
     );
   }
@@ -162,6 +177,8 @@ class _$EmployeeProfileImpl implements _EmployeeProfile {
     this.specialization,
     this.workExperience,
     this.canMaintainEquipment = false,
+    @QualificationLevelConverter()
+    this.qualificationLevel = QualificationLevel.experienced,
   });
 
   factory _$EmployeeProfileImpl.fromJson(Map<String, dynamic> json) =>
@@ -176,10 +193,14 @@ class _$EmployeeProfileImpl implements _EmployeeProfile {
   @override
   @JsonKey()
   final bool canMaintainEquipment;
+  @override
+  @JsonKey()
+  @QualificationLevelConverter()
+  final QualificationLevel qualificationLevel;
 
   @override
   String toString() {
-    return 'EmployeeProfile(userId: $userId, specialization: $specialization, workExperience: $workExperience, canMaintainEquipment: $canMaintainEquipment)';
+    return 'EmployeeProfile(userId: $userId, specialization: $specialization, workExperience: $workExperience, canMaintainEquipment: $canMaintainEquipment, qualificationLevel: $qualificationLevel)';
   }
 
   @override
@@ -193,7 +214,9 @@ class _$EmployeeProfileImpl implements _EmployeeProfile {
             (identical(other.workExperience, workExperience) ||
                 other.workExperience == workExperience) &&
             (identical(other.canMaintainEquipment, canMaintainEquipment) ||
-                other.canMaintainEquipment == canMaintainEquipment));
+                other.canMaintainEquipment == canMaintainEquipment) &&
+            (identical(other.qualificationLevel, qualificationLevel) ||
+                other.qualificationLevel == qualificationLevel));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -204,6 +227,7 @@ class _$EmployeeProfileImpl implements _EmployeeProfile {
     specialization,
     workExperience,
     canMaintainEquipment,
+    qualificationLevel,
   );
 
   /// Create a copy of EmployeeProfile
@@ -229,6 +253,7 @@ abstract class _EmployeeProfile implements EmployeeProfile {
     final String? specialization,
     final int? workExperience,
     final bool canMaintainEquipment,
+    @QualificationLevelConverter() final QualificationLevel qualificationLevel,
   }) = _$EmployeeProfileImpl;
 
   factory _EmployeeProfile.fromJson(Map<String, dynamic> json) =
@@ -242,6 +267,9 @@ abstract class _EmployeeProfile implements EmployeeProfile {
   int? get workExperience;
   @override
   bool get canMaintainEquipment;
+  @override
+  @QualificationLevelConverter()
+  QualificationLevel get qualificationLevel;
 
   /// Create a copy of EmployeeProfile
   /// with the given fields replaced by the non-null parameter values.

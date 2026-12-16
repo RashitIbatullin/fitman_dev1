@@ -37,6 +37,11 @@ class PermissionMatrixNotifier extends AsyncNotifier<PermissionMatrix> {
   }
 }
 
+/// Права текущего пользователя (итоговый набор из матрицы и исключений).
+final myPermissionsProvider = FutureProvider<Set<String>>((ref) {
+  return ref.read(permissionsApiProvider).getMyPermissions();
+});
+
 /// Права выбранного пользователя.
 final userPermissionsProvider =
     FutureProvider.family<UserPermissionView, String>((ref, userId) {

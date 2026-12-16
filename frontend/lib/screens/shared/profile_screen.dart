@@ -5,6 +5,8 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:fitman_app/modules/clients/providers/training_catalogs_provider.dart';
 
 import '../../modules/users/providers/auth_provider.dart';
+import '../../modules/users/providers/viewing_as_provider.dart';
+import '../../modules/employees/widgets/competency_view.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final User user;
@@ -124,50 +126,174 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final currentUser = authState.value?.user;
+    final viewing = ref.watch(viewingAsProvider);
+    final isReadOnlyViewing = viewing != null &&
+        !viewing.isEditing &&
+        viewing.user.id == widget.user.id;
     // Allow editing if the current user is not a client.
     final canEditClientProfile =
         currentUser != null &&
-        !currentUser.roles.any((r) => r.name == 'client');
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Профиль')),
-      body: ListView(
-        padding: const EdgeInsets.all(16.0),
-        children: <Widget>[
-          Center(
-            child: Column(
-              children: [
-                RepaintBoundary(
-                  key: _repaintBoundaryKey,
-                  child: ClipOval(
-                    child: SizedBox(
-                      width: 100,
-                      height: 100,
-                      child: InteractiveViewer(
-                        transformationController: _transformationController,
-                        boundaryMargin: const EdgeInsets.all(double.infinity),
-                        minScale: 1,
-                        maxScale: 4,
-                        child: _photoUrl != null
-                            ? Image.network(
-                                Uri.parse(
-                                  ApiService.baseUrl,
-                                ).replace(path: _photoUrl!).toString(),
-                                fit: BoxFit.cover,
-                              )
-                            : const Icon(Icons.person, size: 50),
-                      ),
+        !currentUser.roles.any((r) => r.name == 'client') &&
+        !isReadOnlyViewing;
+    final isClientProfile = widget.user.roles.any(
+      (role) => role.name == 'client',
+    );
+    final showRolesTab = !isClientProfile && widget.user.roles.isNotEmpty;
+    final appBar = AppBar(
+      title: const Text('Профиль'),
+      actions: [
+        if (isClientProfile && canEditClientProfile)
+          IconButton(
+            tooltip: 'Сохранить изменения',
+            onPressed: _isLoading || !_isDirty() ? null : _saveProfile,
+            icon: _isLoading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save),
+          ),
+      ],
+    );
+    final content = ListView(
+      padding: const EdgeInsets.all(16.0),
+      children: <Widget>[
+        Center(
+          child: Column(
+            children: [
+              RepaintBoundary(
+                key: _repaintBoundaryKey,
+                child: ClipOval(
+                  child: SizedBox(
+                    width: 100,
+                    height: 100,
+                    child: InteractiveViewer(
+                      transformationController: _transformationController,
+                      boundaryMargin: const EdgeInsets.all(double.infinity),
+                      minScale: 1,
+                      maxScale: 4,
+                      child: _photoUrl != null
+                          ? Image.network(
+                              Uri.parse(
+                                ApiService.baseUrl,
+                              ).replace(path: _photoUrl!).toString(),
+                              fit: BoxFit.cover,
+                            )
+                          : const Icon(Icons.person, size: 50),
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Row(mainAxisAlignment: MainAxisAlignment.center),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.center),
+            ],
           ),
+        ),
+        const SizedBox(height: 16),
+        _buildProfileInfoCard(canEditClientProfile),
+        if (!isClientProfile && widget.user.roles.isNotEmpty) ...[
           const SizedBox(height: 16),
-          _buildProfileInfoCard(canEditClientProfile),
+          _buildEmployeeDataCard(),
         ],
+      ],
+    );
+
+    if (!showRolesTab) {
+      return Scaffold(appBar: appBar, body: content);
+    }
+
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: appBar.title,
+          actions: appBar.actions,
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Основное'),
+              Tab(text: 'Компетенции ТО'),
+              Tab(text: 'Роли'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            content,
+            ListView(
+              padding: const EdgeInsets.all(8.0),
+              children: [CompetencyView(employeeId: widget.user.id)],
+            ),
+            ListView(
+              padding: const EdgeInsets.all(16.0),
+              children: [_buildRolesSection()],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmployeeDataCard() {
+    final user = widget.user;
+    final isInstructor = user.roles.any((role) => role.name == 'instructor');
+    final isManager = user.roles.any((role) => role.name == 'manager');
+    final employee = user.employeeProfile;
+    final instructor = user.instructorProfile;
+    final manager = user.managerProfile;
+
+    return Card(
+      elevation: 4,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SelectableText(
+              'Данные о работе',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            _buildInfoRow(
+              label: 'Специализация',
+              value: employee?.specialization ?? 'не указана',
+            ),
+            _buildInfoRow(
+              label: 'Опыт работы',
+              value: employee?.workExperience == null
+                  ? 'не указан'
+                  : '${employee!.workExperience} лет',
+            ),
+            _buildInfoRow(
+              label: 'Уровень квалификации',
+              value: (employee?.qualificationLevel ??
+                      QualificationLevel.experienced)
+                  .displayName,
+            ),
+            _buildInfoRow(
+              label: 'Обслуживает оборудование',
+              value: employee?.canMaintainEquipment == true ? 'Да' : 'Нет',
+            ),
+            if (isInstructor || isManager)
+              _buildInfoRow(
+                label: 'Дежурный',
+                value:
+                    (instructor?.isDuty ?? manager?.isDuty ?? false)
+                        ? 'Да'
+                        : 'Нет',
+              ),
+            if (isInstructor) ...[
+              _buildInfoRow(
+                label: 'Может заменять тренера',
+                value: instructor?.canReplaceTrainer == true ? 'Да' : 'Нет',
+              ),
+              _buildInfoRow(
+                label: 'Может составлять планы',
+                value: instructor?.canCreatePlan == true ? 'Да' : 'Нет',
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -202,23 +328,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               value: widget.user.age?.toString() ?? 'не указан',
             ),
             _buildInfoRow(label: 'Email', value: widget.user.email ?? ''),
-            if (widget.user.roles.length > 1 &&
-                widget.user.roles.every((r) => r.name != 'client'))
-              _buildRolesSection(),
             if (isClientProfile && widget.user.clientProfile != null) ...[
               const Divider(height: 30),
               _buildSettingsSection(canEditClientProfile),
-            ],
-            if (isClientProfile && canEditClientProfile) ...[
-              const SizedBox(height: 24),
-              Center(
-                child: _isLoading
-                    ? const CircularProgressIndicator()
-                    : ElevatedButton(
-                        onPressed: _saveProfile,
-                        child: const Text('Сохранить изменения'),
-                      ),
-              ),
             ],
           ],
         ),

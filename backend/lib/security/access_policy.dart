@@ -152,7 +152,6 @@ abstract final class AccessPolicy {
     // редактировать — это отдельное право, остальные каталоги не задеты.
     'catalog.goals_training': _catalogManagerEditable,
     'catalog.levels_training': _catalogManagerEditable,
-    'catalog.activity_types': _catalogManagerEditable,
     'catalog.exercise_kinds': _catalogManagerEditable,
     'catalog.exercise_types': _catalogManagerEditable,
     'catalog.exercises': _catalogTrainerEditable,
@@ -200,7 +199,6 @@ abstract final class AccessPolicy {
       'catalog.work_schedule.view',
       'catalog.goals_training.view',
       'catalog.levels_training.view',
-      'catalog.activity_types.view',
       'catalog.training_plans.view',
       'catalog.exercises.view',
     },
@@ -210,7 +208,6 @@ abstract final class AccessPolicy {
     'client': {
       'catalog.goals_training.view',
       'catalog.levels_training.view',
-      'catalog.activity_types.view',
       'catalog.work_schedule.view',
       'catalog.training_plans.view',
       'catalog.exercises.view',

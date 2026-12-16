@@ -134,8 +134,9 @@ DELETE /api/employees/{id}/competencies/{competencyId}. Удаление ком�
 
 #### Архитектура и расположение кода
 
-```
 Бэкенд (`/backend/lib/modules/employees/`)
+
+```
 /employees/
 ├── controllers/
 │   └── employee_controller.dart    # API для управления сотрудниками
@@ -147,8 +148,11 @@ DELETE /api/employees/{id}/competencies/{competencyId}. Удаление ком�
 └── services/
     └── employee_service.dart       # Бизнес-логика для сотрудников
 ```
+```
 
 Фронтенд (`/frontend/lib/modules/employees/`)
+
+```
 ```
 /employees/
 ├── models/

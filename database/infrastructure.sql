@@ -21,23 +21,8 @@ DROP TABLE IF EXISTS types_exercis CASCADE;
 DROP TABLE IF EXISTS equipment_types CASCADE;
 DROP TABLE IF EXISTS kinds_exercis CASCADE;
 DROP TABLE IF EXISTS types_body_build CASCADE;
-DROP TABLE IF EXISTS kinds_activity_client CASCADE;
 
 -- 1. ТАБЛИЦЫ ДЛЯ УПРАЖНЕНИЙ И ПЛАНОВ ТРЕНИРОВОК
-
-CREATE TABLE kinds_activity_client (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name VARCHAR(100) NOT NULL,
-  coeff_activity REAL NOT NULL DEFAULT 1.2,
-  company_id UUID DEFAULT '00000000-0000-0000-0000-000000000000',
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW(),
-  created_by UUID REFERENCES users(id),
-  updated_by UUID REFERENCES users(id),
-  archived_at TIMESTAMPTZ,
-  archived_by UUID REFERENCES users(id),
-  note VARCHAR(100)
-);
 
 CREATE TABLE types_body_build (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
