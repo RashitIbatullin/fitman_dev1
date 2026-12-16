@@ -95,7 +95,7 @@ class TrainerDashboard extends ConsumerWidget {
           children: [
             UserAccountsDrawerHeader(
               accountName: Text(user.fullName),
-              accountEmail: Text(user.email ?? ''),
+              accountEmail: const SizedBox.shrink(),
               currentAccountPicture: CircleAvatar(
                 backgroundImage: user.photoUrl != null
                     ? NetworkImage(user.photoUrl!)
