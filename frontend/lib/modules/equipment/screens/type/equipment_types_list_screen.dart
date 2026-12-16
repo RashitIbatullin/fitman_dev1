@@ -141,18 +141,21 @@ class EquipmentTypesListScreen extends ConsumerWidget {
               final isArchived = equipmentType.archivedAt != null;
 
               return InkWell(
-                onTap: () {
-                  if (!isArchived) {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => EquipmentTypeDetailScreen(
-                          equipmentTypeId: equipmentType.id,
-                        ),
-                      ),
-                    );
-                  }
-                },
+                mouseCursor: isArchived
+                    ? SystemMouseCursors.basic
+                    : SystemMouseCursors.click,
+                onTap: isArchived
+                    ? null
+                    : () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => EquipmentTypeDetailScreen(
+                              equipmentTypeId: equipmentType.id,
+                            ),
+                          ),
+                        );
+                      },
                 child: Card(
                   margin: const EdgeInsets.symmetric(
                     horizontal: 8,

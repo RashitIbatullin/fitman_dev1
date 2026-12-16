@@ -184,6 +184,9 @@ class _EquipmentTypeEditScreenState
 
   @override
   Widget build(BuildContext context) {
+    final iconNames = getSchematicIconNames();
+    final hasUnknownIcon = _selectedSchematicIcon != null &&
+        !iconNames.contains(_selectedSchematicIcon);
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -295,7 +298,7 @@ class _EquipmentTypeEditScreenState
                           value: null,
                           child: Text('Нет иконки'),
                         ),
-                        ...getSchematicIconNames().map(
+                        ...iconNames.map(
                           (iconName) => DropdownMenuItem(
                             value: iconName,
                             child: Row(
@@ -307,6 +310,23 @@ class _EquipmentTypeEditScreenState
                             ),
                           ),
                         ),
+                        if (hasUnknownIcon)
+                          DropdownMenuItem(
+                            value: _selectedSchematicIcon,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  getSchematicIcon(_selectedSchematicIcon),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  getSchematicIconDisplayName(
+                                    _selectedSchematicIcon!,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                       ],
                       onChanged: (value) {
                         setState(() {
