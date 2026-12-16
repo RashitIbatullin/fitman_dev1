@@ -136,7 +136,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         !isReadOnlyViewing;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Профиль')),
+      appBar: AppBar(
+        title: const Text('Профиль'),
+        actions: [
+          if (canEditClientProfile)
+            IconButton(
+              tooltip: 'Сохранить изменения',
+              onPressed: _isLoading || !_isDirty() ? null : _saveProfile,
+              icon: _isLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: <Widget>[
@@ -214,17 +230,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             if (isClientProfile && widget.user.clientProfile != null) ...[
               const Divider(height: 30),
               _buildSettingsSection(canEditClientProfile),
-            ],
-            if (isClientProfile && canEditClientProfile) ...[
-              const SizedBox(height: 24),
-              Center(
-                child: _isLoading
-                    ? const CircularProgressIndicator()
-                    : ElevatedButton(
-                        onPressed: _saveProfile,
-                        child: const Text('Сохранить изменения'),
-                      ),
-              ),
             ],
           ],
         ),
