@@ -1,7 +1,6 @@
 import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
 import 'package:fitman_app/modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
-import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
 import 'package:fitman_app/modules/support_staff/screens/support_staff_list_screen.dart';
 import 'package:flutter/material.dart';
 
@@ -30,12 +29,6 @@ class CatalogsScreen extends StatelessWidget {
             icon: Icons.fitness_center,
             title: 'Оборудование',
             builder: (_) => const EquipmentDashboardScreen(),
-          ),
-          _tile(
-            context,
-            icon: Icons.spa_outlined,
-            title: 'Услуги',
-            builder: (_) => const ServicesDashboardScreen(),
           ),
           _tile(
             context,
