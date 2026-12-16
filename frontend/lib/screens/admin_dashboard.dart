@@ -335,7 +335,20 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(_titles[_selectedIndex]),
-          actions: const [NotificationBell(), LogoutButton()],
+          actions: [
+            const NotificationBell(),
+            const LogoutButton(),
+            if (widget.showBackButton)
+              Builder(
+                builder: (context) => IconButton(
+                  icon: const Icon(Icons.menu),
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                  tooltip: MaterialLocalizations.of(
+                    context,
+                  ).openAppDrawerTooltip,
+                ),
+              ),
+          ],
         ),
         drawer: _buildDrawer(context, ref),
         body: IndexedStack(index: _selectedIndex, children: views),

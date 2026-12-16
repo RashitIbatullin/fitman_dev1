@@ -87,6 +87,14 @@ class TrainerDashboard extends ConsumerWidget {
         actions: [
           const NotificationBell(),
           if (trainer == null) const LogoutButton(),
+          if (showBackButton)
+            Builder(
+              builder: (context) => IconButton(
+                icon: const Icon(Icons.menu),
+                onPressed: () => Scaffold.of(context).openDrawer(),
+                tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
+              ),
+            ),
         ],
       ),
       drawer: Drawer(
