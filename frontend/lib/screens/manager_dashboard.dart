@@ -15,6 +15,8 @@ import 'package:fitman_app/modules/groups/screens/training/training_groups_scree
 
 import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
+import 'package:fitman_app/modules/club_cards/screens/club_card_tariffs_screen.dart';
+import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/theme/theme_mode_tile.dart';
 import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
 
@@ -162,6 +164,16 @@ class ManagerDashboard extends ConsumerWidget {
               leading: const Icon(Icons.spa_outlined),
               title: const Text('Услуги'),
               onTap: () => handleDrawerTap(const ServicesDashboardScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.card_membership),
+              title: const Text('Виды клубных карт'),
+              onTap: () => handleDrawerTap(const ClubCardTariffsScreen()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.credit_card),
+              title: const Text('Клубные карты'),
+              onTap: () => handleDrawerTap(const ClubCardsScreen()),
             ),
             ListTile(
               leading: const Icon(Icons.school),

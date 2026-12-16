@@ -172,6 +172,10 @@ void main() {
         _resolve('GET', '/api/training_group_types')?.resource,
         'training_groups',
       );
+      expect(
+        _resolve('GET', '/api/catalog/club-cards')?.resource,
+        'catalog.club_cards',
+      );
     });
 
     test('маршруты /api/catalog/* привязаны к своим сущностям', () {
@@ -206,6 +210,53 @@ void main() {
     test('неизвестный маршрут не получает права', () {
       expect(_resolve('GET', '/api/unknown'), isNull);
       expect(_resolve('GET', '/api/profile'), isNull);
+    });
+
+    test('клубные карты: права на тарифы, карты, действия и QR', () {
+      expect(
+        _resolve('GET', '/api/catalog/club-cards')?.resource,
+        'catalog.club_cards',
+      );
+      expect(
+        _resolve('POST', '/api/catalog/club-cards')?.action,
+        ResourceAction.create,
+      );
+      expect(
+        _resolve('PUT', '/api/catalog/club-cards/42')?.action,
+        ResourceAction.edit,
+      );
+      expect(
+        _resolve('POST', '/api/catalog/club-cards/42/archive')?.action,
+        ResourceAction.archive,
+      );
+      expect(_resolve('GET', '/api/club-cards')?.resource, 'client_club_cards');
+      expect(
+        _resolve('POST', '/api/club-cards')?.action,
+        ResourceAction.create,
+      );
+      expect(
+        _resolve('POST', '/api/club-cards/42/freeze')?.action,
+        ResourceAction.edit,
+      );
+      expect(
+        _resolve('POST', '/api/club-cards/42/consume')?.action,
+        ResourceAction.edit,
+      );
+      expect(
+        _resolve('POST', '/api/club-cards/42/archive')?.action,
+        ResourceAction.archive,
+      );
+      expect(
+        _resolve('GET', '/api/club-cards/42/qr')?.action,
+        ResourceAction.view,
+      );
+      expect(
+        _resolve('POST', '/api/club-cards/qr/validate')?.action,
+        ResourceAction.view,
+      );
+      // Self-service маршруты не привязаны к общей сущности.
+      expect(_resolve('GET', '/api/client/club-cards'), isNull);
+      expect(_resolve('GET', '/api/client/club-cards/42/qr'), isNull);
     });
 
     test('каждая сущность таблицы существует в каталоге', () {

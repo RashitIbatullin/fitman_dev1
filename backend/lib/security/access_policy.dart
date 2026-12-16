@@ -140,6 +140,20 @@ abstract final class AccessPolicy {
       'trainer': _v,
       'instructor': _v,
     },
+    // Клубные карты: администратор и менеджер ведут тарифы и карты,
+    // тренер и инструктор — только просмотр.
+    'catalog.club_cards': {
+      'admin': _all,
+      'manager': _all,
+      'trainer': _v,
+      'instructor': _v,
+    },
+    'client_club_cards': {
+      'admin': _all,
+      'manager': _all,
+      'trainer': _v,
+      'instructor': _v,
+    },
     'chats': {
       'admin': _all,
       'manager': _vce,

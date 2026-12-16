@@ -201,6 +201,16 @@ abstract final class ResourceCatalog {
       title: 'Оформленные услуги',
       group: 'Услуги',
     ),
+    ResourceInfo(
+      code: 'catalog.club_cards',
+      title: 'Виды клубных карт',
+      group: 'Услуги',
+    ),
+    ResourceInfo(
+      code: 'client_club_cards',
+      title: 'Клубные карты клиентов',
+      group: 'Услуги',
+    ),
 
     // Коммуникации.
     ResourceInfo(code: 'chats', title: 'Чаты', group: 'Коммуникации'),

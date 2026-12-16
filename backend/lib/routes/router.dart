@@ -67,6 +67,13 @@ import '../modules/services/services/service_catalog_service.dart';
 import '../modules/services/services/service_purchase_service.dart';
 import '../modules/services/controllers/service_catalog_controller.dart';
 import '../modules/services/controllers/service_purchase_controller.dart';
+import '../modules/club_cards/controllers/club_card_tariff_controller.dart';
+import '../modules/club_cards/controllers/client_club_card_controller.dart';
+import '../modules/club_cards/repositories/club_card_repository.dart';
+import '../modules/club_cards/services/club_card_access_service.dart';
+import '../modules/club_cards/services/club_card_qr_service.dart';
+import '../modules/club_cards/services/club_card_tariff_service.dart';
+import '../modules/club_cards/services/client_club_card_service.dart';
 import '../modules/audit/repositories/audit_repository.dart';
 import '../modules/audit/services/audit_query_service.dart';
 import '../modules/audit/controllers/audit_controller.dart';
@@ -125,6 +132,26 @@ final _serviceCatalogController = ServiceCatalogController(
 );
 final _servicePurchaseController = ServicePurchaseController(
   _servicePurchaseService,
+);
+final _clubCardRepository = ClubCardRepositoryImpl(_db);
+final _clubCardTariffService = ClubCardTariffService(_clubCardRepository, _db);
+final _clubCardTariffController = ClubCardTariffController(
+  _clubCardTariffService,
+);
+final _clubCardAccessService = ClubCardAccessService(_db);
+final _clientClubCardService = ClientClubCardService(
+  _clubCardRepository,
+  _clubCardAccessService,
+  _db,
+);
+final _clubCardQrService = ClubCardQrService(
+  _clubCardRepository,
+  _clubCardAccessService,
+  _db,
+);
+final _clientClubCardController = ClientClubCardController(
+  _clientClubCardService,
+  _clubCardQrService,
 );
 
 final _auditRepository = AuditRepositoryImpl(_db);
@@ -1032,6 +1059,25 @@ final Router router = Router()
           _trainingGroupsController.markClientAnnouncementsRead(req, id),
     )(request),
   )
+  // Своя цифровая клубная карта: доступ только владельцу.
+  ..get(
+    '/api/client/club-cards',
+    (Request request) => _protectedHandler(
+      (Request req) => _clientClubCardController.listMine(req),
+    )(request),
+  )
+  ..get(
+    '/api/client/club-cards/<id>',
+    (Request request, String id) => _protectedHandler(
+      (Request req) => _clientClubCardController.getMine(req, id),
+    )(request),
+  )
+  ..get(
+    '/api/client/club-cards/<id>/qr',
+    (Request request, String id) => _protectedHandler(
+      (Request req) => _clientClubCardController.qrMine(req, id),
+    )(request),
+  )
   ..put(
     '/api/client/profile',
     (Request request) =>
@@ -1431,6 +1477,123 @@ final Router router = Router()
       (Request req) => _servicePurchaseController.unarchive(req, id),
     )(request),
   )
+  // Виды клубных карт: каталог тарифов.
+  ..get(
+    '/api/catalog/club-cards',
+    (Request request) => _guardByPath(_clubCardTariffController.list)(request),
+  )
+  ..get('/api/catalog/club-cards/<id>', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clubCardTariffController.getById(req, id),
+    )(request);
+  })
+  ..post(
+    '/api/catalog/club-cards',
+    (Request request) =>
+        _guardByPath(_clubCardTariffController.create)(request),
+  )
+  ..put('/api/catalog/club-cards/<id>', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clubCardTariffController.update(req, id),
+    )(request);
+  })
+  ..post('/api/catalog/club-cards/<id>/archive', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clubCardTariffController.archive(req, id),
+    )(request);
+  })
+  ..post('/api/catalog/club-cards/<id>/unarchive', (
+    Request request,
+    String id,
+  ) {
+    return _guardByPath(
+      (Request req) => _clubCardTariffController.unarchive(req, id),
+    )(request);
+  })
+  // Выпущенные клубные карты клиентов.
+  ..get(
+    '/api/club-cards',
+    (Request request) => _guardByPath(_clientClubCardController.list)(request),
+  )
+  ..post(
+    '/api/club-cards',
+    (Request request) => _guardByPath(_clientClubCardController.issue)(request),
+  )
+  ..post(
+    '/api/club-cards/qr/validate',
+    (Request request) =>
+        _guardByPath(_clientClubCardController.validateQr)(request),
+  )
+  ..get('/api/club-cards/<id>', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.getById(req, id),
+    )(request);
+  })
+  ..get('/api/club-cards/<id>/qr', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.qr(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/activate', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.activate(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/freeze', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.freeze(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/unfreeze', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.unfreeze(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/extend', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.extend(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/block', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.block(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/unblock', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.unblock(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/close', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.close(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/payment', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.registerPayment(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/consume', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.consume(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/restore', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.restore(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/archive', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.archive(req, id),
+    )(request);
+  })
+  ..post('/api/club-cards/<id>/unarchive', (Request request, String id) {
+    return _guardByPath(
+      (Request req) => _clientClubCardController.unarchive(req, id),
+    )(request);
+  })
   ..get('/api/clients/<id>/services', (Request request, String id) {
     return _guardByPath(
       (Request req) => _servicePurchaseController.getClientServices(req, id),

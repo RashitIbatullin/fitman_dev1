@@ -20,6 +20,7 @@ import 'client_preference_schedule.dart';
 import '../../groups/screens/client/client_groups_screen.dart';
 import '../../groups/screens/client/client_trainer_booking_screen.dart';
 import '../../chat/screens/chat_list_screen.dart';
+import '../../club_cards/screens/club_cards_screen.dart';
 import '../../services/providers/services_provider.dart';
 import '../../services/screens/my_services_screen.dart';
 import '../../services/widgets/service_sale_dialog.dart';
@@ -95,6 +96,14 @@ class ClientDashboard extends ConsumerWidget {
               tooltip: 'Оформить услугу',
               onPressed: openServiceSale,
             ),
+          if (client != null)
+            IconButton(
+              icon: const Icon(Icons.credit_card),
+              tooltip: 'Клубная карта клиента',
+              onPressed: () => navigateTo(
+                ClubCardsScreen(clientId: user.id, clientName: user.fullName),
+              ),
+            ),
           const NotificationBell(),
           if (client == null) const LogoutButton(),
           if (showBackButton)
@@ -132,6 +141,20 @@ class ClientDashboard extends ConsumerWidget {
               leading: const Icon(Icons.card_membership),
               title: const Text('Мои услуги'),
               onTap: () => handleDrawerTap(MyServicesScreen(clientId: user.id)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.credit_card),
+              title: Text(
+                client == null ? 'Моя клубная карта' : 'Клубная карта',
+              ),
+              onTap: () => handleDrawerTap(
+                client == null
+                    ? const MyClubCardsScreen()
+                    : ClubCardsScreen(
+                        clientId: user.id,
+                        clientName: user.fullName,
+                      ),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.groups),
