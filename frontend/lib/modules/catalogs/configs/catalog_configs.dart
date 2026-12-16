@@ -154,37 +154,6 @@ final goalsCatalogConfig = CatalogScreenConfig<GoalTraining>(
   extraStatValue: (all) => all.where((item) => item.note != null).length.toString(),
 );
 
-final levelsCatalogConfig = CatalogScreenConfig<LevelTraining>(
-  path: 'levels-training',
-  resource: 'catalog.levels_training',
-  title: 'Уровни фитнес-подготовки',
-  singular: 'Уровень подготовки',
-  icon: Icons.sports_gymnastics,
-  provider: levelsCatalogProvider,
-  parse: LevelTraining.fromJson,
-  toJson: (item) => item.toJson(),
-  titleOf: (item) => item.name,
-  groupOf: (_) => '',
-  metricOf: (item) => item.description ?? item.note ?? '',
-  searchTextOf: (item) =>
-      '${item.name} ${item.description ?? ''} ${item.note ?? ''}',
-  archivedAtOf: (item) => item.archivedAt,
-  createdByOf: (item) => item.createdBy,
-  groupLabel: 'Раздел',
-  fields: const [
-    CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
-    CatalogFieldSpec(
-      key: 'description',
-      label: 'Описание',
-      kind: CatalogFieldKind.multiline,
-    ),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
-  ],
-  extraStatLabel: 'С описанием',
-  extraStatValue: (all) =>
-      all.where((item) => item.description != null).length.toString(),
-);
-
 final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(
   path: 'exercise-kinds',
   resource: 'catalog.exercise_kinds',

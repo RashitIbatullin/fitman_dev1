@@ -51,13 +51,6 @@ class CatalogsScreen extends StatelessWidget {
           ),
           _tile(
             context,
-            icon: Icons.sports_gymnastics,
-            title: 'Уровни фитнес-подготовки',
-            builder: (_) =>
-                CatalogDashboardScreen(config: levelsCatalogConfig),
-          ),
-          _tile(
-            context,
             icon: Icons.flag,
             title: 'Цели тренировок',
             builder: (_) => CatalogDashboardScreen(config: goalsCatalogConfig),
