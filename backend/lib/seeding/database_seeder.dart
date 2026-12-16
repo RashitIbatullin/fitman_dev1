@@ -7,6 +7,7 @@ import 'package:fitman_backend/config/app_config.dart';
 
 import 'group_seeder.dart';
 import 'infrastructure_seeder.dart';
+import 'club_card_seeder.dart';
 import 'recommendation_seeder.dart';
 import 'russian_names_provider.dart';
 import 'service_seeder.dart';
@@ -28,6 +29,7 @@ class DatabaseSeeder {
   late final RecommendationSeeder _recommendationSeeder;
   late final GroupSeeder _groupSeeder;
   late final ServiceSeeder _serviceSeeder;
+  late final ClubCardSeeder _clubCardSeeder;
   late final ClientPreferenceSeeder _clientPreferenceSeeder;
 
   Future<void> connect() async {
@@ -50,6 +52,7 @@ class DatabaseSeeder {
     _recommendationSeeder = RecommendationSeeder(_connection);
     _groupSeeder = GroupSeeder(_connection);
     _serviceSeeder = ServiceSeeder(_connection, _userSeeder);
+    _clubCardSeeder = ClubCardSeeder(_connection);
     _clientPreferenceSeeder = ClientPreferenceSeeder(_connection);
 
     appLog.info('📦 Connected to database: ${dbConfig.dbName}');
@@ -217,6 +220,11 @@ class DatabaseSeeder {
     appLog.info('💆 Seeding studio services and executors...');
     await _serviceSeeder.seedStudioDirection(
       buildingId: building1Id,
+      createdBy: adminId,
+    );
+    await _serviceSeeder.seedClubAccessServices(createdBy: adminId);
+    await _clubCardSeeder.seedCards(
+      clientIds: [clientId],
       createdBy: adminId,
     );
 
@@ -625,6 +633,11 @@ class DatabaseSeeder {
     appLog.info('💆 Seeding studio services and executors...');
     await _serviceSeeder.seedStudioDirection(
       buildingId: building1Id,
+      createdBy: adminId,
+    );
+    await _serviceSeeder.seedClubAccessServices(createdBy: adminId);
+    await _clubCardSeeder.seedCards(
+      clientIds: [clientIdStatic, ...clientIds.take(6)],
       createdBy: adminId,
     );
 
@@ -1307,15 +1320,18 @@ class DatabaseSeeder {
             notes = EXCLUDED.notes,
             updated_at = NOW()
         ''';
+      final parameters = <String, Object?>{
+        'roomId': entry['room'],
+        'type': entry['type'],
+        'quantity': entry['quantity'],
+        'notes': entry['notes'],
+      };
+      if (zone != null) {
+        parameters['zone'] = zone;
+      }
       await _connection.execute(
         Sql.named(sql),
-        parameters: {
-          'roomId': entry['room'],
-          'zone': zone,
-          'type': entry['type'],
-          'quantity': entry['quantity'],
-          'notes': entry['notes'],
-        },
+        parameters: parameters,
       );
     }
   }

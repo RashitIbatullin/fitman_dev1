@@ -149,6 +149,60 @@ class ServiceSeeder {
     );
   }
 
+  /// Услуги клубного доступа для тарифов клубных карт: зал, групповые,
+  /// бассейн и гостевой визит. Идемпотентно по коду услуги.
+  Future<void> seedClubAccessServices({required String createdBy}) async {
+    await _upsertService(
+      code: 'GYM-01',
+      name: 'Тренажёрный зал',
+      description: 'Доступ в тренажёрный зал по клубной карте.',
+      serviceTypeCode: 'club_membership',
+      basePrice: 800,
+      durationDays: 365,
+      usageLimitMode: 0,
+      maxUses: null,
+      grantsAccess: true,
+      createdBy: createdBy,
+    );
+    await _upsertService(
+      code: 'GROUP-01',
+      name: 'Групповые занятия',
+      description: 'Посещение групповых программ по клубной карте.',
+      serviceTypeCode: 'group_membership',
+      basePrice: 600,
+      durationDays: 365,
+      usageLimitMode: 0,
+      maxUses: null,
+      grantsAccess: true,
+      createdBy: createdBy,
+    );
+    await _upsertService(
+      code: 'POOL-01',
+      name: 'Бассейн',
+      description: 'Посещение бассейна по клубной карте.',
+      serviceTypeCode: 'club_membership',
+      basePrice: 700,
+      durationDays: 365,
+      usageLimitMode: 0,
+      maxUses: null,
+      grantsAccess: true,
+      createdBy: createdBy,
+    );
+    await _upsertService(
+      code: 'GUEST-01',
+      name: 'Гостевой визит',
+      description: 'Разовый гостевой визит в клуб.',
+      serviceTypeCode: 'guest_pass',
+      basePrice: 1000,
+      durationDays: 365,
+      usageLimitMode: 1,
+      maxUses: 1,
+      grantsAccess: true,
+      createdBy: createdBy,
+    );
+    appLog.info('   🏋️ Created club access services');
+  }
+
   /// Демо-покупки клиента: массаж, пакет тренировок и косметология.
   ///
   /// Идемпотентно: создаёт покупки только если у клиента их ещё нет,
@@ -586,5 +640,4 @@ class _ServiceSnapshot {
   final String description;
   final int? durationDays;
 }
-
 
