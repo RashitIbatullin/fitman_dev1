@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:barcode_widget/barcode_widget.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -259,134 +260,219 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final qrSize = (constraints.maxHeight * 0.52).clamp(78.0, 150.0);
+            final compactBack = constraints.maxHeight < 220;
             return Column(
               children: [
                 Row(
                   children: [
-                    FitSintezLogo(height: 20, inverse: palette.logoInverse),
+                    FitSintezLogo(
+                      height: compactBack ? 18 : 20,
+                      inverse: palette.logoInverse,
+                    ),
                     const Spacer(),
-                    Text(
-                      card.cardNumber,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: palette.mutedForeground,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Проход по карте',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: palette.mutedForeground),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.flip,
+                          size: compactBack ? 14 : 16,
+                          color: palette.mutedForeground,
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: compactBack ? 4 : 8),
                 Expanded(
-                  child: qrAsync.when(
-                    loading: () => Center(
-                      child: CircularProgressIndicator(
-                        color: palette.foreground,
-                      ),
-                    ),
-                    error: (error, stackTrace) => Center(
-                      child: Text(
-                        'QR временно недоступен: $error',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: palette.foreground),
-                      ),
-                    ),
-                    data: (qr) {
-                      if (!qr.accessAllowed) {
-                        return Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.lock_outline,
-                                color: palette.foreground,
-                                size: 42,
+                  child: LayoutBuilder(
+                    builder: (context, qrConstraints) {
+                      final qrSize = qrConstraints.maxHeight.clamp(64.0, 140.0);
+                      return qrAsync.when(
+                        loading: () => Center(
+                          child: CircularProgressIndicator(
+                            color: palette.foreground,
+                          ),
+                        ),
+                        error: (error, stackTrace) => Center(
+                          child: Text(
+                            'QR временно недоступен: $error',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: palette.foreground),
+                          ),
+                        ),
+                        data: (qr) {
+                          if (!qr.accessAllowed) {
+                            return Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.lock_outline,
+                                    color: palette.foreground,
+                                    size: 42,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    qr.accessReason.isEmpty
+                                        ? 'Проход по карте запрещён'
+                                        : qr.accessReason,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: palette.foreground,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                qr.accessReason.isEmpty
-                                    ? 'Проход по карте запрещён'
-                                    : qr.accessReason,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: palette.foreground,
-                                  fontWeight: FontWeight.w600,
+                            );
+                          }
+                          final showExpiry = qrConstraints.maxHeight >= 82;
+                          final reasonMaxLines = compactBack ? 2 : 3;
+                          return Row(
+                            children: [
+                              Container(
+                                width: qrSize,
+                                height: qrSize,
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: scheme.surface,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: QrImageView(
+                                  data: qr.token,
+                                  version: QrVersions.auto,
+                                  backgroundColor: scheme.surface,
+                                  eyeStyle: QrEyeStyle(
+                                    eyeShape: QrEyeShape.square,
+                                    color: scheme.onSurface,
+                                  ),
+                                  dataModuleStyle: QrDataModuleStyle(
+                                    dataModuleShape: QrDataModuleShape.square,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle_outline,
+                                      color: palette.foreground,
+                                      size: 22,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      qr.accessReason.isEmpty
+                                          ? 'Доступ разрешён'
+                                          : qr.accessReason,
+                                      maxLines: reasonMaxLines,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(color: palette.foreground),
+                                    ),
+                                    if (showExpiry) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'QR действует до '
+                                        '${formatClubCardTime(qr.expiresAt)}',
+                                        maxLines: 2,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall
+                                            ?.copyWith(
+                                              color: palette.mutedForeground,
+                                            ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
                             ],
-                          ),
-                        );
-                      }
-                      return Row(
-                        children: [
-                          Container(
-                            width: qrSize,
-                            height: qrSize,
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: scheme.surface,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: QrImageView(
-                              data: qr.token,
-                              version: QrVersions.auto,
-                              backgroundColor: scheme.surface,
-                              eyeStyle: QrEyeStyle(
-                                eyeShape: QrEyeShape.square,
-                                color: scheme.onSurface,
-                              ),
-                              dataModuleStyle: QrDataModuleStyle(
-                                dataModuleShape: QrDataModuleShape.square,
-                                color: scheme.onSurface,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  Icons.check_circle_outline,
-                                  color: palette.foreground,
-                                  size: 22,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  qr.accessReason.isEmpty
-                                      ? 'Доступ разрешён'
-                                      : qr.accessReason,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: palette.foreground),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'QR действует до '
-                                  '${formatClubCardTime(qr.expiresAt)}',
-                                  maxLines: 2,
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        color: palette.mutedForeground,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                          );
+                        },
                       );
                     },
                   ),
                 ),
-                Text(
-                  'Нажмите на карту, чтобы вернуться',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: palette.mutedForeground,
-                  ),
+                SizedBox(height: compactBack ? 4 : 6),
+                _CardBarcode(
+                  code: card.cardNumber,
+                  scheme: scheme,
+                  compact: compactBack,
                 ),
+                if (!compactBack) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Нажмите на карту, чтобы вернуться',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: palette.mutedForeground,
+                    ),
+                  ),
+                ],
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// Штрих-код Code 128 с номером карты на белой подложке.
+///
+/// Дублирует номер для персонала и ручного сканирования; защищённым
+/// проходом остаётся QR. Подложка берётся из темы, чтобы штрих-код
+/// читался на любом фоне карты и в тёмной теме.
+class _CardBarcode extends StatelessWidget {
+  const _CardBarcode({
+    required this.code,
+    required this.scheme,
+    required this.compact,
+  });
+
+  final String code;
+  final ColorScheme scheme;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 2 : 3,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: SizedBox(
+        height: compact ? 30 : 38,
+        child: BarcodeWidget(
+          barcode: Barcode.code128(),
+          data: code,
+          height: compact ? 30 : 38,
+          color: scheme.onSurface,
+          backgroundColor: scheme.surface,
+          padding: EdgeInsets.zero,
+          drawText: true,
+          textPadding: 1,
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );

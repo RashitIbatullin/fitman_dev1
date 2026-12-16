@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:barcode_widget/barcode_widget.dart';
 import 'package:fitman_app/modules/club_cards/providers/club_card_providers.dart';
 import 'package:fitman_app/modules/club_cards/utils/club_card_ui.dart';
 import 'package:fitman_app/modules/club_cards/widgets/digital_club_card.dart';
@@ -141,6 +144,7 @@ void main() {
     expect(find.text('№ CC-000001'), findsOneWidget);
     expect(find.byType(FitSintezLogo), findsOneWidget);
     expect(find.byType(QrImageView), findsNothing);
+    expect(find.byType(BarcodeWidget), findsNothing);
 
     final formatTitle = tester.widget<Text>(find.text('Полный доступ'));
     expect(formatTitle.style?.fontSize, greaterThanOrEqualTo(22));
@@ -150,6 +154,8 @@ void main() {
 
     expect(find.byType(QrImageView), findsOneWidget);
     expect(find.text('Доступ разрешён'), findsOneWidget);
+    final barcode = tester.widget<BarcodeWidget>(find.byType(BarcodeWidget));
+    expect(utf8.decode(barcode.data), 'CC-000001');
   });
 
   testWidgets('при запрете доступа QR заменяется замком', (tester) async {
@@ -217,5 +223,38 @@ void main() {
         greaterThanOrEqualTo(22),
       );
     }
+  });
+
+  testWidgets('оборот карты со штрих-кодом помещается на узком экране', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          staffClubCardQrProvider.overrideWith(
+            (ref, id) async => _token(allowed: true),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.branded,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: DigitalClubCard(card: _card(), isOwn: false),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Иванов Иван Иванович'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.byType(BarcodeWidget), findsOneWidget);
   });
 }
