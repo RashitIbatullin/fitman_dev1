@@ -849,7 +849,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Данные сотрудника',
+              'Данные о работе',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
