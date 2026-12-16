@@ -276,16 +276,20 @@ whtrProfileProvider(measurement). Асинхронно обращается к w
 
 Функционал является частью модуля "Клиенты" (`clients`).
 
-```
 Бэкенд (`/backend/lib/modules/clients/`)
+
+```
 ```
 /clients/
 ├── controllers/
 │   └── anthropometry_controller.dart # API для антропометрии
 ├── repositories/
 │   └── client_repository.dart      # Репозиторий с SQL-запросами для антропометрии
+```
 
 Фронтенд (`/frontend/lib/modules/clients/`)
+
+```
 ```
 /clients/
 ├── providers/
