@@ -184,31 +184,31 @@ class _EquipmentTypesListScreenState
                           final equipmentType = filtered[index];
               final isArchived = equipmentType.archivedAt != null;
 
-              return InkWell(
-                mouseCursor: isArchived
-                    ? SystemMouseCursors.basic
-                    : SystemMouseCursors.click,
-                onTap: isArchived
-                    ? null
-                    : () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => EquipmentTypeDetailScreen(
-                              equipmentTypeId: equipmentType.id,
-                            ),
-                          ),
-                        );
-                      },
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Card(
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-              color: isArchived
-                  ? Theme.of(context).colorScheme.surfaceContainerHighest
-                  : null,
-                  child: ListTile(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  color: isArchived
+                      ? Theme.of(context).colorScheme.surfaceContainerHighest
+                      : null,
+                  child: InkWell(
+                    mouseCursor: isArchived
+                        ? SystemMouseCursors.basic
+                        : SystemMouseCursors.click,
+                    onTap: isArchived
+                        ? null
+                        : () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => EquipmentTypeDetailScreen(
+                                  equipmentTypeId: equipmentType.id,
+                                ),
+                              ),
+                            );
+                          },
+                    child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor: Theme.of(
                         context,
@@ -321,6 +321,7 @@ class _EquipmentTypesListScreenState
                     ),
                   ),
                 ),
+              ),
               );
             },
           ),
