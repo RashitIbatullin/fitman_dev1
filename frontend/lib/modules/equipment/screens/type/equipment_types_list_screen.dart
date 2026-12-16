@@ -1,4 +1,5 @@
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
+import 'package:fitman_common/modules/equipment/equipment/equipment_category.enum.dart';
 import 'package:fitman_common/modules/equipment/equipment/equipment_type.model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,8 +10,17 @@ import 'equipment_type_edit_screen.dart';
 
 import '../../../../utils/center_time.dart';
 
-class EquipmentTypesListScreen extends ConsumerWidget {
+class EquipmentTypesListScreen extends ConsumerStatefulWidget {
   const EquipmentTypesListScreen({super.key});
+
+  @override
+  ConsumerState<EquipmentTypesListScreen> createState() =>
+      _EquipmentTypesListScreenState();
+}
+
+class _EquipmentTypesListScreenState
+    extends ConsumerState<EquipmentTypesListScreen> {
+  String _selectedCategory = '';
 
   void _showArchiveDialog(
     BuildContext context,
@@ -85,7 +95,7 @@ class EquipmentTypesListScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final equipmentTypesAsyncValue = ref.watch(allEquipmentTypesProvider);
     final showArchived = ref.watch(equipmentTypeFilterIncludeArchivedProvider);
 
@@ -128,16 +138,50 @@ class EquipmentTypesListScreen extends ConsumerWidget {
       ),
       body: equipmentTypesAsyncValue.when(
         data: (equipmentTypes) {
-          if (equipmentTypes.isEmpty) {
-            return const Center(child: Text('Нет типов оборудования'));
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.only(
-              bottom: 120.0,
-            ), // Increased padding for FAB
-            itemCount: equipmentTypes.length,
-            itemBuilder: (context, index) {
-              final equipmentType = equipmentTypes[index];
+          final filtered = _selectedCategory.isEmpty
+              ? equipmentTypes
+              : equipmentTypes
+                    .where(
+                      (type) => type.category.name == _selectedCategory,
+                    )
+                    .toList();
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                child: DropdownButtonFormField<String>(
+                  initialValue: _selectedCategory,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Категория',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: '',
+                      child: Text('Все категории'),
+                    ),
+                    ...EquipmentCategory.values.map(
+                      (category) => DropdownMenuItem(
+                        value: category.name,
+                        child: Text(category.displayName),
+                      ),
+                    ),
+                  ],
+                  onChanged: (value) => setState(
+                    () => _selectedCategory = value ?? '',
+                  ),
+                ),
+              ),
+              Expanded(
+                child: filtered.isEmpty
+                    ? const Center(child: Text('Нет типов оборудования'))
+                    : ListView.builder(
+                        padding: const EdgeInsets.only(bottom: 120.0),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final equipmentType = filtered[index];
               final isArchived = equipmentType.archivedAt != null;
 
               return InkWell(
@@ -279,6 +323,9 @@ class EquipmentTypesListScreen extends ConsumerWidget {
                 ),
               );
             },
+          ),
+              ),
+            ],
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
