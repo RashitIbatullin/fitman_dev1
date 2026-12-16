@@ -96,6 +96,7 @@ abstract final class EntityLabels {
       'specialization': 'Специализация',
       'work_experience': 'Опыт работы',
       'can_maintain_equipment': 'Может обслуживать оборудование',
+      'qualification_level': 'Уровень квалификации',
     },
     'user_settings': {
       'user_id': 'Пользователь',

@@ -265,6 +265,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   : '${employee!.workExperience} лет',
             ),
             _buildInfoRow(
+              label: 'Уровень квалификации',
+              value: (employee?.qualificationLevel ??
+                      QualificationLevel.experienced)
+                  .displayName,
+            ),
+            _buildInfoRow(
               label: 'Обслуживает оборудование',
               value: employee?.canMaintainEquipment == true ? 'Да' : 'Нет',
             ),

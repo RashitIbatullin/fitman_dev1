@@ -49,6 +49,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   String? _rolesError;
 
   bool _canMaintainEquipment = false;
+  QualificationLevel _qualificationLevel = QualificationLevel.experienced;
   bool _isDuty = false;
   bool _canReplaceTrainer = false;
   bool _canCreatePlan = false;
@@ -103,6 +104,9 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     _workExperienceController.text =
         user.employeeProfile?.workExperience?.toString() ?? '';
     _canMaintainEquipment = user.employeeProfile?.canMaintainEquipment ?? false;
+    _qualificationLevel =
+        user.employeeProfile?.qualificationLevel ??
+        QualificationLevel.experienced;
     _isDuty =
         (user.instructorProfile?.isDuty ?? user.managerProfile?.isDuty) ??
         false;
@@ -298,6 +302,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             _workExperienceController.text.trim(),
           ),
           'can_maintain_equipment': _canMaintainEquipment,
+          'qualification_level': _qualificationLevel.code,
         };
 
         if (widget.user.roles.any((r) => r.name == 'instructor')) {
@@ -863,6 +868,26 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<QualificationLevel>(
+              initialValue: _qualificationLevel,
+              decoration: const InputDecoration(
+                labelText: 'Уровень квалификации',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final level in QualificationLevel.values)
+                  DropdownMenuItem(
+                    value: level,
+                    child: Text(level.displayName),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _qualificationLevel = value);
+                }
+              },
             ),
             const SizedBox(height: 16),
             SwitchListTile(

@@ -34,6 +34,7 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
   double _coeffActivity = 1.2;
 
   bool _canMaintainEquipment = false;
+  QualificationLevel _qualificationLevel = QualificationLevel.experienced;
   bool _isDuty = false;
   bool _canReplaceTrainer = false;
   bool _canCreatePlan = false;
@@ -115,6 +116,7 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
             _workExperienceController.text.trim(),
           ),
           'can_maintain_equipment': _canMaintainEquipment,
+          'qualification_level': _qualificationLevel.code,
         };
 
         if (_selectedRoleNames.contains('instructor')) {
@@ -409,6 +411,26 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<QualificationLevel>(
+              initialValue: _qualificationLevel,
+              decoration: const InputDecoration(
+                labelText: 'Уровень квалификации',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final level in QualificationLevel.values)
+                  DropdownMenuItem(
+                    value: level,
+                    child: Text(level.displayName),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _qualificationLevel = value);
+                }
+              },
             ),
             const SizedBox(height: 16),
             SwitchListTile(

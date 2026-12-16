@@ -792,12 +792,28 @@ class UserService {
     }
 
     if (employeeProfile != null) {
+      final rawLevel = employeeProfile['qualification_level'];
+      int? qualificationLevel;
+      if (rawLevel is num) {
+        qualificationLevel = rawLevel.toInt();
+      } else if (rawLevel is String && rawLevel.isNotEmpty) {
+        qualificationLevel = int.tryParse(rawLevel);
+      }
+      if (rawLevel != null &&
+          (qualificationLevel == null ||
+              qualificationLevel < 0 ||
+              qualificationLevel > 2)) {
+        throw const ValidationException(
+          'Некорректный уровень квалификации сотрудника',
+        );
+      }
       await _repository.updateEmployeeProfile(
         userId: userId,
         specialization: employeeProfile['specialization'] as String?,
         workExperience: employeeProfile['work_experience'] as int?,
         canMaintainEquipment:
             employeeProfile['can_maintain_equipment'] as bool?,
+        qualificationLevel: qualificationLevel,
         updatedBy: audit.actorId ?? userId,
         session: session,
       );
