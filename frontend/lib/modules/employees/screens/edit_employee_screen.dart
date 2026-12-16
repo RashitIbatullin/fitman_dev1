@@ -24,6 +24,8 @@ class EditEmployeeScreen extends ConsumerStatefulWidget {
 class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     with SingleTickerProviderStateMixin {
   TabController? _tabController;
+  final GlobalKey<CompetencyTabState> _competencyKey =
+      GlobalKey<CompetencyTabState>();
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _firstNameController = TextEditingController();
@@ -405,7 +407,10 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
           controller: _tabController,
           children: [
             _buildInfoForm(),
-            CompetencyTab(employeeId: widget.user.id.toString()),
+            CompetencyTab(
+              key: _competencyKey,
+              employeeId: widget.user.id.toString(),
+            ),
             _buildRolesTab(),
           ],
         ),
@@ -446,7 +451,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   Widget _buildSaveAction() {
     return IconButton(
       tooltip: 'Сохранить изменения',
-      onPressed: _isLoading ? null : _updateUser,
+      onPressed: _isLoading ? null : _saveCurrentTab,
       icon: _isLoading
           ? const SizedBox(
               width: 18,
@@ -455,6 +460,15 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             )
           : const Icon(Icons.save),
     );
+  }
+
+  Future<void> _saveCurrentTab() async {
+    final competencyState = _competencyKey.currentState;
+    if (isEmployee && _tabController?.index == 1 && competencyState != null) {
+      await competencyState.saveChanges();
+      return;
+    }
+    await _updateUser();
   }
 
   Widget _buildInfoForm() {

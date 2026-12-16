@@ -12,10 +12,10 @@ class CompetencyTab extends ConsumerStatefulWidget {
   const CompetencyTab({super.key, required this.employeeId});
 
   @override
-  ConsumerState<CompetencyTab> createState() => _CompetencyTabState();
+  ConsumerState<CompetencyTab> createState() => CompetencyTabState();
 }
 
-class _CompetencyTabState extends ConsumerState<CompetencyTab> {
+class CompetencyTabState extends ConsumerState<CompetencyTab> {
   List<Competency> _competencies = [];
   List<Competency> _originalCompetencies = [];
   bool _isLoading = true;
@@ -114,7 +114,20 @@ class _CompetencyTabState extends ConsumerState<CompetencyTab> {
     );
   }
 
-  Future<void> _saveChanges() async {
+  bool get _hasChanges {
+    final originalIds = _originalCompetencies.map((c) => c.id).toSet();
+    final currentIds = _competencies
+        .where((c) => c.id.isNotEmpty)
+        .map((c) => c.id)
+        .toSet();
+    return _competencies.any((c) => c.id.isEmpty) ||
+        originalIds.length != currentIds.length ||
+        !originalIds.containsAll(currentIds);
+  }
+
+  /// Сохраняет добавленные и удалённые компетенции сотрудника.
+  Future<void> saveChanges() async {
+    if (!_hasChanges) return;
     setState(() {
       _isLoading = true;
       _error = null;
@@ -192,20 +205,6 @@ class _CompetencyTabState extends ConsumerState<CompetencyTab> {
                   ),
           ),
           if (_isLoading) const LinearProgressIndicator(),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _isLoading ? null : _saveChanges,
-                icon: const Icon(Icons.save),
-                label: const Text('Сохранить'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-              ),
-            ),
-          )
         ],
       ),
       floatingActionButton: FloatingActionButton(
