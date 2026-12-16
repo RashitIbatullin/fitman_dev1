@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../theme/app_colors.dart';
+import '../../../widgets/veyonex_logo.dart';
 import '../providers/club_card_providers.dart';
 import '../utils/club_card_ui.dart';
 
@@ -64,11 +66,9 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
         ? ref.watch(myClubCardQrProvider(widget.card.id))
         : ref.watch(staffClubCardQrProvider(widget.card.id));
     final scheme = Theme.of(context).colorScheme;
-    final edge = Color.lerp(scheme.primary, scheme.secondary, 0.28)!;
-    final background = LinearGradient(
-      colors: [scheme.primary, edge],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
+    final palette = _ClubCardPalette.resolve(
+      scheme,
+      widget.card.visitLimitMode,
     );
 
     return Center(
@@ -99,11 +99,11 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
               child: _showBack
                   ? KeyedSubtree(
                       key: const ValueKey('club-card-back'),
-                      child: _buildBack(context, background, qrAsync),
+                      child: _buildBack(context, palette, qrAsync),
                     )
                   : KeyedSubtree(
                       key: const ValueKey('club-card-front'),
-                      child: _buildFront(context, background),
+                      child: _buildFront(context, palette),
                     ),
             ),
           ),
@@ -112,13 +112,13 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
     );
   }
 
-  Widget _buildFront(BuildContext context, LinearGradient background) {
+  Widget _buildFront(BuildContext context, _ClubCardPalette palette) {
     final scheme = Theme.of(context).colorScheme;
     final card = widget.card;
     final statusColor = clubCardStatusColor(card.status);
     return Container(
       decoration: BoxDecoration(
-        gradient: background,
+        gradient: palette.gradient,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -132,24 +132,15 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final compact = constraints.maxHeight < 220;
+            final compact = constraints.maxHeight < 200;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.fitness_center,
-                      color: scheme.onPrimary,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'ФитСинтез',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: scheme.onPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    FitSintezLogo(
+                      height: compact ? 22 : 28,
+                      inverse: palette.logoInverse,
                     ),
                     const Spacer(),
                     Container(
@@ -164,7 +155,7 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
                     Text(
                       clubCardStatusLabel(card.status),
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: scheme.onPrimary,
+                        color: palette.foreground,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -174,32 +165,37 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
                 Text(
                   'КЛУБНАЯ КАРТА',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onPrimary.withValues(alpha: 0.75),
+                    color: palette.mutedForeground,
                     letterSpacing: 2,
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: compact ? 2 : 4),
+                Text(
+                  card.tariffName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      (compact
+                              ? Theme.of(context).textTheme.titleLarge
+                              : Theme.of(context).textTheme.headlineSmall)
+                          ?.copyWith(
+                            color: palette.foreground,
+                            fontWeight: FontWeight.w800,
+                          ),
+                ),
+                const SizedBox(height: 2),
                 Text(
                   card.clientName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style:
                       (compact
-                              ? Theme.of(context).textTheme.titleMedium
-                              : Theme.of(context).textTheme.titleLarge)
+                              ? Theme.of(context).textTheme.bodyLarge
+                              : Theme.of(context).textTheme.titleMedium)
                           ?.copyWith(
-                            color: scheme.onPrimary,
-                            fontWeight: FontWeight.w700,
+                            color: palette.foreground.withValues(alpha: 0.9),
+                            fontWeight: FontWeight.w600,
                           ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  card.tariffName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onPrimary.withValues(alpha: 0.85),
-                  ),
                 ),
                 const Spacer(),
                 Row(
@@ -213,7 +209,7 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
                             '№ ${card.cardNumber}',
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(
-                                  color: scheme.onPrimary,
+                                  color: palette.foreground,
                                   letterSpacing: 1.2,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -224,20 +220,12 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: scheme.onPrimary.withValues(
-                                    alpha: 0.8,
-                                  ),
-                                ),
+                                ?.copyWith(color: palette.mutedForeground),
                           ),
                         ],
                       ),
                     ),
-                    Icon(
-                      Icons.flip,
-                      color: scheme.onPrimary.withValues(alpha: 0.85),
-                      size: 20,
-                    ),
+                    Icon(Icons.flip, color: palette.mutedForeground, size: 20),
                   ],
                 ),
               ],
@@ -250,14 +238,14 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
 
   Widget _buildBack(
     BuildContext context,
-    LinearGradient background,
+    _ClubCardPalette palette,
     AsyncValue<ClubCardQrToken> qrAsync,
   ) {
     final scheme = Theme.of(context).colorScheme;
     final card = widget.card;
     return Container(
       decoration: BoxDecoration(
-        gradient: background,
+        gradient: palette.gradient,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -276,17 +264,12 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      'Проход по карте',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelLarge?.copyWith(color: scheme.onPrimary),
-                    ),
+                    FitSintezLogo(height: 20, inverse: palette.logoInverse),
                     const Spacer(),
                     Text(
                       card.cardNumber,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: scheme.onPrimary.withValues(alpha: 0.8),
+                        color: palette.mutedForeground,
                       ),
                     ),
                   ],
@@ -295,13 +278,15 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
                 Expanded(
                   child: qrAsync.when(
                     loading: () => Center(
-                      child: CircularProgressIndicator(color: scheme.onPrimary),
+                      child: CircularProgressIndicator(
+                        color: palette.foreground,
+                      ),
                     ),
                     error: (error, stackTrace) => Center(
                       child: Text(
                         'QR временно недоступен: $error',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: scheme.onPrimary),
+                        style: TextStyle(color: palette.foreground),
                       ),
                     ),
                     data: (qr) {
@@ -312,7 +297,7 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
                             children: [
                               Icon(
                                 Icons.lock_outline,
-                                color: scheme.onPrimary,
+                                color: palette.foreground,
                                 size: 42,
                               ),
                               const SizedBox(height: 6),
@@ -322,7 +307,7 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
                                     : qr.accessReason,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: scheme.onPrimary,
+                                  color: palette.foreground,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -362,7 +347,7 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
                               children: [
                                 Icon(
                                   Icons.check_circle_outline,
-                                  color: scheme.onPrimary,
+                                  color: palette.foreground,
                                   size: 22,
                                 ),
                                 const SizedBox(height: 4),
@@ -373,7 +358,7 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
                                   maxLines: 3,
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: scheme.onPrimary),
+                                      ?.copyWith(color: palette.foreground),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -382,9 +367,7 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
                                   maxLines: 2,
                                   style: Theme.of(context).textTheme.labelSmall
                                       ?.copyWith(
-                                        color: scheme.onPrimary.withValues(
-                                          alpha: 0.8,
-                                        ),
+                                        color: palette.mutedForeground,
                                       ),
                                 ),
                               ],
@@ -398,7 +381,7 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
                 Text(
                   'Нажмите на карту, чтобы вернуться',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: scheme.onPrimary.withValues(alpha: 0.7),
+                    color: palette.mutedForeground,
                   ),
                 ),
               ],
@@ -406,6 +389,65 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
           },
         ),
       ),
+    );
+  }
+}
+
+/// Палитра лицевой и оборотной сторон цифровой карты.
+///
+/// Безлимитный формат сохраняет прежний тёмный градиент темы. Остальные
+/// форматы используют светлые фирменные цвета; текст и логотип меняются
+/// на тёмный вариант, чтобы оставаться читаемыми.
+class _ClubCardPalette {
+  const _ClubCardPalette({
+    required this.gradient,
+    required this.foreground,
+    required this.mutedForeground,
+    required this.logoInverse,
+  });
+
+  final LinearGradient gradient;
+  final Color foreground;
+  final Color mutedForeground;
+  final bool logoInverse;
+
+  factory _ClubCardPalette.resolve(ColorScheme scheme, int limitMode) {
+    if (limitMode == ClubCardLimitMode.unlimited) {
+      final edge = Color.lerp(scheme.primary, scheme.secondary, 0.28)!;
+      final foreground = scheme.onPrimary;
+      return _ClubCardPalette(
+        gradient: LinearGradient(
+          colors: [scheme.primary, edge],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        foreground: foreground,
+        mutedForeground: foreground.withValues(alpha: 0.78),
+        logoInverse: foreground.computeLuminance() > 0.5,
+      );
+    }
+    if (limitMode == ClubCardLimitMode.total) {
+      return const _ClubCardPalette(
+        gradient: LinearGradient(
+          colors: [AppColors.surface, AppColors.accentSoft],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        foreground: AppColors.ink,
+        mutedForeground: AppColors.inkMuted,
+        logoInverse: false,
+      );
+    }
+    final softAccent = Color.lerp(AppColors.accent, AppColors.surface, 0.72)!;
+    return _ClubCardPalette(
+      gradient: LinearGradient(
+        colors: [AppColors.accentSoft, softAccent],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      foreground: AppColors.ink,
+      mutedForeground: AppColors.inkMuted,
+      logoInverse: false,
     );
   }
 }

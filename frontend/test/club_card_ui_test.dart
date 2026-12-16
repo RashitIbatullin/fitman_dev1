@@ -1,14 +1,20 @@
 import 'package:fitman_app/modules/club_cards/providers/club_card_providers.dart';
 import 'package:fitman_app/modules/club_cards/utils/club_card_ui.dart';
 import 'package:fitman_app/modules/club_cards/widgets/digital_club_card.dart';
+import 'package:fitman_app/theme/app_colors.dart';
+import 'package:fitman_app/theme/app_theme.dart';
 import 'package:fitman_app/utils/center_time.dart';
+import 'package:fitman_app/widgets/veyonex_logo.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-ClientClubCard _card({int status = ClubCardStatus.active}) {
+ClientClubCard _card({
+  int status = ClubCardStatus.active,
+  int visitLimitMode = ClubCardLimitMode.perService,
+}) {
   return ClientClubCard(
     id: 'card-1',
     clientId: 'client-1',
@@ -23,7 +29,7 @@ ClientClubCard _card({int status = ClubCardStatus.active}) {
     price: 5000,
     paymentStatus: ServicePaymentStatus.paid,
     paymentSource: ServicePaymentSource.cash,
-    visitLimitMode: ClubCardLimitMode.perService,
+    visitLimitMode: visitLimitMode,
     remainingVisits: 5,
     freezeAllowed: true,
     freezeMinDays: 1,
@@ -41,6 +47,22 @@ ClubCardQrToken _token({required bool allowed}) {
     accessAllowed: allowed,
     accessReason: allowed ? 'Доступ разрешён' : 'Карта заморожена',
   );
+}
+
+LinearGradient _faceGradient(WidgetTester tester) {
+  final containers = tester.widgetList<Container>(
+    find.descendant(
+      of: find.byType(DigitalClubCard),
+      matching: find.byType(Container),
+    ),
+  );
+  for (final container in containers) {
+    final decoration = container.decoration;
+    if (decoration is BoxDecoration && decoration.gradient is LinearGradient) {
+      return decoration.gradient! as LinearGradient;
+    }
+  }
+  fail('Не найдена подложка цифровой карты');
 }
 
 void main() {
@@ -117,7 +139,11 @@ void main() {
 
     expect(find.text('Иванов Иван Иванович'), findsOneWidget);
     expect(find.text('№ CC-000001'), findsOneWidget);
+    expect(find.byType(FitSintezLogo), findsOneWidget);
     expect(find.byType(QrImageView), findsNothing);
+
+    final formatTitle = tester.widget<Text>(find.text('Полный доступ'));
+    expect(formatTitle.style?.fontSize, greaterThanOrEqualTo(22));
 
     await tester.tap(find.text('Иванов Иван Иванович'));
     await tester.pumpAndSettle();
@@ -153,5 +179,43 @@ void main() {
     expect(find.byType(QrImageView), findsNothing);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
     expect(find.text('Карта заморожена'), findsOneWidget);
+  });
+
+  testWidgets('фон карты зависит от формата', (tester) async {
+    const expected = {
+      ClubCardLimitMode.unlimited: AppColors.ink,
+      ClubCardLimitMode.total: AppColors.surface,
+      ClubCardLimitMode.perService: AppColors.accentSoft,
+    };
+    for (final entry in expected.entries) {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            staffClubCardQrProvider.overrideWith(
+              (ref, id) async => _token(allowed: true),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.branded,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: DigitalClubCard(
+                  card: _card(visitLimitMode: entry.key),
+                  isOwn: false,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_faceGradient(tester).colors.first, entry.value);
+      expect(find.byType(FitSintezLogo), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text('Полный доступ')).style?.fontSize,
+        greaterThanOrEqualTo(22),
+      );
+    }
   });
 }
