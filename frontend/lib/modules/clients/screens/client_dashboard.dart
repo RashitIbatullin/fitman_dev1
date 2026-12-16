@@ -1,7 +1,5 @@
 import 'package:fitman_app/modules/clients/screens/calorie_tracking_page.dart';
-import 'package:fitman_app/modules/clients/screens/my_instructor_page.dart';
 import 'package:fitman_app/modules/clients/screens/my_manager_page.dart';
-import 'package:fitman_app/modules/clients/screens/my_trainer_page.dart';
 import 'package:fitman_app/modules/clients/screens/progress_page.dart';
 import 'package:fitman_app/modules/clients/screens/sessions_page.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -126,6 +124,11 @@ class ClientDashboard extends ConsumerWidget {
               onTap: () => Navigator.pop(context),
             ),
             ListTile(
+              leading: const Icon(Icons.account_circle),
+              title: const Text('Профиль'),
+              onTap: () => handleDrawerTap(ProfileScreen(user: user)),
+            ),
+            ListTile(
               leading: const Icon(Icons.card_membership),
               title: const Text('Мои услуги'),
               onTap: () => handleDrawerTap(MyServicesScreen(clientId: user.id)),
@@ -137,28 +140,13 @@ class ClientDashboard extends ConsumerWidget {
                   handleDrawerTap(ClientGroupsScreen(clientId: user.id)),
             ),
             ListTile(
-              leading: const Icon(Icons.account_circle),
-              title: const Text('Профиль'),
-              onTap: () => handleDrawerTap(ProfileScreen(user: user)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.sports_baseball),
-              title: const Text('Тренер'),
-              onTap: () => handleDrawerTap(const MyTrainerPage()),
-            ),
-            ListTile(
               leading: const Icon(Icons.event_available),
               title: const Text('Запись к тренеру'),
               onTap: () => handleDrawerTap(const ClientTrainerBookingScreen()),
             ),
             ListTile(
-              leading: const Icon(Icons.sports_handball),
-              title: const Text('Инструктор'),
-              onTap: () => handleDrawerTap(const MyInstructorPage()),
-            ),
-            ListTile(
               leading: const Icon(Icons.business_center),
-              title: const Text('Менеджер'),
+              title: const Text('Мой менеджер'),
               onTap: () => handleDrawerTap(const MyManagerPage()),
             ),
             ListTile(
