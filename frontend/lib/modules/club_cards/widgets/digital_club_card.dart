@@ -67,10 +67,7 @@ class _DigitalClubCardState extends ConsumerState<DigitalClubCard> {
         ? ref.watch(myClubCardQrProvider(widget.card.id))
         : ref.watch(staffClubCardQrProvider(widget.card.id));
     final scheme = Theme.of(context).colorScheme;
-    final palette = _ClubCardPalette.resolve(
-      scheme,
-      widget.card.visitLimitMode,
-    );
+    final palette = _ClubCardPalette.resolve(scheme, widget.card);
 
     return Center(
       child: ConstrainedBox(
@@ -482,8 +479,9 @@ class _CardBarcode extends StatelessWidget {
 /// Палитра лицевой и оборотной сторон цифровой карты.
 ///
 /// Безлимитный формат сохраняет прежний тёмный градиент темы. Остальные
-/// форматы используют светлые фирменные цвета; текст и логотип меняются
-/// на тёмный вариант, чтобы оставаться читаемыми.
+/// форматы получают один из светлых фирменных градиентов по названию
+/// тарифа, поэтому разные форматы визуально различаются. Текст и логотип
+/// на светлом фоне меняются на тёмный вариант.
 class _ClubCardPalette {
   const _ClubCardPalette({
     required this.gradient,
@@ -497,8 +495,31 @@ class _ClubCardPalette {
   final Color mutedForeground;
   final bool logoInverse;
 
-  factory _ClubCardPalette.resolve(ColorScheme scheme, int limitMode) {
-    if (limitMode == ClubCardLimitMode.unlimited) {
+  static final List<List<Color>> _brandGradients = [
+    [AppColors.surface, AppColors.accentSoft],
+    [Color.lerp(AppColors.ink, AppColors.surface, 0.82)!, AppColors.accentSoft],
+    [
+      AppColors.accentSoft,
+      Color.lerp(AppColors.accent, AppColors.surface, 0.35)!,
+    ],
+    [
+      AppColors.background,
+      Color.lerp(AppColors.accent, AppColors.background, 0.55)!,
+    ],
+  ];
+
+  /// Стабильный хеш названия формата: цвета не зависят от темы и не
+  /// перескакивают при каждом перестроении интерфейса.
+  static int _stableHash(String value) {
+    var hash = 5381;
+    for (final code in value.codeUnits) {
+      hash = ((hash * 33) + code) & 0x7FFFFFFF;
+    }
+    return hash;
+  }
+
+  factory _ClubCardPalette.resolve(ColorScheme scheme, ClientClubCard card) {
+    if (card.visitLimitMode == ClubCardLimitMode.unlimited) {
       final edge = Color.lerp(scheme.primary, scheme.secondary, 0.28)!;
       final foreground = scheme.onPrimary;
       return _ClubCardPalette(
@@ -512,22 +533,11 @@ class _ClubCardPalette {
         logoInverse: foreground.computeLuminance() > 0.5,
       );
     }
-    if (limitMode == ClubCardLimitMode.total) {
-      return const _ClubCardPalette(
-        gradient: LinearGradient(
-          colors: [AppColors.surface, AppColors.accentSoft],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        foreground: AppColors.ink,
-        mutedForeground: AppColors.inkMuted,
-        logoInverse: false,
-      );
-    }
-    final softAccent = Color.lerp(AppColors.accent, AppColors.surface, 0.72)!;
+    final name = card.tariffName.trim().toLowerCase();
+    final colors = _brandGradients[_stableHash(name) % _brandGradients.length];
     return _ClubCardPalette(
       gradient: LinearGradient(
-        colors: [AppColors.accentSoft, softAccent],
+        colors: colors,
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),

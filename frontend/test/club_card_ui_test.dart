@@ -17,13 +17,14 @@ import 'package:qr_flutter/qr_flutter.dart';
 ClientClubCard _card({
   int status = ClubCardStatus.active,
   int visitLimitMode = ClubCardLimitMode.perService,
+  String tariffName = 'Полный доступ',
 }) {
   return ClientClubCard(
     id: 'card-1',
     clientId: 'client-1',
     clientName: 'Иванов Иван Иванович',
     tariffId: 'tariff-1',
-    tariffName: 'Полный доступ',
+    tariffName: tariffName,
     cardNumber: 'CC-000001',
     status: status,
     purchaseDate: DateTime.utc(2026, 1, 1),
@@ -187,13 +188,10 @@ void main() {
     expect(find.text('Карта заморожена'), findsOneWidget);
   });
 
-  testWidgets('фон карты зависит от формата', (tester) async {
-    const expected = {
-      ClubCardLimitMode.unlimited: AppColors.ink,
-      ClubCardLimitMode.total: AppColors.surface,
-      ClubCardLimitMode.perService: AppColors.accentSoft,
-    };
-    for (final entry in expected.entries) {
+  testWidgets('Старт и Дневной формат имеют разные фирменные фоны', (
+    tester,
+  ) async {
+    Future<List<Color>> colorsFor(String tariffName, int visitLimitMode) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -206,7 +204,10 @@ void main() {
             home: Scaffold(
               body: SingleChildScrollView(
                 child: DigitalClubCard(
-                  card: _card(visitLimitMode: entry.key),
+                  card: _card(
+                    visitLimitMode: visitLimitMode,
+                    tariffName: tariffName,
+                  ),
                   isOwn: false,
                 ),
               ),
@@ -215,14 +216,26 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-
-      expect(_faceGradient(tester).colors.first, entry.value);
-      expect(find.byType(FitSintezLogo), findsOneWidget);
-      expect(
-        tester.widget<Text>(find.text('Полный доступ')).style?.fontSize,
-        greaterThanOrEqualTo(22),
-      );
+      return _faceGradient(tester).colors;
     }
+
+    final unlimited = await colorsFor(
+      'Полный доступ',
+      ClubCardLimitMode.unlimited,
+    );
+    final day = await colorsFor('Дневной формат', ClubCardLimitMode.total);
+    final start = await colorsFor('Старт', ClubCardLimitMode.total);
+    final premium = await colorsFor('Премиум', ClubCardLimitMode.perService);
+
+    expect(unlimited.first, AppColors.ink);
+    expect(day, isNot(equals(start)));
+    expect(day, isNot(equals(premium)));
+    expect(start, isNot(equals(premium)));
+    expect(find.byType(FitSintezLogo), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('Премиум')).style?.fontSize,
+      greaterThanOrEqualTo(22),
+    );
   });
 
   testWidgets('оборот карты со штрих-кодом помещается на узком экране', (
