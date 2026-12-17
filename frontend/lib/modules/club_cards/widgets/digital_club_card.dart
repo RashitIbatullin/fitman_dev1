@@ -534,6 +534,18 @@ class _ClubCardPalette {
       );
     }
     final name = card.tariffName.trim().toLowerCase();
+    if (name.contains('премиум')) {
+      return _ClubCardPalette(
+        gradient: const LinearGradient(
+          colors: [AppColors.gradientStart, AppColors.panel],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        foreground: AppColors.surface,
+        mutedForeground: AppColors.surface.withValues(alpha: 0.78),
+        logoInverse: true,
+      );
+    }
     final colors = _brandGradients[_stableHash(name) % _brandGradients.length];
     return _ClubCardPalette(
       gradient: LinearGradient(

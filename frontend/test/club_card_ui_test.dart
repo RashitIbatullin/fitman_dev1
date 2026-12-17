@@ -188,7 +188,7 @@ void main() {
     expect(find.text('Карта заморожена'), findsOneWidget);
   });
 
-  testWidgets('Старт и Дневной формат имеют разные фирменные фоны', (
+  testWidgets('Старт, Дневной формат и Премиум имеют разные фоны', (
     tester,
   ) async {
     Future<List<Color>> colorsFor(String tariffName, int visitLimitMode) async {
@@ -228,6 +228,7 @@ void main() {
     final premium = await colorsFor('Премиум', ClubCardLimitMode.perService);
 
     expect(unlimited.first, AppColors.ink);
+    expect(premium.first, AppColors.gradientStart);
     expect(day, isNot(equals(start)));
     expect(day, isNot(equals(premium)));
     expect(start, isNot(equals(premium)));
