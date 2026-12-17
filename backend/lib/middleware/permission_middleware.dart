@@ -48,6 +48,23 @@ Middleware requireManagerOrAdmin() {
   };
 }
 
+/// Сводка тренера доступна тренеру, менеджеру и администратору.
+Middleware requireTrainerDashboardAccess() {
+  return (Handler innerHandler) {
+    return (Request request) async {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        return _unauthorized();
+      }
+      final roles = user.roles.map((role) => role.name).toSet();
+      if (!roles.any(const {'admin', 'manager', 'trainer'}.contains)) {
+        return _forbidden();
+      }
+      return innerHandler(request);
+    };
+  };
+}
+
 /// Проверяет право по маршруту: сущность определяется путём, действие —
 /// методом ([resolveRequest]). Неизвестный маршрут доступен только
 /// администратору.

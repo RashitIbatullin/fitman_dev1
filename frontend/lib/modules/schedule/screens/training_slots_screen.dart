@@ -21,6 +21,7 @@ class TrainingSlotsScreen extends ConsumerStatefulWidget {
     super.key,
     this.initialFormat,
     this.initialRoomId,
+    this.initialTrainerId,
   });
 
   /// Начальный фильтр по формату: 1 — индивидуальные, 2 — мини-группы,
@@ -29,6 +30,9 @@ class TrainingSlotsScreen extends ConsumerStatefulWidget {
 
   /// Начальный фильтр по помещению.
   final String? initialRoomId;
+
+  /// Начальный фильтр по тренеру.
+  final String? initialTrainerId;
 
   @override
   ConsumerState<TrainingSlotsScreen> createState() =>
@@ -55,6 +59,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
     super.initState();
     _formatFilter = widget.initialFormat;
     _roomFilter = widget.initialRoomId;
+    _trainerFilter = widget.initialTrainerId;
     _load();
   }
 

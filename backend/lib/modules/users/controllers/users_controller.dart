@@ -29,6 +29,7 @@ class UsersController {
         isArchived: isArchived,
         role: query['role'],
         managerId: query['manager_id'],
+        trainerId: query['trainer_id'],
       );
       return Response.ok(
         jsonEncode({'users': users.map((user) => user.toJson()).toList()}),

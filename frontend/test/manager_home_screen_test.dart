@@ -21,6 +21,7 @@ AdminDashboardSummary _summary() {
     clients: const AdminDashboardClients(activeCount: 50, newThisMonth: 4),
     staff: const AdminDashboardStaff(activeCount: 8),
     groups: const AdminDashboardGroups(activeCount: 6),
+    slots: const AdminDashboardSlots(activeCount: 5),
     lessons: AdminDashboardLessons(
       todayCount: 4,
       upcoming: [

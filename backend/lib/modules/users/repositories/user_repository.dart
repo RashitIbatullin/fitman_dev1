@@ -12,6 +12,7 @@ abstract class UserRepository {
     bool? isArchived,
     String? role,
     String? managerId,
+    String? trainerId,
     Session? session,
   });
   Future<User?> getUserByEmail(String email, {Session? session});
@@ -200,6 +201,7 @@ class UserRepositoryImpl implements UserRepository {
     bool? isArchived,
     String? role,
     String? managerId,
+    String? trainerId,
     Session? session,
   }) async {
     try {
@@ -243,6 +245,33 @@ class UserRepositoryImpl implements UserRepository {
           )
         ''');
         parameters['managerId'] = managerId;
+      }
+      if (trainerId != null) {
+        whereClauses.add('''
+          (
+            EXISTS (
+              SELECT 1
+                FROM training_slot_bookings tsb
+                JOIN training_slots ts ON ts.id = tsb.slot_id
+               WHERE tsb.client_id = u.id
+                 AND tsb.status = 0
+                 AND ts.archived_at IS NULL
+                 AND ts.trainer_id = CAST(@trainerId AS uuid)
+            )
+            OR EXISTS (
+              SELECT 1
+                FROM training_group_members tgm
+                JOIN training_groups tg
+                  ON tg.id = tgm.training_group_id
+               WHERE tgm.user_id = u.id
+                 AND tgm.left_at IS NULL
+                 AND tg.archived_at IS NULL
+                 AND COALESCE(tg.is_active, TRUE)
+                 AND tg.primary_trainer_id = CAST(@trainerId AS uuid)
+            )
+          )
+        ''');
+        parameters['trainerId'] = trainerId;
       }
 
       final whereString = whereClauses.isNotEmpty

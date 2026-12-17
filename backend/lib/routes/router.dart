@@ -188,6 +188,11 @@ final _managerDashboardController = AdminDashboardController(
   includeAudit: false,
   managerScoped: true,
 );
+final _trainerDashboardController = AdminDashboardController(
+  _adminDashboardService,
+  includeAudit: false,
+  trainerScoped: true,
+);
 final _centerPhotoRepository = CenterPhotoRepositoryImpl(_db);
 final _centerPhotoService = CenterPhotoService(_centerPhotoRepository);
 final _centerPhotoController = CenterPhotoController(_centerPhotoService);
@@ -641,6 +646,12 @@ final Router router = Router()
     '/api/manager/dashboard',
     (Request request) => _protectedHandler(
       requireManagerOrAdmin()(_managerDashboardController.getSummary),
+    )(request),
+  )
+  ..get(
+    '/api/trainer/dashboard',
+    (Request request) => _protectedHandler(
+      requireTrainerDashboardAccess()(_trainerDashboardController.getSummary),
     )(request),
   )
   // Матрица прав: просмотр и изменение — только администратор.

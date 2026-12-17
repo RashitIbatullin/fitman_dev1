@@ -99,11 +99,13 @@ class UserService {
     bool? isArchived,
     String? role,
     String? managerId,
+    String? trainerId,
   }) {
     return _repository.getAllUsers(
       isArchived: isArchived,
       role: role,
       managerId: managerId,
+      trainerId: trainerId,
     );
   }
 

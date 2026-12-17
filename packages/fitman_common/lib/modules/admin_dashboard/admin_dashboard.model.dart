@@ -15,6 +15,7 @@ class AdminDashboardSummary extends Equatable {
   final AdminDashboardClients clients;
   final AdminDashboardStaff staff;
   final AdminDashboardGroups groups;
+  final AdminDashboardSlots slots;
   final AdminDashboardLessons lessons;
   final AdminDashboardLeads leads;
   final AdminDashboardClubCards clubCards;
@@ -30,6 +31,7 @@ class AdminDashboardSummary extends Equatable {
     required this.clients,
     required this.staff,
     required this.groups,
+    required this.slots,
     required this.lessons,
     required this.leads,
     required this.clubCards,
@@ -52,6 +54,7 @@ class AdminDashboardSummary extends Equatable {
     clients,
     staff,
     groups,
+    slots,
     lessons,
     leads,
     clubCards,
@@ -131,6 +134,22 @@ class AdminDashboardGroups extends Equatable {
       _$AdminDashboardGroupsFromJson(json);
 
   Map<String, dynamic> toJson() => _$AdminDashboardGroupsToJson(this);
+
+  @override
+  List<Object?> get props => [activeCount];
+}
+
+/// Активные слоты расписания.
+@JsonSerializable()
+class AdminDashboardSlots extends Equatable {
+  final int activeCount;
+
+  const AdminDashboardSlots({required this.activeCount});
+
+  factory AdminDashboardSlots.fromJson(Map<String, dynamic> json) =>
+      _$AdminDashboardSlotsFromJson(json);
+
+  Map<String, dynamic> toJson() => _$AdminDashboardSlotsToJson(this);
 
   @override
   List<Object?> get props => [activeCount];

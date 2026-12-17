@@ -46,6 +46,7 @@ class AdminDashboardData {
     required this.clientsNewThisMonth,
     required this.staffActive,
     required this.groupsActive,
+    required this.slotsActive,
     required this.lessonsToday,
     required this.leadsNew,
     required this.cardsActive,
@@ -63,6 +64,7 @@ class AdminDashboardData {
   final int clientsNewThisMonth;
   final int staffActive;
   final int groupsActive;
+  final int slotsActive;
   final int lessonsToday;
   final int leadsNew;
   final int cardsActive;
@@ -77,7 +79,7 @@ class AdminDashboardData {
 
 /// Источник сводки для главного экрана администратора.
 abstract class AdminDashboardRepository {
-  Future<AdminDashboardData> getData({String? managerId});
+  Future<AdminDashboardData> getData({String? managerId, String? trainerId});
 }
 
 class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
@@ -86,14 +88,23 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
   final Database _db;
 
   @override
-  Future<AdminDashboardData> getData({String? managerId}) async {
+  Future<AdminDashboardData> getData({
+    String? managerId,
+    String? trainerId,
+  }) async {
     final connection = await _db.connection;
     final center = await _getCenter(connection);
-    final counts = await _getCounts(connection, center.timezone, managerId);
+    final counts = await _getCounts(
+      connection,
+      center.timezone,
+      managerId,
+      trainerId,
+    );
     final upcomingLessons = await _getUpcomingLessons(
       connection,
       center.timezone,
       managerId,
+      trainerId,
     );
     final closure = await _getClosureSummary(connection);
 
@@ -103,6 +114,7 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
       clientsNewThisMonth: counts.clientsNewThisMonth,
       staffActive: counts.staffActive,
       groupsActive: counts.groupsActive,
+      slotsActive: counts.slotsActive,
       lessonsToday: counts.lessonsToday,
       leadsNew: counts.leadsNew,
       cardsActive: counts.cardsActive,
@@ -180,8 +192,29 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
     Connection connection,
     String timezone,
     String? managerId,
+    String? trainerId,
   ) async {
-    final clientsManagerFilter = managerId == null
+    final isTrainer = trainerId != null;
+    final clientsFilter = isTrainer
+        ? '''
+          AND id IN (
+            SELECT tsb.client_id
+              FROM training_slot_bookings tsb
+              JOIN training_slots ts ON ts.id = tsb.slot_id
+             WHERE ts.trainer_id = CAST(@trainerId AS uuid)
+               AND ts.archived_at IS NULL
+               AND tsb.status = 0
+            UNION
+            SELECT tgm.user_id
+              FROM training_group_members tgm
+              JOIN training_groups tg ON tg.id = tgm.training_group_id
+             WHERE tg.primary_trainer_id = CAST(@trainerId AS uuid)
+               AND tg.archived_at IS NULL
+               AND COALESCE(tg.is_active, TRUE)
+               AND tgm.left_at IS NULL
+          )
+        '''
+        : managerId == null
         ? ''
         : '''
           AND id IN (
@@ -190,10 +223,19 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
              WHERE mc.manager_id = CAST(@managerId AS uuid)
           )
         ''';
-    final groupsManagerFilter = managerId == null
+    final groupsFilter = isTrainer
+        ? 'AND primary_trainer_id = CAST(@trainerId AS uuid)'
+        : managerId == null
         ? ''
         : 'AND responsible_manager_id = CAST(@managerId AS uuid)';
-    final lessonsManagerFilter = managerId == null
+    final lessonsFilter = isTrainer
+        ? '''
+          AND (
+            l.trainer_id = CAST(@trainerId AS uuid)
+            OR l.instructor_id = CAST(@trainerId AS uuid)
+          )
+        '''
+        : managerId == null
         ? ''
         : '''
           AND (
@@ -217,6 +259,9 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
             )
           )
         ''';
+    final slotsFilter = isTrainer
+        ? 'AND trainer_id = CAST(@trainerId AS uuid)'
+        : '';
     final rows = await connection.execute(
       Sql.named('''
         WITH role_users AS (
@@ -234,7 +279,7 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
           (SELECT COUNT(*)::int
              FROM role_users
             WHERE is_client
-              $clientsManagerFilter
+              $clientsFilter
           ) AS clients_active,
           (SELECT COUNT(*)::int
              FROM role_users
@@ -242,15 +287,21 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
               AND created_at >=
                   date_trunc('month', NOW() AT TIME ZONE @zone)
                   AT TIME ZONE @zone
-              $clientsManagerFilter
+              $clientsFilter
           ) AS clients_new_month,
           (SELECT COUNT(*)::int FROM role_users WHERE is_staff) AS staff_active,
           (SELECT COUNT(*)::int
              FROM training_groups
             WHERE archived_at IS NULL
               AND COALESCE(is_active, TRUE)
-              $groupsManagerFilter
+              $groupsFilter
           ) AS groups_active,
+          (SELECT COUNT(*)::int
+             FROM training_slots
+            WHERE archived_at IS NULL
+              AND COALESCE(is_active, TRUE)
+              $slotsFilter
+          ) AS slots_active,
           (SELECT COUNT(*)::int
              FROM lessons l
              LEFT JOIN training_groups g ON g.id = l.group_id
@@ -263,7 +314,7 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
               AND (l.group_id IS NULL
                    OR (g.archived_at IS NULL
                        AND COALESCE(g.is_active, TRUE)))
-              $lessonsManagerFilter
+              $lessonsFilter
           ) AS lessons_today,
           (SELECT COUNT(*)::int FROM login_leads WHERE status = 0) AS leads_new,
           (SELECT COUNT(*)::int
@@ -289,6 +340,7 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
       parameters: {
         'zone': timezone,
         if (managerId != null) 'managerId': managerId,
+        if (trainerId != null) 'trainerId': trainerId,
       },
     );
     final row = rows.first.toColumnMap();
@@ -297,11 +349,12 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
       clientsNewThisMonth: _asInt(row['clients_new_month']),
       staffActive: _asInt(row['staff_active']),
       groupsActive: _asInt(row['groups_active']),
+      slotsActive: _asInt(row['slots_active']),
       lessonsToday: _asInt(row['lessons_today']),
-      leadsNew: _asInt(row['leads_new']),
-      cardsActive: _asInt(row['cards_active']),
-      cardsDebt: _asInt(row['cards_debt']),
-      cardsExpiringSoon: _asInt(row['cards_expiring']),
+      leadsNew: trainerId == null ? _asInt(row['leads_new']) : 0,
+      cardsActive: trainerId == null ? _asInt(row['cards_active']) : 0,
+      cardsDebt: trainerId == null ? _asInt(row['cards_debt']) : 0,
+      cardsExpiringSoon: trainerId == null ? _asInt(row['cards_expiring']) : 0,
       equipmentActive: _asInt(row['equipment_active']),
       maintenanceOpen: _asInt(row['maintenance_open']),
     );
@@ -311,8 +364,16 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
     Connection connection,
     String timezone,
     String? managerId,
+    String? trainerId,
   ) async {
-    final managerFilter = managerId == null
+    final scopeFilter = trainerId != null
+        ? '''
+          AND (
+            l.trainer_id = CAST(@trainerId AS uuid)
+            OR l.instructor_id = CAST(@trainerId AS uuid)
+          )
+        '''
+        : managerId == null
         ? ''
         : '''
           AND (
@@ -372,13 +433,14 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
           AND (l.group_id IS NULL
                OR (g.archived_at IS NULL
                    AND COALESCE(g.is_active, TRUE)))
-          $managerFilter
+          $scopeFilter
         ORDER BY l.start_plan_at
         LIMIT 4
       '''),
       parameters: {
         'zone': timezone,
         if (managerId != null) 'managerId': managerId,
+        if (trainerId != null) 'trainerId': trainerId,
       },
     );
     return [
@@ -445,6 +507,7 @@ class _AdminDashboardCounts {
     required this.clientsNewThisMonth,
     required this.staffActive,
     required this.groupsActive,
+    required this.slotsActive,
     required this.lessonsToday,
     required this.leadsNew,
     required this.cardsActive,
@@ -458,6 +521,7 @@ class _AdminDashboardCounts {
   final int clientsNewThisMonth;
   final int staffActive;
   final int groupsActive;
+  final int slotsActive;
   final int lessonsToday;
   final int leadsNew;
   final int cardsActive;

@@ -3,6 +3,7 @@ import 'package:fitman_app/modules/audit/screens/audit_log_screen.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
+import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
 import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
 import 'package:fitman_app/modules/login_page/screens/login_page_settings_screen.dart';
@@ -22,29 +23,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 /// Роль, для которой строится стартовый экран.
-enum HomeDashboardRole { admin, manager }
+enum HomeDashboardRole { admin, manager, trainer }
 
-/// Общий стартовый экран администратора и менеджера.
+/// Общий стартовый экран администратора, менеджера и тренера.
 class HomeDashboardScreen extends ConsumerWidget {
   const HomeDashboardScreen({
     super.key,
     required this.summaryProvider,
     required this.role,
     this.managerId,
+    this.trainerId,
     this.userName,
   });
 
   final AutoDisposeFutureProvider<AdminDashboardSummary> summaryProvider;
   final HomeDashboardRole role;
   final String? managerId;
+  final String? trainerId;
   final String? userName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summary = ref.watch(summaryProvider);
-    final defaultName = role == HomeDashboardRole.manager
-        ? 'Менеджер'
-        : 'Администратор';
+    final defaultName = switch (role) {
+      HomeDashboardRole.admin => 'Администратор',
+      HomeDashboardRole.manager => 'Менеджер',
+      HomeDashboardRole.trainer => 'Тренер',
+    };
     final resolvedName =
         userName ??
         ref.watch(authProvider).valueOrNull?.user?.shortName ??
@@ -72,15 +77,35 @@ class HomeDashboardScreen extends ConsumerWidget {
           summary: data,
           userName: resolvedName,
           role: role,
-          metrics: role == HomeDashboardRole.admin
-              ? _adminMetricCards(context, data)
-              : _managerMetricCards(context, data, managerId),
-          schedulePage: role == HomeDashboardRole.admin
-              ? const TrainingSlotsScreen()
-              : SchedulePage(managerId: managerId),
-          quickActions: role == HomeDashboardRole.admin
-              ? _adminQuickActions()
-              : _managerQuickActions(managerId),
+          metrics: switch (role) {
+            HomeDashboardRole.admin => _adminMetricCards(context, data),
+            HomeDashboardRole.manager => _managerMetricCards(
+              context,
+              data,
+              managerId,
+            ),
+            HomeDashboardRole.trainer => _trainerMetricCards(
+              context,
+              data,
+              trainerId,
+            ),
+          },
+          schedulePage: switch (role) {
+            HomeDashboardRole.admin => const TrainingSlotsScreen(),
+            HomeDashboardRole.manager => SchedulePage(managerId: managerId),
+            HomeDashboardRole.trainer => SchedulePage(
+              userId: trainerId,
+              title: 'Мои занятия',
+            ),
+          },
+          quickActions: switch (role) {
+            HomeDashboardRole.admin => _adminQuickActions(),
+            HomeDashboardRole.manager => _managerQuickActions(managerId),
+            HomeDashboardRole.trainer => _trainerQuickActions(
+              trainerId,
+              resolvedName,
+            ),
+          },
         ),
       ),
     );
@@ -119,7 +144,12 @@ class _DashboardBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final attention = _attentionItems(context);
+    final attention = role == HomeDashboardRole.trainer
+        ? const <_AttentionItem>[]
+        : _attentionItems(context);
+    final lessonsTitle = role == HomeDashboardRole.trainer
+        ? 'Мои занятия сегодня'
+        : 'Сегодня в центре';
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
@@ -135,12 +165,15 @@ class _DashboardBody extends StatelessWidget {
                 const _SectionTitle('Показатели'),
                 const SizedBox(height: 10),
                 _MetricsGrid(cards: metrics),
-                const SizedBox(height: 20),
-                _AttentionCard(items: attention),
+                if (role != HomeDashboardRole.trainer) ...[
+                  const SizedBox(height: 20),
+                  _AttentionCard(items: attention),
+                ],
                 const SizedBox(height: 20),
                 _TodayLessonsCard(
                   lessons: summary.lessons,
                   schedulePage: schedulePage,
+                  title: lessonsTitle,
                 ),
                 const SizedBox(height: 20),
                 _QuickActions(actions: quickActions),
@@ -702,6 +735,69 @@ List<_MetricCard> _managerMetricCards(
   ];
 }
 
+List<_MetricCard> _trainerMetricCards(
+  BuildContext context,
+  AdminDashboardSummary summary,
+  String? trainerId,
+) {
+  return [
+    _MetricCard(
+      icon: Icons.people_outline,
+      title: 'Мои клиенты',
+      value: summary.clients.activeCount,
+      caption: 'новых за месяц: ${summary.clients.newThisMonth}',
+      onTap: () => _open(
+        context,
+        UserListPage(
+          title: 'Мои клиенты',
+          initialFilter: 'client',
+          trainerId: trainerId,
+        ),
+      ),
+    ),
+    _MetricCard(
+      icon: Icons.groups_outlined,
+      title: 'Мои группы',
+      value: summary.groups.activeCount,
+      caption: 'активных групп',
+      onTap: () => _open(
+        context,
+        TrainingGroupsScreen(userId: trainerId, userRole: 'trainer'),
+      ),
+    ),
+    _MetricCard(
+      icon: Icons.event_available_outlined,
+      title: 'Мои занятия',
+      value: summary.lessons.todayCount,
+      caption: 'сегодня',
+      onTap: () =>
+          _open(context, SchedulePage(userId: trainerId, title: 'Мои занятия')),
+    ),
+    _MetricCard(
+      icon: Icons.event_repeat_outlined,
+      title: 'Мои слоты',
+      value: summary.slots.activeCount,
+      caption: 'активных слотов',
+      onTap: () =>
+          _open(context, TrainingSlotsScreen(initialTrainerId: trainerId)),
+    ),
+    _MetricCard(
+      icon: Icons.fitness_center_outlined,
+      title: 'Оборудование',
+      value: summary.equipment.activeCount,
+      caption: 'активных единиц',
+      onTap: () => _open(context, const EquipmentDashboardScreen()),
+    ),
+    _MetricCard(
+      icon: Icons.build_outlined,
+      title: 'Заявки ТО',
+      value: summary.maintenance.openCount,
+      caption: 'в работе',
+      onTap: () => _open(context, const MaintenanceDashboardScreen()),
+    ),
+  ];
+}
+
 List<_QuickActionData> _adminQuickActions() {
   return [
     _QuickActionData(
@@ -771,6 +867,51 @@ List<_QuickActionData> _managerQuickActions(String? managerId) {
       icon: Icons.build_circle_outlined,
       label: 'Заявки ТО',
       page: const MaintenanceDashboardScreen(),
+    ),
+  ];
+}
+
+List<_QuickActionData> _trainerQuickActions(
+  String? trainerId,
+  String userName,
+) {
+  return [
+    _QuickActionData(
+      icon: Icons.event_available_outlined,
+      label: 'Мои занятия',
+      page: SchedulePage(userId: trainerId, title: 'Мои занятия'),
+    ),
+    _QuickActionData(
+      icon: Icons.groups_outlined,
+      label: 'Мои группы',
+      page: TrainingGroupsScreen(userId: trainerId, userRole: 'trainer'),
+    ),
+    _QuickActionData(
+      icon: Icons.people_outline,
+      label: 'Мои клиенты',
+      page: UserListPage(
+        title: 'Мои клиенты',
+        initialFilter: 'client',
+        trainerId: trainerId,
+      ),
+    ),
+    _QuickActionData(
+      icon: Icons.event_repeat_outlined,
+      label: 'Создать слот',
+      page: TrainingSlotsScreen(initialTrainerId: trainerId),
+    ),
+    _QuickActionData(
+      icon: Icons.school_outlined,
+      label: 'Компетенции',
+      page: CompetencyScreen(
+        employeeId: trainerId ?? '',
+        employeeName: userName,
+      ),
+    ),
+    _QuickActionData(
+      icon: Icons.credit_card_outlined,
+      label: 'Клубные карты',
+      page: const ClubCardsScreen(),
     ),
   ];
 }
@@ -933,10 +1074,15 @@ class _AttentionRow extends StatelessWidget {
 }
 
 class _TodayLessonsCard extends StatelessWidget {
-  const _TodayLessonsCard({required this.lessons, required this.schedulePage});
+  const _TodayLessonsCard({
+    required this.lessons,
+    required this.schedulePage,
+    required this.title,
+  });
 
   final AdminDashboardLessons lessons;
   final Widget schedulePage;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
@@ -954,7 +1100,7 @@ class _TodayLessonsCard extends StatelessWidget {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    'Сегодня в центре',
+                    title,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),

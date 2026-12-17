@@ -27,6 +27,7 @@ void main() {
               clientsNewThisMonth: 8,
               staffActive: 12,
               groupsActive: 3,
+              slotsActive: 6,
               lessonsToday: 9,
               leadsNew: 3,
               cardsActive: 45,
@@ -102,6 +103,7 @@ void main() {
               clientsNewThisMonth: 0,
               staffActive: 0,
               groupsActive: 0,
+              slotsActive: 0,
               lessonsToday: 0,
               leadsNew: 0,
               cardsActive: 0,
@@ -223,6 +225,7 @@ void main() {
             clientsNewThisMonth: 2,
             staffActive: 4,
             groupsActive: 3,
+            slotsActive: 5,
             lessonsToday: 1,
             leadsNew: 1,
             cardsActive: 5,
@@ -262,7 +265,10 @@ class _FakeDashboardRepository implements AdminDashboardRepository {
   final AdminDashboardData data;
 
   @override
-  Future<AdminDashboardData> getData({String? managerId}) async => data;
+  Future<AdminDashboardData> getData({
+    String? managerId,
+    String? trainerId,
+  }) async => data;
 }
 
 class _FakePublicInfoService implements PublicInfoService {

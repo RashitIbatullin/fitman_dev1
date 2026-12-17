@@ -271,12 +271,14 @@ class ApiService {
     int? limit,
     bool? isArchived,
     String? managerId,
+    String? trainerId,
   }) => _authApi.getUsers(
     role: role,
     offset: offset,
     limit: limit,
     isArchived: isArchived,
     managerId: managerId,
+    trainerId: trainerId,
   );
   static Future<User> getUserById(String userId) =>
       _authApi.getUserById(userId);

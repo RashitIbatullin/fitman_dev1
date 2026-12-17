@@ -21,6 +21,7 @@ void main() {
     late String clientId;
     late String staffId;
     late String managerId;
+    late String slotId;
     final uuid = const Uuid();
     final suffix = DateTime.now().microsecondsSinceEpoch.toString();
 
@@ -103,9 +104,32 @@ void main() {
           '''),
         parameters: {'managerId': managerId, 'clientId': clientId},
       );
+      slotId = uuid.v4();
+      await connection.execute(
+        Sql.named('''
+            INSERT INTO training_slots (
+              id, format, trainer_id, venue_type,
+              capacity_min, capacity_max, duration_minutes
+            ) VALUES (
+              CAST(@id AS uuid), 1, CAST(@trainerId AS uuid), 1, 1, 1, 60
+            )
+          '''),
+        parameters: {'id': slotId, 'trainerId': staffId},
+      );
+      await connection.execute(
+        Sql.named('''
+            INSERT INTO training_slot_bookings (slot_id, client_id, status)
+            VALUES (CAST(@slotId AS uuid), CAST(@clientId AS uuid), 0)
+          '''),
+        parameters: {'slotId': slotId, 'clientId': clientId},
+      );
     });
 
     tearDownAll(() async {
+      await connection.execute(
+        Sql.named('DELETE FROM training_slots WHERE id = CAST(@slot AS uuid)'),
+        parameters: {'slot': slotId},
+      );
       await connection.execute(
         Sql.named(
           'DELETE FROM manager_clients '
@@ -157,6 +181,16 @@ void main() {
       final ids = users.map((user) => user.id).toSet();
       expect(ids, contains(clientId));
       expect(ids, isNot(contains(staffId)));
+    });
+
+    test('trainerId оставляет клиента, записанного на слот тренера', () async {
+      final users = await repository.getAllUsers(
+        role: 'client',
+        isArchived: false,
+        trainerId: staffId,
+      );
+      final ids = users.map((user) => user.id).toSet();
+      expect(ids, contains(clientId));
     });
   });
 }

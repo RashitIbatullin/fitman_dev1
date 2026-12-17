@@ -18,8 +18,12 @@ class AdminDashboardService {
   Future<AdminDashboardSummary> getSummary({
     bool includeAudit = true,
     String? managerId,
+    String? trainerId,
   }) async {
-    final dataFuture = _repository.getData(managerId: managerId);
+    final dataFuture = _repository.getData(
+      managerId: managerId,
+      trainerId: trainerId,
+    );
     final loadFuture = _publicInfoService.getCenterLoad();
     final auditFuture = includeAudit
         ? _auditQueryService.getPage(limit: 5, offset: 0)
@@ -43,6 +47,7 @@ class AdminDashboardService {
       ),
       staff: AdminDashboardStaff(activeCount: data.staffActive),
       groups: AdminDashboardGroups(activeCount: data.groupsActive),
+      slots: AdminDashboardSlots(activeCount: data.slotsActive),
       lessons: AdminDashboardLessons(
         todayCount: data.lessonsToday,
         upcoming: data.upcomingLessons,
