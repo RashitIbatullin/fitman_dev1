@@ -61,6 +61,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final authState = ref.watch(authProvider);
     final publicPage = ref.watch(publicLoginPageProvider);
     final centerLoad = ref.watch(publicCenterLoadProvider);
+    final upcomingLessons = ref.watch(publicUpcomingLessonsProvider);
+    final hasUpcomingLessons =
+        upcomingLessons.valueOrNull?.isNotEmpty ?? false;
     final settings =
         publicPage.valueOrNull?.settings ?? const LoginPageSettings();
     final slides =
@@ -80,6 +83,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 slides,
                 authState,
                 centerLoad,
+                hasUpcomingLessons,
               );
             }
             return _buildNarrow(
@@ -88,6 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               settings,
               slides,
               centerLoad,
+              hasUpcomingLessons,
             );
           },
         ),
@@ -115,6 +120,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     List<PublicLoginPageSlide> slides,
     AsyncValue<AuthState> authState,
     AsyncValue<CenterLoad> centerLoad,
+    bool hasUpcomingLessons,
   ) {
     return Row(
       children: [
@@ -133,7 +139,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   children: [
                     Text(
                       settings.headline.isEmpty
-                          ? 'ФитСинтез'
+                          ? 'Фитнес менеджер'
                           : settings.headline,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
@@ -163,7 +169,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    _buildHeroActions(context, centerLoad),
+                    _buildHeroActions(
+                      context,
+                      centerLoad,
+                      hasUpcomingLessons,
+                    ),
                     const SizedBox(height: 4),
                     LoginPageLandingSections(
                       settings: settings,
@@ -219,6 +229,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     LoginPageSettings settings,
     List<PublicLoginPageSlide> slides,
     AsyncValue<CenterLoad> centerLoad,
+    bool hasUpcomingLessons,
   ) {
     final height = constraints.maxHeight;
     final carouselHeight = (height * 0.45).clamp(320.0, 420.0);
@@ -233,7 +244,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Text(
-              settings.headline.isEmpty ? 'ФитСинтез' : settings.headline,
+              settings.headline.isEmpty
+                  ? 'Фитнес менеджер'
+                  : settings.headline,
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
@@ -255,7 +268,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: _buildHeroActions(context, centerLoad),
+            child: _buildHeroActions(
+              context,
+              centerLoad,
+              hasUpcomingLessons,
+            ),
           ),
           const SizedBox(height: 4),
           LoginPageLandingSections(
@@ -279,7 +296,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _buildHeroActions(
     BuildContext context,
     AsyncValue<CenterLoad> centerLoad,
+    bool hasUpcomingLessons,
   ) {
+    if (!hasUpcomingLessons) {
+      return const SizedBox.shrink();
+    }
     final percent = centerLoad.valueOrNull?.percent;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;

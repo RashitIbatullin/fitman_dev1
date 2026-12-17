@@ -28,7 +28,7 @@ void main() {
 
       expect(response.statusCode, 200);
       final body = jsonDecode(await response.readAsString());
-      expect(body['settings']['headline'], 'Твой фитнес начинается здесь');
+      expect(body['settings']['headline'], 'Фитнес менеджер');
       expect(body['slides'], hasLength(2));
       expect(body['slides'][0]['url'], contains('/api/public/login-page/'));
       expect(body['slides'][0]['group_description'], 'Описание группы');
