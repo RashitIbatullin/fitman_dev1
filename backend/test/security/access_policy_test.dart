@@ -25,7 +25,10 @@ void main() {
 
       expect(AccessPolicy.isAdmin(admin), isTrue);
       expect(AccessPolicy.allows(admin, 'users.archive'), isTrue);
-      expect(AccessPolicy.allows(admin, 'catalog.duty_schedule.archive'), isTrue);
+      expect(
+        AccessPolicy.allows(admin, 'catalog.duty_schedule.archive'),
+        isTrue,
+      );
       expect(AccessPolicy.allows(admin, 'unknown.permission'), isTrue);
     });
 
@@ -41,37 +44,46 @@ void main() {
       expect(AccessPolicy.isManagerOrAdmin(manager), isTrue);
     });
 
-    test('создание пользователей: админ — все роли, менеджер — кроме админа', () {
-      final admin = _user(['admin']);
-      final manager = _user(['manager']);
-      final trainer = _user(['trainer']);
+    test(
+      'создание пользователей: админ — все роли, менеджер — кроме админа',
+      () {
+        final admin = _user(['admin']);
+        final manager = _user(['manager']);
+        final trainer = _user(['trainer']);
 
-      expect(AccessPolicy.canCreateUsers(admin), isTrue);
-      expect(AccessPolicy.canCreateUsers(manager), isTrue);
-      expect(AccessPolicy.canCreateUsers(trainer), isFalse);
+        expect(AccessPolicy.canCreateUsers(admin), isTrue);
+        expect(AccessPolicy.canCreateUsers(manager), isTrue);
+        expect(AccessPolicy.canCreateUsers(trainer), isFalse);
 
-      expect(AccessPolicy.canCreateUserWithRoles(admin, const ['admin']), isTrue);
-      expect(
-        AccessPolicy.canCreateUserWithRoles(manager, const ['client']),
-        isTrue,
-      );
-      expect(
-        AccessPolicy.canCreateUserWithRoles(manager, const ['manager']),
-        isTrue,
-      );
-      expect(
-        AccessPolicy.canCreateUserWithRoles(manager, const ['admin']),
-        isFalse,
-      );
-      expect(
-        AccessPolicy.canCreateUserWithRoles(manager, const ['admin', 'client']),
-        isFalse,
-      );
-      expect(
-        AccessPolicy.canCreateUserWithRoles(trainer, const ['client']),
-        isFalse,
-      );
-    });
+        expect(
+          AccessPolicy.canCreateUserWithRoles(admin, const ['admin']),
+          isTrue,
+        );
+        expect(
+          AccessPolicy.canCreateUserWithRoles(manager, const ['client']),
+          isTrue,
+        );
+        expect(
+          AccessPolicy.canCreateUserWithRoles(manager, const ['manager']),
+          isTrue,
+        );
+        expect(
+          AccessPolicy.canCreateUserWithRoles(manager, const ['admin']),
+          isFalse,
+        );
+        expect(
+          AccessPolicy.canCreateUserWithRoles(manager, const [
+            'admin',
+            'client',
+          ]),
+          isFalse,
+        );
+        expect(
+          AccessPolicy.canCreateUserWithRoles(trainer, const ['client']),
+          isFalse,
+        );
+      },
+    );
 
     test('расписание работы центра выдаётся отдельно от других каталогов', () {
       final manager = _user(['manager']);
@@ -86,7 +98,10 @@ void main() {
         AccessPolicy.allows(manager, 'catalog.duty_schedule.edit'),
         isFalse,
       );
-      expect(AccessPolicy.allows(manager, 'catalog.qualifications.edit'), isTrue);
+      expect(
+        AccessPolicy.allows(manager, 'catalog.qualifications.edit'),
+        isTrue,
+      );
     });
 
     test('тренер управляет занятиями и не трогает справочники', () {
@@ -95,9 +110,43 @@ void main() {
       expect(AccessPolicy.allows(trainer, 'schedule.create'), isTrue);
       expect(AccessPolicy.allows(trainer, 'schedule.edit'), isTrue);
       expect(AccessPolicy.allows(trainer, 'schedule.archive'), isTrue);
-      expect(AccessPolicy.allows(trainer, 'catalog.goals_training.edit'), isFalse);
-      expect(AccessPolicy.allows(trainer, 'catalog.training_plans.edit'), isTrue);
+      expect(
+        AccessPolicy.allows(trainer, 'catalog.goals_training.edit'),
+        isFalse,
+      );
+      expect(
+        AccessPolicy.allows(trainer, 'catalog.training_plans.edit'),
+        isTrue,
+      );
       expect(AccessPolicy.allows(trainer, 'users.create'), isFalse);
+    });
+
+    test('каталоги упражнений ведёт тренер, менеджер и инструктор смотрят', () {
+      final manager = _user(['manager']);
+      final trainer = _user(['trainer']);
+      final instructor = _user(['instructor']);
+      const catalogs = [
+        'catalog.exercise_kinds',
+        'catalog.exercise_types',
+        'catalog.exercises',
+        'catalog.exercise_sets',
+        'catalog.training_plans',
+      ];
+
+      for (final catalog in catalogs) {
+        expect(AccessPolicy.allows(trainer, '$catalog.view'), isTrue);
+        expect(AccessPolicy.allows(trainer, '$catalog.create'), isTrue);
+        expect(AccessPolicy.allows(trainer, '$catalog.edit'), isTrue);
+        expect(AccessPolicy.allows(trainer, '$catalog.archive'), isFalse);
+
+        expect(AccessPolicy.allows(manager, '$catalog.view'), isTrue);
+        expect(AccessPolicy.allows(manager, '$catalog.create'), isFalse);
+        expect(AccessPolicy.allows(manager, '$catalog.edit'), isFalse);
+
+        expect(AccessPolicy.allows(instructor, '$catalog.view'), isTrue);
+        expect(AccessPolicy.allows(instructor, '$catalog.create'), isFalse);
+        expect(AccessPolicy.allows(instructor, '$catalog.edit'), isFalse);
+      }
     });
 
     test('инструктор смотрит клиентов и ведёт антропометрию', () {
@@ -117,7 +166,10 @@ void main() {
       expect(AccessPolicy.allows(executor, 'service_purchases.view'), isTrue);
       expect(AccessPolicy.allows(executor, 'service_purchases.create'), isTrue);
       expect(AccessPolicy.allows(executor, 'service_purchases.edit'), isTrue);
-      expect(AccessPolicy.allows(executor, 'service_purchases.archive'), isTrue);
+      expect(
+        AccessPolicy.allows(executor, 'service_purchases.archive'),
+        isTrue,
+      );
       expect(AccessPolicy.allows(executor, 'clients.view'), isTrue);
       expect(AccessPolicy.allows(executor, 'clients.edit'), isFalse);
       expect(AccessPolicy.allows(executor, 'users.view'), isFalse);
@@ -131,7 +183,10 @@ void main() {
       expect(AccessPolicy.allows(client, 'clients.edit'), isFalse);
       expect(AccessPolicy.allows(client, 'appointments.view'), isFalse);
       expect(AccessPolicy.allows(client, 'catalog.work_schedule.view'), isTrue);
-      expect(AccessPolicy.allows(client, 'catalog.goals_training.view'), isTrue);
+      expect(
+        AccessPolicy.allows(client, 'catalog.goals_training.view'),
+        isTrue,
+      );
       expect(AccessPolicy.allows(client, 'services.view'), isTrue);
       expect(AccessPolicy.allows(client, 'services.create'), isFalse);
       expect(AccessPolicy.isClient(client), isTrue);
@@ -175,10 +230,12 @@ void main() {
     });
 
     test('матрица содержит только сотрудников', () {
-      expect(
-        RoleCatalog.staffNames,
-        {'admin', 'manager', 'trainer', 'instructor'},
-      );
+      expect(RoleCatalog.staffNames, {
+        'admin',
+        'manager',
+        'trainer',
+        'instructor',
+      });
       expect(RoleCatalog.names, contains('executor'));
       expect(RoleCatalog.names, contains('client'));
     });
@@ -272,7 +329,8 @@ void main() {
     });
 
     test('JSON права содержит сущность и действие', () {
-      final permission = PermissionCatalog.byCode['catalog.work_schedule.edit']!;
+      final permission =
+          PermissionCatalog.byCode['catalog.work_schedule.edit']!;
       final json = permission.toJson();
 
       expect(json['resource'], 'catalog.work_schedule');

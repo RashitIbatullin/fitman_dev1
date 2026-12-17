@@ -161,13 +161,13 @@ abstract final class AccessPolicy {
       'instructor': _vce,
     },
 
-    // Каталоги. Менеджер ведёт справочники, кроме дежурств: там только
-    // просмотр по ТЗ. Расписание работы центра менеджеру разрешено
-    // редактировать — это отдельное право, остальные каталоги не задеты.
+    // Каталоги. Менеджер ведёт справочники, кроме дежурств и упражнений:
+    // дежурства и каталоги упражнений он только смотрит. Расписание работы
+    // центра менеджеру разрешено редактировать — это отдельное право.
     'catalog.goals_training': _catalogManagerEditable,
     'catalog.levels_training': _catalogManagerEditable,
-    'catalog.exercise_kinds': _catalogManagerEditable,
-    'catalog.exercise_types': _catalogManagerEditable,
+    'catalog.exercise_kinds': _catalogTrainerEditable,
+    'catalog.exercise_types': _catalogTrainerEditable,
     'catalog.exercises': _catalogTrainerEditable,
     'catalog.exercise_sets': _catalogTrainerEditable,
     'catalog.training_plans': _catalogTrainerEditable,
@@ -185,10 +185,11 @@ abstract final class AccessPolicy {
     'instructor': _v,
   };
 
-  /// Каталоги упражнений и планов: тренер создаёт и правит свои шаблоны.
+  /// Каталоги упражнений: тренер создаёт и правит свои шаблоны,
+  /// менеджер и инструктор только смотрят.
   static const Map<String, Set<ResourceAction>> _catalogTrainerEditable = {
     'admin': _all,
-    'manager': _vce,
+    'manager': _v,
     'trainer': _vce,
     'instructor': _v,
   };
@@ -342,6 +343,7 @@ abstract final class AccessPolicy {
     if (!hasAnyRole(user, const {'manager'})) return false;
     return !roles.contains('admin');
   }
+
   static bool isStaff(User user) => hasAnyRole(user, RoleGroups.staff);
   static bool isClientsViewer(User user) =>
       hasAnyRole(user, RoleGroups.clientsView);
