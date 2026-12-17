@@ -405,17 +405,14 @@ class _MetricsGrid extends StatelessWidget {
         title: 'Клиенты',
         value: summary.clients.activeCount,
         caption: 'новых за месяц: ${summary.clients.newThisMonth}',
-        onTap: () => _open(
-          context,
-          const UserListScreen(initialFilter: 'client', showToolbar: true),
-        ),
+        onTap: () => _openUsers(context, initialFilter: 'client'),
       ),
       _MetricCard(
         icon: Icons.badge_outlined,
         title: 'Сотрудники',
         value: summary.staff.activeCount,
         caption: 'активных сотрудников',
-        onTap: () => _open(context, const UserListScreen(showToolbar: true)),
+        onTap: () => _openUsers(context),
       ),
       _MetricCard(
         icon: Icons.event_available_outlined,
@@ -564,6 +561,28 @@ class _AttentionItem {
   final String subtitle;
   final int count;
   final VoidCallback onTap;
+}
+
+void _openUsers(BuildContext context, {String? initialFilter}) {
+  _open(context, _UsersScreen(initialFilter: initialFilter));
+}
+
+/// [UserListScreen] — встраиваемый экран без собственного Scaffold,
+/// поэтому при переходе из дашборда его нужно обернуть в оболочку.
+class _UsersScreen extends StatelessWidget {
+  const _UsersScreen({this.initialFilter});
+
+  final String? initialFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(initialFilter == 'client' ? 'Клиенты' : 'Пользователи'),
+      ),
+      body: UserListScreen(initialFilter: initialFilter, showToolbar: true),
+    );
+  }
 }
 
 class _AttentionCard extends StatelessWidget {

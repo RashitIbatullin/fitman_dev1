@@ -1,6 +1,7 @@
 import 'package:fitman_app/modules/admin_dashboard/providers/admin_dashboard_providers.dart';
 import 'package:fitman_app/modules/admin_dashboard/screens/admin_home_screen.dart';
 import 'package:fitman_app/modules/users/providers/auth_provider.dart';
+import 'package:fitman_app/modules/users/screens/user_list_screen.dart';
 import 'package:fitman_app/theme/app_theme.dart';
 import 'package:fitman_app/utils/center_time.dart';
 import 'package:fitman_common/fitman_common.dart';
@@ -116,5 +117,29 @@ void main() {
     expect(find.text('Показатели'), findsOneWidget);
     expect(find.text('Утренняя йога'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('переход к клиентам открывает экран в Scaffold', (tester) async {
+    await _pump(tester);
+
+    await tester.tap(find.text('Клиенты'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(UserListScreen), findsOneWidget);
+    expect(find.text('Клиенты'), findsWidgets);
+  });
+
+  testWidgets('переход к сотрудникам открывает экран в Scaffold', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    await tester.tap(find.text('Сотрудники'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(UserListScreen), findsOneWidget);
+    expect(find.text('Пользователи'), findsWidgets);
   });
 }
