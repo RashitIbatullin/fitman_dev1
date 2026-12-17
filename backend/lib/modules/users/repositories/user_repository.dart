@@ -1189,25 +1189,10 @@ class UserRepositoryImpl implements UserRepository {
 
   @override
   Future<User?> getTrainerForClient(String clientId) async {
-    try {
-      final conn = await _connection;
-      final results = await conn.execute(
-        Sql.named(
-          'SELECT trainer_id FROM trainer_clients WHERE client_id = @clientId LIMIT 1',
-        ),
-        parameters: {'clientId': clientId},
-      );
-
-      if (results.isEmpty) {
-        return null;
-      }
-
-      final trainerId = results.first[0] as String;
-      return await getUserById(trainerId);
-    } catch (e) {
-      appLog.error('❌ getTrainerForClient error: $e');
-      rethrow;
-    }
+    // Тренер клиенту больше не закрепляется: клиент записывается на слот
+    // конкретного тренера. Метод оставлен для совместимости со старым
+    // экраном «Мой тренер» и всегда возвращает отсутствие тренера.
+    return null;
   }
 
   @override
