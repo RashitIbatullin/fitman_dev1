@@ -89,6 +89,8 @@ void main() {
     expect(find.text('Мои клиенты'), findsOneWidget);
     expect(find.text('Мои группы'), findsOneWidget);
     expect(find.text('Мои занятия'), findsOneWidget);
+    expect(find.text('Показатели'), findsNothing);
+    expect(find.text('Быстрые действия'), findsNothing);
     expect(find.text('Новые заявки'), findsNothing);
     expect(find.text('Клубные карты'), findsOneWidget);
     expect(find.text('Оборудование'), findsOneWidget);

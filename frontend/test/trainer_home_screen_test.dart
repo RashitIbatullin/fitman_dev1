@@ -90,6 +90,8 @@ void main() {
     expect(find.text('Мои группы'), findsNWidgets(2));
     expect(find.text('Мои занятия'), findsNWidgets(2));
     expect(find.text('Мои слоты'), findsOneWidget);
+    expect(find.text('Показатели'), findsNothing);
+    expect(find.text('Быстрые действия'), findsNothing);
     expect(find.text('Оборудование'), findsOneWidget);
     expect(find.text('Заявки ТО'), findsOneWidget);
     expect(find.text('Новые заявки'), findsNothing);

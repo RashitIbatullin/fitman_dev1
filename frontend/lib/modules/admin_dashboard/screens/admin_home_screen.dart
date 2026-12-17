@@ -162,8 +162,6 @@ class _DashboardBody extends StatelessWidget {
               children: [
                 _HeroCard(summary: summary, userName: userName),
                 const SizedBox(height: 20),
-                const _SectionTitle('Показатели'),
-                const SizedBox(height: 10),
                 _MetricsGrid(cards: metrics),
                 if (role != HomeDashboardRole.trainer) ...[
                   const SizedBox(height: 20),
@@ -474,17 +472,6 @@ class _LoadRing extends StatelessWidget {
         },
       ),
     );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(title, style: Theme.of(context).textTheme.titleMedium);
   }
 }
 
@@ -1251,32 +1238,25 @@ class _QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _SectionTitle('Быстрые действия'),
-        const SizedBox(height: 10),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 860 ? 3 : 2;
-            const spacing = 12.0;
-            final width =
-                (constraints.maxWidth - spacing * (columns - 1)) / columns;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [
-                for (final action in actions)
-                  SizedBox(
-                    width: width,
-                    height: 64,
-                    child: _QuickActionTile(action: action),
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 860 ? 3 : 2;
+        const spacing = 12.0;
+        final width =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final action in actions)
+              SizedBox(
+                width: width,
+                height: 64,
+                child: _QuickActionTile(action: action),
+              ),
+          ],
+        );
+      },
     );
   }
 }

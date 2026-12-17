@@ -97,7 +97,7 @@ void main() {
   ) async {
     await _pump(tester);
 
-    expect(find.text('Показатели'), findsOneWidget);
+    expect(find.text('Показатели'), findsNothing);
     expect(find.text('Клиенты'), findsOneWidget);
     expect(find.text('Клубные карты'), findsOneWidget);
     expect(find.text('Оборудование'), findsOneWidget);
@@ -113,7 +113,7 @@ void main() {
     expect(find.text('Требует внимания'), findsOneWidget);
     expect(find.text('Сегодня в центре'), findsOneWidget);
     expect(find.text('Утренняя йога'), findsOneWidget);
-    expect(find.text('Быстрые действия'), findsOneWidget);
+    expect(find.text('Быстрые действия'), findsNothing);
     expect(find.text('Последние действия'), findsOneWidget);
     expect(find.textContaining('CC-000001'), findsOneWidget);
     expect(find.textContaining('Администратор'), findsWidgets);
@@ -127,7 +127,7 @@ void main() {
 
     await _pump(tester);
 
-    expect(find.text('Показатели'), findsOneWidget);
+    expect(find.text('Показатели'), findsNothing);
     expect(find.text('Утренняя йога'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
