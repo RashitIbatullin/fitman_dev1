@@ -678,13 +678,6 @@ List<_MetricCard> _managerMetricCards(
       onTap: () => _open(context, SchedulePage(managerId: managerId)),
     ),
     _MetricCard(
-      icon: Icons.mark_email_unread_outlined,
-      title: 'Новые заявки',
-      value: summary.leads.newCount,
-      caption: 'на пробное занятие',
-      onTap: () => _open(context, const LeadsAdminScreen()),
-    ),
-    _MetricCard(
       icon: Icons.credit_card_outlined,
       title: 'Клубные карты',
       value: summary.clubCards.activeCount,
@@ -698,6 +691,13 @@ List<_MetricCard> _managerMetricCards(
       value: summary.equipment.activeCount,
       caption: 'активных единиц',
       onTap: () => _open(context, const EquipmentDashboardScreen()),
+    ),
+    _MetricCard(
+      icon: Icons.build_outlined,
+      title: 'Заявки ТО',
+      value: summary.maintenance.openCount,
+      caption: 'в работе',
+      onTap: () => _open(context, const MaintenanceDashboardScreen()),
     ),
   ];
 }
