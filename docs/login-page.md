@@ -4,7 +4,8 @@
 **Миграции:** `database/migrations/0049_login_page.sql`,
 `database/migrations/0050_drop_login_page_subheadline.sql`,
 `database/migrations/0051_login_news.sql`,
-`database/migrations/0052_login_leads_contacts.sql`
+`database/migrations/0052_login_leads_contacts.sql`,
+`database/migrations/0063_login_page_default_headline.sql`
 
 ## Что сделано
 
@@ -18,7 +19,9 @@
   фотографией, подпись слайда идёт дополнительной строкой;
 - при отсутствии слайдов или выключенной карусели показывается градиент
   с логотипом и настроенным заголовком;
-- под каруселью — текущая загрузка центра и кнопка «Расписание»;
+- под каруселью — текущая загрузка центра и кнопка «Расписание»; если
+  ближайших занятий нет, плашка загрузки скрывается вместе с блоком
+  «Ближайшие занятия», чтобы не показывать пустой показатель;
 - публичное расписание на выбранную дату (по умолчанию сегодня) без
   авторизации: время, название, зал, тренер и свободные места, без клиентов
   и состава групп;
@@ -75,7 +78,7 @@ GET /api/public/login-page/slides/<slide-id>/photo
 Одна запись `id = 1`:
 
 - `is_enabled` — показывать ли карусель;
-- `headline` — заголовок на градиенте, когда слайдов нет;
+- `headline` — заголовок страницы входа; по умолчанию «Фитнес менеджер»;
 - `contact_phone`, `contact_address`, `contact_hours` — контакты клуба
   внизу страницы; пустые поля скрываются;
 - `created_at`, `updated_at`.
@@ -103,7 +106,7 @@ GET /api/public/login-page/slides/<slide-id>/photo
   "settings": {
     "id": 1,
     "is_enabled": true,
-    "headline": "Твой фитнес начинается здесь",
+    "headline": "Фитнес менеджер",
     "updated_at": "2026-12-13T09:00:00.000Z"
   },
   "slides": [
@@ -221,7 +224,7 @@ GET /api/public/login-page/slides/<slide-id>/photo
 ```json
 {
   "is_enabled": true,
-  "headline": "Твой фитнес начинается здесь",
+  "headline": "Фитнес менеджер",
   "slides": [
     {
       "group_id": "uuid",

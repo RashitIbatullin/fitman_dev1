@@ -90,6 +90,10 @@ abstract final class ResourceRoutePolicy {
       ['api', 'catalog', 'qualifications'],
       'catalog.qualifications',
     ),
+    ResourceRouteRule(
+      ['api', 'catalog', 'club-cards'],
+      'catalog.club_cards',
+    ),
 
     // Группы и расписание.
     ResourceRouteRule(['api', 'training_group_types'], 'training_groups'),
@@ -162,6 +166,8 @@ abstract final class ResourceRoutePolicy {
     // Услуги.
     ResourceRouteRule(['api', 'services'], 'services'),
     ResourceRouteRule(['api', 'service-purchases'], 'service_purchases'),
+    // Клубные карты: общий список, действия, QR и проверка токена.
+    ResourceRouteRule(['api', 'club-cards'], 'client_club_cards'),
 
     // Клиенты и связи сотрудников.
     ResourceRouteRule(['api', 'admin', 'clients'], 'anthropometry'),
@@ -216,6 +222,10 @@ ResourceAction actionFor(String method, String lastSegment, int remaining) {
   // Скрытие и удаление вложения — изменение записи, а не создание.
   if (segment == 'hide' || segment == 'remove') {
     return ResourceAction.edit;
+  }
+  // Проверка QR — чтение состояния карты, а не изменение.
+  if (segment == 'validate') {
+    return ResourceAction.view;
   }
   if (verb == 'POST') {
     const collectionActions = {'private', 'group'};

@@ -12,6 +12,7 @@ import 'manager/schedule_page.dart';
 import 'manager/user_list_page.dart';
 import 'manager/timesheet_page.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
+import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 
 class InstructorDashboard extends ConsumerWidget {
   final User? instructor;
@@ -153,6 +154,11 @@ class InstructorDashboard extends ConsumerWidget {
                   employeeName: user.shortName,
                 ),
               ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.credit_card),
+              title: const Text('Клубные карты'),
+              onTap: () => handleDrawerTap(const ClubCardsScreen()),
             ),
             const Divider(),
             const ThemeModeTile(),

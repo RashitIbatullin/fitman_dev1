@@ -76,7 +76,9 @@ class LoginPagePreview extends StatelessWidget {
                                   6,
                                 ),
                                 child: Text(
-                                  headline.isEmpty ? 'ФитСинтез' : headline,
+                                  headline.isEmpty
+                                      ? 'Фитнес менеджер'
+                                      : headline,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(

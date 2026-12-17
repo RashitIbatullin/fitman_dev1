@@ -10,6 +10,8 @@ import '../modules/users/screens/user_list_screen.dart';
 import 'admin/catalogs_screen.dart';
 import 'admin/center_settings_screen.dart';
 import '../modules/services/screens/services_dashboard_screen.dart';
+import '../modules/club_cards/screens/club_card_tariffs_screen.dart';
+import '../modules/club_cards/screens/club_cards_screen.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
 import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import '../modules/audit/screens/audit_log_screen.dart';
@@ -118,6 +120,32 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const ServicesDashboardScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.card_membership),
+            title: const Text('Виды клубных карт'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ClubCardTariffsScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.credit_card),
+            title: const Text('Клубные карты'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ClubCardsScreen(),
                 ),
               );
             },

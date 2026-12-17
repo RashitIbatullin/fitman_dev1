@@ -204,7 +204,7 @@ void main() {
       expect(ResourceCatalog.groups, isNot(contains('Каталоги')));
     });
 
-    test('все одиннадцать каталогов разложены по разделам', () {
+    test('все двенадцать каталогов разложены по разделам', () {
       const expected = {
         'catalog.work_schedule': 'Система',
         'catalog.duty_schedule': 'Система',
@@ -217,6 +217,7 @@ void main() {
         'catalog.exercises': 'Упражнения',
         'catalog.exercise_sets': 'Упражнения',
         'catalog.training_plans': 'Упражнения',
+        'catalog.club_cards': 'Услуги',
       };
 
       final catalogs = {
@@ -225,7 +226,49 @@ void main() {
       };
 
       expect(catalogs, expected);
-      expect(catalogs.length, 11);
+      expect(catalogs.length, 12);
+    });
+
+    test('клубные карты: менеджер ведёт, тренер и инструктор смотрят', () {
+      final admin = _user(['admin']);
+      final manager = _user(['manager']);
+      final trainer = _user(['trainer']);
+      final instructor = _user(['instructor']);
+      final client = _user(['client']);
+
+      const all = [
+        'catalog.club_cards.view',
+        'catalog.club_cards.create',
+        'catalog.club_cards.edit',
+        'catalog.club_cards.archive',
+        'client_club_cards.view',
+        'client_club_cards.create',
+        'client_club_cards.edit',
+        'client_club_cards.archive',
+      ];
+      for (final permission in all) {
+        expect(AccessPolicy.allows(admin, permission), isTrue);
+        expect(AccessPolicy.allows(manager, permission), isTrue);
+        expect(AccessPolicy.allows(client, permission), isFalse);
+      }
+      for (final permission in const [
+        'catalog.club_cards.view',
+        'client_club_cards.view',
+      ]) {
+        expect(AccessPolicy.allows(trainer, permission), isTrue);
+        expect(AccessPolicy.allows(instructor, permission), isTrue);
+      }
+      for (final permission in const [
+        'catalog.club_cards.create',
+        'catalog.club_cards.edit',
+        'catalog.club_cards.archive',
+        'client_club_cards.create',
+        'client_club_cards.edit',
+        'client_club_cards.archive',
+      ]) {
+        expect(AccessPolicy.allows(trainer, permission), isFalse);
+        expect(AccessPolicy.allows(instructor, permission), isFalse);
+      }
     });
 
     test('JSON права содержит сущность и действие', () {

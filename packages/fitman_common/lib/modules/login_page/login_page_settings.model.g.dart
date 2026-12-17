@@ -10,7 +10,7 @@ LoginPageSettings _$LoginPageSettingsFromJson(Map<String, dynamic> json) =>
     LoginPageSettings(
       id: (json['id'] as num?)?.toInt() ?? 1,
       isEnabled: json['is_enabled'] as bool? ?? true,
-      headline: json['headline'] as String? ?? 'Твой фитнес начинается здесь',
+      headline: json['headline'] as String? ?? 'Фитнес менеджер',
       contactPhone: json['contact_phone'] as String? ?? '',
       contactAddress: json['contact_address'] as String? ?? '',
       contactHours: json['contact_hours'] as String? ?? '',

@@ -1,6 +1,6 @@
 # Индекс ТЗ (разбивка по разделам)
 
-Всего файлов: **51** | суммарно **~88698** токенов (оценка).
+Всего файлов: **56** | суммарно **~91591** токенов (оценка).
 
 Читать целиком не нужно: открой индекс, найди раздел, открой только его файл.
 Исходные .docx остались в родительской папке.
@@ -30,31 +30,36 @@
 | 21 | [part-1/21-utochneniya-po-raspisaniyu-gruppam-i-oborudovani.md](part-1/21-utochneniya-po-raspisaniyu-gruppam-i-oborudovani.md) | Уточнения по расписанию, группам и оборудованию (13.12.2026) | 39 | ~915 |
 | 22 | [part-1/22-trebovaniya-k-oformleniyu-vkhodu-i-zayavkam-13-1.md](part-1/22-trebovaniya-k-oformleniyu-vkhodu-i-zayavkam-13-1.md) | Требования к оформлению, входу и заявкам (13.12.2026) | 31 | ~440 |
 | 23 | [part-1/23-utochneniya-po-sotrudnikam-uroven-kvalifikatsii.md](part-1/23-utochneniya-po-sotrudnikam-uroven-kvalifikatsii.md) | Уточнения по сотрудникам: уровень квалификации и карточка (16.12.2026) | 17 | ~482 |
-| 24 | [part-2/01-raspisanie-zanyatiy.md](part-2/01-raspisanie-zanyatiy.md) | Функциональные требования / Расписание занятий | 56 | ~817 |
-| 25 | [part-2/02-arkhitektura-planov-trenirovok.md](part-2/02-arkhitektura-planov-trenirovok.md) | Функциональные требования / Архитектура планов тренировок | 29 | ~461 |
-| 26 | [part-2/03-onbording-lead-management.md](part-2/03-onbording-lead-management.md) | Функциональные требования / Онбординг (Lead Management) | 65 | ~1319 |
-| 27 | [part-2/04-antropometriya-analiz-i-rekomendatsii.md](part-2/04-antropometriya-analiz-i-rekomendatsii.md) | Функциональные требования / Антропометрия, анализ и рекомендации | 310 | ~3875 |
-| 28 | [part-2/05-podsistema-uvedomleniy-notification-service.md](part-2/05-podsistema-uvedomleniy-notification-service.md) | Функциональные требования / Подсистема уведомлений (Notification Service) | 137 | ~1631 |
-| 29 | [part-2/06-podsistema-chata-messaging.md](part-2/06-podsistema-chata-messaging.md) | Функциональные требования / Подсистема чата (Messaging) | 165 | ~1960 |
-| 30 | [part-2/07-podsistema-otchetnosti-reporting-analytics.md](part-2/07-podsistema-otchetnosti-reporting-analytics.md) | Функциональные требования / Подсистема отчетности (Reporting & Analytics) | 333 | ~3663 |
-| 31 | [part-2/08-funktsionalnye-trebovaniya-tabeli.md](part-2/08-funktsionalnye-trebovaniya-tabeli.md) | Функциональные требования / Табели | 24 | ~765 |
-| 32 | [part-2/09-offlayn-rezhim-offline-first-approach.md](part-2/09-offlayn-rezhim-offline-first-approach.md) | Функциональные требования / Оффлайн-режим (Offline-First Approach) | 113 | ~1508 |
-| 33 | [part-2/10-arkhivatsiya-i-vosstanovlenie-zapisey.md](part-2/10-arkhivatsiya-i-vosstanovlenie-zapisey.md) | Функциональные требования / Архивация и восстановление записей | 31 | ~526 |
-| 34 | [part-2/11-audit-i-zhurnal-sobytiy-audit-log.md](part-2/11-audit-i-zhurnal-sobytiy-audit-log.md) | Функциональные требования / Аудит и журнал событий (Audit Log) | 51 | ~1128 |
-| 35 | [part-2/12-fayl-nastroek-prilozheniya.md](part-2/12-fayl-nastroek-prilozheniya.md) | Функциональные требования / Файл настроек приложения | 22 | ~389 |
-| 36 | [part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md](part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md) | Функциональные требования / Интеграция с системами бухгалтерского учета | 307 | ~4241 |
-| 37 | [part-2/14-sayt-kompanii.md](part-2/14-sayt-kompanii.md) | Функциональные требования / Сайт компании | 111 | ~1719 |
-| 38 | [part-2/15-nefunktsionalnye-trebovaniya.md](part-2/15-nefunktsionalnye-trebovaniya.md) | Нефункциональные требования | 420 | ~5146 |
-| 39 | [part-2/16-arkhitekturnye-trebovaniya.md](part-2/16-arkhitekturnye-trebovaniya.md) | Архитектурные требования | 67 | ~523 |
-| 40 | [part-2/17-glossariy.md](part-2/17-glossariy.md) | Глоссарий | 12 | ~255 |
-| 41 | [part-2/18-utochneniya-realizatsii-raspisaniya-i-zanyatiy-1.md](part-2/18-utochneniya-realizatsii-raspisaniya-i-zanyatiy-1.md) | Уточнения реализации расписания и занятий (13.12.2026) | 29 | ~513 |
-| 42 | [part-2/19-utochneniya-po-vkhodu-temam-i-uvedomleniyam-13-1.md](part-2/19-utochneniya-po-vkhodu-temam-i-uvedomleniyam-13-1.md) | Уточнения по входу, темам и уведомлениям (13.12.2026) | 23 | ~310 |
-| 43 | [part-3/01-funktsionalnyy-modul-administrator.md](part-3/01-funktsionalnyy-modul-administrator.md) | Функциональные требования / Функциональный модуль "Администратор" | 120 | ~2357 |
-| 44 | [part-3/02-funktsionalnyy-modul-klient.md](part-3/02-funktsionalnyy-modul-klient.md) | Функциональные требования / Функциональный модуль "Клиент" | 415 | ~5591 |
-| 45 | [part-3/03-funktsionalnyy-modul-instruktor.md](part-3/03-funktsionalnyy-modul-instruktor.md) | Функциональные требования / Функциональный модуль "Инструктор" | 44 | ~420 |
-| 46 | [part-3/04-funktsionalnyy-modul-trener.md](part-3/04-funktsionalnyy-modul-trener.md) | Функциональные требования / Функциональный модуль "Тренер" | 43 | ~466 |
-| 47 | [part-3/05-funktsionalnyy-modul-menedzher.md](part-3/05-funktsionalnyy-modul-menedzher.md) | Функциональные требования / Функциональный модуль "Менеджер" | 39 | ~480 |
-| 48 | [part-3/06-katalogi-catalogs.md](part-3/06-katalogi-catalogs.md) | Функциональные требования / Каталоги (Catalogs) | 460 | ~5190 |
-| 49 | [part-3/07-utochneniya-klientskikh-i-administrativnykh-stse.md](part-3/07-utochneniya-klientskikh-i-administrativnykh-stse.md) | Уточнения клиентских и административных сценариев (13.12.2026) | 21 | ~376 |
-| 50 | [part-3/08-utochneniya-po-vkhodu-temam-i-zayavkam-13-12-202.md](part-3/08-utochneniya-po-vkhodu-temam-i-zayavkam-13-12-202.md) | Уточнения по входу, темам и заявкам (13.12.2026) | 25 | ~343 |
-| 51 | [part-3/09-utochneniya-po-katalogam-profilyam-i-interfeysu.md](part-3/09-utochneniya-po-katalogam-profilyam-i-interfeysu.md) | Уточнения по каталогам, профилям и интерфейсу (16.12.2026) | 37 | ~1216 |
+| 24 | [part-1/24-utochneniya-po-klubnym-kartam-16-12-2026.md](part-1/24-utochneniya-po-klubnym-kartam-16-12-2026.md) | Уточнения по клубным картам (16.12.2026) | 31 | ~866 |
+| 25 | [part-1/25-dopolneniya-po-klubnym-kartam-17-12-2026.md](part-1/25-dopolneniya-po-klubnym-kartam-17-12-2026.md) | Дополнения по клубным картам (17.12.2026) | 25 | ~841 |
+| 26 | [part-2/01-raspisanie-zanyatiy.md](part-2/01-raspisanie-zanyatiy.md) | Функциональные требования / Расписание занятий | 56 | ~817 |
+| 27 | [part-2/02-arkhitektura-planov-trenirovok.md](part-2/02-arkhitektura-planov-trenirovok.md) | Функциональные требования / Архитектура планов тренировок | 29 | ~461 |
+| 28 | [part-2/03-onbording-lead-management.md](part-2/03-onbording-lead-management.md) | Функциональные требования / Онбординг (Lead Management) | 65 | ~1319 |
+| 29 | [part-2/04-antropometriya-analiz-i-rekomendatsii.md](part-2/04-antropometriya-analiz-i-rekomendatsii.md) | Функциональные требования / Антропометрия, анализ и рекомендации | 310 | ~3875 |
+| 30 | [part-2/05-podsistema-uvedomleniy-notification-service.md](part-2/05-podsistema-uvedomleniy-notification-service.md) | Функциональные требования / Подсистема уведомлений (Notification Service) | 137 | ~1631 |
+| 31 | [part-2/06-podsistema-chata-messaging.md](part-2/06-podsistema-chata-messaging.md) | Функциональные требования / Подсистема чата (Messaging) | 165 | ~1960 |
+| 32 | [part-2/07-podsistema-otchetnosti-reporting-analytics.md](part-2/07-podsistema-otchetnosti-reporting-analytics.md) | Функциональные требования / Подсистема отчетности (Reporting & Analytics) | 333 | ~3663 |
+| 33 | [part-2/08-funktsionalnye-trebovaniya-tabeli.md](part-2/08-funktsionalnye-trebovaniya-tabeli.md) | Функциональные требования / Табели | 24 | ~765 |
+| 34 | [part-2/09-offlayn-rezhim-offline-first-approach.md](part-2/09-offlayn-rezhim-offline-first-approach.md) | Функциональные требования / Оффлайн-режим (Offline-First Approach) | 113 | ~1508 |
+| 35 | [part-2/10-arkhivatsiya-i-vosstanovlenie-zapisey.md](part-2/10-arkhivatsiya-i-vosstanovlenie-zapisey.md) | Функциональные требования / Архивация и восстановление записей | 31 | ~526 |
+| 36 | [part-2/11-audit-i-zhurnal-sobytiy-audit-log.md](part-2/11-audit-i-zhurnal-sobytiy-audit-log.md) | Функциональные требования / Аудит и журнал событий (Audit Log) | 51 | ~1128 |
+| 37 | [part-2/12-fayl-nastroek-prilozheniya.md](part-2/12-fayl-nastroek-prilozheniya.md) | Функциональные требования / Файл настроек приложения | 22 | ~389 |
+| 38 | [part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md](part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md) | Функциональные требования / Интеграция с системами бухгалтерского учета | 307 | ~4241 |
+| 39 | [part-2/14-sayt-kompanii.md](part-2/14-sayt-kompanii.md) | Функциональные требования / Сайт компании | 111 | ~1719 |
+| 40 | [part-2/15-nefunktsionalnye-trebovaniya.md](part-2/15-nefunktsionalnye-trebovaniya.md) | Нефункциональные требования | 420 | ~5146 |
+| 41 | [part-2/16-arkhitekturnye-trebovaniya.md](part-2/16-arkhitekturnye-trebovaniya.md) | Архитектурные требования | 67 | ~523 |
+| 42 | [part-2/17-glossariy.md](part-2/17-glossariy.md) | Глоссарий | 12 | ~255 |
+| 43 | [part-2/18-utochneniya-realizatsii-raspisaniya-i-zanyatiy-1.md](part-2/18-utochneniya-realizatsii-raspisaniya-i-zanyatiy-1.md) | Уточнения реализации расписания и занятий (13.12.2026) | 29 | ~513 |
+| 44 | [part-2/19-utochneniya-po-vkhodu-temam-i-uvedomleniyam-13-1.md](part-2/19-utochneniya-po-vkhodu-temam-i-uvedomleniyam-13-1.md) | Уточнения по входу, темам и уведомлениям (13.12.2026) | 23 | ~310 |
+| 45 | [part-2/20-utochneniya-po-klubnym-kartam-i-raspisaniyu-17-1.md](part-2/20-utochneniya-po-klubnym-kartam-i-raspisaniyu-17-1.md) | Уточнения по клубным картам и расписанию (17.12.2026) | 7 | ~287 |
+| 46 | [part-3/01-funktsionalnyy-modul-administrator.md](part-3/01-funktsionalnyy-modul-administrator.md) | Функциональные требования / Функциональный модуль "Администратор" | 120 | ~2357 |
+| 47 | [part-3/02-funktsionalnyy-modul-klient.md](part-3/02-funktsionalnyy-modul-klient.md) | Функциональные требования / Функциональный модуль "Клиент" | 415 | ~5591 |
+| 48 | [part-3/03-funktsionalnyy-modul-instruktor.md](part-3/03-funktsionalnyy-modul-instruktor.md) | Функциональные требования / Функциональный модуль "Инструктор" | 44 | ~420 |
+| 49 | [part-3/04-funktsionalnyy-modul-trener.md](part-3/04-funktsionalnyy-modul-trener.md) | Функциональные требования / Функциональный модуль "Тренер" | 43 | ~466 |
+| 50 | [part-3/05-funktsionalnyy-modul-menedzher.md](part-3/05-funktsionalnyy-modul-menedzher.md) | Функциональные требования / Функциональный модуль "Менеджер" | 39 | ~480 |
+| 51 | [part-3/06-katalogi-catalogs.md](part-3/06-katalogi-catalogs.md) | Функциональные требования / Каталоги (Catalogs) | 460 | ~5190 |
+| 52 | [part-3/07-utochneniya-klientskikh-i-administrativnykh-stse.md](part-3/07-utochneniya-klientskikh-i-administrativnykh-stse.md) | Уточнения клиентских и административных сценариев (13.12.2026) | 21 | ~376 |
+| 53 | [part-3/08-utochneniya-po-vkhodu-temam-i-zayavkam-13-12-202.md](part-3/08-utochneniya-po-vkhodu-temam-i-zayavkam-13-12-202.md) | Уточнения по входу, темам и заявкам (13.12.2026) | 25 | ~343 |
+| 54 | [part-3/09-utochneniya-po-katalogam-profilyam-i-interfeysu.md](part-3/09-utochneniya-po-katalogam-profilyam-i-interfeysu.md) | Уточнения по каталогам, профилям и интерфейсу (16.12.2026) | 37 | ~1216 |
+| 55 | [part-3/10-utochneniya-po-klubnym-kartam-16-12-2026.md](part-3/10-utochneniya-po-klubnym-kartam-16-12-2026.md) | Уточнения по клубным картам (16.12.2026) | 19 | ~485 |
+| 56 | [part-3/11-dopolneniya-po-klubnym-kartam-17-12-2026.md](part-3/11-dopolneniya-po-klubnym-kartam-17-12-2026.md) | Дополнения по клубным картам (17.12.2026) | 13 | ~414 |
