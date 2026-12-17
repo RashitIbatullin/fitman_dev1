@@ -1,6 +1,6 @@
 # Индекс ТЗ (разбивка по разделам)
 
-Всего файлов: **57** | суммарно **~92224** токенов (оценка).
+Всего файлов: **58** | суммарно **~92629** токенов (оценка).
 
 Читать целиком не нужно: открой индекс, найди раздел, открой только его файл.
 Исходные .docx остались в родительской папке.
@@ -64,3 +64,4 @@
 | 55 | [part-3/10-utochneniya-po-klubnym-kartam-16-12-2026.md](part-3/10-utochneniya-po-klubnym-kartam-16-12-2026.md) | Уточнения по клубным картам (16.12.2026) | 19 | ~485 |
 | 56 | [part-3/11-dopolneniya-po-klubnym-kartam-17-12-2026.md](part-3/11-dopolneniya-po-klubnym-kartam-17-12-2026.md) | Дополнения по клубным картам (17.12.2026) | 13 | ~414 |
 | 57 | [part-3/12-utochneniya-po-glavnomu-ekranu-administratora-17.md](part-3/12-utochneniya-po-glavnomu-ekranu-administratora-17.md) | Уточнения по главному экрану администратора (17.12.2026) | 19 | ~633 |
+| 58 | [part-3/13-utochneniya-po-glavnomu-ekranu-menedzhera-17-12.md](part-3/13-utochneniya-po-glavnomu-ekranu-menedzhera-17-12.md) | Уточнения по главному экрану менеджера (17.12.2026) | 15 | ~405 |
