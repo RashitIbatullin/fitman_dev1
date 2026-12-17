@@ -347,10 +347,6 @@ class UsersController {
     });
   }
 
-  Future<Response> getTrainerForClient(Request request) {
-    return _relation(request, _userService.getTrainerForClient, 'trainer');
-  }
-
   Future<Response> getInstructorForClient(Request request) {
     return _relation(
       request,

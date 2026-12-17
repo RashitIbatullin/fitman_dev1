@@ -929,10 +929,6 @@ class UserService {
     return _runRead(() => _repository.getManagerForInstructor(instructorId));
   }
 
-  Future<User?> getTrainerForClient(String clientId) {
-    return _runRead(() => _repository.getTrainerForClient(clientId));
-  }
-
   Future<User?> getInstructorForClient(String clientId) {
     return _runRead(() => _repository.getInstructorForClient(clientId));
   }

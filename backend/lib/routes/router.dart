@@ -1108,11 +1108,6 @@ final Router router = Router()
         _protectedHandler(_usersController.updateClientProfile)(request),
   )
   ..get(
-    '/api/client/trainer',
-    (Request request) =>
-        _protectedHandler(_usersController.getTrainerForClient)(request),
-  )
-  ..get(
     '/api/client/instructor',
     (Request request) =>
         _protectedHandler(_usersController.getInstructorForClient)(request),

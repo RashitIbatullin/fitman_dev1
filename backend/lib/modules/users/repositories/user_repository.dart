@@ -116,7 +116,6 @@ abstract class UserRepository {
   Future<List<User>> getClientsForInstructor(String instructorId);
   Future<List<User>> getTrainersForInstructor(String instructorId);
   Future<User?> getManagerForInstructor(String instructorId);
-  Future<User?> getTrainerForClient(String clientId);
   Future<User?> getInstructorForClient(String clientId);
   Future<User?> getManagerForClient(String clientId);
 }
@@ -1184,14 +1183,6 @@ class UserRepositoryImpl implements UserRepository {
   @override
   Future<User?> getManagerForInstructor(String instructorId) async {
     // ... implementation
-    return null;
-  }
-
-  @override
-  Future<User?> getTrainerForClient(String clientId) async {
-    // Тренер клиенту больше не закрепляется: клиент записывается на слот
-    // конкретного тренера. Метод оставлен для совместимости со старым
-    // экраном «Мой тренер» и всегда возвращает отсутствие тренера.
     return null;
   }
 
