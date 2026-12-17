@@ -15,14 +15,16 @@ class AdminDashboardService {
   final PublicInfoService _publicInfoService;
   final AuditQueryService _auditQueryService;
 
-  Future<AdminDashboardSummary> getSummary() async {
+  Future<AdminDashboardSummary> getSummary({bool includeAudit = true}) async {
     final dataFuture = _repository.getData();
     final loadFuture = _publicInfoService.getCenterLoad();
-    final auditFuture = _auditQueryService.getPage(limit: 5, offset: 0);
+    final auditFuture = includeAudit
+        ? _auditQueryService.getPage(limit: 5, offset: 0)
+        : null;
 
     final data = await dataFuture;
     final load = await loadFuture;
-    final audit = await auditFuture;
+    final audit = auditFuture == null ? null : await auditFuture;
 
     return AdminDashboardSummary(
       generatedAt: DateTime.now().toUtc(),
@@ -37,6 +39,7 @@ class AdminDashboardService {
         newThisMonth: data.clientsNewThisMonth,
       ),
       staff: AdminDashboardStaff(activeCount: data.staffActive),
+      groups: AdminDashboardGroups(activeCount: data.groupsActive),
       lessons: AdminDashboardLessons(
         todayCount: data.lessonsToday,
         upcoming: data.upcomingLessons,
@@ -60,16 +63,17 @@ class AdminDashboardService {
               ),
       ),
       recentAudit: [
-        for (final record in audit.items)
-          AdminDashboardAuditItem(
-            id: record.id,
-            tableName: record.tableName,
-            action: record.action,
-            rowLabel: record.rowLabel,
-            changedByName: record.changedByName,
-            reason: record.reason,
-            changedAt: record.changedAt,
-          ),
+        if (audit != null)
+          for (final record in audit.items)
+            AdminDashboardAuditItem(
+              id: record.id,
+              tableName: record.tableName,
+              action: record.action,
+              rowLabel: record.rowLabel,
+              changedByName: record.changedByName,
+              reason: record.reason,
+              changedAt: record.changedAt,
+            ),
       ],
     );
   }

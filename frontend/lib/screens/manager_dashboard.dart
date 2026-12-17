@@ -19,6 +19,8 @@ import 'package:fitman_app/modules/club_cards/screens/club_card_tariffs_screen.d
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/theme/theme_mode_tile.dart';
 import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
+import 'package:fitman_app/modules/admin_dashboard/screens/admin_home_screen.dart';
+import 'package:fitman_app/modules/manager_dashboard/providers/manager_dashboard_providers.dart';
 
 class ManagerDashboard extends ConsumerWidget {
   final User? manager;
@@ -90,7 +92,7 @@ class ManagerDashboard extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: showBackButton ? const BackButton() : null,
-        title: Text(manager == null ? 'Главное' : user.shortName),
+        title: manager == null ? null : Text(user.shortName),
         actions: [
           const NotificationBell(),
           if (manager == null) const LogoutButton(),
@@ -202,7 +204,12 @@ class ManagerDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: const SizedBox.shrink(),
+      body: HomeDashboardScreen(
+        summaryProvider: managerDashboardSummaryProvider,
+        role: HomeDashboardRole.manager,
+        managerId: manager?.id ?? user.id,
+        userName: user.shortName,
+      ),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),

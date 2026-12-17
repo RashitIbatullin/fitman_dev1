@@ -18,6 +18,7 @@ AdminDashboardSummary _$AdminDashboardSummaryFromJson(
     json['clients'] as Map<String, dynamic>,
   ),
   staff: AdminDashboardStaff.fromJson(json['staff'] as Map<String, dynamic>),
+  groups: AdminDashboardGroups.fromJson(json['groups'] as Map<String, dynamic>),
   lessons: AdminDashboardLessons.fromJson(
     json['lessons'] as Map<String, dynamic>,
   ),
@@ -51,6 +52,7 @@ Map<String, dynamic> _$AdminDashboardSummaryToJson(
   'center': instance.center,
   'clients': instance.clients,
   'staff': instance.staff,
+  'groups': instance.groups,
   'lessons': instance.lessons,
   'leads': instance.leads,
   'club_cards': instance.clubCards,
@@ -95,6 +97,14 @@ AdminDashboardStaff _$AdminDashboardStaffFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$AdminDashboardStaffToJson(
   AdminDashboardStaff instance,
+) => <String, dynamic>{'active_count': instance.activeCount};
+
+AdminDashboardGroups _$AdminDashboardGroupsFromJson(
+  Map<String, dynamic> json,
+) => AdminDashboardGroups(activeCount: (json['active_count'] as num).toInt());
+
+Map<String, dynamic> _$AdminDashboardGroupsToJson(
+  AdminDashboardGroups instance,
 ) => <String, dynamic>{'active_count': instance.activeCount};
 
 AdminDashboardLessons _$AdminDashboardLessonsFromJson(

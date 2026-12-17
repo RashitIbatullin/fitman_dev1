@@ -3,6 +3,7 @@ import 'package:fitman_app/modules/audit/screens/audit_log_screen.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
+import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
 import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
 import 'package:fitman_app/modules/login_page/screens/login_page_settings_screen.dart';
 import 'package:fitman_app/modules/news/screens/news_admin_screen.dart';
@@ -10,7 +11,7 @@ import 'package:fitman_app/modules/schedule/screens/center_closures_screen.dart'
 import 'package:fitman_app/modules/schedule/screens/training_slots_screen.dart';
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
 import 'package:fitman_app/modules/users/providers/auth_provider.dart';
-import 'package:fitman_app/modules/users/screens/user_list_screen.dart';
+import 'package:fitman_app/screens/manager/user_list_page.dart';
 import 'package:fitman_app/theme/app_colors.dart';
 import 'package:fitman_app/utils/center_time.dart';
 import 'package:fitman_app/utils/entity_labels.dart';
@@ -19,21 +20,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-/// Стартовый экран администратора: пульс центра, показатели, задачи,
-/// занятия на сегодня, быстрые действия и последние изменения.
-class AdminHomeScreen extends ConsumerWidget {
-  const AdminHomeScreen({super.key});
+/// Роль, для которой строится стартовый экран.
+enum HomeDashboardRole { admin, manager }
+
+/// Общий стартовый экран администратора и менеджера.
+class HomeDashboardScreen extends ConsumerWidget {
+  const HomeDashboardScreen({
+    super.key,
+    required this.summaryProvider,
+    required this.role,
+    this.managerId,
+    this.userName,
+  });
+
+  final AutoDisposeFutureProvider<AdminDashboardSummary> summaryProvider;
+  final HomeDashboardRole role;
+  final String? managerId;
+  final String? userName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final summary = ref.watch(adminDashboardSummaryProvider);
-    final userName =
-        ref.watch(authProvider).valueOrNull?.user?.shortName ?? 'Администратор';
+    final summary = ref.watch(summaryProvider);
+    final defaultName = role == HomeDashboardRole.manager
+        ? 'Менеджер'
+        : 'Администратор';
+    final resolvedName =
+        userName ??
+        ref.watch(authProvider).valueOrNull?.user?.shortName ??
+        defaultName;
 
     Future<void> refresh() async {
-      ref.invalidate(adminDashboardSummaryProvider);
+      ref.invalidate(summaryProvider);
       try {
-        await ref.read(adminDashboardSummaryProvider.future);
+        await ref.read(summaryProvider.future);
       } catch (_) {
         // Ошибка показывается состоянием провайдера, индикатор обновления
         // просто завершает работу.
@@ -46,19 +65,51 @@ class AdminHomeScreen extends ConsumerWidget {
         loading: () => const _DashboardSkeleton(),
         error: (error, stackTrace) => _DashboardError(
           error: error,
-          onRetry: () => ref.invalidate(adminDashboardSummaryProvider),
+          onRetry: () => ref.invalidate(summaryProvider),
         ),
-        data: (data) => _DashboardBody(summary: data, userName: userName),
+        data: (data) => _DashboardBody(
+          summary: data,
+          userName: resolvedName,
+          role: role,
+          metrics: role == HomeDashboardRole.admin
+              ? _adminMetricCards(context, data)
+              : _managerMetricCards(context, data, managerId),
+          quickActions: role == HomeDashboardRole.admin
+              ? _adminQuickActions()
+              : _managerQuickActions(managerId),
+        ),
       ),
     );
   }
 }
 
+/// Обёртка для вкладки «Главное» администратора.
+class AdminHomeScreen extends StatelessWidget {
+  const AdminHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return HomeDashboardScreen(
+      summaryProvider: adminDashboardSummaryProvider,
+      role: HomeDashboardRole.admin,
+    );
+  }
+}
+
 class _DashboardBody extends StatelessWidget {
-  const _DashboardBody({required this.summary, required this.userName});
+  const _DashboardBody({
+    required this.summary,
+    required this.userName,
+    required this.role,
+    required this.metrics,
+    required this.quickActions,
+  });
 
   final AdminDashboardSummary summary;
   final String userName;
+  final HomeDashboardRole role;
+  final List<_MetricCard> metrics;
+  final List<_QuickActionData> quickActions;
 
   @override
   Widget build(BuildContext context) {
@@ -77,15 +128,17 @@ class _DashboardBody extends StatelessWidget {
                 const SizedBox(height: 20),
                 const _SectionTitle('Показатели'),
                 const SizedBox(height: 10),
-                _MetricsGrid(summary: summary),
+                _MetricsGrid(cards: metrics),
                 const SizedBox(height: 20),
                 _AttentionCard(items: attention),
                 const SizedBox(height: 20),
                 _TodayLessonsCard(lessons: summary.lessons),
                 const SizedBox(height: 20),
-                const _QuickActions(),
-                const SizedBox(height: 20),
-                _RecentAuditCard(items: summary.recentAudit),
+                _QuickActions(actions: quickActions),
+                if (role == HomeDashboardRole.admin) ...[
+                  const SizedBox(height: 20),
+                  _RecentAuditCard(items: summary.recentAudit),
+                ],
               ],
             ),
           ),
@@ -394,58 +447,12 @@ class _SectionTitle extends StatelessWidget {
 }
 
 class _MetricsGrid extends StatelessWidget {
-  const _MetricsGrid({required this.summary});
+  const _MetricsGrid({required this.cards});
 
-  final AdminDashboardSummary summary;
+  final List<_MetricCard> cards;
 
   @override
   Widget build(BuildContext context) {
-    final cards = [
-      _MetricCard(
-        icon: Icons.people_outline,
-        title: 'Клиенты',
-        value: summary.clients.activeCount,
-        caption: 'новых за месяц: ${summary.clients.newThisMonth}',
-        onTap: () => _openUsers(context, initialFilter: 'client'),
-      ),
-      _MetricCard(
-        icon: Icons.badge_outlined,
-        title: 'Сотрудники',
-        value: summary.staff.activeCount,
-        caption: 'активных сотрудников',
-        onTap: () => _openUsers(context, initialFilter: 'staff'),
-      ),
-      _MetricCard(
-        icon: Icons.event_available_outlined,
-        title: 'Занятия сегодня',
-        value: summary.lessons.todayCount,
-        caption: 'по расписанию',
-        onTap: () => _open(context, const TrainingSlotsScreen()),
-      ),
-      _MetricCard(
-        icon: Icons.credit_card_outlined,
-        title: 'Клубные карты',
-        value: summary.clubCards.activeCount,
-        caption:
-            'долг: ${summary.clubCards.debtCount} · истекают: ${summary.clubCards.expiringSoonCount}',
-        onTap: () => _open(context, const ClubCardsScreen()),
-      ),
-      _MetricCard(
-        icon: Icons.fitness_center_outlined,
-        title: 'Оборудование',
-        value: summary.equipment.activeCount,
-        caption: 'активных единиц',
-        onTap: () => _open(context, const EquipmentDashboardScreen()),
-      ),
-      _MetricCard(
-        icon: Icons.build_outlined,
-        title: 'Заявки ТО',
-        value: summary.maintenance.openCount,
-        caption: 'в работе',
-        onTap: () => _open(context, const MaintenanceDashboardScreen()),
-      ),
-    ];
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 860 ? 3 : 2;
@@ -564,35 +571,195 @@ class _AttentionItem {
   final VoidCallback onTap;
 }
 
-void _openUsers(BuildContext context, {String? initialFilter}) {
-  _open(context, _UsersScreen(initialFilter: initialFilter));
+List<_MetricCard> _adminMetricCards(
+  BuildContext context,
+  AdminDashboardSummary summary,
+) {
+  return [
+    _MetricCard(
+      icon: Icons.people_outline,
+      title: 'Клиенты',
+      value: summary.clients.activeCount,
+      caption: 'новых за месяц: ${summary.clients.newThisMonth}',
+      onTap: () => _open(
+        context,
+        const UserListPage(title: 'Клиенты', initialFilter: 'client'),
+      ),
+    ),
+    _MetricCard(
+      icon: Icons.badge_outlined,
+      title: 'Сотрудники',
+      value: summary.staff.activeCount,
+      caption: 'активных сотрудников',
+      onTap: () => _open(
+        context,
+        const UserListPage(title: 'Сотрудники', initialFilter: 'staff'),
+      ),
+    ),
+    _MetricCard(
+      icon: Icons.event_available_outlined,
+      title: 'Занятия сегодня',
+      value: summary.lessons.todayCount,
+      caption: 'по расписанию',
+      onTap: () => _open(context, const TrainingSlotsScreen()),
+    ),
+    _MetricCard(
+      icon: Icons.credit_card_outlined,
+      title: 'Клубные карты',
+      value: summary.clubCards.activeCount,
+      caption:
+          'долг: ${summary.clubCards.debtCount} · истекают: ${summary.clubCards.expiringSoonCount}',
+      onTap: () => _open(context, const ClubCardsScreen()),
+    ),
+    _MetricCard(
+      icon: Icons.fitness_center_outlined,
+      title: 'Оборудование',
+      value: summary.equipment.activeCount,
+      caption: 'активных единиц',
+      onTap: () => _open(context, const EquipmentDashboardScreen()),
+    ),
+    _MetricCard(
+      icon: Icons.build_outlined,
+      title: 'Заявки ТО',
+      value: summary.maintenance.openCount,
+      caption: 'в работе',
+      onTap: () => _open(context, const MaintenanceDashboardScreen()),
+    ),
+  ];
 }
 
-/// [UserListScreen] — встраиваемый экран без собственного Scaffold,
-/// поэтому при переходе из дашборда его нужно обернуть в оболочку.
-class _UsersScreen extends StatelessWidget {
-  const _UsersScreen({this.initialFilter});
-
-  final String? initialFilter;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(switch (initialFilter) {
-          'client' => 'Клиенты',
-          'staff' => 'Сотрудники',
-          _ => 'Пользователи',
-        }),
+List<_MetricCard> _managerMetricCards(
+  BuildContext context,
+  AdminDashboardSummary summary,
+  String? managerId,
+) {
+  return [
+    _MetricCard(
+      icon: Icons.people_outline,
+      title: 'Клиенты',
+      value: summary.clients.activeCount,
+      caption: 'новых за месяц: ${summary.clients.newThisMonth}',
+      onTap: () => _open(
+        context,
+        const UserListPage(title: 'Клиенты', initialFilter: 'client'),
       ),
-      body: UserListScreen(
-        // Если фильтр не задан, явно сбрасываем роль на «Все», чтобы
-        // не прилипла роль из прошлого перехода.
-        initialFilter: initialFilter ?? 'all',
-        showToolbar: true,
+    ),
+    _MetricCard(
+      icon: Icons.groups_outlined,
+      title: 'Группы',
+      value: summary.groups.activeCount,
+      caption: 'активных групп',
+      onTap: () => _open(
+        context,
+        TrainingGroupsScreen(
+          userId: managerId,
+          userRole: managerId == null ? null : 'manager',
+        ),
       ),
-    );
-  }
+    ),
+    _MetricCard(
+      icon: Icons.event_available_outlined,
+      title: 'Занятия сегодня',
+      value: summary.lessons.todayCount,
+      caption: 'по расписанию',
+      onTap: () => _open(context, const TrainingSlotsScreen()),
+    ),
+    _MetricCard(
+      icon: Icons.mark_email_unread_outlined,
+      title: 'Новые заявки',
+      value: summary.leads.newCount,
+      caption: 'на пробное занятие',
+      onTap: () => _open(context, const LeadsAdminScreen()),
+    ),
+    _MetricCard(
+      icon: Icons.credit_card_outlined,
+      title: 'Клубные карты',
+      value: summary.clubCards.activeCount,
+      caption:
+          'долг: ${summary.clubCards.debtCount} · истекают: ${summary.clubCards.expiringSoonCount}',
+      onTap: () => _open(context, const ClubCardsScreen()),
+    ),
+    _MetricCard(
+      icon: Icons.fitness_center_outlined,
+      title: 'Оборудование',
+      value: summary.equipment.activeCount,
+      caption: 'активных единиц',
+      onTap: () => _open(context, const EquipmentDashboardScreen()),
+    ),
+  ];
+}
+
+List<_QuickActionData> _adminQuickActions() {
+  return [
+    _QuickActionData(
+      icon: Icons.mark_email_unread_outlined,
+      label: 'Заявки на пробное',
+      page: const LeadsAdminScreen(),
+    ),
+    _QuickActionData(
+      icon: Icons.credit_card_outlined,
+      label: 'Выпустить карту',
+      page: const ClubCardsScreen(),
+    ),
+    _QuickActionData(
+      icon: Icons.spa_outlined,
+      label: 'Оформить услугу',
+      page: const ServicesDashboardScreen(),
+    ),
+    _QuickActionData(
+      icon: Icons.event_available_outlined,
+      label: 'Создать слот',
+      page: const TrainingSlotsScreen(),
+    ),
+    _QuickActionData(
+      icon: Icons.newspaper_outlined,
+      label: 'Добавить новость',
+      page: const NewsAdminScreen(),
+    ),
+    _QuickActionData(
+      icon: Icons.login_outlined,
+      label: 'Страница входа',
+      page: const LoginPageSettingsScreen(),
+    ),
+  ];
+}
+
+List<_QuickActionData> _managerQuickActions(String? managerId) {
+  return [
+    _QuickActionData(
+      icon: Icons.mark_email_unread_outlined,
+      label: 'Заявки на пробное',
+      page: const LeadsAdminScreen(),
+    ),
+    _QuickActionData(
+      icon: Icons.credit_card_outlined,
+      label: 'Выпустить карту',
+      page: const ClubCardsScreen(),
+    ),
+    _QuickActionData(
+      icon: Icons.spa_outlined,
+      label: 'Оформить услугу',
+      page: const ServicesDashboardScreen(),
+    ),
+    _QuickActionData(
+      icon: Icons.event_available_outlined,
+      label: 'Создать слот',
+      page: const TrainingSlotsScreen(),
+    ),
+    _QuickActionData(
+      icon: Icons.groups_outlined,
+      label: 'Группы тренинга',
+      page: TrainingGroupsScreen(
+        userId: managerId,
+        userRole: managerId == null ? null : 'manager',
+      ),
+    ),
+    _QuickActionData(
+      icon: Icons.build_circle_outlined,
+      label: 'Заявки ТО',
+      page: const MaintenanceDashboardScreen(),
+    ),
+  ];
 }
 
 class _AttentionCard extends StatelessWidget {
@@ -918,43 +1085,12 @@ class _LessonRow extends StatelessWidget {
 }
 
 class _QuickActions extends StatelessWidget {
-  const _QuickActions();
+  const _QuickActions({required this.actions});
+
+  final List<_QuickActionData> actions;
 
   @override
   Widget build(BuildContext context) {
-    final actions = [
-      _QuickActionData(
-        icon: Icons.mark_email_unread_outlined,
-        label: 'Заявки на пробное',
-        page: const LeadsAdminScreen(),
-      ),
-      _QuickActionData(
-        icon: Icons.credit_card_outlined,
-        label: 'Выпустить карту',
-        page: const ClubCardsScreen(),
-      ),
-      _QuickActionData(
-        icon: Icons.spa_outlined,
-        label: 'Оформить услугу',
-        page: const ServicesDashboardScreen(),
-      ),
-      _QuickActionData(
-        icon: Icons.event_available_outlined,
-        label: 'Создать слот',
-        page: const TrainingSlotsScreen(),
-      ),
-      _QuickActionData(
-        icon: Icons.newspaper_outlined,
-        label: 'Добавить новость',
-        page: const NewsAdminScreen(),
-      ),
-      _QuickActionData(
-        icon: Icons.login_outlined,
-        label: 'Страница входа',
-        page: const LoginPageSettingsScreen(),
-      ),
-    ];
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

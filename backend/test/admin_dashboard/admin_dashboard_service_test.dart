@@ -26,6 +26,7 @@ void main() {
               clientsActive: 120,
               clientsNewThisMonth: 8,
               staffActive: 12,
+              groupsActive: 3,
               lessonsToday: 9,
               leadsNew: 3,
               cardsActive: 45,
@@ -79,6 +80,7 @@ void main() {
         expect(summary.center.loadPercent, 42);
         expect(summary.clients.activeCount, 120);
         expect(summary.clients.newThisMonth, 8);
+        expect(summary.groups.activeCount, 3);
         expect(summary.clubCards.debtCount, 2);
         expect(summary.equipment.activeCount, 18);
         expect(summary.closures.upcomingCount, 1);
@@ -99,6 +101,7 @@ void main() {
               clientsActive: 0,
               clientsNewThisMonth: 0,
               staffActive: 0,
+              groupsActive: 0,
               lessonsToday: 0,
               leadsNew: 0,
               cardsActive: 0,
@@ -201,6 +204,54 @@ void main() {
         ),
         'Закрыт: Праздничный выходной',
       );
+    });
+
+    test('менеджерская сводка не запрашивает журнал аудита', () async {
+      final service = AdminDashboardService(
+        _FakeDashboardRepository(
+          AdminDashboardData(
+            center: const AdminDashboardCenterSnapshot(
+              timezone: 'Asia/Yekaterinburg',
+              isOpen: true,
+              hasSchedule: true,
+              isDayOff: false,
+              localTime: '12:00',
+              startTime: '08:00',
+              endTime: '22:00',
+            ),
+            clientsActive: 10,
+            clientsNewThisMonth: 2,
+            staffActive: 4,
+            groupsActive: 3,
+            lessonsToday: 1,
+            leadsNew: 1,
+            cardsActive: 5,
+            cardsDebt: 0,
+            cardsExpiringSoon: 0,
+            equipmentActive: 8,
+            maintenanceOpen: 0,
+            closuresUpcoming: 0,
+            upcomingLessons: const [],
+          ),
+        ),
+        _FakePublicInfoService(
+          CenterLoad(percent: 10, asOf: DateTime.utc(2026, 12, 17, 9)),
+        ),
+        _FakeAuditQueryService([
+          AuditRecord(
+            id: 'audit-1',
+            tableName: 'users',
+            rowPk: 'user-1',
+            action: 'INSERT',
+            changedAt: DateTime.utc(2026, 12, 17, 9, 30),
+            source: 'web',
+          ),
+        ]),
+      );
+
+      final summary = await service.getSummary(includeAudit: false);
+
+      expect(summary.recentAudit, isEmpty);
     });
   });
 }

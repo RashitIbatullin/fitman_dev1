@@ -45,6 +45,7 @@ class AdminDashboardData {
     required this.clientsActive,
     required this.clientsNewThisMonth,
     required this.staffActive,
+    required this.groupsActive,
     required this.lessonsToday,
     required this.leadsNew,
     required this.cardsActive,
@@ -61,6 +62,7 @@ class AdminDashboardData {
   final int clientsActive;
   final int clientsNewThisMonth;
   final int staffActive;
+  final int groupsActive;
   final int lessonsToday;
   final int leadsNew;
   final int cardsActive;
@@ -99,6 +101,7 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
       clientsActive: counts.clientsActive,
       clientsNewThisMonth: counts.clientsNewThisMonth,
       staffActive: counts.staffActive,
+      groupsActive: counts.groupsActive,
       lessonsToday: counts.lessonsToday,
       leadsNew: counts.leadsNew,
       cardsActive: counts.cardsActive,
@@ -199,6 +202,10 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
                   AT TIME ZONE @zone) AS clients_new_month,
           (SELECT COUNT(*)::int FROM role_users WHERE is_staff) AS staff_active,
           (SELECT COUNT(*)::int
+             FROM training_groups
+            WHERE archived_at IS NULL
+              AND COALESCE(is_active, TRUE)) AS groups_active,
+          (SELECT COUNT(*)::int
              FROM lessons l
              LEFT JOIN training_groups g ON g.id = l.group_id
             WHERE l.archived_at IS NULL
@@ -238,6 +245,7 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
       clientsActive: _asInt(row['clients_active']),
       clientsNewThisMonth: _asInt(row['clients_new_month']),
       staffActive: _asInt(row['staff_active']),
+      groupsActive: _asInt(row['groups_active']),
       lessonsToday: _asInt(row['lessons_today']),
       leadsNew: _asInt(row['leads_new']),
       cardsActive: _asInt(row['cards_active']),
@@ -356,6 +364,7 @@ class _AdminDashboardCounts {
     required this.clientsActive,
     required this.clientsNewThisMonth,
     required this.staffActive,
+    required this.groupsActive,
     required this.lessonsToday,
     required this.leadsNew,
     required this.cardsActive,
@@ -368,6 +377,7 @@ class _AdminDashboardCounts {
   final int clientsActive;
   final int clientsNewThisMonth;
   final int staffActive;
+  final int groupsActive;
   final int lessonsToday;
   final int leadsNew;
   final int cardsActive;

@@ -6,13 +6,14 @@ import 'package:shelf/shelf.dart';
 
 /// HTTP-слой сводки администратора.
 class AdminDashboardController {
-  AdminDashboardController(this._service);
+  AdminDashboardController(this._service, {this.includeAudit = true});
 
   final AdminDashboardService _service;
+  final bool includeAudit;
 
   Future<Response> getSummary(Request request) async {
     try {
-      final summary = await _service.getSummary();
+      final summary = await _service.getSummary(includeAudit: includeAudit);
       return Response.ok(
         jsonEncode(summary.toJson()),
         headers: {'Content-Type': 'application/json'},
