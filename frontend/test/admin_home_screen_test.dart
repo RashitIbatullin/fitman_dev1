@@ -134,6 +134,11 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AdminHomeScreen)),
+    );
+    // Имитируем прошлый переход в «Клиенты»: фильтр не должен прилипнуть.
+    container.read(userRoleFilterProvider.notifier).state = 'client';
 
     await tester.tap(find.text('Сотрудники'));
     await tester.pump();
@@ -141,5 +146,6 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(UserListScreen), findsOneWidget);
     expect(find.text('Пользователи'), findsWidgets);
+    expect(container.read(userRoleFilterProvider), 'all');
   });
 }

@@ -580,7 +580,12 @@ class _UsersScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(initialFilter == 'client' ? 'Клиенты' : 'Пользователи'),
       ),
-      body: UserListScreen(initialFilter: initialFilter, showToolbar: true),
+      body: UserListScreen(
+        // Явно задаём «Все»: иначе экран сохранит роль, выбранную
+        // в прошлом переходе (например, «Клиенты» после «Сотрудников»).
+        initialFilter: initialFilter ?? 'all',
+        showToolbar: true,
+      ),
     );
   }
 }
