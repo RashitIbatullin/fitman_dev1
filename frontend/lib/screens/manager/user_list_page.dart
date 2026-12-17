@@ -6,10 +6,12 @@ class UserListPage extends StatelessWidget {
     super.key,
     this.title = 'Пользователи',
     this.initialFilter,
+    this.managerId,
   });
 
   final String title;
   final String? initialFilter;
+  final String? managerId;
 
   @override
   Widget build(BuildContext context) {
@@ -17,6 +19,7 @@ class UserListPage extends StatelessWidget {
       appBar: AppBar(title: Text(title)),
       body: UserListScreen(
         initialFilter: initialFilter ?? 'all',
+        managerId: managerId,
         showToolbar: true,
       ),
     );

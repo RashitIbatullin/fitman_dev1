@@ -6,8 +6,11 @@ import 'base_api.dart';
 class ManagerDashboardApi extends BaseApiService {
   ManagerDashboardApi({super.client});
 
-  Future<AdminDashboardSummary> getSummary() async {
-    final data = await get('/api/manager/dashboard');
+  Future<AdminDashboardSummary> getSummary({required String managerId}) async {
+    final data = await get(
+      '/api/manager/dashboard',
+      queryParams: {'manager_id': managerId},
+    );
     return AdminDashboardSummary.fromJson(
       Map<String, dynamic>.from(data as Map),
     );

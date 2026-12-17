@@ -60,6 +60,7 @@ class ManagerDashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = manager ?? ref.watch(authProvider).value!.user!;
+    final managerId = manager?.id ?? user.id;
 
     void navigateTo(Widget page) {
       Navigator.push(context, MaterialPageRoute(builder: (context) => page));
@@ -81,7 +82,7 @@ class ManagerDashboard extends ConsumerWidget {
           navigateTo(const UserListPage());
           break;
         case 2:
-          navigateTo(SchedulePage(userId: manager?.id));
+          navigateTo(SchedulePage(managerId: managerId));
           break;
         case 3:
           navigateTo(const TimesheetPage());
@@ -138,7 +139,7 @@ class ManagerDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.calendar_today),
               title: const Text('Занятия'),
-              onTap: () => handleDrawerTap(SchedulePage(userId: manager?.id)),
+              onTap: () => handleDrawerTap(SchedulePage(managerId: managerId)),
             ),
             ListTile(
               leading: const Icon(Icons.event_available),
@@ -205,9 +206,9 @@ class ManagerDashboard extends ConsumerWidget {
         ),
       ),
       body: HomeDashboardScreen(
-        summaryProvider: managerDashboardSummaryProvider,
+        summaryProvider: managerDashboardSummaryProvider(managerId),
         role: HomeDashboardRole.manager,
-        managerId: manager?.id ?? user.id,
+        managerId: managerId,
         userName: user.shortName,
       ),
       bottomNavigationBar: BottomNavigationBar(

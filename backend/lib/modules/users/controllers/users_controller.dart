@@ -28,6 +28,7 @@ class UsersController {
       final users = await _userService.getUsers(
         isArchived: isArchived,
         role: query['role'],
+        managerId: query['manager_id'],
       );
       return Response.ok(
         jsonEncode({'users': users.map((user) => user.toJson()).toList()}),

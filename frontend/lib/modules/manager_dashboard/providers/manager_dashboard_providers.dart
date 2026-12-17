@@ -8,7 +8,9 @@ final managerDashboardApiProvider = Provider<ManagerDashboardApi>((ref) {
 });
 
 /// Сводка для вкладки «Главное» менеджера.
-final managerDashboardSummaryProvider =
-    FutureProvider.autoDispose<AdminDashboardSummary>((ref) {
-      return ref.read(managerDashboardApiProvider).getSummary();
+final managerDashboardSummaryProvider = FutureProvider.autoDispose
+    .family<AdminDashboardSummary, String>((ref, managerId) {
+      return ref
+          .read(managerDashboardApiProvider)
+          .getSummary(managerId: managerId);
     });

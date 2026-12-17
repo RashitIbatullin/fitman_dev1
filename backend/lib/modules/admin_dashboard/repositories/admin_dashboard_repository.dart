@@ -77,7 +77,7 @@ class AdminDashboardData {
 
 /// Источник сводки для главного экрана администратора.
 abstract class AdminDashboardRepository {
-  Future<AdminDashboardData> getData();
+  Future<AdminDashboardData> getData({String? managerId});
 }
 
 class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
@@ -86,13 +86,14 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
   final Database _db;
 
   @override
-  Future<AdminDashboardData> getData() async {
+  Future<AdminDashboardData> getData({String? managerId}) async {
     final connection = await _db.connection;
     final center = await _getCenter(connection);
-    final counts = await _getCounts(connection, center.timezone);
+    final counts = await _getCounts(connection, center.timezone, managerId);
     final upcomingLessons = await _getUpcomingLessons(
       connection,
       center.timezone,
+      managerId,
     );
     final closure = await _getClosureSummary(connection);
 
@@ -178,7 +179,44 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
   Future<_AdminDashboardCounts> _getCounts(
     Connection connection,
     String timezone,
+    String? managerId,
   ) async {
+    final clientsManagerFilter = managerId == null
+        ? ''
+        : '''
+          AND id IN (
+            SELECT mc.client_id
+              FROM manager_clients mc
+             WHERE mc.manager_id = CAST(@managerId AS uuid)
+          )
+        ''';
+    final groupsManagerFilter = managerId == null
+        ? ''
+        : 'AND responsible_manager_id = CAST(@managerId AS uuid)';
+    final lessonsManagerFilter = managerId == null
+        ? ''
+        : '''
+          AND (
+            l.group_id IN (
+              SELECT tg.id
+                FROM training_groups tg
+               WHERE tg.responsible_manager_id = CAST(@managerId AS uuid)
+            )
+            OR l.client_id IN (
+              SELECT mc.client_id
+                FROM manager_clients mc
+               WHERE mc.manager_id = CAST(@managerId AS uuid)
+            )
+            OR EXISTS (
+              SELECT 1
+                FROM lesson_participants lp
+                JOIN manager_clients mc ON mc.client_id = lp.client_id
+               WHERE lp.lesson_id = l.id
+                 AND lp.status <> 3
+                 AND mc.manager_id = CAST(@managerId AS uuid)
+            )
+          )
+        ''';
     final rows = await connection.execute(
       Sql.named('''
         WITH role_users AS (
@@ -193,18 +231,26 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
            GROUP BY u.id, u.created_at
         )
         SELECT
-          (SELECT COUNT(*)::int FROM role_users WHERE is_client) AS clients_active,
+          (SELECT COUNT(*)::int
+             FROM role_users
+            WHERE is_client
+              $clientsManagerFilter
+          ) AS clients_active,
           (SELECT COUNT(*)::int
              FROM role_users
             WHERE is_client
               AND created_at >=
                   date_trunc('month', NOW() AT TIME ZONE @zone)
-                  AT TIME ZONE @zone) AS clients_new_month,
+                  AT TIME ZONE @zone
+              $clientsManagerFilter
+          ) AS clients_new_month,
           (SELECT COUNT(*)::int FROM role_users WHERE is_staff) AS staff_active,
           (SELECT COUNT(*)::int
              FROM training_groups
             WHERE archived_at IS NULL
-              AND COALESCE(is_active, TRUE)) AS groups_active,
+              AND COALESCE(is_active, TRUE)
+              $groupsManagerFilter
+          ) AS groups_active,
           (SELECT COUNT(*)::int
              FROM lessons l
              LEFT JOIN training_groups g ON g.id = l.group_id
@@ -216,7 +262,9 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
                   = (NOW() AT TIME ZONE @zone)::date
               AND (l.group_id IS NULL
                    OR (g.archived_at IS NULL
-                       AND COALESCE(g.is_active, TRUE)))) AS lessons_today,
+                       AND COALESCE(g.is_active, TRUE)))
+              $lessonsManagerFilter
+          ) AS lessons_today,
           (SELECT COUNT(*)::int FROM login_leads WHERE status = 0) AS leads_new,
           (SELECT COUNT(*)::int
              FROM client_club_cards
@@ -238,7 +286,10 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
              FROM equipment_maintenance_history
             WHERE archived_at IS NULL AND status < 3) AS maintenance_open
       '''),
-      parameters: {'zone': timezone},
+      parameters: {
+        'zone': timezone,
+        if (managerId != null) 'managerId': managerId,
+      },
     );
     final row = rows.first.toColumnMap();
     return _AdminDashboardCounts(
@@ -259,7 +310,32 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
   Future<List<PublicScheduleLesson>> _getUpcomingLessons(
     Connection connection,
     String timezone,
+    String? managerId,
   ) async {
+    final managerFilter = managerId == null
+        ? ''
+        : '''
+          AND (
+            l.group_id IN (
+              SELECT tg.id
+                FROM training_groups tg
+               WHERE tg.responsible_manager_id = CAST(@managerId AS uuid)
+            )
+            OR l.client_id IN (
+              SELECT mc.client_id
+                FROM manager_clients mc
+               WHERE mc.manager_id = CAST(@managerId AS uuid)
+            )
+            OR EXISTS (
+              SELECT 1
+                FROM lesson_participants lp
+                JOIN manager_clients mc ON mc.client_id = lp.client_id
+               WHERE lp.lesson_id = l.id
+                 AND lp.status <> 3
+                 AND mc.manager_id = CAST(@managerId AS uuid)
+            )
+          )
+        ''';
     final rows = await connection.execute(
       Sql.named('''
         SELECT
@@ -296,10 +372,14 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
           AND (l.group_id IS NULL
                OR (g.archived_at IS NULL
                    AND COALESCE(g.is_active, TRUE)))
+          $managerFilter
         ORDER BY l.start_plan_at
         LIMIT 4
       '''),
-      parameters: {'zone': timezone},
+      parameters: {
+        'zone': timezone,
+        if (managerId != null) 'managerId': managerId,
+      },
     );
     return [
       for (final row in rows)

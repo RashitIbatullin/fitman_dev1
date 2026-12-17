@@ -12,6 +12,7 @@ import 'package:fitman_app/modules/schedule/screens/training_slots_screen.dart';
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
 import 'package:fitman_app/modules/users/providers/auth_provider.dart';
 import 'package:fitman_app/screens/manager/user_list_page.dart';
+import 'package:fitman_app/screens/manager/schedule_page.dart';
 import 'package:fitman_app/theme/app_colors.dart';
 import 'package:fitman_app/utils/center_time.dart';
 import 'package:fitman_app/utils/entity_labels.dart';
@@ -74,6 +75,9 @@ class HomeDashboardScreen extends ConsumerWidget {
           metrics: role == HomeDashboardRole.admin
               ? _adminMetricCards(context, data)
               : _managerMetricCards(context, data, managerId),
+          schedulePage: role == HomeDashboardRole.admin
+              ? const TrainingSlotsScreen()
+              : SchedulePage(managerId: managerId),
           quickActions: role == HomeDashboardRole.admin
               ? _adminQuickActions()
               : _managerQuickActions(managerId),
@@ -102,6 +106,7 @@ class _DashboardBody extends StatelessWidget {
     required this.userName,
     required this.role,
     required this.metrics,
+    required this.schedulePage,
     required this.quickActions,
   });
 
@@ -109,6 +114,7 @@ class _DashboardBody extends StatelessWidget {
   final String userName;
   final HomeDashboardRole role;
   final List<_MetricCard> metrics;
+  final Widget schedulePage;
   final List<_QuickActionData> quickActions;
 
   @override
@@ -132,7 +138,10 @@ class _DashboardBody extends StatelessWidget {
                 const SizedBox(height: 20),
                 _AttentionCard(items: attention),
                 const SizedBox(height: 20),
-                _TodayLessonsCard(lessons: summary.lessons),
+                _TodayLessonsCard(
+                  lessons: summary.lessons,
+                  schedulePage: schedulePage,
+                ),
                 const SizedBox(height: 20),
                 _QuickActions(actions: quickActions),
                 if (role == HomeDashboardRole.admin) ...[
@@ -636,17 +645,21 @@ List<_MetricCard> _managerMetricCards(
   return [
     _MetricCard(
       icon: Icons.people_outline,
-      title: 'Клиенты',
+      title: 'Мои клиенты',
       value: summary.clients.activeCount,
       caption: 'новых за месяц: ${summary.clients.newThisMonth}',
       onTap: () => _open(
         context,
-        const UserListPage(title: 'Клиенты', initialFilter: 'client'),
+        UserListPage(
+          title: 'Мои клиенты',
+          initialFilter: 'client',
+          managerId: managerId,
+        ),
       ),
     ),
     _MetricCard(
       icon: Icons.groups_outlined,
-      title: 'Группы',
+      title: 'Мои группы',
       value: summary.groups.activeCount,
       caption: 'активных групп',
       onTap: () => _open(
@@ -659,10 +672,10 @@ List<_MetricCard> _managerMetricCards(
     ),
     _MetricCard(
       icon: Icons.event_available_outlined,
-      title: 'Занятия сегодня',
+      title: 'Мои занятия',
       value: summary.lessons.todayCount,
       caption: 'по расписанию',
-      onTap: () => _open(context, const TrainingSlotsScreen()),
+      onTap: () => _open(context, SchedulePage(managerId: managerId)),
     ),
     _MetricCard(
       icon: Icons.mark_email_unread_outlined,
@@ -920,9 +933,10 @@ class _AttentionRow extends StatelessWidget {
 }
 
 class _TodayLessonsCard extends StatelessWidget {
-  const _TodayLessonsCard({required this.lessons});
+  const _TodayLessonsCard({required this.lessons, required this.schedulePage});
 
   final AdminDashboardLessons lessons;
+  final Widget schedulePage;
 
   @override
   Widget build(BuildContext context) {
@@ -945,7 +959,7 @@ class _TodayLessonsCard extends StatelessWidget {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => _open(context, const TrainingSlotsScreen()),
+                  onPressed: () => _open(context, schedulePage),
                   child: const Text('Всё расписание'),
                 ),
               ],

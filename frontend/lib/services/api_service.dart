@@ -140,11 +140,8 @@ class ApiService {
     List<int> photoBytes,
     String fileName, {
     String caption = '',
-  }) => _publicInfoApi.uploadCenterPhoto(
-    photoBytes,
-    fileName,
-    caption: caption,
-  );
+  }) =>
+      _publicInfoApi.uploadCenterPhoto(photoBytes, fileName, caption: caption);
 
   static Future<void> deleteCenterPhoto(String id) =>
       _publicInfoApi.deleteCenterPhoto(id);
@@ -273,11 +270,13 @@ class ApiService {
     int? offset,
     int? limit,
     bool? isArchived,
+    String? managerId,
   }) => _authApi.getUsers(
     role: role,
     offset: offset,
     limit: limit,
     isArchived: isArchived,
+    managerId: managerId,
   );
   static Future<User> getUserById(String userId) =>
       _authApi.getUserById(userId);
@@ -948,7 +947,13 @@ class ApiService {
     DateTime? from,
     DateTime? to,
     String? userId,
-  }) => _scheduleApi.getSchedule(from: from, to: to, userId: userId);
+    String? managerId,
+  }) => _scheduleApi.getSchedule(
+    from: from,
+    to: to,
+    userId: userId,
+    managerId: managerId,
+  );
   static Future<List<dynamic>> getWorkSchedules() =>
       _scheduleApi.getWorkSchedules();
   static Future<void> updateWorkSchedule(Map<String, dynamic> schedule) =>

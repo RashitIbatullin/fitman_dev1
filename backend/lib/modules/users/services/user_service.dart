@@ -95,8 +95,16 @@ class UserService {
   final Database _database;
   final PhotoService _photoService = PhotoService();
 
-  Future<List<User>> getUsers({bool? isArchived, String? role}) {
-    return _repository.getAllUsers(isArchived: isArchived, role: role);
+  Future<List<User>> getUsers({
+    bool? isArchived,
+    String? role,
+    String? managerId,
+  }) {
+    return _repository.getAllUsers(
+      isArchived: isArchived,
+      role: role,
+      managerId: managerId,
+    );
   }
 
   Future<User?> getById(String id) => _repository.getUserById(id);

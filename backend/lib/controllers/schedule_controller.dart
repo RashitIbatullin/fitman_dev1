@@ -15,15 +15,39 @@ class ScheduleController {
 
       final query = request.url.queryParameters;
       final now = DateTime.now().toUtc();
-      final from = DateTime.tryParse(query['from'] ?? '') ??
+      final from =
+          DateTime.tryParse(query['from'] ?? '') ??
           now.subtract(const Duration(days: 7));
-      final to = DateTime.tryParse(query['to'] ?? '') ??
+      final to =
+          DateTime.tryParse(query['to'] ?? '') ??
           now.add(const Duration(days: 90));
       final roles = user.roles.map((role) => role.name).toSet();
       final isStaff = roles.any(
-        (role) => const {'trainer', 'instructor', 'admin', 'manager'}
-            .contains(role),
+        (role) =>
+            const {'trainer', 'instructor', 'admin', 'manager'}.contains(role),
       );
+      final db = Database();
+      final requestedManagerId = query['manager_id'];
+      if (requestedManagerId != null && requestedManagerId.isNotEmpty) {
+        if (!roles.contains('admin') && !roles.contains('manager')) {
+          throw const ForbiddenException(
+            'Занятия менеджера доступны только администратору и менеджеру',
+          );
+        }
+        if (!roles.contains('admin') && requestedManagerId != user.id) {
+          throw const ForbiddenException(
+            'Просмотр занятий другого менеджера доступен только администратору',
+          );
+        }
+        final schedule = await db.schedules.getScheduleForManager(
+          requestedManagerId,
+          onlyPublished: !isStaff,
+          from: from,
+          to: to,
+        );
+        return Response.ok(jsonEncode({'schedule': schedule}));
+      }
+
       final requestedUserId = query['user_id'];
       var targetUserId = user.id;
       if (requestedUserId != null &&
@@ -37,7 +61,6 @@ class ScheduleController {
         targetUserId = requestedUserId;
       }
 
-      final db = Database();
       final schedule = await db.schedules.getScheduleForUser(
         targetUserId,
         onlyPublished: !isStaff,
@@ -46,6 +69,8 @@ class ScheduleController {
       );
 
       return Response.ok(jsonEncode({'schedule': schedule}));
+    } on AppException {
+      rethrow;
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
@@ -60,14 +85,20 @@ class ScheduleController {
 
       // Проверяем права (только тренер и админ могут создавать расписание)
       if (!AccessPolicy.allows(user, 'schedule.create')) {
-        return Response(403, body: jsonEncode({'error': 'Insufficient permissions'}));
+        return Response(
+          403,
+          body: jsonEncode({'error': 'Insufficient permissions'}),
+        );
       }
 
       // В MVP1 просто возвращаем успех
-      return Response(201, body: jsonEncode({
-        'message': 'Schedule created successfully',
-        'schedule_id': DateTime.now().millisecondsSinceEpoch
-      }));
+      return Response(
+        201,
+        body: jsonEncode({
+          'message': 'Schedule created successfully',
+          'schedule_id': DateTime.now().millisecondsSinceEpoch,
+        }),
+      );
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }

@@ -9,7 +9,10 @@ class AuthApiService extends BaseApiService {
 
   /// Logs in a user by phone or email.
   Future<AuthResponse> login(String identifier, String password) async {
-    final data = await post('/api/auth/login', body: {'identifier': identifier, 'password': password});
+    final data = await post(
+      '/api/auth/login',
+      body: {'identifier': identifier, 'password': password},
+    );
     final token = data['token']?.toString() ?? '';
     final userData = data['user'] ?? {};
 
@@ -32,16 +35,19 @@ class AuthApiService extends BaseApiService {
     String? gender,
     DateTime? dateOfBirth,
   }) async {
-    final data = await post('/api/auth/register', body: {
-      'email': email,
-      'password': password,
-      'firstName': firstName,
-      'lastName': lastName,
-      'roles': roles,
-      'phone': phone,
-      'gender': gender,
-      'dateOfBirth': dateOfBirth?.toIso8601String(),
-    });
+    final data = await post(
+      '/api/auth/register',
+      body: {
+        'email': email,
+        'password': password,
+        'firstName': firstName,
+        'lastName': lastName,
+        'roles': roles,
+        'phone': phone,
+        'gender': gender,
+        'dateOfBirth': dateOfBirth?.toIso8601String(),
+      },
+    );
 
     final token = data['token']?.toString() ?? '';
     final userData = data['user'] ?? {};
@@ -57,7 +63,9 @@ class AuthApiService extends BaseApiService {
   /// Checks the current token and retrieves the associated user.
   Future<User> checkTokenAndGetUser() async {
     if (BaseApiService.currentToken == null) await BaseApiService.init();
-    if (BaseApiService.currentToken == null) throw Exception('No token available');
+    if (BaseApiService.currentToken == null) {
+      throw Exception('No token available');
+    }
 
     final data = await get('/api/auth/check');
     return User.fromJson(data['user']);
@@ -76,14 +84,24 @@ class AuthApiService extends BaseApiService {
   }
 
   /// Fetches a list of users with optional filters.
-  Future<List<User>> getUsers({String? role, int? offset, int? limit, bool? isArchived}) async {
+  Future<List<User>> getUsers({
+    String? role,
+    int? offset,
+    int? limit,
+    bool? isArchived,
+    String? managerId,
+  }) async {
     final queryParams = <String, String>{};
     if (role != null) queryParams['role'] = role;
     if (isArchived != null) queryParams['isArchived'] = isArchived.toString();
     if (offset != null) queryParams['offset'] = offset.toString();
     if (limit != null) queryParams['limit'] = limit.toString();
+    if (managerId != null) queryParams['manager_id'] = managerId;
 
-    final data = await get('/api/users', queryParams: queryParams.isNotEmpty ? queryParams : null);
+    final data = await get(
+      '/api/users',
+      queryParams: queryParams.isNotEmpty ? queryParams : null,
+    );
     final users = data['users'] as List;
     return users.map((userData) => User.fromJson(userData)).toList();
   }
@@ -115,7 +133,9 @@ class AuthApiService extends BaseApiService {
 
   /// Archives a user.
   Future<void> archiveUser(String userId, {String? reason}) async {
-    final body = <String, dynamic>{'archivedAt': DateTime.now().toIso8601String()};
+    final body = <String, dynamic>{
+      'archivedAt': DateTime.now().toIso8601String(),
+    };
     if (reason != null && reason.isNotEmpty) {
       body['archivedReason'] = reason;
     }
@@ -123,8 +143,16 @@ class AuthApiService extends BaseApiService {
   }
 
   /// Uploads a user's avatar.
-  Future<Map<String, dynamic>> uploadAvatar(List<int> photoBytes, String fileName, String userId) async {
-    final file = http.MultipartFile.fromBytes('photo', photoBytes, filename: fileName);
+  Future<Map<String, dynamic>> uploadAvatar(
+    List<int> photoBytes,
+    String fileName,
+    String userId,
+  ) async {
+    final file = http.MultipartFile.fromBytes(
+      'photo',
+      photoBytes,
+      filename: fileName,
+    );
     return await multipartPost(
       '/api/users/$userId/avatar',
       fields: {},
@@ -134,6 +162,9 @@ class AuthApiService extends BaseApiService {
 
   /// Resets a user's password (admin).
   Future<void> resetUserPassword(String userId, String newPassword) async {
-    await post('/api/users/$userId/reset-password', body: {'password': newPassword});
+    await post(
+      '/api/users/$userId/reset-password',
+      body: {'password': newPassword},
+    );
   }
 }

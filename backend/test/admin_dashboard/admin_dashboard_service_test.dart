@@ -262,7 +262,7 @@ class _FakeDashboardRepository implements AdminDashboardRepository {
   final AdminDashboardData data;
 
   @override
-  Future<AdminDashboardData> getData() async => data;
+  Future<AdminDashboardData> getData({String? managerId}) async => data;
 }
 
 class _FakePublicInfoService implements PublicInfoService {

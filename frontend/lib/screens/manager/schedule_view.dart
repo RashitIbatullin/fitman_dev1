@@ -7,14 +7,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-/// Провайдер расписания: своего или просматриваемого пользователя.
-final scheduleProvider = AsyncNotifierProvider.family<ScheduleNotifier,
-    List<ScheduleItem>, String?>(ScheduleNotifier.new);
+/// Область расписания: занятия пользователя или занятия менеджера.
+typedef ScheduleScope = ({String? userId, String? managerId});
 
-class ScheduleNotifier extends FamilyAsyncNotifier<List<ScheduleItem>, String?> {
+/// Провайдер расписания: своего или просматриваемого пользователя.
+final scheduleProvider =
+    AsyncNotifierProvider.family<
+      ScheduleNotifier,
+      List<ScheduleItem>,
+      ScheduleScope
+    >(ScheduleNotifier.new);
+
+class ScheduleNotifier
+    extends FamilyAsyncNotifier<List<ScheduleItem>, ScheduleScope> {
   @override
-  Future<List<ScheduleItem>> build(String? arg) {
-    return ApiService.getSchedule(userId: arg);
+  Future<List<ScheduleItem>> build(ScheduleScope arg) {
+    return ApiService.getSchedule(userId: arg.userId, managerId: arg.managerId);
   }
 
   /// Обновляет данные, сохраняя текущий список до ответа сервера.
@@ -22,16 +30,18 @@ class ScheduleNotifier extends FamilyAsyncNotifier<List<ScheduleItem>, String?> 
     final previous = state;
     state = const AsyncLoading<List<ScheduleItem>>().copyWithPrevious(previous);
     state = await AsyncValue.guard(
-      () => ApiService.getSchedule(userId: arg),
+      () =>
+          ApiService.getSchedule(userId: arg.userId, managerId: arg.managerId),
     );
   }
 }
 
 /// Расписание клиента, тренера или инструктора.
 class ScheduleView extends ConsumerStatefulWidget {
-  const ScheduleView({super.key, this.userId});
+  const ScheduleView({super.key, this.userId, this.managerId});
 
   final String? userId;
+  final String? managerId;
 
   @override
   ConsumerState<ScheduleView> createState() => _ScheduleViewState();
@@ -41,12 +51,16 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
   int? _formatFilter;
   bool _readOnly = false;
 
+  ScheduleScope get _scope =>
+      (userId: widget.userId, managerId: widget.managerId);
+
   @override
   Widget build(BuildContext context) {
     final currentUserId = ref.watch(authProvider).value?.user?.id;
     _readOnly =
-        widget.userId != null && widget.userId != currentUserId;
-    final scheduleAsyncValue = ref.watch(scheduleProvider(widget.userId));
+        widget.managerId != null ||
+        (widget.userId != null && widget.userId != currentUserId);
+    final scheduleAsyncValue = ref.watch(scheduleProvider(_scope));
 
     return scheduleAsyncValue.when(
       skipLoadingOnRefresh: true,
@@ -64,7 +78,7 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
                   : RefreshIndicator(
                       onRefresh: () async {
                         await ref
-                            .read(scheduleProvider(widget.userId).notifier)
+                            .read(scheduleProvider(_scope).notifier)
                             .refresh();
                       },
                       child: _buildList(context, filtered),
@@ -86,7 +100,7 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
               ),
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: () => ref.invalidate(scheduleProvider(widget.userId)),
+                onPressed: () => ref.invalidate(scheduleProvider(_scope)),
                 child: const Text('Повторить'),
               ),
             ],
@@ -120,8 +134,7 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
             FilterChip(
               label: Text('${entry.value} (${counts[entry.key] ?? 0})'),
               selected: _formatFilter == entry.key,
-              onSelected: (_) =>
-                  setState(() => _formatFilter = entry.key),
+              onSelected: (_) => setState(() => _formatFilter = entry.key),
             ),
           ],
         ],
@@ -144,18 +157,15 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
             child: Text(
               DateFormat('EEEE, d MMMM', 'ru_RU').format(start),
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
           ),
         );
       }
       rows.add(_buildCard(context, item, now));
     }
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      children: rows,
-    );
+    return ListView(padding: const EdgeInsets.only(bottom: 24), children: rows);
   }
 
   Future<void> _cancelLesson(ScheduleItem item) async {
@@ -171,12 +181,10 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
         comment: reason.comment,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Занятие отменено')),
-      );
-      await ref
-          .read(scheduleProvider(widget.userId).notifier)
-          .refresh();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Занятие отменено')));
+      await ref.read(scheduleProvider(_scope).notifier).refresh();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -197,10 +205,10 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
       ),
     );
     if (changed != true || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Занятие перенесено')),
-    );
-    await ref.read(scheduleProvider(widget.userId).notifier).refresh();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Занятие перенесено')));
+    await ref.read(scheduleProvider(_scope).notifier).refresh();
   }
 
   Future<void> _openLesson(ScheduleItem item) async {
@@ -220,8 +228,8 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
     final color = canceled
         ? Colors.red
         : completed
-            ? Colors.green
-            : Theme.of(context).colorScheme.primary;
+        ? Colors.green
+        : Theme.of(context).colorScheme.primary;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -229,116 +237,109 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
         onTap: () => _openLesson(item),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  _formatIcon(item.format),
-                  size: 20,
-                  color: color,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${CenterTime.format(item.startTime, 'HH:mm')}–'
-                  '${CenterTime.format(item.endTime, 'HH:mm')}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    decoration: canceled ? TextDecoration.lineThrough : null,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(_formatIcon(item.format), size: 20, color: color),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${CenterTime.format(item.startTime, 'HH:mm')}–'
+                    '${CenterTime.format(item.endTime, 'HH:mm')}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      decoration: canceled ? TextDecoration.lineThrough : null,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  item.formatTitle,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const Spacer(),
-                if (item.isDraft) ...[
-                  _Badge(text: 'Черновик', color: Colors.orange),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 8),
+                  Text(
+                    item.formatTitle,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const Spacer(),
+                  if (item.isDraft) ...[
+                    _Badge(text: 'Черновик', color: Colors.orange),
+                    const SizedBox(width: 4),
+                  ],
+                  _Badge(text: item.statusTitle, color: color),
+                  if (!_readOnly && item.status == 'scheduled')
+                    PopupMenuButton<String>(
+                      tooltip: 'Действия',
+                      padding: EdgeInsets.zero,
+                      iconSize: 20,
+                      onSelected: (value) {
+                        if (value == 'cancel') _cancelLesson(item);
+                        if (value == 'reschedule') _rescheduleLesson(item);
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: 'reschedule',
+                          child: Text('Перенести'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'cancel',
+                          child: Text('Отменить'),
+                        ),
+                      ],
+                    ),
                 ],
-                _Badge(text: item.statusTitle, color: color),
-                if (!_readOnly && item.status == 'scheduled')
-                  PopupMenuButton<String>(
-                    tooltip: 'Действия',
-                    padding: EdgeInsets.zero,
-                    iconSize: 20,
-                    onSelected: (value) {
-                      if (value == 'cancel') _cancelLesson(item);
-                      if (value == 'reschedule') _rescheduleLesson(item);
-                    },
-                    itemBuilder: (context) => [
-                      const PopupMenuItem(
-                        value: 'reschedule',
-                        child: Text('Перенести'),
-                      ),
-                      const PopupMenuItem(
-                        value: 'cancel',
-                        child: Text('Отменить'),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              item.trainingPlanName,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              [
-                if (item.roomName != null) item.roomName!,
-                if (item.zoneName != null) item.zoneName!,
-                'Тренер: ${item.trainerName}',
-                if (item.groupName != null) 'Группа: ${item.groupName}',
-                if (item.format == 1)
-                  'Клиент: ${item.clientName ?? (item.participantNames.isNotEmpty ? item.participantNames.first : 'не указан')}'
-                else if (item.participantsCount > 0)
-                  'участников: ${item.participantsCount}',
-              ].join(' · '),
-              style: TextStyle(color: Colors.grey.shade700),
-            ),
-            if (canceled && item.cancelReasonTitle != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Причина: ${item.cancelReasonTitle}',
-                style: TextStyle(color: Colors.red.shade700, fontSize: 12),
               ),
-            ],
-            if (item.rescheduledFrom != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                item.trainingPlanName,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 4),
               Text(
-                'Перенесено с '
-                '${CenterTime.format(item.rescheduledFrom!, 'dd.MM.yyyy HH:mm')}'
-                '${rescheduleReason.isEmpty ? '' : '\nПричина: $rescheduleReason'}',
-                style: TextStyle(
-                  color: Colors.orange.shade900,
-                  fontSize: 12,
+                [
+                  if (item.roomName != null) item.roomName!,
+                  if (item.zoneName != null) item.zoneName!,
+                  'Тренер: ${item.trainerName}',
+                  if (item.groupName != null) 'Группа: ${item.groupName}',
+                  if (item.format == 1)
+                    'Клиент: ${item.clientName ?? (item.participantNames.isNotEmpty ? item.participantNames.first : 'не указан')}'
+                  else if (item.participantsCount > 0)
+                    'участников: ${item.participantsCount}',
+                ].join(' · '),
+                style: TextStyle(color: Colors.grey.shade700),
+              ),
+              if (canceled && item.cancelReasonTitle != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Причина: ${item.cancelReasonTitle}',
+                  style: TextStyle(color: Colors.red.shade700, fontSize: 12),
                 ),
-              ),
+              ],
+              if (item.rescheduledFrom != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Перенесено с '
+                  '${CenterTime.format(item.rescheduledFrom!, 'dd.MM.yyyy HH:mm')}'
+                  '${rescheduleReason.isEmpty ? '' : '\nПричина: $rescheduleReason'}',
+                  style: TextStyle(color: Colors.orange.shade900, fontSize: 12),
+                ),
+              ],
+              if (!canceled && !completed && item.startTime.isBefore(now)) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Занятие уже началось или прошло',
+                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                ),
+              ],
             ],
-            if (!canceled && !completed && item.startTime.isBefore(now)) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Занятие уже началось или прошло',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-              ),
-            ],
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
 
   IconData _formatIcon(int format) => switch (format) {
-        2 => Icons.people_outline,
-        3 => Icons.groups,
-        _ => Icons.person_outline,
-      };
+    2 => Icons.people_outline,
+    3 => Icons.groups,
+    _ => Icons.person_outline,
+  };
 }
 
 class _Badge extends StatelessWidget {
@@ -376,9 +377,7 @@ class _LessonDetailsDialogState extends State<_LessonDetailsDialog> {
   Widget build(BuildContext context) {
     final participants = item.participantNames.isNotEmpty
         ? item.participantNames
-        : [
-            if (item.clientName != null) item.clientName!,
-          ];
+        : [if (item.clientName != null) item.clientName!];
     return AlertDialog(
       title: Text(
         '${CenterTime.format(item.startTime, 'dd.MM.yyyy HH:mm')}–'
@@ -410,10 +409,7 @@ class _LessonDetailsDialogState extends State<_LessonDetailsDialog> {
               if (item.rescheduledFrom != null)
                 _field(
                   'Перенесено с',
-                  CenterTime.format(
-                    item.rescheduledFrom!,
-                    'dd.MM.yyyy HH:mm',
-                  ),
+                  CenterTime.format(item.rescheduledFrom!, 'dd.MM.yyyy HH:mm'),
                 ),
               if (item.rescheduleReason != null ||
                   item.rescheduleReasonTitle != null)
@@ -498,10 +494,7 @@ class _CancelReasonDialogState extends State<_CancelReasonDialog> {
             decoration: const InputDecoration(labelText: 'Причина'),
             items: [
               for (final option in LessonCancelReasons.options)
-                DropdownMenuItem(
-                  value: option.code,
-                  child: Text(option.label),
-                ),
+                DropdownMenuItem(value: option.code, child: Text(option.label)),
             ],
             onChanged: (value) {
               if (value != null) setState(() => _reason = value);
@@ -526,10 +519,10 @@ class _CancelReasonDialogState extends State<_CancelReasonDialog> {
         FilledButton(
           onPressed: () {
             final comment = _commentController.text.trim();
-            Navigator.pop(
-              context,
-              (code: _reason, comment: comment.isEmpty ? null : comment),
-            );
+            Navigator.pop(context, (
+              code: _reason,
+              comment: comment.isEmpty ? null : comment,
+            ));
           },
           child: const Text('Отменить занятие'),
         ),

@@ -186,6 +186,7 @@ final _adminDashboardController = AdminDashboardController(
 final _managerDashboardController = AdminDashboardController(
   _adminDashboardService,
   includeAudit: false,
+  managerScoped: true,
 );
 final _centerPhotoRepository = CenterPhotoRepositoryImpl(_db);
 final _centerPhotoService = CenterPhotoService(_centerPhotoRepository);

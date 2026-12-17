@@ -20,6 +20,7 @@ void main() {
     late UserRepository repository;
     late String clientId;
     late String staffId;
+    late String managerId;
     final uuid = const Uuid();
     final suffix = DateTime.now().microsecondsSinceEpoch.toString();
 
@@ -90,14 +91,39 @@ void main() {
         phone: '+7997$suffix',
         roleName: 'trainer',
       );
+      managerId = await createUser(
+        email: 'filter-manager-$suffix@example.com',
+        phone: '+7996$suffix',
+        roleName: 'manager',
+      );
+      await connection.execute(
+        Sql.named('''
+            INSERT INTO manager_clients (manager_id, client_id)
+            VALUES (CAST(@managerId AS uuid), CAST(@clientId AS uuid))
+          '''),
+        parameters: {'managerId': managerId, 'clientId': clientId},
+      );
     });
 
     tearDownAll(() async {
       await connection.execute(
         Sql.named(
-          'DELETE FROM users WHERE id IN (CAST(@client AS uuid), CAST(@staff AS uuid))',
+          'DELETE FROM manager_clients '
+          'WHERE manager_id = CAST(@manager AS uuid)',
         ),
-        parameters: {'client': clientId, 'staff': staffId},
+        parameters: {'manager': managerId},
+      );
+      await connection.execute(
+        Sql.named(
+          'DELETE FROM users WHERE id IN '
+          '(CAST(@client AS uuid), CAST(@staff AS uuid), '
+          'CAST(@manager AS uuid))',
+        ),
+        parameters: {
+          'client': clientId,
+          'staff': staffId,
+          'manager': managerId,
+        },
       );
       await connection.close();
     });
@@ -116,6 +142,17 @@ void main() {
       final users = await repository.getAllUsers(
         role: 'client',
         isArchived: false,
+      );
+      final ids = users.map((user) => user.id).toSet();
+      expect(ids, contains(clientId));
+      expect(ids, isNot(contains(staffId)));
+    });
+
+    test('managerId оставляет только назначенного менеджеру клиента', () async {
+      final users = await repository.getAllUsers(
+        role: 'client',
+        isArchived: false,
+        managerId: managerId,
       );
       final ids = users.map((user) => user.id).toSet();
       expect(ids, contains(clientId));

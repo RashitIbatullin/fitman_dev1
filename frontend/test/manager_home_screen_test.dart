@@ -1,5 +1,6 @@
 import 'package:fitman_app/modules/admin_dashboard/screens/admin_home_screen.dart';
 import 'package:fitman_app/modules/manager_dashboard/providers/manager_dashboard_providers.dart';
+import 'package:fitman_app/modules/users/screens/user_list_screen.dart';
 import 'package:fitman_app/theme/app_theme.dart';
 import 'package:fitman_app/utils/center_time.dart';
 import 'package:fitman_common/fitman_common.dart';
@@ -53,13 +54,15 @@ Future<void> _pumpManagerHome(WidgetTester tester) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        managerDashboardSummaryProvider.overrideWith((ref) async => _summary()),
+        managerDashboardSummaryProvider.overrideWith(
+          (ref, managerId) async => _summary(),
+        ),
       ],
       child: MaterialApp(
         theme: AppTheme.branded,
         home: Scaffold(
           body: HomeDashboardScreen(
-            summaryProvider: managerDashboardSummaryProvider,
+            summaryProvider: managerDashboardSummaryProvider('manager-1'),
             role: HomeDashboardRole.manager,
             managerId: 'manager-1',
             userName: 'Менеджер',
@@ -82,7 +85,9 @@ void main() {
   ) async {
     await _pumpManagerHome(tester);
 
-    expect(find.text('Группы'), findsOneWidget);
+    expect(find.text('Мои клиенты'), findsOneWidget);
+    expect(find.text('Мои группы'), findsOneWidget);
+    expect(find.text('Мои занятия'), findsOneWidget);
     expect(find.text('Новые заявки'), findsOneWidget);
     expect(find.text('Клубные карты'), findsOneWidget);
     expect(find.text('Оборудование'), findsOneWidget);
@@ -90,5 +95,21 @@ void main() {
     expect(find.text('Страница входа'), findsNothing);
     expect(find.text('Последние действия'), findsNothing);
     expect(find.textContaining('Менеджер'), findsWidgets);
+  });
+
+  testWidgets('Мои клиенты открывают список с фильтром менеджера', (
+    tester,
+  ) async {
+    await _pumpManagerHome(tester);
+
+    await tester.tap(find.text('Мои клиенты'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.byType(UserListScreen), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(UserListScreen)),
+    );
+    expect(container.read(userManagerFilterProvider), 'manager-1');
   });
 }

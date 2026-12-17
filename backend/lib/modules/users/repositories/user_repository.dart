@@ -11,6 +11,7 @@ abstract class UserRepository {
   Future<List<User>> getAllUsers({
     bool? isArchived,
     String? role,
+    String? managerId,
     Session? session,
   });
   Future<User?> getUserByEmail(String email, {Session? session});
@@ -199,6 +200,7 @@ class UserRepositoryImpl implements UserRepository {
   Future<List<User>> getAllUsers({
     bool? isArchived,
     String? role,
+    String? managerId,
     Session? session,
   }) async {
     try {
@@ -231,6 +233,17 @@ class UserRepositoryImpl implements UserRepository {
           )
         ''');
         parameters['roleName'] = role;
+      }
+      if (managerId != null) {
+        whereClauses.add('''
+          EXISTS (
+            SELECT 1
+            FROM manager_clients mc
+            WHERE mc.client_id = u.id
+              AND mc.manager_id = CAST(@managerId AS uuid)
+          )
+        ''');
+        parameters['managerId'] = managerId;
       }
 
       final whereString = whereClauses.isNotEmpty

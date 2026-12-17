@@ -15,8 +15,11 @@ class AdminDashboardService {
   final PublicInfoService _publicInfoService;
   final AuditQueryService _auditQueryService;
 
-  Future<AdminDashboardSummary> getSummary({bool includeAudit = true}) async {
-    final dataFuture = _repository.getData();
+  Future<AdminDashboardSummary> getSummary({
+    bool includeAudit = true,
+    String? managerId,
+  }) async {
+    final dataFuture = _repository.getData(managerId: managerId);
     final loadFuture = _publicInfoService.getCenterLoad();
     final auditFuture = includeAudit
         ? _auditQueryService.getPage(limit: 5, offset: 0)
