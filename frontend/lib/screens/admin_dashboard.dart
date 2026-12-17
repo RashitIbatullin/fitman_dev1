@@ -10,6 +10,7 @@ import '../modules/users/screens/user_list_screen.dart';
 import 'admin/catalogs_screen.dart';
 import 'admin/center_settings_screen.dart';
 import '../modules/services/screens/services_dashboard_screen.dart';
+import '../modules/admin_dashboard/screens/admin_home_screen.dart';
 import '../modules/club_cards/screens/club_card_tariffs_screen.dart';
 import '../modules/club_cards/screens/club_cards_screen.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
@@ -333,7 +334,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   Widget build(BuildContext context) {
     // Only include screens for IndexedStack. TrainingGroupsScreen will be pushed.
     final List<Widget> views = [
-      const SizedBox.shrink(),
+      const AdminHomeScreen(),
       const UserListScreen(showToolbar: true),
       // TrainingGroupsScreen is removed from IndexedStack views
     ];

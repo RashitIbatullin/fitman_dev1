@@ -105,6 +105,9 @@ import '../modules/leads/controllers/login_lead_controller.dart';
 import '../modules/leads/repositories/login_lead_repository.dart';
 import '../modules/leads/services/lead_client_directory.dart';
 import '../modules/leads/services/login_lead_service.dart';
+import '../modules/admin_dashboard/controllers/admin_dashboard_controller.dart';
+import '../modules/admin_dashboard/repositories/admin_dashboard_repository.dart';
+import '../modules/admin_dashboard/services/admin_dashboard_service.dart';
 import '../modules/users/user_providers.dart';
 
 final Database _db = Database();
@@ -171,6 +174,15 @@ final _loginPageController = LoginPageController(_loginPageService);
 final _publicInfoRepository = PublicInfoRepositoryImpl(_db);
 final _publicInfoService = PublicInfoService(_publicInfoRepository);
 final _publicInfoController = PublicInfoController(_publicInfoService);
+final _adminDashboardRepository = AdminDashboardRepositoryImpl(_db);
+final _adminDashboardService = AdminDashboardService(
+  _adminDashboardRepository,
+  _publicInfoService,
+  _auditQueryService,
+);
+final _adminDashboardController = AdminDashboardController(
+  _adminDashboardService,
+);
 final _centerPhotoRepository = CenterPhotoRepositoryImpl(_db);
 final _centerPhotoService = CenterPhotoService(_centerPhotoRepository);
 final _centerPhotoController = CenterPhotoController(_centerPhotoService);
@@ -618,6 +630,13 @@ final Router router = Router()
   ..get(
     '/api/audit',
     (Request request) => _auditHandler(_auditController.getAll)(request),
+  )
+  // Сводка для главного экрана администратора. Маршрут не входит в матрицу
+  // прав, поэтому по умолчанию доступен только администратору.
+  ..get(
+    '/api/admin/dashboard',
+    (Request request) =>
+        _adminHandler(_adminDashboardController.getSummary)(request),
   )
   // Матрица прав: просмотр и изменение — только администратор.
   ..get(
