@@ -1,6 +1,6 @@
 # Индекс ТЗ (разбивка по разделам)
 
-Всего файлов: **59** | суммарно **~93222** токенов (оценка).
+Всего файлов: **60** | суммарно **~93474** токенов (оценка).
 
 Читать целиком не нужно: открой индекс, найди раздел, открой только его файл.
 Исходные .docx остались в родительской папке.
@@ -66,3 +66,4 @@
 | 57 | [part-3/12-utochneniya-po-glavnomu-ekranu-administratora-17.md](part-3/12-utochneniya-po-glavnomu-ekranu-administratora-17.md) | Уточнения по главному экрану администратора (17.12.2026) | 19 | ~633 |
 | 58 | [part-3/13-utochneniya-po-glavnomu-ekranu-menedzhera-17-12.md](part-3/13-utochneniya-po-glavnomu-ekranu-menedzhera-17-12.md) | Уточнения по главному экрану менеджера (17.12.2026) | 17 | ~547 |
 | 59 | [part-3/14-utochneniya-po-glavnomu-ekranu-trenera-17-12-202.md](part-3/14-utochneniya-po-glavnomu-ekranu-trenera-17-12-202.md) | Уточнения по главному экрану тренера (17.12.2026) | 15 | ~451 |
+| 60 | [part-3/15-podmenyu-uprazhneniya-u-sotrudnikov-17-12-2026.md](part-3/15-podmenyu-uprazhneniya-u-sotrudnikov-17-12-2026.md) | Подменю «Упражнения» у сотрудников (17.12.2026) | 11 | ~252 |
