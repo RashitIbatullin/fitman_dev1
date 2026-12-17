@@ -541,6 +541,7 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
                                     value,
                             allOptionText: 'Все роли',
                             options: const [
+                              FilterOption(label: 'Сотрудники', value: 'staff'),
                               FilterOption(
                                 label: 'Администраторы',
                                 value: 'admin',

@@ -412,7 +412,7 @@ class _MetricsGrid extends StatelessWidget {
         title: 'Сотрудники',
         value: summary.staff.activeCount,
         caption: 'активных сотрудников',
-        onTap: () => _openUsers(context),
+        onTap: () => _openUsers(context, initialFilter: 'staff'),
       ),
       _MetricCard(
         icon: Icons.event_available_outlined,
@@ -578,11 +578,15 @@ class _UsersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(initialFilter == 'client' ? 'Клиенты' : 'Пользователи'),
+        title: Text(switch (initialFilter) {
+          'client' => 'Клиенты',
+          'staff' => 'Сотрудники',
+          _ => 'Пользователи',
+        }),
       ),
       body: UserListScreen(
-        // Явно задаём «Все»: иначе экран сохранит роль, выбранную
-        // в прошлом переходе (например, «Клиенты» после «Сотрудников»).
+        // Если фильтр не задан, явно сбрасываем роль на «Все», чтобы
+        // не прилипла роль из прошлого перехода.
         initialFilter: initialFilter ?? 'all',
         showToolbar: true,
       ),

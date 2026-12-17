@@ -212,7 +212,16 @@ class UserRepositoryImpl implements UserRepository {
           isArchived ? 'u.archived_at IS NOT NULL' : 'u.archived_at IS NULL',
         );
       }
-      if (role != null && role != 'all') {
+      if (role == 'staff') {
+        whereClauses.add('''
+          EXISTS (
+            SELECT 1
+            FROM user_roles ur
+            INNER JOIN roles r ON ur.role_id = r.id
+            WHERE ur.user_id = u.id AND r.name <> 'client'
+          )
+        ''');
+      } else if (role != null && role != 'all') {
         whereClauses.add('''
           EXISTS (
             SELECT 1
@@ -299,7 +308,10 @@ class UserRepositoryImpl implements UserRepository {
   }
 
   @override
-  Future<User?> getUserByIdentifier(String identifier, {Session? session}) async {
+  Future<User?> getUserByIdentifier(
+    String identifier, {
+    Session? session,
+  }) async {
     return _getSingle(
       'WHERE (u.phone = @value OR lower(u.email) = lower(@value))',
       identifier,

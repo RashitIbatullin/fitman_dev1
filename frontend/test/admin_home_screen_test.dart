@@ -121,6 +121,9 @@ void main() {
 
   testWidgets('переход к клиентам открывает экран в Scaffold', (tester) async {
     await _pump(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AdminHomeScreen)),
+    );
 
     await tester.tap(find.text('Клиенты'));
     await tester.pump();
@@ -128,6 +131,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(UserListScreen), findsOneWidget);
     expect(find.text('Клиенты'), findsWidgets);
+    expect(container.read(userRoleFilterProvider), 'client');
   });
 
   testWidgets('переход к сотрудникам открывает экран в Scaffold', (
@@ -145,7 +149,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(tester.takeException(), isNull);
     expect(find.byType(UserListScreen), findsOneWidget);
-    expect(find.text('Пользователи'), findsWidgets);
-    expect(container.read(userRoleFilterProvider), 'all');
+    expect(find.text('Сотрудники'), findsWidgets);
+    expect(container.read(userRoleFilterProvider), 'staff');
   });
 }
