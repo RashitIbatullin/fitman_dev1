@@ -43,6 +43,7 @@ AdminDashboardSummary _summary() {
       debtCount: 2,
       expiringSoonCount: 4,
     ),
+    equipment: const AdminDashboardEquipment(activeCount: 18),
     maintenance: const AdminDashboardMaintenance(openCount: 5),
     closures: AdminDashboardClosures(
       upcomingCount: 1,
@@ -97,6 +98,16 @@ void main() {
     expect(find.text('Показатели'), findsOneWidget);
     expect(find.text('Клиенты'), findsOneWidget);
     expect(find.text('Клубные карты'), findsOneWidget);
+    expect(find.text('Оборудование'), findsOneWidget);
+    expect(find.text('Новые заявки'), findsNothing);
+    final clubCardsPosition = tester.getTopLeft(find.text('Клубные карты'));
+    final equipmentPosition = tester.getTopLeft(find.text('Оборудование'));
+    expect(
+      clubCardsPosition.dy < equipmentPosition.dy ||
+          (clubCardsPosition.dy == equipmentPosition.dy &&
+              clubCardsPosition.dx < equipmentPosition.dx),
+      isTrue,
+    );
     expect(find.text('Требует внимания'), findsOneWidget);
     expect(find.text('Сегодня в центре'), findsOneWidget);
     expect(find.text('Утренняя йога'), findsOneWidget);

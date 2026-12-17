@@ -47,9 +47,8 @@ class AdminDashboardService {
         debtCount: data.cardsDebt,
         expiringSoonCount: data.cardsExpiringSoon,
       ),
-      maintenance: AdminDashboardMaintenance(
-        openCount: data.maintenanceOpen,
-      ),
+      equipment: AdminDashboardEquipment(activeCount: data.equipmentActive),
+      maintenance: AdminDashboardMaintenance(openCount: data.maintenanceOpen),
       closures: AdminDashboardClosures(
         upcomingCount: data.closuresUpcoming,
         nearest: data.nearestClosure == null

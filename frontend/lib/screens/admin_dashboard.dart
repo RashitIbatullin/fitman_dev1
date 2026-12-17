@@ -363,7 +363,8 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_titles[_selectedIndex]),
+          // На главной заголовок не нужен: экран сразу начинается с дашборда.
+          title: _selectedIndex == 0 ? null : Text(_titles[_selectedIndex]),
           actions: [
             const NotificationBell(),
             const LogoutButton(),

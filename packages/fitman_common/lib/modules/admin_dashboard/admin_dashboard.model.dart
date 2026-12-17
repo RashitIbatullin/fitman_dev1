@@ -17,6 +17,7 @@ class AdminDashboardSummary extends Equatable {
   final AdminDashboardLessons lessons;
   final AdminDashboardLeads leads;
   final AdminDashboardClubCards clubCards;
+  final AdminDashboardEquipment equipment;
   final AdminDashboardMaintenance maintenance;
   final AdminDashboardClosures closures;
   final List<AdminDashboardAuditItem> recentAudit;
@@ -30,6 +31,7 @@ class AdminDashboardSummary extends Equatable {
     required this.lessons,
     required this.leads,
     required this.clubCards,
+    required this.equipment,
     required this.maintenance,
     required this.closures,
     this.recentAudit = const [],
@@ -50,6 +52,7 @@ class AdminDashboardSummary extends Equatable {
     lessons,
     leads,
     clubCards,
+    equipment,
     maintenance,
     closures,
     recentAudit,
@@ -170,6 +173,22 @@ class AdminDashboardClubCards extends Equatable {
 
   @override
   List<Object?> get props => [activeCount, debtCount, expiringSoonCount];
+}
+
+/// Оборудование центра.
+@JsonSerializable()
+class AdminDashboardEquipment extends Equatable {
+  final int activeCount;
+
+  const AdminDashboardEquipment({required this.activeCount});
+
+  factory AdminDashboardEquipment.fromJson(Map<String, dynamic> json) =>
+      _$AdminDashboardEquipmentFromJson(json);
+
+  Map<String, dynamic> toJson() => _$AdminDashboardEquipmentToJson(this);
+
+  @override
+  List<Object?> get props => [activeCount];
 }
 
 /// Заявки на техническое обслуживание в работе.

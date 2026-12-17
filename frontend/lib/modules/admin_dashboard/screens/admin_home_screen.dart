@@ -1,6 +1,7 @@
 import 'package:fitman_app/modules/admin_dashboard/providers/admin_dashboard_providers.dart';
 import 'package:fitman_app/modules/audit/screens/audit_log_screen.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
+import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
 import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
 import 'package:fitman_app/modules/login_page/screens/login_page_settings_screen.dart';
@@ -422,19 +423,19 @@ class _MetricsGrid extends StatelessWidget {
         onTap: () => _open(context, const TrainingSlotsScreen()),
       ),
       _MetricCard(
-        icon: Icons.mark_email_unread_outlined,
-        title: 'Новые заявки',
-        value: summary.leads.newCount,
-        caption: 'на пробное занятие',
-        onTap: () => _open(context, const LeadsAdminScreen()),
-      ),
-      _MetricCard(
         icon: Icons.credit_card_outlined,
         title: 'Клубные карты',
         value: summary.clubCards.activeCount,
         caption:
             'долг: ${summary.clubCards.debtCount} · истекают: ${summary.clubCards.expiringSoonCount}',
         onTap: () => _open(context, const ClubCardsScreen()),
+      ),
+      _MetricCard(
+        icon: Icons.fitness_center_outlined,
+        title: 'Оборудование',
+        value: summary.equipment.activeCount,
+        caption: 'активных единиц',
+        onTap: () => _open(context, const EquipmentDashboardScreen()),
       ),
       _MetricCard(
         icon: Icons.build_outlined,

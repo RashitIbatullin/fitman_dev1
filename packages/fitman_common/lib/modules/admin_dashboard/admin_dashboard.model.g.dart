@@ -25,6 +25,9 @@ AdminDashboardSummary _$AdminDashboardSummaryFromJson(
   clubCards: AdminDashboardClubCards.fromJson(
     json['club_cards'] as Map<String, dynamic>,
   ),
+  equipment: AdminDashboardEquipment.fromJson(
+    json['equipment'] as Map<String, dynamic>,
+  ),
   maintenance: AdminDashboardMaintenance.fromJson(
     json['maintenance'] as Map<String, dynamic>,
   ),
@@ -51,6 +54,7 @@ Map<String, dynamic> _$AdminDashboardSummaryToJson(
   'lessons': instance.lessons,
   'leads': instance.leads,
   'club_cards': instance.clubCards,
+  'equipment': instance.equipment,
   'maintenance': instance.maintenance,
   'closures': instance.closures,
   'recent_audit': instance.recentAudit,
@@ -133,6 +137,15 @@ Map<String, dynamic> _$AdminDashboardClubCardsToJson(
   'debt_count': instance.debtCount,
   'expiring_soon_count': instance.expiringSoonCount,
 };
+
+AdminDashboardEquipment _$AdminDashboardEquipmentFromJson(
+  Map<String, dynamic> json,
+) =>
+    AdminDashboardEquipment(activeCount: (json['active_count'] as num).toInt());
+
+Map<String, dynamic> _$AdminDashboardEquipmentToJson(
+  AdminDashboardEquipment instance,
+) => <String, dynamic>{'active_count': instance.activeCount};
 
 AdminDashboardMaintenance _$AdminDashboardMaintenanceFromJson(
   Map<String, dynamic> json,

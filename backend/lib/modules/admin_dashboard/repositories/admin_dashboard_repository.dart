@@ -50,6 +50,7 @@ class AdminDashboardData {
     required this.cardsActive,
     required this.cardsDebt,
     required this.cardsExpiringSoon,
+    required this.equipmentActive,
     required this.maintenanceOpen,
     required this.closuresUpcoming,
     required this.upcomingLessons,
@@ -65,6 +66,7 @@ class AdminDashboardData {
   final int cardsActive;
   final int cardsDebt;
   final int cardsExpiringSoon;
+  final int equipmentActive;
   final int maintenanceOpen;
   final int closuresUpcoming;
   final List<PublicScheduleLesson> upcomingLessons;
@@ -102,6 +104,7 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
       cardsActive: counts.cardsActive,
       cardsDebt: counts.cardsDebt,
       cardsExpiringSoon: counts.cardsExpiringSoon,
+      equipmentActive: counts.equipmentActive,
       maintenanceOpen: counts.maintenanceOpen,
       closuresUpcoming: closure.upcomingCount,
       nearestClosure: closure.nearest,
@@ -222,6 +225,9 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
               AND expires_at >= NOW()
               AND expires_at <= NOW() + INTERVAL '7 days') AS cards_expiring,
           (SELECT COUNT(*)::int
+             FROM equipment_items
+            WHERE archived_at IS NULL) AS equipment_active,
+          (SELECT COUNT(*)::int
              FROM equipment_maintenance_history
             WHERE archived_at IS NULL AND status < 3) AS maintenance_open
       '''),
@@ -237,6 +243,7 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
       cardsActive: _asInt(row['cards_active']),
       cardsDebt: _asInt(row['cards_debt']),
       cardsExpiringSoon: _asInt(row['cards_expiring']),
+      equipmentActive: _asInt(row['equipment_active']),
       maintenanceOpen: _asInt(row['maintenance_open']),
     );
   }
@@ -354,6 +361,7 @@ class _AdminDashboardCounts {
     required this.cardsActive,
     required this.cardsDebt,
     required this.cardsExpiringSoon,
+    required this.equipmentActive,
     required this.maintenanceOpen,
   });
 
@@ -365,6 +373,7 @@ class _AdminDashboardCounts {
   final int cardsActive;
   final int cardsDebt;
   final int cardsExpiringSoon;
+  final int equipmentActive;
   final int maintenanceOpen;
 }
 

@@ -31,6 +31,7 @@ void main() {
               cardsActive: 45,
               cardsDebt: 2,
               cardsExpiringSoon: 4,
+              equipmentActive: 18,
               maintenanceOpen: 5,
               closuresUpcoming: 1,
               upcomingLessons: [
@@ -79,6 +80,7 @@ void main() {
         expect(summary.clients.activeCount, 120);
         expect(summary.clients.newThisMonth, 8);
         expect(summary.clubCards.debtCount, 2);
+        expect(summary.equipment.activeCount, 18);
         expect(summary.closures.upcomingCount, 1);
         expect(summary.closures.nearest?.title, 'Праздничный выходной');
         expect(summary.lessons.todayCount, 9);
@@ -102,6 +104,7 @@ void main() {
               cardsActive: 0,
               cardsDebt: 0,
               cardsExpiringSoon: 0,
+              equipmentActive: 0,
               maintenanceOpen: 0,
               closuresUpcoming: 0,
               upcomingLessons: const [],
