@@ -211,7 +211,7 @@ class ManagerDashboard extends ConsumerWidget {
         summaryProvider: managerDashboardSummaryProvider(managerId),
         role: HomeDashboardRole.manager,
         managerId: managerId,
-        userName: user.shortName,
+        userName: dashboardGreetingName(user),
       ),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[

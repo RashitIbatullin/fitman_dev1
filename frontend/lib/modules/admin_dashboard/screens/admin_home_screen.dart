@@ -22,6 +22,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+/// Имя для приветствия: полное имя и инициалы фамилии и отчества.
+String dashboardGreetingName(User user) {
+  final firstName = user.firstName.trim();
+  if (firstName.isEmpty) return user.shortName;
+  final lastName = user.lastName.trim();
+  final middleName = user.middleName?.trim() ?? '';
+  final lastInitial = lastName.isEmpty ? '' : ' ${lastName[0]}.';
+  final middleInitial = middleName.isEmpty ? '' : ' ${middleName[0]}.';
+  return '$firstName$lastInitial$middleInitial';
+}
+
 /// Роль, для которой строится стартовый экран.
 enum HomeDashboardRole { admin, manager, trainer }
 
@@ -50,10 +61,7 @@ class HomeDashboardScreen extends ConsumerWidget {
       HomeDashboardRole.manager => 'Менеджер',
       HomeDashboardRole.trainer => 'Тренер',
     };
-    final resolvedName =
-        userName ??
-        ref.watch(authProvider).valueOrNull?.user?.shortName ??
-        defaultName;
+    final resolvedName = userName ?? _authGreetingName(ref, defaultName);
 
     Future<void> refresh() async {
       ref.invalidate(summaryProvider);
@@ -110,6 +118,11 @@ class HomeDashboardScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+String _authGreetingName(WidgetRef ref, String fallback) {
+  final user = ref.watch(authProvider).valueOrNull?.user;
+  return user == null ? fallback : dashboardGreetingName(user);
 }
 
 /// Обёртка для вкладки «Главное» администратора.

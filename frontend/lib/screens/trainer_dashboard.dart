@@ -181,7 +181,7 @@ class TrainerDashboard extends ConsumerWidget {
         summaryProvider: trainerDashboardSummaryProvider(trainerId),
         role: HomeDashboardRole.trainer,
         trainerId: trainerId,
-        userName: user.shortName,
+        userName: dashboardGreetingName(user),
       ),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
