@@ -51,7 +51,7 @@ AdminDashboardSummary _summary() {
   );
 }
 
-Future<void> _pumpTrainerHome(WidgetTester tester) async {
+Future<void> _pumpTrainerHome(WidgetTester tester, {ThemeData? theme}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -60,7 +60,7 @@ Future<void> _pumpTrainerHome(WidgetTester tester) async {
         ),
       ],
       child: MaterialApp(
-        theme: AppTheme.branded,
+        theme: theme ?? AppTheme.branded,
         home: Scaffold(
           body: HomeDashboardScreen(
             summaryProvider: trainerDashboardSummaryProvider('trainer-1'),
@@ -116,5 +116,34 @@ void main() {
       tester.element(find.byType(UserListScreen)),
     );
     expect(container.read(userTrainerFilterProvider), 'trainer-1');
+  });
+
+  testWidgets('приветствие и быстрые действия читаемы в обеих темах', (
+    tester,
+  ) async {
+    Text greetingText() {
+      return tester.widget<Text>(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              widget.data != null &&
+              RegExp(r'^Добр').hasMatch(widget.data!),
+        ),
+      );
+    }
+
+    await _pumpTrainerHome(tester, theme: AppTheme.dark);
+    expect(greetingText().style?.fontSize, 12);
+    expect(
+      tester.widget<Text>(find.text('Компетенции')).style?.color,
+      AppTheme.dark.colorScheme.onSurface,
+    );
+
+    await _pumpTrainerHome(tester, theme: AppTheme.light);
+    expect(greetingText().style?.fontSize, 12);
+    expect(
+      tester.widget<Text>(find.text('Компетенции')).style?.color,
+      AppTheme.light.colorScheme.onSurface,
+    );
   });
 }

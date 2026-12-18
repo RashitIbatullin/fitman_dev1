@@ -57,9 +57,10 @@ abstract final class AppTheme {
             fontWeight: FontWeight.w600,
             color: tone.text,
           ),
-          labelLarge: const TextStyle(
+          labelLarge: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
+            color: tone.text,
           ),
         );
 

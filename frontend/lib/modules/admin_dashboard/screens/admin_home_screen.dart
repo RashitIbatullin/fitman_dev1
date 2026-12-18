@@ -335,7 +335,7 @@ class _HeroCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(
                                 color: foreground,
-                                fontSize: 23,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w800,
                               ),
                         ),
@@ -1309,9 +1309,10 @@ class _QuickActionTile extends StatelessWidget {
                   action.label,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
