@@ -22,15 +22,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-/// Имя для приветствия: полное имя и инициалы фамилии и отчества.
+/// Имя для приветствия: полное имя и инициал фамилии.
 String dashboardGreetingName(User user) {
   final firstName = user.firstName.trim();
   if (firstName.isEmpty) return user.shortName;
   final lastName = user.lastName.trim();
-  final middleName = user.middleName?.trim() ?? '';
   final lastInitial = lastName.isEmpty ? '' : ' ${lastName[0]}.';
-  final middleInitial = middleName.isEmpty ? '' : ' ${middleName[0]}.';
-  return '$firstName$lastInitial$middleInitial';
+  return '$firstName$lastInitial';
 }
 
 /// Роль, для которой строится стартовый экран.

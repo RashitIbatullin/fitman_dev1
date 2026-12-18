@@ -17,11 +17,8 @@ User _user({String? middleName}) {
 }
 
 void main() {
-  test('в приветствии полное имя и инициалы фамилии и отчества', () {
-    expect(
-      dashboardGreetingName(_user(middleName: 'Петрович')),
-      'Алексей С. П.',
-    );
+  test('отчество в приветствии не выводится', () {
+    expect(dashboardGreetingName(_user(middleName: 'Петрович')), 'Алексей С.');
   });
 
   test('без отчества остаётся имя и инициал фамилии', () {
