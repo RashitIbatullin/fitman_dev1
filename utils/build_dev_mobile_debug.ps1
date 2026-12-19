@@ -17,9 +17,19 @@ try {
     $buildCommand += " --dart-define=env=$EnvName"
 
     Write-Host "Выполняемая команда: $buildCommand" -ForegroundColor DarkGray
-    Invoke-Expression $buildCommand
+    # flutter пишет служебный вывод в stderr; при ErrorActionPreference=Stop
+    # PowerShell превращает его в NativeCommandError. На время сборки
+    # переключаемся на Continue, успех определяем по коду возврата.
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        Invoke-Expression $buildCommand
+        $buildExitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousPreference
+    }
 
-    if ($LASTEXITCODE -eq 0) {
+    if ($buildExitCode -eq 0) {
         $sourceApkFileName = if ($Release) { "app-release.apk" } else { "app-debug.apk" }
         $sourcePath = Join-Path $projectRoot "build\app\outputs\flutter-apk\$sourceApkFileName"
 
@@ -46,7 +56,7 @@ try {
         Write-Host "Создан файл: $destinationPath" -ForegroundColor Yellow
         Write-Host "Размер: $([math]::Round((Get-Item $destinationPath).Length/1MB, 2)) MB" -ForegroundColor Cyan
     } else {
-        Write-Host "Ошибка при сборке! Код выхода: $LASTEXITCODE" -ForegroundColor Red
+        Write-Host "Ошибка при сборке! Код выхода: $buildExitCode" -ForegroundColor Red
     }
 }
 finally {
