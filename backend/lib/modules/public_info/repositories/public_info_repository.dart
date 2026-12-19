@@ -60,7 +60,88 @@ class PublicInfoRepositoryImpl implements PublicInfoRepository {
     final percent = capacity <= 0
         ? 0
         : ((participants * 100) / capacity).round().clamp(0, 100);
-    return CenterLoad(percent: percent, asOf: DateTime.now().toUtc());
+    final status = await _getCenterStatus(conn);
+    return CenterLoad(
+      percent: percent,
+      asOf: DateTime.now().toUtc(),
+      isOpen: status.isOpen,
+      statusText: status.statusText,
+    );
+  }
+
+  /// Состояние центра по расписанию, текущему времени и закрытиям.
+  Future<({bool isOpen, String statusText})> _getCenterStatus(
+    Connection connection,
+  ) async {
+    final rows = await connection.execute('''
+      WITH settings AS (
+        SELECT COALESCE(
+          (SELECT timezone FROM center_settings LIMIT 1),
+          'Asia/Yekaterinburg'
+        ) AS tz
+      ),
+      clock AS (
+        SELECT s.tz, NOW() AT TIME ZONE s.tz AS local_now
+          FROM settings s
+      ),
+      active_closure AS (
+        SELECT cc.id, cc.title
+          FROM center_closures cc
+         WHERE cc.status = 1
+           AND cc.starts_at <= NOW()
+           AND (cc.ends_at IS NULL OR cc.ends_at > NOW())
+         ORDER BY cc.starts_at DESC
+         LIMIT 1
+      ),
+      schedule AS (
+        SELECT ws.id, ws.start_time, ws.end_time, ws.is_day_off
+          FROM work_schedules ws, clock c
+         WHERE ws.day_of_week = EXTRACT(ISODOW FROM c.local_now)::int
+           AND ws.archived_at IS NULL
+         LIMIT 1
+      )
+      SELECT
+        to_char(clock.local_now, 'HH24:MI') AS local_time,
+        active_closure.title AS closure_title,
+        to_char(schedule.start_time, 'HH24:MI') AS start_time,
+        to_char(schedule.end_time, 'HH24:MI') AS end_time,
+        COALESCE(schedule.is_day_off, FALSE) AS is_day_off,
+        (schedule.id IS NOT NULL) AS has_schedule,
+        CASE
+          WHEN active_closure.id IS NOT NULL THEN FALSE
+          WHEN schedule.id IS NULL OR schedule.is_day_off THEN FALSE
+          WHEN clock.local_now::time >= schedule.start_time
+           AND clock.local_now::time < schedule.end_time THEN TRUE
+          ELSE FALSE
+        END AS is_open
+      FROM clock
+      LEFT JOIN active_closure ON TRUE
+      LEFT JOIN schedule ON TRUE
+    ''');
+    final row = rows.first.toColumnMap();
+    final isOpen = row['is_open'] == true;
+    final activeClosureTitle = row['closure_title']?.toString();
+    final hasSchedule = row['has_schedule'] == true;
+    final isDayOff = row['is_day_off'] == true;
+    final localTime = row['local_time']?.toString() ?? '00:00';
+    final startTime = row['start_time']?.toString();
+    final endTime = row['end_time']?.toString();
+
+    final String statusText;
+    if (activeClosureTitle != null && activeClosureTitle.isNotEmpty) {
+      statusText = 'Закрыт: $activeClosureTitle';
+    } else if (isOpen) {
+      statusText = endTime == null ? 'Открыт' : 'Открыт до $endTime';
+    } else if (!hasSchedule) {
+      statusText = 'Нет расписания на сегодня';
+    } else if (isDayOff) {
+      statusText = 'Сегодня выходной';
+    } else if (startTime != null && localTime.compareTo(startTime) < 0) {
+      statusText = 'Откроется в $startTime';
+    } else {
+      statusText = 'Закрыт';
+    }
+    return (isOpen: isOpen, statusText: statusText);
   }
 
   Future<PublicSchedule> getSchedule({String? date}) async {

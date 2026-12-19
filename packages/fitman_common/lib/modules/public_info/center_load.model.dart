@@ -12,7 +12,20 @@ class CenterLoad extends Equatable {
   @CustomDateTimeConverter()
   final DateTime asOf;
 
-  const CenterLoad({required this.percent, required this.asOf});
+  /// Открыт ли центр сейчас.
+  @JsonKey(defaultValue: false)
+  final bool isOpen;
+
+  /// Текст состояния: «Открыт до 21:00», «Откроется в 09:00» и т. п.
+  @JsonKey(defaultValue: '')
+  final String statusText;
+
+  const CenterLoad({
+    required this.percent,
+    required this.asOf,
+    this.isOpen = false,
+    this.statusText = '',
+  });
 
   factory CenterLoad.fromJson(Map<String, dynamic> json) =>
       _$CenterLoadFromJson(json);
@@ -20,5 +33,5 @@ class CenterLoad extends Equatable {
   Map<String, dynamic> toJson() => _$CenterLoadToJson(this);
 
   @override
-  List<Object?> get props => [percent, asOf];
+  List<Object?> get props => [percent, asOf, isOpen, statusText];
 }

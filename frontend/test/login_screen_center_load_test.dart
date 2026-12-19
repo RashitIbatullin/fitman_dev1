@@ -38,8 +38,12 @@ Future<void> _pumpLogin(
               const PublicLoginPageData(settings: LoginPageSettings()),
         ),
         publicCenterLoadProvider.overrideWith(
-          (ref) async =>
-              CenterLoad(percent: 0, asOf: DateTime.utc(2026, 12, 17, 10)),
+          (ref) async => CenterLoad(
+            percent: 42,
+            asOf: DateTime.utc(2026, 12, 17, 10),
+            isOpen: true,
+            statusText: 'Открыт до 21:00',
+          ),
         ),
         publicUpcomingLessonsProvider.overrideWith((ref) async => upcoming),
         publicDirectionsProvider.overrideWith(
@@ -61,7 +65,8 @@ void main() {
   testWidgets('без ближайших занятий плашка загрузки скрыта', (tester) async {
     await _pumpLogin(tester, upcoming: const <PublicScheduleLesson>[]);
 
-    expect(find.text('Загрузка центра'), findsNothing);
+    expect(find.text('Центр'), findsNothing);
+    expect(find.text('Открыт до 21:00'), findsNothing);
     expect(find.text('Ближайшие занятия'), findsNothing);
     expect(find.text('Фитнес менеджер'), findsWidgets);
   });
@@ -71,7 +76,9 @@ void main() {
   ) async {
     await _pumpLogin(tester, upcoming: [_lesson()]);
 
-    expect(find.text('Загрузка центра'), findsOneWidget);
+    expect(find.text('Центр'), findsOneWidget);
+    expect(find.text('Открыт до 21:00'), findsOneWidget);
+    expect(find.text('42%'), findsOneWidget);
     expect(find.text('Ближайшие занятия'), findsOneWidget);
   });
 }
