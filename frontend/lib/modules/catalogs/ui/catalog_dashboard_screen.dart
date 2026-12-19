@@ -76,14 +76,16 @@ class _CatalogDashboardScreenState<T>
       return config.createdByOf(item) == user?.id;
     }
 
-    final groups = source
-        .map(config.groupOf)
-        .where((group) => group.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
-    final effectiveGroup =
-        _groupFilter != null && groups.contains(_groupFilter) ? _groupFilter : null;
+    final groups =
+        source
+            .map(config.groupOf)
+            .where((group) => group.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    final effectiveGroup = _groupFilter != null && groups.contains(_groupFilter)
+        ? _groupFilter
+        : null;
 
     final query = _searchController.text.trim().toLowerCase();
     final filtered = source.where((item) {
@@ -92,8 +94,7 @@ class _CatalogDashboardScreenState<T>
       }
       if (query.isEmpty) return true;
       return config.searchTextOf(item).toLowerCase().contains(query);
-    }).toList()
-      ..sort((a, b) => config.titleOf(a).compareTo(config.titleOf(b)));
+    }).toList()..sort((a, b) => config.titleOf(a).compareTo(config.titleOf(b)));
 
     final canCreate = hasPermission('create');
 
@@ -146,7 +147,8 @@ class _CatalogDashboardScreenState<T>
                 _buildFilters(context, groups, effectiveGroup),
               Expanded(
                 child: currentAsync.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (error, stackTrace) => _ErrorState(
                     message: 'Не удалось загрузить каталог: $error',
                     onRetry: _reload,
@@ -155,8 +157,7 @@ class _CatalogDashboardScreenState<T>
                     if (filtered.isEmpty) {
                       return _EmptyState(
                         icon: config.icon,
-                        filtered:
-                            query.isNotEmpty || effectiveGroup != null,
+                        filtered: query.isNotEmpty || effectiveGroup != null,
                         archived: _showArchived,
                       );
                     }
@@ -265,7 +266,10 @@ class _CatalogDashboardScreenState<T>
                   children: [
                     dropdown,
                     const SizedBox(height: 4),
-                    Align(alignment: Alignment.centerRight, child: archiveSwitch),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: archiveSwitch,
+                    ),
                   ],
                 );
               }
@@ -303,9 +307,7 @@ class _CatalogDashboardScreenState<T>
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
-      color: archived
-          ? theme.colorScheme.surfaceContainerHighest
-          : null,
+      color: archived ? theme.colorScheme.surfaceContainerHighest : null,
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         onTap: () => _openView(item, canEdit: canEdit),
@@ -350,7 +352,6 @@ class _CatalogDashboardScreenState<T>
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _StatusChip(archived: archived),
             if (actions.isNotEmpty)
               PopupMenuButton<String>(
                 tooltip: 'Действия',
@@ -390,10 +391,8 @@ class _CatalogDashboardScreenState<T>
   Future<void> _openCreate() async {
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (context) => CatalogFormScreen<T>(
-          config: _config,
-          mode: CatalogFormMode.create,
-        ),
+        builder: (context) =>
+            CatalogFormScreen<T>(config: _config, mode: CatalogFormMode.create),
       ),
     );
     if (created == true) _reload();
@@ -453,9 +452,9 @@ class _CatalogDashboardScreenState<T>
       await ref.read(catalogAdminApiProvider).unarchive(_config.path, id);
       _reload();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Запись восстановлена')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Запись восстановлена')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -570,33 +569,6 @@ class _CatalogStatsBar extends StatelessWidget {
   }
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.archived});
-
-  final bool archived;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = archived ? scheme.outline : scheme.primary;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withAlpha(24),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        archived ? 'Архив' : 'Активна',
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.icon,
@@ -613,8 +585,8 @@ class _EmptyState extends StatelessWidget {
     final message = filtered
         ? 'Ничего не найдено по текущим фильтрам'
         : archived
-            ? 'В архиве пока нет записей'
-            : 'Записей пока нет';
+        ? 'В архиве пока нет записей'
+        : 'Записей пока нет';
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
