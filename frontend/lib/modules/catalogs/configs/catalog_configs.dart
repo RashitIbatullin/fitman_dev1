@@ -165,6 +165,7 @@ final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(
   title: 'Виды упражнений',
   singular: 'Вид упражнения',
   icon: Icons.directions_run,
+  listOnly: true,
   provider: exerciseKindsCatalogProvider,
   parse: ExerciseKind.fromJson,
   toJson: (item) => item.toJson(),
