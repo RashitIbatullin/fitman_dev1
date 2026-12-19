@@ -10,16 +10,30 @@ enum CatalogFieldKind {
   boolean,
   select,
   multiSelect,
+  exerciseList,
   date,
   dateTime,
 }
 
 /// Вариант выпадающего списка.
 class CatalogOption {
-  const CatalogOption(this.value, this.label);
+  const CatalogOption(
+    this.value,
+    this.label, {
+    this.repeatQty,
+    this.durationExec,
+    this.durationRest,
+    this.caloriesOut,
+  });
 
   final String value;
   final String label;
+
+  /// Параметры упражнения из шаблона (для выбора в наборе).
+  final int? repeatQty;
+  final double? durationExec;
+  final double? durationRest;
+  final double? caloriesOut;
 }
 
 typedef CatalogOptionsLoader = List<CatalogOption> Function(WidgetRef ref);

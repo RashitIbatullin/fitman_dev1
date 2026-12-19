@@ -62,7 +62,17 @@ List<CatalogOption> _exerciseOptions(WidgetRef ref) {
   final items =
       ref.watch(exercisesCatalogProvider(false)).valueOrNull ??
       const <ExerciseTemplate>[];
-  return [for (final item in items) CatalogOption(item.id, item.name)];
+  return [
+    for (final item in items)
+      CatalogOption(
+        item.id,
+        item.name,
+        repeatQty: item.repeatQty,
+        durationExec: item.durationExec,
+        durationRest: item.durationRest,
+        caloriesOut: item.caloriesOut,
+      ),
+  ];
 }
 
 List<CatalogOption> _setOptions(WidgetRef ref) {
@@ -256,7 +266,8 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
         'Время: ${_number(item.durationExec!)} мин',
       if (item.durationRest != null)
         'Отдых: ${_number(item.durationRest!)} мин',
-      if (item.caloriesOut != null) 'Калории: ${_number(item.caloriesOut!)}',
+      if (item.caloriesOut != null)
+        'Калории: ${_number(item.caloriesOut!)} ккал',
       if (item.isGroup) 'Групповое',
       item.isPublic ? 'Доступно всем' : 'Только автору',
     ];
@@ -293,7 +304,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
     ),
     CatalogFieldSpec(
       key: 'caloriesOut',
-      label: 'Расход калорий',
+      label: 'Расход калорий, ккал',
       kind: CatalogFieldKind.decimal,
     ),
     CatalogFieldSpec(
@@ -327,7 +338,8 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
   groupOf: (item) => item.levelName ?? 'Без уровня',
   metricOf: (item) =>
       'Упражнений: ${item.exerciseQty} · Длительность: '
-      '${_number(item.durationSum)} мин · Калории: ${_number(item.caloriesOutSum)}',
+      '${_number(item.durationSum)} мин · '
+      'Калории: ${_number(item.caloriesOutSum)} ккал',
   searchTextOf: (item) =>
       '${item.name} ${item.levelName ?? ''} ${item.description ?? ''} '
       '${item.note ?? ''} ${item.createdByName ?? ''}',
@@ -352,9 +364,9 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       kind: CatalogFieldKind.multiline,
     ),
     CatalogFieldSpec(
-      key: 'exerciseIds',
+      key: 'exercises',
       label: 'Упражнения в наборе',
-      kind: CatalogFieldKind.multiSelect,
+      kind: CatalogFieldKind.exerciseList,
       options: _exerciseOptions,
     ),
     CatalogFieldSpec(
@@ -386,7 +398,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
   metricOf: (item) =>
       'Наборов: ${item.setQty} · Упражнений: ${item.exerciseQty} · '
       'Длительность: ${_number(item.durationSum)} мин · '
-      'Калории: ${_number(item.caloriesOutSum)}',
+      'Калории: ${_number(item.caloriesOutSum)} ккал',
   searchTextOf: (item) =>
       '${item.name} ${item.goalName ?? ''} ${item.description ?? ''} '
       '${item.note ?? ''} ${item.createdByName ?? ''}',

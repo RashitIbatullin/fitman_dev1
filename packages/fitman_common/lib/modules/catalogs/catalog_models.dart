@@ -84,6 +84,7 @@ class ExerciseSet with _$ExerciseSet {
     String? createdAt,
     String? updatedAt,
     @Default([]) List<String> exerciseIds,
+    @Default([]) List<SetExercise> exercises,
     @Default(0) int exerciseQty,
     @Default(0) double durationExecSum,
     @Default(0) double durationRestSum,
@@ -93,6 +94,25 @@ class ExerciseSet with _$ExerciseSet {
 
   factory ExerciseSet.fromJson(Map<String, dynamic> json) =>
       _$ExerciseSetFromJson(json);
+}
+
+/// Упражнение в наборе с собственными параметрами.
+///
+/// Значения — эффективные (собственные или из шаблона упражнения);
+/// при сохранении набора отправляются в связку «набор — упражнение».
+@freezed
+class SetExercise with _$SetExercise {
+  const factory SetExercise({
+    required String exerciseId,
+    String? exerciseName,
+    int? repeatQty,
+    double? durationExec,
+    double? durationRest,
+    double? caloriesOut,
+  }) = _SetExercise;
+
+  factory SetExercise.fromJson(Map<String, dynamic> json) =>
+      _$SetExerciseFromJson(json);
 }
 
 /// План тренировок шаблона (каталог `training_plan_templates`).

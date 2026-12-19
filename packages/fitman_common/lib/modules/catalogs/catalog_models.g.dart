@@ -119,6 +119,11 @@ _$ExerciseSetImpl _$$ExerciseSetImplFromJson(Map<String, dynamic> json) =>
               ?.map((e) => e as String)
               .toList() ??
           const [],
+      exercises:
+          (json['exercises'] as List<dynamic>?)
+              ?.map((e) => SetExercise.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
       exerciseQty: (json['exercise_qty'] as num?)?.toInt() ?? 0,
       durationExecSum: (json['duration_exec_sum'] as num?)?.toDouble() ?? 0,
       durationRestSum: (json['duration_rest_sum'] as num?)?.toDouble() ?? 0,
@@ -141,11 +146,32 @@ Map<String, dynamic> _$$ExerciseSetImplToJson(_$ExerciseSetImpl instance) =>
       'created_at': instance.createdAt,
       'updated_at': instance.updatedAt,
       'exercise_ids': instance.exerciseIds,
+      'exercises': instance.exercises,
       'exercise_qty': instance.exerciseQty,
       'duration_exec_sum': instance.durationExecSum,
       'duration_rest_sum': instance.durationRestSum,
       'duration_sum': instance.durationSum,
       'calories_out_sum': instance.caloriesOutSum,
+    };
+
+_$SetExerciseImpl _$$SetExerciseImplFromJson(Map<String, dynamic> json) =>
+    _$SetExerciseImpl(
+      exerciseId: json['exercise_id'] as String,
+      exerciseName: json['exercise_name'] as String?,
+      repeatQty: (json['repeat_qty'] as num?)?.toInt(),
+      durationExec: (json['duration_exec'] as num?)?.toDouble(),
+      durationRest: (json['duration_rest'] as num?)?.toDouble(),
+      caloriesOut: (json['calories_out'] as num?)?.toDouble(),
+    );
+
+Map<String, dynamic> _$$SetExerciseImplToJson(_$SetExerciseImpl instance) =>
+    <String, dynamic>{
+      'exercise_id': instance.exerciseId,
+      'exercise_name': instance.exerciseName,
+      'repeat_qty': instance.repeatQty,
+      'duration_exec': instance.durationExec,
+      'duration_rest': instance.durationRest,
+      'calories_out': instance.caloriesOut,
     };
 
 _$TrainingPlanTemplateImpl _$$TrainingPlanTemplateImplFromJson(

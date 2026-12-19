@@ -84,6 +84,13 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
           _values[field.key] = raw is List
               ? raw.map((item) => item.toString()).toList()
               : <String>[];
+        case CatalogFieldKind.exerciseList:
+          _values[field.key] = raw is List
+              ? [
+                  for (final item in raw)
+                    if (item is Map) Map<String, dynamic>.from(item),
+                ]
+              : <Map<String, dynamic>>[];
       }
     }
   }
@@ -221,6 +228,11 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
         return Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: _buildMultiSelect(field, editable),
+        );
+      case CatalogFieldKind.exerciseList:
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: _buildExerciseList(field, editable),
         );
       case CatalogFieldKind.date:
       case CatalogFieldKind.dateTime:
@@ -400,6 +412,405 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     );
   }
 
+  Widget _buildExerciseList(CatalogFieldSpec field, bool editable) {
+    final options = field.options?.call(ref) ?? const <CatalogOption>[];
+    final optionsById = {for (final option in options) option.value: option};
+    final raw = _values[field.key];
+    final items = <Map<String, dynamic>>[
+      if (raw is List)
+        for (final item in raw)
+          if (item is Map) Map<String, dynamic>.from(item),
+    ];
+    final selectedIds = {
+      for (final item in items) item['exerciseId']?.toString() ?? '',
+    };
+    final available = options
+        .where((option) => !selectedIds.contains(option.value))
+        .toList();
+
+    void update(List<Map<String, dynamic>> next) {
+      setState(() {
+        _values[field.key] = next;
+        _dirty = true;
+      });
+    }
+
+    return InputDecorator(
+      decoration: InputDecoration(
+        labelText: field.label,
+        border: const OutlineInputBorder(),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (items.isEmpty)
+            const Text('Ничего не выбрано')
+          else
+            for (var i = 0; i < items.length; i++)
+              _buildExerciseItem(
+                items: items,
+                index: i,
+                optionsById: optionsById,
+                editable: editable,
+                update: update,
+              ),
+          if (editable && available.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              key: ValueKey(
+                'catalog-exercises-add-${field.key}-${items.length}',
+              ),
+              isExpanded: true,
+              decoration: const InputDecoration(
+                hintText: 'Добавить упражнение',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: [
+                for (final option in available)
+                  DropdownMenuItem(
+                    value: option.value,
+                    child: Text(option.label, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value == null || value.isEmpty) return;
+                final option = optionsById[value];
+                if (option == null) return;
+                update([
+                  ...items,
+                  <String, dynamic>{
+                    'exerciseId': option.value,
+                    'exerciseName': option.label,
+                    'repeatQty': option.repeatQty,
+                    'durationExec': option.durationExec,
+                    'durationRest': option.durationRest,
+                    'caloriesOut': option.caloriesOut,
+                  },
+                ]);
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExerciseItem({
+    required List<Map<String, dynamic>> items,
+    required int index,
+    required Map<String, CatalogOption> optionsById,
+    required bool editable,
+    required void Function(List<Map<String, dynamic>>) update,
+  }) {
+    final item = items[index];
+    final option = optionsById[item['exerciseId']?.toString()];
+    final name = _exerciseName(item, option);
+    final theme = Theme.of(context);
+    final borderColor = theme.colorScheme.outlineVariant;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(10, 8, 4, 4),
+      decoration: BoxDecoration(
+        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _exerciseParamsSummary(item, option),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              if (editable)
+                IconButton(
+                  tooltip: 'Изменить параметры',
+                  onPressed: () => _editExerciseParams(
+                    items: items,
+                    index: index,
+                    option: option,
+                    onChanged: update,
+                  ),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+            ],
+          ),
+          if (editable)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(
+                  tooltip: 'Выше',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: index == 0
+                      ? null
+                      : () {
+                          final next = [...items];
+                          final moved = next.removeAt(index);
+                          next.insert(index - 1, moved);
+                          update(next);
+                        },
+                  icon: const Icon(Icons.arrow_upward),
+                ),
+                IconButton(
+                  tooltip: 'Ниже',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: index == items.length - 1
+                      ? null
+                      : () {
+                          final next = [...items];
+                          final moved = next.removeAt(index);
+                          next.insert(index + 1, moved);
+                          update(next);
+                        },
+                  icon: const Icon(Icons.arrow_downward),
+                ),
+                IconButton(
+                  tooltip: 'Убрать',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    final next = [...items]..removeAt(index);
+                    update(next);
+                  },
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _exerciseName(Map<String, dynamic> item, CatalogOption? option) {
+    final name = item['exerciseName']?.toString().trim() ?? '';
+    if (name.isNotEmpty) return name;
+    return option?.label ?? 'Недоступный элемент';
+  }
+
+  Object? _effectiveExerciseValue(
+    Map<String, dynamic> item,
+    CatalogOption? option,
+    String key,
+  ) {
+    final value = item[key];
+    if (value != null) return value;
+    return switch (key) {
+      'repeatQty' => option?.repeatQty,
+      'durationExec' => option?.durationExec,
+      'durationRest' => option?.durationRest,
+      'caloriesOut' => option?.caloriesOut,
+      _ => null,
+    };
+  }
+
+  String _exerciseParamsSummary(
+    Map<String, dynamic> item,
+    CatalogOption? option,
+  ) {
+    final repeats = _effectiveExerciseValue(item, option, 'repeatQty');
+    final exec = _formatExerciseValue(
+      _effectiveExerciseValue(item, option, 'durationExec'),
+      'мин',
+    );
+    final rest = _formatExerciseValue(
+      _effectiveExerciseValue(item, option, 'durationRest'),
+      'мин',
+    );
+    final calories = _formatExerciseValue(
+      _effectiveExerciseValue(item, option, 'caloriesOut'),
+      'ккал',
+    );
+    return 'Повторы: ${repeats ?? '—'} · Время: $exec · '
+        'Отдых: $rest · Калории: $calories';
+  }
+
+  String _formatExerciseValue(Object? value, String unit) {
+    if (value == null) return '—';
+    final number = value is num
+        ? value.toDouble()
+        : double.tryParse(value.toString().replaceAll(',', '.'));
+    if (number == null) return '${value.toString()} $unit';
+    final text = number == number.roundToDouble()
+        ? number.toInt().toString()
+        : number.toStringAsFixed(1).replaceAll('.', ',');
+    return '$text $unit';
+  }
+
+  Future<void> _editExerciseParams({
+    required List<Map<String, dynamic>> items,
+    required int index,
+    required CatalogOption? option,
+    required void Function(List<Map<String, dynamic>>) onChanged,
+  }) async {
+    final item = items[index];
+    final name = _exerciseName(item, option);
+    final repeatController = TextEditingController(
+      text: _formatInputValue(
+        _effectiveExerciseValue(item, option, 'repeatQty'),
+      ),
+    );
+    final execController = TextEditingController(
+      text: _formatInputValue(
+        _effectiveExerciseValue(item, option, 'durationExec'),
+      ),
+    );
+    final restController = TextEditingController(
+      text: _formatInputValue(
+        _effectiveExerciseValue(item, option, 'durationRest'),
+      ),
+    );
+    final caloriesController = TextEditingController(
+      text: _formatInputValue(
+        _effectiveExerciseValue(item, option, 'caloriesOut'),
+      ),
+    );
+    final formKey = GlobalKey<FormState>();
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Параметры: $name'),
+        content: SizedBox(
+          width: 380,
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: repeatController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Количество повторов',
+                    ),
+                    validator: _validateNonNegativeInt,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: execController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Время выполнения, мин',
+                    ),
+                    validator: _validateNonNegativeDouble,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: restController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Время отдыха, мин',
+                    ),
+                    validator: _validateNonNegativeDouble,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: caloriesController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Расход калорий, ккал',
+                    ),
+                    validator: _validateNonNegativeDouble,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!(formKey.currentState?.validate() ?? false)) return;
+              Navigator.pop(dialogContext, {
+                'repeatQty': repeatController.text.trim(),
+                'durationExec': execController.text.trim(),
+                'durationRest': restController.text.trim(),
+                'caloriesOut': caloriesController.text.trim(),
+              });
+            },
+            child: const Text('ОК'),
+          ),
+        ],
+      ),
+    );
+    repeatController.dispose();
+    execController.dispose();
+    restController.dispose();
+    caloriesController.dispose();
+    if (result == null || !mounted) return;
+    final next = [...items];
+    next[index] = {
+      ...item,
+      'repeatQty': _parseIntValue(result['repeatQty']),
+      'durationExec': _parseDoubleValue(result['durationExec']),
+      'durationRest': _parseDoubleValue(result['durationRest']),
+      'caloriesOut': _parseDoubleValue(result['caloriesOut']),
+    };
+    onChanged(next);
+  }
+
+  String _formatInputValue(Object? value) {
+    if (value == null) return '';
+    if (value is num) {
+      if (value == value.roundToDouble()) return value.toInt().toString();
+      return value.toString();
+    }
+    return value.toString();
+  }
+
+  int? _parseIntValue(String? value) {
+    final text = value?.trim() ?? '';
+    return text.isEmpty ? null : int.tryParse(text);
+  }
+
+  double? _parseDoubleValue(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    return double.tryParse(text.replaceAll(',', '.'));
+  }
+
+  String? _validateNonNegativeInt(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final parsed = int.tryParse(text);
+    if (parsed == null || parsed < 0) return 'Целое число не меньше 0';
+    return null;
+  }
+
+  String? _validateNonNegativeDouble(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final parsed = double.tryParse(text.replaceAll(',', '.'));
+    if (parsed == null || parsed < 0) return 'Число не меньше 0';
+    return null;
+  }
+
   Future<void> _pickDate(CatalogFieldSpec field) async {
     final current = DateTime.tryParse(
       _values[field.key]?.toString() ?? '',
@@ -478,6 +889,15 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
         final value = _values[field.key];
         if (value is List) return value.map((item) => item.toString()).toList();
         return <String>[];
+      case CatalogFieldKind.exerciseList:
+        final value = _values[field.key];
+        if (value is List) {
+          return [
+            for (final item in value)
+              if (item is Map) Map<String, dynamic>.from(item),
+          ];
+        }
+        return <Map<String, dynamic>>[];
       case CatalogFieldKind.date:
       case CatalogFieldKind.dateTime:
         return _values[field.key];

@@ -265,7 +265,7 @@ class CatalogAdminService {
         if (kind == CatalogKind.exerciseSets) ...{
           'levelTrainingId': old['levelTrainingId'],
           'description': old['description'],
-          'exerciseIds': old['exerciseIds'],
+          'exercises': old['exercises'],
         } else ...{
           'goalTrainingId': old['goalTrainingId'],
           'description': old['description'],
@@ -372,10 +372,9 @@ class CatalogAdminService {
           session: session,
           message: 'Уровень подготовки недоступен',
         );
-        await _validateReferenceList(
-          CatalogKind.exercises,
-          data['exerciseIds'],
-          old?['exerciseIds'],
+        await _validateExerciseReferences(
+          data['exercises'],
+          old?['exercises'],
           user: user,
           session: session,
           message: 'Упражнение недоступно или находится в архиве',
@@ -440,6 +439,41 @@ class CatalogAdminService {
     }
   }
 
+  /// Проверяет список упражнений набора: элементы приходят объектами
+  /// `{exerciseId, repeatQty, durationExec, durationRest, caloriesOut}`.
+  Future<void> _validateExerciseReferences(
+    Object? raw,
+    Object? oldRaw, {
+    required User user,
+    required Session session,
+    required String message,
+  }) async {
+    final ids = _exerciseIds(raw);
+    final oldIds = _exerciseIds(oldRaw);
+    if (oldRaw != null && _sameIds(ids, oldIds)) return;
+    for (final id in ids) {
+      if (!await _isActiveVisibleReference(
+        CatalogKind.exercises,
+        id,
+        user,
+        session,
+      )) {
+        throw ValidationException(message);
+      }
+    }
+  }
+
+  List<String> _exerciseIds(Object? raw) {
+    if (raw is! List) return const [];
+    final result = <String>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final id = item['exerciseId']?.toString().trim() ?? '';
+      if (id.isNotEmpty && !result.contains(id)) result.add(id);
+    }
+    return result;
+  }
+
   Future<bool> _isActiveVisibleReference(
     CatalogKind kind,
     String id,
@@ -502,8 +536,8 @@ class CatalogAdminService {
           'note': _note(data),
         };
       case CatalogKind.exerciseSets:
-        final exerciseIds = _uuidList(data, 'exerciseIds');
-        if (exerciseIds.isEmpty) {
+        final exercises = _exerciseItems(data);
+        if (exercises.isEmpty) {
           throw const ValidationException(
             'В наборе должно быть хотя бы одно упражнение',
           );
@@ -519,7 +553,7 @@ class CatalogAdminService {
           if (allowVisibility && data.containsKey('isPublic'))
             'isPublic': _optionalBool(data, 'isPublic') ?? true,
           'note': _note(data),
-          'exerciseIds': exerciseIds,
+          'exercises': exercises,
         };
       case CatalogKind.trainingPlans:
         final setIds = _uuidList(data, 'setIds');
@@ -600,6 +634,44 @@ class CatalogAdminService {
       throw const ValidationException('Примечание — не более 100 символов');
     }
     return value;
+  }
+
+  /// Разбирает упражнения набора с собственными параметрами.
+  ///
+  /// Для обратной совместимости принимает и старый список `exerciseIds`:
+  /// тогда параметры берутся из шаблона упражнения.
+  List<Map<String, Object?>> _exerciseItems(Map<String, dynamic> data) {
+    final raw = data['exercises'];
+    if (raw is List) {
+      final result = <Map<String, Object?>>[];
+      final seen = <String>{};
+      for (final item in raw) {
+        if (item is! Map) {
+          throw const ValidationException(
+            'Поле exercises должно быть списком объектов',
+          );
+        }
+        final map = Map<String, dynamic>.from(item);
+        final exerciseId = _requiredUuid(
+          map,
+          'exerciseId',
+          'Укажите упражнение',
+        );
+        if (!seen.add(exerciseId)) continue;
+        result.add({
+          'exerciseId': exerciseId,
+          'repeatQty': _optionalInt(map, 'repeatQty', min: 0),
+          'durationExec': _optionalDouble(map, 'durationExec', min: 0),
+          'durationRest': _optionalDouble(map, 'durationRest', min: 0),
+          'caloriesOut': _optionalDouble(map, 'caloriesOut', min: 0),
+        });
+      }
+      return result;
+    }
+    final ids = _uuidList(data, 'exerciseIds');
+    return [
+      for (final id in ids) <String, Object?>{'exerciseId': id},
+    ];
   }
 
   String _requiredText(Map<String, dynamic> data, String field) {

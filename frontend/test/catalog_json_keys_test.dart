@@ -59,11 +59,29 @@ void main() {
         'isPublic': false,
         'createdByName': 'Иванов И.',
         'exerciseIds': ['b', 'a'],
+        'exercises': [
+          {
+            'exerciseId': 'b',
+            'exerciseName': 'Жим лёжа',
+            'repeatQty': 12,
+            'durationExec': 2.5,
+            'durationRest': 1.0,
+            'caloriesOut': 25.0,
+          },
+          {'exerciseId': 'a', 'exerciseName': 'Планка'},
+        ],
       }),
     );
     expect(set.isPublic, isFalse);
     expect(set.createdByName, 'Иванов И.');
     expect(set.exerciseIds, ['b', 'a']);
+    expect(set.exercises, hasLength(2));
+    expect(set.exercises.first.exerciseId, 'b');
+    expect(set.exercises.first.exerciseName, 'Жим лёжа');
+    expect(set.exercises.first.repeatQty, 12);
+    expect(set.exercises.first.durationExec, 2.5);
+    expect(set.exercises.first.durationRest, 1.0);
+    expect(set.exercises.first.caloriesOut, 25.0);
 
     final plan = TrainingPlanTemplate.fromJson(
       catalogResponseToSnakeCase({

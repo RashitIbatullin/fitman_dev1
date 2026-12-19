@@ -19,12 +19,33 @@ class _Relation {
     required this.ownerColumn,
     required this.targetColumn,
     required this.apiKey,
+    this.withExerciseParams = false,
   });
 
   final String table;
   final String ownerColumn;
   final String targetColumn;
   final String apiKey;
+
+  /// Связка «набор — упражнение» хранит собственные параметры упражнения.
+  final bool withExerciseParams;
+}
+
+/// Элемент связи с необязательными параметрами упражнения в наборе.
+class _RelationItem {
+  const _RelationItem(
+    this.targetId, {
+    this.repeatQty,
+    this.durationExec,
+    this.durationRest,
+    this.caloriesOut,
+  });
+
+  final String targetId;
+  final int? repeatQty;
+  final double? durationExec;
+  final double? durationRest;
+  final double? caloriesOut;
 }
 
 /// SQL-слой каталогов: чтение с расчётными показателями и запись.
@@ -90,7 +111,7 @@ class CatalogAdminRepository {
       await _replaceRelation(
         relation,
         ownerId: id,
-        targets: _stringList(data[relation.apiKey]),
+        items: _relationItems(relation, data),
         actorId: actorId,
         session: session,
       );
@@ -130,7 +151,7 @@ class CatalogAdminRepository {
       await _replaceRelation(
         relation,
         ownerId: id,
-        targets: _stringList(data[relation.apiKey]),
+        items: _relationItems(relation, data),
         actorId: actorId,
         session: session,
       );
@@ -268,7 +289,7 @@ class CatalogAdminRepository {
   Future<void> _replaceRelation(
     _Relation relation, {
     required String ownerId,
-    required List<String> targets,
+    required List<_RelationItem> items,
     required String actorId,
     required Session session,
   }) async {
@@ -279,8 +300,49 @@ class CatalogAdminRepository {
       ),
       parameters: {'ownerId': ownerId},
     );
-    for (var position = 0; position < targets.length; position++) {
-      final target = targets[position];
+    for (var position = 0; position < items.length; position++) {
+      final item = items[position];
+      final params = <String, Object?>{
+        'ownerId': ownerId,
+        'targetId': item.targetId,
+        'position': position,
+        'actorId': actorId,
+      };
+      if (relation.withExerciseParams) {
+        params.addAll({
+          'repeatQty': item.repeatQty,
+          'durationExec': item.durationExec,
+          'durationRest': item.durationRest,
+          'caloriesOut': item.caloriesOut,
+        });
+        await session.execute(
+          Sql.named('''
+            INSERT INTO ${relation.table}
+              (${relation.ownerColumn}, ${relation.targetColumn}, position,
+               repeat_qty, duration_exec, duration_rest, calories_out,
+               created_by)
+            VALUES (
+              CAST(@ownerId AS uuid),
+              CAST(@targetId AS uuid),
+              @position,
+              CAST(@repeatQty AS integer),
+              CAST(@durationExec AS double precision),
+              CAST(@durationRest AS double precision),
+              CAST(@caloriesOut AS double precision),
+              CAST(@actorId AS uuid)
+            )
+            ON CONFLICT (${relation.ownerColumn}, ${relation.targetColumn})
+            DO UPDATE SET
+              position = EXCLUDED.position,
+              repeat_qty = EXCLUDED.repeat_qty,
+              duration_exec = EXCLUDED.duration_exec,
+              duration_rest = EXCLUDED.duration_rest,
+              calories_out = EXCLUDED.calories_out
+          '''),
+          parameters: params,
+        );
+        continue;
+      }
       await session.execute(
         Sql.named('''
           INSERT INTO ${relation.table}
@@ -295,12 +357,7 @@ class CatalogAdminRepository {
           ON CONFLICT (${relation.ownerColumn}, ${relation.targetColumn})
           DO UPDATE SET position = EXCLUDED.position
         '''),
-        parameters: {
-          'ownerId': ownerId,
-          'targetId': target,
-          'position': position,
-          'actorId': actorId,
-        },
+        parameters: params,
       );
     }
   }
@@ -328,9 +385,44 @@ class CatalogAdminRepository {
     return value.toString();
   }
 
-  List<String> _stringList(Object? value) {
-    if (value is! List) return const [];
-    return value.map((item) => item.toString()).toList();
+  List<_RelationItem> _relationItems(
+    _Relation relation,
+    Map<String, Object?> data,
+  ) {
+    final raw = data[relation.apiKey];
+    if (raw is! List) return const [];
+    if (relation.withExerciseParams) {
+      final items = <_RelationItem>[];
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final exerciseId = item['exerciseId']?.toString().trim() ?? '';
+        if (exerciseId.isEmpty) continue;
+        items.add(
+          _RelationItem(
+            exerciseId,
+            repeatQty: _intOrNull(item['repeatQty']),
+            durationExec: _doubleOrNull(item['durationExec']),
+            durationRest: _doubleOrNull(item['durationRest']),
+            caloriesOut: _doubleOrNull(item['caloriesOut']),
+          ),
+        );
+      }
+      return items;
+    }
+    return [for (final item in raw) _RelationItem(item.toString())];
+  }
+
+  int? _intOrNull(Object? value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value.toString());
+  }
+
+  double? _doubleOrNull(Object? value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString());
   }
 
   String _cast(String? cast, String param) {
@@ -356,7 +448,8 @@ class CatalogAdminRepository {
           table: 'set_exercises_templates_exercis_templates',
           ownerColumn: 'set_exercises_template_id',
           targetColumn: 'exercis_template_id',
-          apiKey: 'exerciseIds',
+          apiKey: 'exercises',
+          withExerciseParams: true,
         );
       case CatalogKind.trainingPlans:
         return const _Relation(
@@ -523,26 +616,31 @@ class CatalogAdminRepository {
                     FROM set_exercises_templates_exercis_templates r
                    WHERE r.set_exercises_template_id = t.id)::int
                    AS "exerciseQty",
-                 COALESCE((SELECT sum(COALESCE(e.duration_exec, 0))
+                 COALESCE((SELECT sum(COALESCE(r.duration_exec,
+                                                e.duration_exec, 0))
                     FROM set_exercises_templates_exercis_templates r
                     JOIN exercises_templates e
                       ON e.id = r.exercis_template_id
                    WHERE r.set_exercises_template_id = t.id), 0)::double precision
                    AS "durationExecSum",
-                 COALESCE((SELECT sum(COALESCE(e.duration_rest, 0))
+                 COALESCE((SELECT sum(COALESCE(r.duration_rest,
+                                                e.duration_rest, 0))
                     FROM set_exercises_templates_exercis_templates r
                     JOIN exercises_templates e
                       ON e.id = r.exercis_template_id
                    WHERE r.set_exercises_template_id = t.id), 0)::double precision
                    AS "durationRestSum",
-                 COALESCE((SELECT sum(COALESCE(e.duration_exec, 0)
-                                      + COALESCE(e.duration_rest, 0))
+                 COALESCE((SELECT sum(COALESCE(r.duration_exec,
+                                                e.duration_exec, 0)
+                                       + COALESCE(r.duration_rest,
+                                                  e.duration_rest, 0))
                     FROM set_exercises_templates_exercis_templates r
                     JOIN exercises_templates e
                       ON e.id = r.exercis_template_id
                    WHERE r.set_exercises_template_id = t.id), 0)::double precision
                    AS "durationSum",
-                 COALESCE((SELECT sum(COALESCE(e.calories_out, 0))
+                 COALESCE((SELECT sum(COALESCE(r.calories_out,
+                                                e.calories_out, 0))
                     FROM set_exercises_templates_exercis_templates r
                     JOIN exercises_templates e
                       ON e.id = r.exercis_template_id
@@ -552,7 +650,24 @@ class CatalogAdminRepository {
                                             ORDER BY r.position, r.created_at, r.id)
                     FROM set_exercises_templates_exercis_templates r
                    WHERE r.set_exercises_template_id = t.id), '[]'::jsonb)
-                   AS "exerciseIds"
+                   AS "exerciseIds",
+                 COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                                    'exerciseId', r.exercis_template_id,
+                                    'exerciseName', e.name,
+                                    'repeatQty', COALESCE(r.repeat_qty,
+                                                          e.repeat_qty),
+                                    'durationExec', COALESCE(r.duration_exec,
+                                                          e.duration_exec),
+                                    'durationRest', COALESCE(r.duration_rest,
+                                                          e.duration_rest),
+                                    'caloriesOut', COALESCE(r.calories_out,
+                                                          e.calories_out)
+                                  ) ORDER BY r.position, r.created_at, r.id)
+                    FROM set_exercises_templates_exercis_templates r
+                    JOIN exercises_templates e
+                      ON e.id = r.exercis_template_id
+                   WHERE r.set_exercises_template_id = t.id), '[]'::jsonb)
+                   AS "exercises"
           FROM sets_exercises_templates t
           LEFT JOIN levels_training l ON l.id = t.level_training_id
           LEFT JOIN users u ON u.id = t.created_by
@@ -584,7 +699,8 @@ class CatalogAdminRepository {
                       ON se.set_exercises_template_id = r.set_exercises_template_id
                    WHERE r.training_plan_template_id = t.id), 0)::int
                    AS "exerciseQty",
-                 COALESCE((SELECT sum(COALESCE(e.duration_exec, 0))
+                 COALESCE((SELECT sum(COALESCE(se.duration_exec,
+                                                e.duration_exec, 0))
                     FROM training_plan__templates_set_exercises_templates r
                     JOIN set_exercises_templates_exercis_templates se
                       ON se.set_exercises_template_id = r.set_exercises_template_id
@@ -592,7 +708,8 @@ class CatalogAdminRepository {
                       ON e.id = se.exercis_template_id
                    WHERE r.training_plan_template_id = t.id), 0)::double precision
                    AS "durationExecSum",
-                 COALESCE((SELECT sum(COALESCE(e.duration_rest, 0))
+                 COALESCE((SELECT sum(COALESCE(se.duration_rest,
+                                                e.duration_rest, 0))
                     FROM training_plan__templates_set_exercises_templates r
                     JOIN set_exercises_templates_exercis_templates se
                       ON se.set_exercises_template_id = r.set_exercises_template_id
@@ -600,8 +717,10 @@ class CatalogAdminRepository {
                       ON e.id = se.exercis_template_id
                    WHERE r.training_plan_template_id = t.id), 0)::double precision
                    AS "durationRestSum",
-                 COALESCE((SELECT sum(COALESCE(e.duration_exec, 0)
-                                      + COALESCE(e.duration_rest, 0))
+                 COALESCE((SELECT sum(COALESCE(se.duration_exec,
+                                                e.duration_exec, 0)
+                                       + COALESCE(se.duration_rest,
+                                                  e.duration_rest, 0))
                     FROM training_plan__templates_set_exercises_templates r
                     JOIN set_exercises_templates_exercis_templates se
                       ON se.set_exercises_template_id = r.set_exercises_template_id
@@ -609,7 +728,8 @@ class CatalogAdminRepository {
                       ON e.id = se.exercis_template_id
                    WHERE r.training_plan_template_id = t.id), 0)::double precision
                    AS "durationSum",
-                 COALESCE((SELECT sum(COALESCE(e.calories_out, 0))
+                 COALESCE((SELECT sum(COALESCE(se.calories_out,
+                                                e.calories_out, 0))
                     FROM training_plan__templates_set_exercises_templates r
                     JOIN set_exercises_templates_exercis_templates se
                       ON se.set_exercises_template_id = r.set_exercises_template_id

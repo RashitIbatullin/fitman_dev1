@@ -217,6 +217,80 @@ void main() {
     );
   }, skip: skipReason);
 
+  test(
+    'параметры упражнения в наборе сохраняются и попадают в итоги',
+    () async {
+      final created = await service.create(
+        CatalogKind.exerciseSets,
+        {
+          'name': 'Набор с параметрами $suffix',
+          'exercises': [
+            {
+              'exerciseId': exerciseB,
+              'repeatQty': 12,
+              'durationExec': 2.5,
+              'durationRest': 1,
+              'caloriesOut': 25,
+            },
+            {
+              'exerciseId': exerciseA,
+              'repeatQty': 8,
+              'durationExec': 1.5,
+              'durationRest': 0.5,
+              'caloriesOut': 10,
+            },
+          ],
+        },
+        user: admin,
+        audit: auditOf(admin),
+      );
+
+      final exercises = (created['exercises'] as List).cast<Map>();
+      expect(exercises, hasLength(2));
+      expect(exercises[0]['exerciseId'], exerciseB);
+      expect(exercises[0]['repeatQty'], 12);
+      expect(exercises[0]['durationExec'], 2.5);
+      expect(exercises[0]['durationRest'], 1);
+      expect(exercises[0]['caloriesOut'], 25);
+      expect(exercises[0]['exerciseName'], contains('Упражнение B'));
+      expect(created['durationExecSum'], closeTo(4.0, 0.001));
+      expect(created['durationRestSum'], closeTo(1.5, 0.001));
+      expect(created['durationSum'], closeTo(5.5, 0.001));
+      expect(created['caloriesOutSum'], closeTo(35.0, 0.001));
+
+      final updated = await service.update(
+        CatalogKind.exerciseSets,
+        created['id']!.toString(),
+        {
+          'name': 'Набор с параметрами $suffix',
+          'exercises': [
+            {
+              'exerciseId': exerciseA,
+              'repeatQty': 8,
+              'durationExec': 1.5,
+              'durationRest': 0.5,
+              'caloriesOut': 10,
+            },
+            {
+              'exerciseId': exerciseB,
+              'repeatQty': 15,
+              'durationExec': 3,
+              'durationRest': 2,
+              'caloriesOut': 30,
+            },
+          ],
+        },
+        user: admin,
+        audit: auditOf(admin),
+      );
+      final updatedExercises = (updated['exercises'] as List).cast<Map>();
+      expect(updatedExercises[0]['exerciseId'], exerciseA);
+      expect(updatedExercises[1]['repeatQty'], 15);
+      expect(updated['exerciseIds'], [exerciseA, exerciseB]);
+    },
+    skip: skipReason,
+  );
+
   test('пустой набор, пустой план и архивное упражнение отклоняются', () async {
     await expectLater(
       service.create(
