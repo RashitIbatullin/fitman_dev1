@@ -77,6 +77,27 @@ List<String> _levelNames(WidgetRef ref) {
   return [for (final item in items) item.name];
 }
 
+List<String> _kindNames(WidgetRef ref) {
+  final items =
+      ref.watch(exerciseKindsCatalogProvider(false)).valueOrNull ??
+      const <ExerciseKind>[];
+  return [for (final item in items) item.name];
+}
+
+List<String> _typeNames(WidgetRef ref) {
+  final items =
+      ref.watch(exerciseTypesCatalogProvider(false)).valueOrNull ??
+      const <ExerciseType>[];
+  return [for (final item in items) item.name];
+}
+
+List<String> _goalNames(WidgetRef ref) {
+  final items =
+      ref.watch(goalsCatalogProvider(false)).valueOrNull ??
+      const <GoalTraining>[];
+  return [for (final item in items) item.name];
+}
+
 List<CatalogOption> _goalOptions(WidgetRef ref) {
   final items =
       ref.watch(goalsCatalogProvider(false)).valueOrNull ??
@@ -211,7 +232,7 @@ final goalsCatalogConfig = CatalogScreenConfig<GoalTraining>(
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
-  extraStatLabel: 'С замечанием',
+  extraStatLabel: 'С примечанием',
   extraStatValue: (all) =>
       all.where((item) => item.note != null).length.toString(),
 );
@@ -273,7 +294,7 @@ final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
-  extraStatLabel: 'С замечанием',
+  extraStatLabel: 'С примечанием',
   extraStatValue: (all) =>
       all.where((item) => item.note != null).length.toString(),
 );
@@ -301,6 +322,7 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Вид упражнения',
+  groupOptions: _kindNames,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
@@ -360,6 +382,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Тип упражнения',
+  groupOptions: _typeNames,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
@@ -502,6 +525,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Цель тренировок',
+  groupOptions: _goalNames,
   trainerOwned: true,
   cloneable: true,
   fields: const [

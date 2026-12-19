@@ -44,6 +44,12 @@ class ExercisesDrawerSection extends StatelessWidget {
           title: 'Планы тренировок',
           page: CatalogDashboardScreen(config: trainingPlansCatalogConfig),
         ),
+        _tile(
+          context,
+          icon: Icons.trending_up,
+          title: 'Уровни фитнес-подготовки',
+          page: CatalogDashboardScreen(config: levelsCatalogConfig),
+        ),
       ],
     );
   }

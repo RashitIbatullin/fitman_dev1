@@ -226,29 +226,31 @@ class _CatalogDashboardScreenState<T>
     String? effectiveOwner,
   ) {
     final theme = Theme.of(context);
-    final groupDropdown = DropdownButtonFormField<String>(
-      key: ValueKey('catalog-group-${_config.path}'),
-      value: effectiveGroup ?? '',
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: _config.groupLabel,
-        helperText: _config.groupHint,
-        helperMaxLines: 4,
-        border: const OutlineInputBorder(),
-        isDense: true,
-      ),
-      items: [
-        const DropdownMenuItem(value: '', child: Text('Все')),
-        for (final group in groups)
-          DropdownMenuItem(
-            value: group,
-            child: Text(group, overflow: TextOverflow.ellipsis),
-          ),
-      ],
-      onChanged: (value) => setState(() {
-        _groupFilter = value == null || value.isEmpty ? null : value;
-      }),
-    );
+    final groupDropdown = groups.isEmpty
+        ? null
+        : DropdownButtonFormField<String>(
+            key: ValueKey('catalog-group-${_config.path}'),
+            value: effectiveGroup ?? '',
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: _config.groupLabel,
+              helperText: _config.groupHint,
+              helperMaxLines: 4,
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Все')),
+              for (final group in groups)
+                DropdownMenuItem(
+                  value: group,
+                  child: Text(group, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (value) => setState(() {
+              _groupFilter = value == null || value.isEmpty ? null : value;
+            }),
+          );
     final ownerDropdown = owners.isEmpty
         ? null
         : DropdownButtonFormField<String>(
@@ -312,17 +314,20 @@ class _CatalogDashboardScreenState<T>
           const SizedBox(height: 10),
           LayoutBuilder(
             builder: (context, constraints) {
-              final narrowWidth = ownerDropdown == null ? 480 : 700;
+              final narrowWidth = groupDropdown != null && ownerDropdown != null
+                  ? 700
+                  : 480;
               if (constraints.maxWidth < narrowWidth) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    groupDropdown,
+                    ?groupDropdown,
                     if (ownerDropdown != null) ...[
-                      const SizedBox(height: 8),
+                      if (groupDropdown != null) const SizedBox(height: 8),
                       ownerDropdown,
                     ],
-                    const SizedBox(height: 4),
+                    if (groupDropdown != null || ownerDropdown != null)
+                      const SizedBox(height: 4),
                     Align(
                       alignment: Alignment.centerRight,
                       child: archiveSwitch,
@@ -332,12 +337,13 @@ class _CatalogDashboardScreenState<T>
               }
               return Row(
                 children: [
-                  Expanded(child: groupDropdown),
+                  if (groupDropdown != null) Expanded(child: groupDropdown),
                   if (ownerDropdown != null) ...[
-                    const SizedBox(width: 12),
+                    if (groupDropdown != null) const SizedBox(width: 12),
                     Expanded(child: ownerDropdown),
                   ],
-                  const SizedBox(width: 12),
+                  if (groupDropdown != null || ownerDropdown != null)
+                    const SizedBox(width: 12),
                   archiveSwitch,
                 ],
               );
