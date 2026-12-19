@@ -12,7 +12,13 @@ class ExerciseSeeder {
     required String adminId,
     required Map<String, String> levels,
   }) async {
-    final typeIds = await _seedKindsAndTypes(adminId);
+    final equipmentRows = await _connection.execute(
+      'SELECT id, name FROM equipment_types',
+    );
+    final equipmentIds = {
+      for (final row in equipmentRows) row[1].toString(): row[0].toString(),
+    };
+    final typeIds = await _seedKindsAndTypes(adminId, equipmentIds);
     final exerciseIds = await _seedExercises(adminId, typeIds);
     await _seedSets(adminId, levels, exerciseIds);
     appLog.info(
@@ -22,7 +28,10 @@ class ExerciseSeeder {
     );
   }
 
-  Future<Map<String, String>> _seedKindsAndTypes(String ownerId) async {
+  Future<Map<String, String>> _seedKindsAndTypes(
+    String ownerId,
+    Map<String, String> equipmentIds,
+  ) async {
     final typeIds = <String, String>{};
     for (final kind in _kinds) {
       final kindRows = await _connection.execute(
@@ -45,14 +54,27 @@ class ExerciseSeeder {
       final kindId = kindRows.first[0].toString();
 
       for (final type in kind.types) {
+        final equipmentName = _equipmentByType[type.name];
+        if (equipmentName == null) {
+          throw StateError('Не указано оборудование для типа «${type.name}»');
+        }
+        final equipmentTypeId = equipmentIds[equipmentName];
+        if (equipmentTypeId == null) {
+          throw StateError(
+            'Не найден тип оборудования «$equipmentName» для типа '
+            '«${type.name}»',
+          );
+        }
         final typeRows = await _connection.execute(
           Sql.named('''
             INSERT INTO types_exercis (
-              name, kind_exercis_id, created_by, updated_by, note
+              name, kind_exercis_id, equipment_type_id,
+              created_by, updated_by, note
             )
             VALUES (
               @name,
               CAST(@kindId AS uuid),
+              CAST(@equipmentTypeId AS uuid),
               CAST(@createdBy AS uuid),
               CAST(@createdBy AS uuid),
               @note
@@ -62,6 +84,7 @@ class ExerciseSeeder {
           parameters: {
             'name': type.name,
             'kindId': kindId,
+            'equipmentTypeId': equipmentTypeId,
             'createdBy': ownerId,
             'note': 'Демо-каталог: администратор',
           },
@@ -272,6 +295,50 @@ const _sportProfile = _ExerciseProfile(
   durationRest: 60,
   caloriesOut: 9,
 );
+
+/// Основное оборудование для каждого типа упражнений.
+const _equipmentByType = <String, String>{
+  'Динамические, концентрические': 'Гантели',
+  'Динамические, эксцентрические': 'Гантели',
+  'Изометрические / статические': 'Коврик (мат)',
+  'Многосуставные (базовые)': 'Штанга',
+  'Односуставные (изолированные)': 'Гантели',
+  'С собственным весом': 'Коврик (мат)',
+  'Со свободными весами': 'Штанга',
+  'На тренажёрах': 'Тренажер для жима ногами',
+  'С эспандерами/резинками': 'Эспандер (резинка)',
+  'На силу / гипертрофию / выносливость': 'Штанга',
+  'LISS — низкоинтенсивное длительное': 'Эллиптический тренажер',
+  'HIIT — высокоинтенсивный интервальный': 'Скакалка',
+  'Фартлек': 'Беговая дорожка',
+  'Циклические': 'Велотренажер',
+  'Ациклические': 'Скакалка',
+  'Аэробные': 'Беговая дорожка',
+  'Анаэробные': 'Плиобокс',
+  'Статическая растяжка': 'Коврик (мат)',
+  'Динамическая растяжка': 'Коврик (мат)',
+  'Баллистическая': 'Коврик (мат)',
+  'PNF': 'Коврик (мат)',
+  'Активная': 'Коврик (мат)',
+  'Пассивная': 'Коврик (мат)',
+  'Статический': 'Коврик (мат)',
+  'Динамический': 'Коврик (мат)',
+  'На нестабильной опоре': 'Фитбол',
+  'С закрытыми глазами': 'Коврик (мат)',
+  'Приседание': 'Гири',
+  'Наклон': 'Штанга',
+  'Тяга': 'Гири',
+  'Жим': 'Гири',
+  'Ротация': 'Медбол',
+  'Переноска': 'Гири',
+  'Комплексные': 'Гири',
+  'Скорость': 'Беговая дорожка',
+  'Прыгучесть': 'Плиобокс',
+  'Сила': 'Штанга',
+  'Координация': 'Степ для аэробики',
+  'Выносливость': 'Беговая дорожка',
+  'По виду спорта': 'Боксерский мешок',
+};
 
 const _kinds = <_KindDefinition>[
   _KindDefinition('Силовые упражнения', _strengthProfile, [
