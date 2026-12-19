@@ -86,10 +86,16 @@ void main() {
   ) async {
     await _pumpTrainerHome(tester);
 
-    expect(find.text('Мои клиенты'), findsNWidgets(2));
-    expect(find.text('Мои группы'), findsNWidgets(2));
-    expect(find.text('Мои занятия'), findsNWidgets(2));
+    expect(find.text('Мои клиенты'), findsOneWidget);
+    expect(find.text('Мои группы'), findsOneWidget);
+    expect(find.text('Мои занятия'), findsOneWidget);
     expect(find.text('Мои слоты'), findsOneWidget);
+    expect(find.text('Создать'), findsOneWidget);
+    expect(find.text('Слот'), findsOneWidget);
+    expect(find.text('Занятие'), findsOneWidget);
+    expect(find.text('Тип упражнения'), findsOneWidget);
+    expect(find.text('Набор упражнений'), findsOneWidget);
+    expect(find.text('План тренировок'), findsOneWidget);
     expect(find.text('Показатели'), findsNothing);
     expect(find.text('Быстрые действия'), findsNothing);
     expect(find.text('Оборудование'), findsOneWidget);
@@ -98,7 +104,7 @@ void main() {
     expect(find.text('Требует внимания'), findsNothing);
     expect(find.text('Последние действия'), findsNothing);
     expect(find.text('Мои занятия сегодня'), findsOneWidget);
-    expect(find.text('Компетенции'), findsOneWidget);
+    expect(find.text('Компетенции'), findsNothing);
     expect(find.textContaining('Тренер'), findsWidgets);
   });
 
@@ -135,14 +141,14 @@ void main() {
     await _pumpTrainerHome(tester, theme: AppTheme.dark);
     expect(greetingText().style?.fontSize, 12);
     expect(
-      tester.widget<Text>(find.text('Компетенции')).style?.color,
+      tester.widget<Text>(find.text('Слот')).style?.color,
       AppTheme.dark.colorScheme.onSurface,
     );
 
     await _pumpTrainerHome(tester, theme: AppTheme.light);
     expect(greetingText().style?.fontSize, 12);
     expect(
-      tester.widget<Text>(find.text('Компетенции')).style?.color,
+      tester.widget<Text>(find.text('Слот')).style?.color,
       AppTheme.light.colorScheme.onSurface,
     );
   });
