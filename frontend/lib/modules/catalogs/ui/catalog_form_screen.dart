@@ -440,7 +440,8 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
       });
     }
 
-    return InputDecorator(
+    final totals = _exerciseTotals(items, optionsById);
+    final input = InputDecorator(
       decoration: InputDecoration(
         labelText: field.label,
         border: const OutlineInputBorder(),
@@ -496,6 +497,82 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
               },
             ),
           ],
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        input,
+        const SizedBox(height: 8),
+        _buildExerciseTotals(
+          durationExec: totals.durationExec,
+          durationRest: totals.durationRest,
+          caloriesOut: totals.caloriesOut,
+        ),
+      ],
+    );
+  }
+
+  ({double durationExec, double durationRest, double caloriesOut})
+  _exerciseTotals(
+    List<Map<String, dynamic>> items,
+    Map<String, CatalogOption> optionsById,
+  ) {
+    double sum(String key) {
+      var total = 0.0;
+      for (final item in items) {
+        final option = optionsById[item['exerciseId']?.toString()];
+        final value = _effectiveExerciseValue(item, option, key);
+        if (value is num) {
+          total += value.toDouble();
+        } else if (value != null) {
+          final parsed = double.tryParse(value.toString().replaceAll(',', '.'));
+          if (parsed != null) total += parsed;
+        }
+      }
+      return total;
+    }
+
+    return (
+      durationExec: sum('durationExec'),
+      durationRest: sum('durationRest'),
+      caloriesOut: sum('caloriesOut'),
+    );
+  }
+
+  Widget _buildExerciseTotals({
+    required double durationExec,
+    required double durationRest,
+    required double caloriesOut,
+  }) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyMedium;
+    return Container(
+      key: const ValueKey('exercise-params-totals'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('Всего:', style: style?.copyWith(fontWeight: FontWeight.w600)),
+          Text(
+            'Время: ${_formatExerciseValue(durationExec, 'мин')}',
+            style: style,
+          ),
+          Text(
+            'Отдых: ${_formatExerciseValue(durationRest, 'мин')}',
+            style: style,
+          ),
+          Text(
+            'Калории: ${_formatExerciseValue(caloriesOut, 'ккал')}',
+            style: style,
+          ),
         ],
       ),
     );

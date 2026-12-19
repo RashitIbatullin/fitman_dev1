@@ -88,6 +88,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Повторы: 10'), findsOneWidget);
+    final totals = find.byKey(const ValueKey('exercise-params-totals'));
+    expect(totals, findsOneWidget);
+    expect(
+      find.descendant(
+        of: totals,
+        matching: find.textContaining('Время: 2 мин'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: totals,
+        matching: find.textContaining('Отдых: 1 мин'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: totals,
+        matching: find.textContaining('Калории: 5 ккал'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byTooltip('Изменить параметры'));
     await tester.pumpAndSettle();
@@ -109,8 +132,26 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.textContaining('Повторы: 12'), findsOneWidget);
-    expect(find.textContaining('Время: 2,5 мин'), findsOneWidget);
-    expect(find.textContaining('Отдых: 1,5 мин'), findsOneWidget);
-    expect(find.textContaining('Калории: 7 ккал'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: totals,
+        matching: find.textContaining('Время: 2,5 мин'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: totals,
+        matching: find.textContaining('Отдых: 1,5 мин'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: totals,
+        matching: find.textContaining('Калории: 7 ккал'),
+      ),
+      findsOneWidget,
+    );
   });
 }
