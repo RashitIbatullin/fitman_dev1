@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -47,7 +49,10 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     super.initState();
     final initial = widget.item == null
         ? <String, dynamic>{}
-        : catalogItemToCamelCase(widget.config.toJson(widget.item as T));
+        : catalogItemToCamelCase(
+            jsonDecode(jsonEncode(widget.config.toJson(widget.item as T)))
+                as Map<String, dynamic>,
+          );
     for (final field in widget.config.fields) {
       final raw = initial[field.key];
       switch (field.kind) {
@@ -660,109 +665,24 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
   }) async {
     final item = items[index];
     final name = _exerciseName(item, option);
-    final repeatController = TextEditingController(
-      text: _formatInputValue(
-        _effectiveExerciseValue(item, option, 'repeatQty'),
-      ),
-    );
-    final execController = TextEditingController(
-      text: _formatInputValue(
-        _effectiveExerciseValue(item, option, 'durationExec'),
-      ),
-    );
-    final restController = TextEditingController(
-      text: _formatInputValue(
-        _effectiveExerciseValue(item, option, 'durationRest'),
-      ),
-    );
-    final caloriesController = TextEditingController(
-      text: _formatInputValue(
-        _effectiveExerciseValue(item, option, 'caloriesOut'),
-      ),
-    );
-    final formKey = GlobalKey<FormState>();
     final result = await showDialog<Map<String, String>>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Параметры: $name'),
-        content: SizedBox(
-          width: 380,
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: repeatController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Количество повторов',
-                    ),
-                    validator: _validateNonNegativeInt,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: execController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Время выполнения, мин',
-                    ),
-                    validator: _validateNonNegativeDouble,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: restController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Время отдыха, мин',
-                    ),
-                    validator: _validateNonNegativeDouble,
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: caloriesController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Расход калорий, ккал',
-                    ),
-                    validator: _validateNonNegativeDouble,
-                  ),
-                ],
-              ),
-            ),
-          ),
+      builder: (dialogContext) => _ExerciseParamsDialog(
+        title: 'Параметры: $name',
+        repeatQty: _formatInputValue(
+          _effectiveExerciseValue(item, option, 'repeatQty'),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (!(formKey.currentState?.validate() ?? false)) return;
-              Navigator.pop(dialogContext, {
-                'repeatQty': repeatController.text.trim(),
-                'durationExec': execController.text.trim(),
-                'durationRest': restController.text.trim(),
-                'caloriesOut': caloriesController.text.trim(),
-              });
-            },
-            child: const Text('ОК'),
-          ),
-        ],
+        durationExec: _formatInputValue(
+          _effectiveExerciseValue(item, option, 'durationExec'),
+        ),
+        durationRest: _formatInputValue(
+          _effectiveExerciseValue(item, option, 'durationRest'),
+        ),
+        caloriesOut: _formatInputValue(
+          _effectiveExerciseValue(item, option, 'caloriesOut'),
+        ),
       ),
     );
-    repeatController.dispose();
-    execController.dispose();
-    restController.dispose();
-    caloriesController.dispose();
     if (result == null || !mounted) return;
     final next = [...items];
     next[index] = {
@@ -793,22 +713,6 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return null;
     return double.tryParse(text.replaceAll(',', '.'));
-  }
-
-  String? _validateNonNegativeInt(String? value) {
-    final text = value?.trim() ?? '';
-    if (text.isEmpty) return null;
-    final parsed = int.tryParse(text);
-    if (parsed == null || parsed < 0) return 'Целое число не меньше 0';
-    return null;
-  }
-
-  String? _validateNonNegativeDouble(String? value) {
-    final text = value?.trim() ?? '';
-    if (text.isEmpty) return null;
-    final parsed = double.tryParse(text.replaceAll(',', '.'));
-    if (parsed == null || parsed < 0) return 'Число не меньше 0';
-    return null;
   }
 
   Future<void> _pickDate(CatalogFieldSpec field) async {
@@ -953,4 +857,147 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
       Navigator.of(context).pop(true);
     }
   }
+}
+
+/// Диалог параметров упражнения в наборе.
+///
+/// Контроллеры и форма живут вместе с диалогом: при закрытии они
+/// освобождаются после его удаления из дерева, а не сразу после `pop`.
+class _ExerciseParamsDialog extends StatefulWidget {
+  const _ExerciseParamsDialog({
+    required this.title,
+    required this.repeatQty,
+    required this.durationExec,
+    required this.durationRest,
+    required this.caloriesOut,
+  });
+
+  final String title;
+  final String repeatQty;
+  final String durationExec;
+  final String durationRest;
+  final String caloriesOut;
+
+  @override
+  State<_ExerciseParamsDialog> createState() => _ExerciseParamsDialogState();
+}
+
+class _ExerciseParamsDialogState extends State<_ExerciseParamsDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _repeatController;
+  late final TextEditingController _execController;
+  late final TextEditingController _restController;
+  late final TextEditingController _caloriesController;
+
+  @override
+  void initState() {
+    super.initState();
+    _repeatController = TextEditingController(text: widget.repeatQty);
+    _execController = TextEditingController(text: widget.durationExec);
+    _restController = TextEditingController(text: widget.durationRest);
+    _caloriesController = TextEditingController(text: widget.caloriesOut);
+  }
+
+  @override
+  void dispose() {
+    _repeatController.dispose();
+    _execController.dispose();
+    _restController.dispose();
+    _caloriesController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    Navigator.of(context).pop(<String, String>{
+      'repeatQty': _repeatController.text.trim(),
+      'durationExec': _execController.text.trim(),
+      'durationRest': _restController.text.trim(),
+      'caloriesOut': _caloriesController.text.trim(),
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 380,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _repeatController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Количество повторов',
+                  ),
+                  validator: _validateNonNegativeInt,
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _execController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Время выполнения, мин',
+                  ),
+                  validator: _validateNonNegativeDouble,
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _restController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Время отдыха, мин',
+                  ),
+                  validator: _validateNonNegativeDouble,
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _caloriesController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Расход калорий, ккал',
+                  ),
+                  validator: _validateNonNegativeDouble,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('ОК')),
+      ],
+    );
+  }
+}
+
+String? _validateNonNegativeInt(String? value) {
+  final text = value?.trim() ?? '';
+  if (text.isEmpty) return null;
+  final parsed = int.tryParse(text);
+  if (parsed == null || parsed < 0) return 'Целое число не меньше 0';
+  return null;
+}
+
+String? _validateNonNegativeDouble(String? value) {
+  final text = value?.trim() ?? '';
+  if (text.isEmpty) return null;
+  final parsed = double.tryParse(text.replaceAll(',', '.'));
+  if (parsed == null || parsed < 0) return 'Число не меньше 0';
+  return null;
 }
