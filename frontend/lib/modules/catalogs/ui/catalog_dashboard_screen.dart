@@ -77,13 +77,10 @@ class _CatalogDashboardScreenState<T>
       return config.createdByOf(item) == user?.id;
     }
 
-    final groups =
-        source
-            .map(config.groupOf)
-            .where((group) => group.isNotEmpty)
-            .toSet()
-            .toList()
-          ..sort();
+    final groups = <String>{
+      ...?config.groupOptions?.call(ref),
+      ...source.map(config.groupOf),
+    }.where((group) => group.isNotEmpty).toList()..sort();
     final effectiveGroup = _groupFilter != null && groups.contains(_groupFilter)
         ? _groupFilter
         : null;

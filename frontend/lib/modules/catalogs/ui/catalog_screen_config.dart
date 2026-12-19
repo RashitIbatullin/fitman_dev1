@@ -123,6 +123,7 @@ class CatalogScreenConfig<T> {
     this.cloneable = false,
     this.ownerOf,
     this.createTitle,
+    this.groupOptions,
   });
 
   /// Сегмент `/api/catalog/<path>`.
@@ -174,4 +175,8 @@ class CatalogScreenConfig<T> {
 
   /// Заголовок экрана создания записи; по умолчанию «Создание».
   final String? createTitle;
+
+  /// Варианты для фильтра по разделу из справочника (например, уровни
+  /// подготовки). Если не задано, фильтр строится по загруженным записям.
+  final List<String> Function(WidgetRef ref)? groupOptions;
 }

@@ -65,6 +65,13 @@ List<CatalogOption> _levelOptions(WidgetRef ref) {
   ];
 }
 
+List<String> _levelNames(WidgetRef ref) {
+  final items =
+      ref.watch(levelsCatalogProvider(false)).valueOrNull ??
+      const <LevelTraining>[];
+  return [for (final item in items) item.name];
+}
+
 List<CatalogOption> _goalOptions(WidgetRef ref) {
   final items =
       ref.watch(goalsCatalogProvider(false)).valueOrNull ??
@@ -425,6 +432,7 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
   trainerOwned: true,
   cloneable: true,
   createTitle: 'Создание набора',
+  groupOptions: _levelNames,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
