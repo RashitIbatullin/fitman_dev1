@@ -102,6 +102,7 @@ class CatalogScreenConfig<T> {
     this.listOnly = false,
     this.cloneable = false,
     this.ownerOf,
+    this.createTitle,
   });
 
   /// Сегмент `/api/catalog/<path>`.
@@ -150,4 +151,7 @@ class CatalogScreenConfig<T> {
 
   /// Владелец/автор записи для отображения и фильтра; пустая строка — нет.
   final String Function(T item)? ownerOf;
+
+  /// Заголовок экрана создания записи; по умолчанию «Создание».
+  final String? createTitle;
 }

@@ -349,6 +349,7 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
   groupLabel: 'Уровень подготовки',
   trainerOwned: true,
   cloneable: true,
+  createTitle: 'Создание набора',
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(

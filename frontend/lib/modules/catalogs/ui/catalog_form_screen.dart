@@ -140,7 +140,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     final user = ref.watch(authProvider).valueOrNull?.user;
     final isAdmin = user?.roles.any((role) => role.name == 'admin') ?? false;
     final title = switch (widget.mode) {
-      CatalogFormMode.create => 'Создание',
+      CatalogFormMode.create => config.createTitle ?? 'Создание',
       CatalogFormMode.edit => 'Редактирование',
       CatalogFormMode.view =>
         widget.item == null ? config.title : config.titleOf(widget.item as T),
@@ -462,39 +462,25 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
               ),
           if (editable && available.isNotEmpty) ...[
             const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              key: ValueKey(
-                'catalog-exercises-add-${field.key}-${items.length}',
+            OutlinedButton.icon(
+              onPressed: () => _openExercisePicker(
+                available: available,
+                onSelected: (option) {
+                  update([
+                    ...items,
+                    <String, dynamic>{
+                      'exerciseId': option.value,
+                      'exerciseName': option.label,
+                      'repeatQty': option.repeatQty,
+                      'durationExec': option.durationExec,
+                      'durationRest': option.durationRest,
+                      'caloriesOut': option.caloriesOut,
+                    },
+                  ]);
+                },
               ),
-              isExpanded: true,
-              decoration: const InputDecoration(
-                hintText: 'Добавить упражнение',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              items: [
-                for (final option in available)
-                  DropdownMenuItem(
-                    value: option.value,
-                    child: Text(option.label, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (value) {
-                if (value == null || value.isEmpty) return;
-                final option = optionsById[value];
-                if (option == null) return;
-                update([
-                  ...items,
-                  <String, dynamic>{
-                    'exerciseId': option.value,
-                    'exerciseName': option.label,
-                    'repeatQty': option.repeatQty,
-                    'durationExec': option.durationExec,
-                    'durationRest': option.durationRest,
-                    'caloriesOut': option.caloriesOut,
-                  },
-                ]);
-              },
+              icon: const Icon(Icons.add),
+              label: const Text('Добавить упражнение'),
             ),
           ],
         ],
@@ -734,6 +720,26 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     return '$text $unit';
   }
 
+  Future<void> _openExercisePicker({
+    required List<CatalogOption> available,
+    required void Function(CatalogOption option) onSelected,
+  }) async {
+    final selectedId = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _ExercisePickerDialog(options: available),
+    );
+    if (selectedId == null || !mounted) return;
+    CatalogOption? selected;
+    for (final option in available) {
+      if (option.value == selectedId) {
+        selected = option;
+        break;
+      }
+    }
+    if (selected == null) return;
+    onSelected(selected);
+  }
+
   Future<void> _editExerciseParams({
     required List<Map<String, dynamic>> items,
     required int index,
@@ -933,6 +939,92 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     if (saved == true && mounted) {
       Navigator.of(context).pop(true);
     }
+  }
+}
+
+/// Диалог выбора упражнения для добавления в набор с поиском по названию.
+class _ExercisePickerDialog extends StatefulWidget {
+  const _ExercisePickerDialog({required this.options});
+
+  final List<CatalogOption> options;
+
+  @override
+  State<_ExercisePickerDialog> createState() => _ExercisePickerDialogState();
+}
+
+class _ExercisePickerDialogState extends State<_ExercisePickerDialog> {
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _searchController.text.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? widget.options
+        : widget.options
+              .where((option) => option.label.toLowerCase().contains(query))
+              .toList();
+    return AlertDialog(
+      title: const Text('Выбор упражнения'),
+      content: SizedBox(
+        width: 380,
+        height: 400,
+        child: Column(
+          children: [
+            TextField(
+              controller: _searchController,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Поиск по названию',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Очистить',
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() {});
+                        },
+                      ),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: filtered.isEmpty
+                  ? const Center(child: Text('Ничего не найдено'))
+                  : ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final option = filtered[index];
+                        return ListTile(
+                          title: Text(
+                            option.label,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => Navigator.of(context).pop(option.value),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Отмена'),
+        ),
+      ],
+    );
   }
 }
 
