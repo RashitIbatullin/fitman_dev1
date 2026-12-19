@@ -34,6 +34,8 @@ class CatalogFieldSpec {
     this.options,
     this.allowEmpty = false,
     this.hint,
+    this.adminOnly = false,
+    this.defaultBool = false,
   });
 
   final String key;
@@ -48,6 +50,13 @@ class CatalogFieldSpec {
   final bool allowEmpty;
 
   final String? hint;
+
+  /// Поле может менять только администратор; остальным оно показывается
+  /// только для чтения.
+  final bool adminOnly;
+
+  /// Значение boolean-поля при создании, если данных ещё нет.
+  final bool defaultBool;
 }
 
 /// Описание экрана каталога для общего каркаса.

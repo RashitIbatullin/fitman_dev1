@@ -77,7 +77,8 @@ class CatalogAdminRepository {
     params['createdBy'] = actorId;
 
     final fieldList = present.map((c) => c.column).join(', ');
-    final sql = 'INSERT INTO ${kind.table} '
+    final sql =
+        'INSERT INTO ${kind.table} '
         '($fieldList, created_by, updated_by) VALUES '
         '(${placeholders.join(', ')}, '
         'CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)) RETURNING id';
@@ -117,7 +118,8 @@ class CatalogAdminRepository {
     params['id'] = id;
     params['updatedBy'] = actorId;
 
-    final sql = 'UPDATE ${kind.table} SET '
+    final sql =
+        'UPDATE ${kind.table} SET '
         '${assignments.join(', ')}, '
         'updated_at = NOW(), updated_by = CAST(@updatedBy AS uuid) '
         'WHERE id = CAST(@id AS uuid) RETURNING id';
@@ -280,10 +282,7 @@ class CatalogAdminRepository {
   List<_Column> _columnsFor(CatalogKind kind) {
     switch (kind) {
       case CatalogKind.goalsTraining:
-        return const [
-          _Column('name', 'name'),
-          _Column('note', 'note'),
-        ];
+        return const [_Column('name', 'name'), _Column('note', 'note')];
       case CatalogKind.levelsTraining:
         return const [
           _Column('name', 'name'),
@@ -291,15 +290,13 @@ class CatalogAdminRepository {
           _Column('note', 'note'),
         ];
       case CatalogKind.exerciseKinds:
-        return const [
-          _Column('name', 'name'),
-          _Column('note', 'note'),
-        ];
+        return const [_Column('name', 'name'), _Column('note', 'note')];
       case CatalogKind.exerciseTypes:
         return const [
           _Column('name', 'name'),
           _Column('kindId', 'kind_exercis_id', 'uuid'),
           _Column('equipmentTypeId', 'equipment_type_id', 'uuid'),
+          _Column('isPublic', 'is_public', 'boolean'),
           _Column('note', 'note'),
         ];
       case CatalogKind.exercises:
@@ -311,6 +308,7 @@ class CatalogAdminRepository {
           _Column('caloriesOut', 'calories_out', 'double precision'),
           _Column('isGroup', 'is_group', 'boolean'),
           _Column('typeId', 'type_exercis_id', 'uuid'),
+          _Column('isPublic', 'is_public', 'boolean'),
           _Column('note', 'note'),
         ];
       case CatalogKind.exerciseSets:
@@ -381,6 +379,7 @@ class CatalogAdminRepository {
                  k.name AS "kindName",
                  t.equipment_type_id AS "equipmentTypeId",
                  e.name AS "equipmentTypeName",
+                 t.is_public AS "isPublic",
                  t.note,
                  t.archived_at AS "archivedAt",
                  t.created_by AS "createdBy",
@@ -400,6 +399,7 @@ class CatalogAdminRepository {
                  t.is_group AS "isGroup",
                  t.type_exercis_id AS "typeId",
                  ty.name AS "typeName",
+                 t.is_public AS "isPublic",
                  t.note,
                  t.archived_at AS "archivedAt",
                  t.created_by AS "createdBy",

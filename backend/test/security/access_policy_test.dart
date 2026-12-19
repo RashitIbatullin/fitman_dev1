@@ -121,17 +121,58 @@ void main() {
       expect(AccessPolicy.allows(trainer, 'users.create'), isFalse);
     });
 
-    test('каталоги упражнений ведёт тренер, менеджер и инструктор смотрят', () {
+    test('виды упражнений ведёт только администратор', () {
+      final admin = _user(['admin']);
       final manager = _user(['manager']);
       final trainer = _user(['trainer']);
       final instructor = _user(['instructor']);
-      const catalogs = [
-        'catalog.exercise_kinds',
-        'catalog.exercise_types',
-        'catalog.exercises',
-        'catalog.exercise_sets',
-        'catalog.training_plans',
-      ];
+      const catalog = 'catalog.exercise_kinds';
+
+      for (final action in const ['view', 'create', 'edit', 'archive']) {
+        expect(AccessPolicy.allows(admin, '$catalog.$action'), isTrue);
+        expect(
+          AccessPolicy.allows(manager, '$catalog.$action'),
+          action == 'view',
+        );
+        expect(
+          AccessPolicy.allows(trainer, '$catalog.$action'),
+          action == 'view',
+        );
+        expect(
+          AccessPolicy.allows(instructor, '$catalog.$action'),
+          action == 'view',
+        );
+      }
+    });
+
+    test('типы и упражнения ведёт любой тренер, остальные смотрят', () {
+      final admin = _user(['admin']);
+      final manager = _user(['manager']);
+      final trainer = _user(['trainer']);
+      final instructor = _user(['instructor']);
+      const catalogs = ['catalog.exercise_types', 'catalog.exercises'];
+
+      for (final catalog in catalogs) {
+        for (final action in const ['view', 'create', 'edit', 'archive']) {
+          expect(AccessPolicy.allows(admin, '$catalog.$action'), isTrue);
+          expect(AccessPolicy.allows(trainer, '$catalog.$action'), isTrue);
+          expect(
+            AccessPolicy.allows(manager, '$catalog.$action'),
+            action == 'view',
+          );
+          expect(
+            AccessPolicy.allows(instructor, '$catalog.$action'),
+            action == 'view',
+          );
+        }
+      }
+    });
+
+    test('наборы и планы тренер создаёт и меняет, но не архивирует', () {
+      final manager = _user(['manager']);
+      final trainer = _user(['trainer']);
+      final instructor = _user(['instructor']);
+      const catalogs = ['catalog.exercise_sets', 'catalog.training_plans'];
 
       for (final catalog in catalogs) {
         expect(AccessPolicy.allows(trainer, '$catalog.view'), isTrue);
@@ -142,10 +183,12 @@ void main() {
         expect(AccessPolicy.allows(manager, '$catalog.view'), isTrue);
         expect(AccessPolicy.allows(manager, '$catalog.create'), isFalse);
         expect(AccessPolicy.allows(manager, '$catalog.edit'), isFalse);
+        expect(AccessPolicy.allows(manager, '$catalog.archive'), isFalse);
 
         expect(AccessPolicy.allows(instructor, '$catalog.view'), isTrue);
         expect(AccessPolicy.allows(instructor, '$catalog.create'), isFalse);
         expect(AccessPolicy.allows(instructor, '$catalog.edit'), isFalse);
+        expect(AccessPolicy.allows(instructor, '$catalog.archive'), isFalse);
       }
     });
 

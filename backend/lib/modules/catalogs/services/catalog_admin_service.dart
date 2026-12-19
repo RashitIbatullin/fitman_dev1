@@ -28,13 +28,19 @@ class CatalogAdminService {
   Future<List<Map<String, Object?>>> list(
     CatalogKind kind, {
     required bool archived,
-  }) {
-    return _repository.list(kind, archived: archived);
+    required User user,
+  }) async {
+    final items = await _repository.list(kind, archived: archived);
+    return items.where((item) => _isVisible(kind, item, user)).toList();
   }
 
-  Future<Map<String, Object?>> getById(CatalogKind kind, String id) async {
+  Future<Map<String, Object?>> getById(
+    CatalogKind kind,
+    String id, {
+    required User user,
+  }) async {
     final item = await _repository.getById(kind, id);
-    if (item == null) {
+    if (item == null || !_isVisible(kind, item, user)) {
       throw NotFoundException('${kind.title}: запись не найдена');
     }
     return item;
@@ -46,8 +52,13 @@ class CatalogAdminService {
     required User user,
     required AuditContext audit,
   }) async {
-    final normalized = _normalize(kind, data);
+    final normalized = _normalize(
+      kind,
+      data,
+      allowVisibility: CatalogAccess.isAdmin(user),
+    );
     final id = await _database.runTx((session) async {
+      await _validateReferences(kind, normalized, user: user, session: session);
       final createdId = await _repository.create(
         kind,
         normalized,
@@ -73,7 +84,7 @@ class CatalogAdminService {
         'request_id': audit.requestId,
       },
     );
-    return getById(kind, id);
+    return getById(kind, id, user: user);
   }
 
   Future<Map<String, Object?>> update(
@@ -83,13 +94,24 @@ class CatalogAdminService {
     required User user,
     required AuditContext audit,
   }) async {
-    final normalized = _normalize(kind, data);
+    final normalized = _normalize(
+      kind,
+      data,
+      allowVisibility: CatalogAccess.isAdmin(user),
+    );
     await _database.runTx((session) async {
       final old = await _requireExisting(
         kind,
         id,
         user: user,
         session: session,
+      );
+      await _validateReferences(
+        kind,
+        normalized,
+        user: user,
+        session: session,
+        old: old,
       );
       await _repository.update(
         kind,
@@ -117,7 +139,7 @@ class CatalogAdminService {
         'request_id': audit.requestId,
       },
     );
-    return getById(kind, id);
+    return getById(kind, id, user: user);
   }
 
   Future<Map<String, Object?>> archive(
@@ -167,7 +189,7 @@ class CatalogAdminService {
         'request_id': audit.requestId,
       },
     );
-    return getById(kind, id);
+    return getById(kind, id, user: user);
   }
 
   Future<Map<String, Object?>> unarchive(
@@ -205,7 +227,7 @@ class CatalogAdminService {
         'request_id': audit.requestId,
       },
     );
-    return getById(kind, id);
+    return getById(kind, id, user: user);
   }
 
   Future<Map<String, Object?>> _requireExisting(
@@ -215,7 +237,7 @@ class CatalogAdminService {
     required Session session,
   }) async {
     final old = await _repository.getById(kind, id, session: session);
-    if (old == null) {
+    if (old == null || !_isVisible(kind, old, user)) {
       throw NotFoundException('${kind.title}: запись не найдена');
     }
     final createdBy = old['createdBy']?.toString();
@@ -227,7 +249,84 @@ class CatalogAdminService {
     return old;
   }
 
-  Map<String, Object?> _normalize(CatalogKind kind, Map<String, dynamic> data) {
+  bool _isVisible(CatalogKind kind, Map<String, Object?> item, User user) {
+    return CatalogAccess.canSee(
+      kind,
+      user,
+      isPublic: item['isPublic'] == true,
+      createdBy: item['createdBy']?.toString(),
+    );
+  }
+
+  Future<void> _validateReferences(
+    CatalogKind kind,
+    Map<String, Object?> data, {
+    required User user,
+    required Session session,
+    Map<String, Object?>? old,
+  }) async {
+    if (kind == CatalogKind.exercises) {
+      final typeId = data['typeId']?.toString();
+      final oldTypeId = old?['typeId']?.toString();
+      if (typeId != null && (old == null || typeId != oldTypeId)) {
+        final visible = await _isReferenceVisible(
+          CatalogKind.exerciseTypes,
+          typeId,
+          user,
+          session,
+        );
+        if (!visible) {
+          throw const ValidationException('Тип упражнения недоступен');
+        }
+      }
+      return;
+    }
+    if (kind != CatalogKind.exerciseSets) return;
+    final raw = data['exerciseIds'];
+    if (raw is! List) return;
+    final ids = raw.map((item) => item.toString()).toList();
+    final oldRaw = old?['exerciseIds'];
+    final oldIds = oldRaw is List
+        ? oldRaw.map((item) => item.toString()).toList()
+        : const <String>[];
+    if (old != null && _sameIds(ids, oldIds)) return;
+    for (final id in ids) {
+      final visible = await _isReferenceVisible(
+        CatalogKind.exercises,
+        id,
+        user,
+        session,
+      );
+      if (!visible) {
+        throw const ValidationException('Упражнение недоступно');
+      }
+    }
+  }
+
+  Future<bool> _isReferenceVisible(
+    CatalogKind kind,
+    String id,
+    User user,
+    Session session,
+  ) async {
+    final item = await _repository.getById(kind, id, session: session);
+    if (item == null) return false;
+    return _isVisible(kind, item, user);
+  }
+
+  bool _sameIds(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  Map<String, Object?> _normalize(
+    CatalogKind kind,
+    Map<String, dynamic> data, {
+    required bool allowVisibility,
+  }) {
     switch (kind) {
       case CatalogKind.goalsTraining:
         return {'name': _requiredText(data, 'name'), 'note': _note(data)};
@@ -243,8 +342,13 @@ class CatalogAdminService {
         return {
           'name': _requiredText(data, 'name'),
           'kindId': _requiredUuid(data, 'kindId', 'Выберите вид упражнения'),
-          'equipmentTypeId': _optionalUuid(data, 'equipmentTypeId',
-              'Некорректный тип оборудования'),
+          'equipmentTypeId': _optionalUuid(
+            data,
+            'equipmentTypeId',
+            'Некорректный тип оборудования',
+          ),
+          if (allowVisibility && data.containsKey('isPublic'))
+            'isPublic': _optionalBool(data, 'isPublic') ?? true,
           'note': _note(data),
         };
       case CatalogKind.exercises:
@@ -256,13 +360,18 @@ class CatalogAdminService {
           'caloriesOut': _optionalDouble(data, 'caloriesOut', min: 0),
           'isGroup': _optionalBool(data, 'isGroup') ?? false,
           'typeId': _requiredUuid(data, 'typeId', 'Выберите тип упражнения'),
+          if (allowVisibility && data.containsKey('isPublic'))
+            'isPublic': _optionalBool(data, 'isPublic') ?? true,
           'note': _note(data),
         };
       case CatalogKind.exerciseSets:
         return {
           'name': _requiredText(data, 'name'),
-          'levelTrainingId': _optionalUuid(data, 'levelTrainingId',
-              'Некорректный уровень подготовки'),
+          'levelTrainingId': _optionalUuid(
+            data,
+            'levelTrainingId',
+            'Некорректный уровень подготовки',
+          ),
           'description': _optionalText(data, 'description'),
           'note': _note(data),
           'exerciseIds': _uuidList(data, 'exerciseIds'),
@@ -270,14 +379,25 @@ class CatalogAdminService {
       case CatalogKind.trainingPlans:
         return {
           'name': _requiredText(data, 'name'),
-          'goalTrainingId': _optionalUuid(data, 'goalTrainingId',
-              'Некорректная цель тренировок'),
+          'goalTrainingId': _optionalUuid(
+            data,
+            'goalTrainingId',
+            'Некорректная цель тренировок',
+          ),
           'note': _note(data),
           'setIds': _uuidList(data, 'setIds'),
         };
       case CatalogKind.dutySchedule:
-        final start = _requiredTimestamp(data, 'dutyStartAt', 'Начало дежурства');
-        final finish = _optionalTimestamp(data, 'dutyFinishAt', 'Окончание дежурства');
+        final start = _requiredTimestamp(
+          data,
+          'dutyStartAt',
+          'Начало дежурства',
+        );
+        final finish = _optionalTimestamp(
+          data,
+          'dutyFinishAt',
+          'Окончание дежурства',
+        );
         if (finish != null && !finish.isAfter(start)) {
           throw const ValidationException(
             'Окончание дежурства должно быть позже начала',
@@ -290,12 +410,25 @@ class CatalogAdminService {
           'note': _note(data),
         };
       case CatalogKind.qualifications:
-        final level = _requiredInt(data, 'educationLevel',
-            'Выберите уровень образования', min: 0, max: 2);
-        final specialization = _requiredInt(data, 'specialization',
-            'Выберите специализацию', min: 0, max: 2);
-        final date = _optionalTimestamp(data, 'qualificationDate',
-            'Некорректная дата квалификации');
+        final level = _requiredInt(
+          data,
+          'educationLevel',
+          'Выберите уровень образования',
+          min: 0,
+          max: 2,
+        );
+        final specialization = _requiredInt(
+          data,
+          'specialization',
+          'Выберите специализацию',
+          min: 0,
+          max: 2,
+        );
+        final date = _optionalTimestamp(
+          data,
+          'qualificationDate',
+          'Некорректная дата квалификации',
+        );
         return {
           'userId': _requiredUuid(data, 'userId', 'Выберите сотрудника'),
           'educationLevel': level,
@@ -333,7 +466,11 @@ class CatalogAdminService {
     return value.isEmpty ? null : value;
   }
 
-  String _requiredUuid(Map<String, dynamic> data, String field, String message) {
+  String _requiredUuid(
+    Map<String, dynamic> data,
+    String field,
+    String message,
+  ) {
     final value = _optionalUuid(data, field, message);
     if (value == null) {
       throw ValidationException(message);
@@ -367,18 +504,16 @@ class CatalogAdminService {
       final value = item.toString().trim();
       if (value.isEmpty) continue;
       if (!_uuidPattern.hasMatch(value)) {
-        throw ValidationException('Поле $field содержит некорректный идентификатор');
+        throw ValidationException(
+          'Поле $field содержит некорректный идентификатор',
+        );
       }
       if (!result.contains(value)) result.add(value);
     }
     return result;
   }
 
-  int? _optionalInt(
-    Map<String, dynamic> data,
-    String field, {
-    int? min,
-  }) {
+  int? _optionalInt(Map<String, dynamic> data, String field, {int? min}) {
     final raw = data[field];
     if (raw == null || raw.toString().trim().isEmpty) return null;
     final value = raw is num ? raw.toInt() : int.tryParse(raw.toString());

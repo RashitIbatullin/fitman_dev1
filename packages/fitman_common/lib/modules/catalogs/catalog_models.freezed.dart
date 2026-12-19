@@ -323,6 +323,7 @@ mixin _$ExerciseType {
   String? get kindName => throw _privateConstructorUsedError;
   String? get equipmentTypeId => throw _privateConstructorUsedError;
   String? get equipmentTypeName => throw _privateConstructorUsedError;
+  bool get isPublic => throw _privateConstructorUsedError;
   String? get note => throw _privateConstructorUsedError;
   String? get archivedAt => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
@@ -353,6 +354,7 @@ abstract class $ExerciseTypeCopyWith<$Res> {
     String? kindName,
     String? equipmentTypeId,
     String? equipmentTypeName,
+    bool isPublic,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -382,6 +384,7 @@ class _$ExerciseTypeCopyWithImpl<$Res, $Val extends ExerciseType>
     Object? kindName = freezed,
     Object? equipmentTypeId = freezed,
     Object? equipmentTypeName = freezed,
+    Object? isPublic = null,
     Object? note = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -414,6 +417,10 @@ class _$ExerciseTypeCopyWithImpl<$Res, $Val extends ExerciseType>
                 ? _value.equipmentTypeName
                 : equipmentTypeName // ignore: cast_nullable_to_non_nullable
                       as String?,
+            isPublic: null == isPublic
+                ? _value.isPublic
+                : isPublic // ignore: cast_nullable_to_non_nullable
+                      as bool,
             note: freezed == note
                 ? _value.note
                 : note // ignore: cast_nullable_to_non_nullable
@@ -456,6 +463,7 @@ abstract class _$$ExerciseTypeImplCopyWith<$Res>
     String? kindName,
     String? equipmentTypeId,
     String? equipmentTypeName,
+    bool isPublic,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -484,6 +492,7 @@ class __$$ExerciseTypeImplCopyWithImpl<$Res>
     Object? kindName = freezed,
     Object? equipmentTypeId = freezed,
     Object? equipmentTypeName = freezed,
+    Object? isPublic = null,
     Object? note = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -516,6 +525,10 @@ class __$$ExerciseTypeImplCopyWithImpl<$Res>
             ? _value.equipmentTypeName
             : equipmentTypeName // ignore: cast_nullable_to_non_nullable
                   as String?,
+        isPublic: null == isPublic
+            ? _value.isPublic
+            : isPublic // ignore: cast_nullable_to_non_nullable
+                  as bool,
         note: freezed == note
             ? _value.note
             : note // ignore: cast_nullable_to_non_nullable
@@ -551,6 +564,7 @@ class _$ExerciseTypeImpl implements _ExerciseType {
     this.kindName,
     this.equipmentTypeId,
     this.equipmentTypeName,
+    this.isPublic = true,
     this.note,
     this.archivedAt,
     this.createdBy,
@@ -574,6 +588,9 @@ class _$ExerciseTypeImpl implements _ExerciseType {
   @override
   final String? equipmentTypeName;
   @override
+  @JsonKey()
+  final bool isPublic;
+  @override
   final String? note;
   @override
   final String? archivedAt;
@@ -586,7 +603,7 @@ class _$ExerciseTypeImpl implements _ExerciseType {
 
   @override
   String toString() {
-    return 'ExerciseType(id: $id, name: $name, kindId: $kindId, kindName: $kindName, equipmentTypeId: $equipmentTypeId, equipmentTypeName: $equipmentTypeName, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'ExerciseType(id: $id, name: $name, kindId: $kindId, kindName: $kindName, equipmentTypeId: $equipmentTypeId, equipmentTypeName: $equipmentTypeName, isPublic: $isPublic, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -603,6 +620,8 @@ class _$ExerciseTypeImpl implements _ExerciseType {
                 other.equipmentTypeId == equipmentTypeId) &&
             (identical(other.equipmentTypeName, equipmentTypeName) ||
                 other.equipmentTypeName == equipmentTypeName) &&
+            (identical(other.isPublic, isPublic) ||
+                other.isPublic == isPublic) &&
             (identical(other.note, note) || other.note == note) &&
             (identical(other.archivedAt, archivedAt) ||
                 other.archivedAt == archivedAt) &&
@@ -624,6 +643,7 @@ class _$ExerciseTypeImpl implements _ExerciseType {
     kindName,
     equipmentTypeId,
     equipmentTypeName,
+    isPublic,
     note,
     archivedAt,
     createdBy,
@@ -653,6 +673,7 @@ abstract class _ExerciseType implements ExerciseType {
     final String? kindName,
     final String? equipmentTypeId,
     final String? equipmentTypeName,
+    final bool isPublic,
     final String? note,
     final String? archivedAt,
     final String? createdBy,
@@ -675,6 +696,8 @@ abstract class _ExerciseType implements ExerciseType {
   String? get equipmentTypeId;
   @override
   String? get equipmentTypeName;
+  @override
+  bool get isPublic;
   @override
   String? get note;
   @override
@@ -709,6 +732,7 @@ mixin _$ExerciseTemplate {
   bool get isGroup => throw _privateConstructorUsedError;
   String? get typeId => throw _privateConstructorUsedError;
   String? get typeName => throw _privateConstructorUsedError;
+  bool get isPublic => throw _privateConstructorUsedError;
   String? get note => throw _privateConstructorUsedError;
   String? get archivedAt => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
@@ -742,6 +766,7 @@ abstract class $ExerciseTemplateCopyWith<$Res> {
     bool isGroup,
     String? typeId,
     String? typeName,
+    bool isPublic,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -774,6 +799,7 @@ class _$ExerciseTemplateCopyWithImpl<$Res, $Val extends ExerciseTemplate>
     Object? isGroup = null,
     Object? typeId = freezed,
     Object? typeName = freezed,
+    Object? isPublic = null,
     Object? note = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -818,6 +844,10 @@ class _$ExerciseTemplateCopyWithImpl<$Res, $Val extends ExerciseTemplate>
                 ? _value.typeName
                 : typeName // ignore: cast_nullable_to_non_nullable
                       as String?,
+            isPublic: null == isPublic
+                ? _value.isPublic
+                : isPublic // ignore: cast_nullable_to_non_nullable
+                      as bool,
             note: freezed == note
                 ? _value.note
                 : note // ignore: cast_nullable_to_non_nullable
@@ -863,6 +893,7 @@ abstract class _$$ExerciseTemplateImplCopyWith<$Res>
     bool isGroup,
     String? typeId,
     String? typeName,
+    bool isPublic,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -894,6 +925,7 @@ class __$$ExerciseTemplateImplCopyWithImpl<$Res>
     Object? isGroup = null,
     Object? typeId = freezed,
     Object? typeName = freezed,
+    Object? isPublic = null,
     Object? note = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -938,6 +970,10 @@ class __$$ExerciseTemplateImplCopyWithImpl<$Res>
             ? _value.typeName
             : typeName // ignore: cast_nullable_to_non_nullable
                   as String?,
+        isPublic: null == isPublic
+            ? _value.isPublic
+            : isPublic // ignore: cast_nullable_to_non_nullable
+                  as bool,
         note: freezed == note
             ? _value.note
             : note // ignore: cast_nullable_to_non_nullable
@@ -976,6 +1012,7 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
     this.isGroup = false,
     this.typeId,
     this.typeName,
+    this.isPublic = true,
     this.note,
     this.archivedAt,
     this.createdBy,
@@ -1006,6 +1043,9 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
   @override
   final String? typeName;
   @override
+  @JsonKey()
+  final bool isPublic;
+  @override
   final String? note;
   @override
   final String? archivedAt;
@@ -1018,7 +1058,7 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
 
   @override
   String toString() {
-    return 'ExerciseTemplate(id: $id, name: $name, repeatQty: $repeatQty, durationExec: $durationExec, durationRest: $durationRest, caloriesOut: $caloriesOut, isGroup: $isGroup, typeId: $typeId, typeName: $typeName, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'ExerciseTemplate(id: $id, name: $name, repeatQty: $repeatQty, durationExec: $durationExec, durationRest: $durationRest, caloriesOut: $caloriesOut, isGroup: $isGroup, typeId: $typeId, typeName: $typeName, isPublic: $isPublic, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -1040,6 +1080,8 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
             (identical(other.typeId, typeId) || other.typeId == typeId) &&
             (identical(other.typeName, typeName) ||
                 other.typeName == typeName) &&
+            (identical(other.isPublic, isPublic) ||
+                other.isPublic == isPublic) &&
             (identical(other.note, note) || other.note == note) &&
             (identical(other.archivedAt, archivedAt) ||
                 other.archivedAt == archivedAt) &&
@@ -1064,6 +1106,7 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
     isGroup,
     typeId,
     typeName,
+    isPublic,
     note,
     archivedAt,
     createdBy,
@@ -1099,6 +1142,7 @@ abstract class _ExerciseTemplate implements ExerciseTemplate {
     final bool isGroup,
     final String? typeId,
     final String? typeName,
+    final bool isPublic,
     final String? note,
     final String? archivedAt,
     final String? createdBy,
@@ -1127,6 +1171,8 @@ abstract class _ExerciseTemplate implements ExerciseTemplate {
   String? get typeId;
   @override
   String? get typeName;
+  @override
+  bool get isPublic;
   @override
   String? get note;
   @override

@@ -7,9 +7,11 @@ import '../providers/catalog_providers.dart';
 import '../ui/catalog_screen_config.dart';
 
 String _userName(User user) {
-  return [user.lastName, user.firstName, user.middleName]
-      .where((part) => part != null && part.isNotEmpty)
-      .join(' ');
+  return [
+    user.lastName,
+    user.firstName,
+    user.middleName,
+  ].where((part) => part != null && part.isNotEmpty).join(' ');
 }
 
 List<CatalogOption> _userOptions(WidgetRef ref, {required bool pedagogy}) {
@@ -17,62 +19,63 @@ List<CatalogOption> _userOptions(WidgetRef ref, {required bool pedagogy}) {
   const staffRoles = {'admin', 'manager', 'trainer', 'instructor'};
   const trainingRoles = {'trainer', 'instructor'};
   final allowed = pedagogy ? trainingRoles : staffRoles;
-  final result = users
-      .where(
-        (user) => user.roles.any((role) => allowed.contains(role.name)),
-      )
-      .map((user) => CatalogOption(user.id, _userName(user)))
-      .toList()
-    ..sort((a, b) => a.label.compareTo(b.label));
+  final result =
+      users
+          .where(
+            (user) => user.roles.any((role) => allowed.contains(role.name)),
+          )
+          .map((user) => CatalogOption(user.id, _userName(user)))
+          .toList()
+        ..sort((a, b) => a.label.compareTo(b.label));
   return result;
 }
 
 List<CatalogOption> _kindOptions(WidgetRef ref) {
   final items =
       ref.watch(exerciseKindsCatalogProvider(false)).valueOrNull ??
-          const <ExerciseKind>[];
+      const <ExerciseKind>[];
   return [for (final item in items) CatalogOption(item.id, item.name)];
 }
 
 List<CatalogOption> _typeOptions(WidgetRef ref) {
   final items =
       ref.watch(exerciseTypesCatalogProvider(false)).valueOrNull ??
-          const <ExerciseType>[];
+      const <ExerciseType>[];
   return [for (final item in items) CatalogOption(item.id, item.name)];
 }
 
 List<CatalogOption> _levelOptions(WidgetRef ref) {
   final items =
       ref.watch(levelsCatalogProvider(false)).valueOrNull ??
-          const <LevelTraining>[];
+      const <LevelTraining>[];
   return [for (final item in items) CatalogOption(item.id, item.name)];
 }
 
 List<CatalogOption> _goalOptions(WidgetRef ref) {
   final items =
       ref.watch(goalsCatalogProvider(false)).valueOrNull ??
-          const <GoalTraining>[];
+      const <GoalTraining>[];
   return [for (final item in items) CatalogOption(item.id, item.name)];
 }
 
 List<CatalogOption> _exerciseOptions(WidgetRef ref) {
   final items =
       ref.watch(exercisesCatalogProvider(false)).valueOrNull ??
-          const <ExerciseTemplate>[];
+      const <ExerciseTemplate>[];
   return [for (final item in items) CatalogOption(item.id, item.name)];
 }
 
 List<CatalogOption> _setOptions(WidgetRef ref) {
   final items =
       ref.watch(exerciseSetsCatalogProvider(false)).valueOrNull ??
-          const <ExerciseSet>[];
+      const <ExerciseSet>[];
   return [for (final item in items) CatalogOption(item.id, item.name)];
 }
 
 List<CatalogOption> _equipmentTypeOptions(WidgetRef ref) {
   final items =
       ref.watch(allEquipmentTypesProvider).valueOrNull ??
-          const <EquipmentType>[];
+      const <EquipmentType>[];
   return [for (final item in items) CatalogOption(item.id, item.name)];
 }
 
@@ -152,7 +155,8 @@ final goalsCatalogConfig = CatalogScreenConfig<GoalTraining>(
     CatalogFieldSpec(key: 'note', label: 'Замечание'),
   ],
   extraStatLabel: 'С замечанием',
-  extraStatValue: (all) => all.where((item) => item.note != null).length.toString(),
+  extraStatValue: (all) =>
+      all.where((item) => item.note != null).length.toString(),
 );
 
 final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(
@@ -176,7 +180,8 @@ final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(
     CatalogFieldSpec(key: 'note', label: 'Замечание'),
   ],
   extraStatLabel: 'С замечанием',
-  extraStatValue: (all) => all.where((item) => item.note != null).length.toString(),
+  extraStatValue: (all) =>
+      all.where((item) => item.note != null).length.toString(),
 );
 
 final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
@@ -190,9 +195,13 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
   toJson: (item) => item.toJson(),
   titleOf: (item) => item.name,
   groupOf: (item) => item.kindName ?? 'Без вида',
-  metricOf: (item) => item.equipmentTypeName == null
-      ? 'Оборудование не указано'
-      : 'Оборудование: ${item.equipmentTypeName}',
+  metricOf: (item) {
+    final equipment = item.equipmentTypeName == null
+        ? 'Оборудование не указано'
+        : 'Оборудование: ${item.equipmentTypeName}';
+    final access = item.isPublic ? 'Доступно всем' : 'Только автору';
+    return '$equipment · $access';
+  },
   searchTextOf: (item) =>
       '${item.name} ${item.kindName ?? ''} ${item.equipmentTypeName ?? ''}',
   archivedAtOf: (item) => item.archivedAt,
@@ -213,6 +222,13 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
       kind: CatalogFieldKind.select,
       allowEmpty: true,
       options: _equipmentTypeOptions,
+    ),
+    CatalogFieldSpec(
+      key: 'isPublic',
+      label: 'Доступно всем',
+      kind: CatalogFieldKind.boolean,
+      adminOnly: true,
+      defaultBool: true,
     ),
     CatalogFieldSpec(key: 'note', label: 'Замечание'),
   ],
@@ -239,9 +255,9 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
         'Время: ${_number(item.durationExec!)} мин',
       if (item.durationRest != null)
         'Отдых: ${_number(item.durationRest!)} мин',
-      if (item.caloriesOut != null)
-        'Калории: ${_number(item.caloriesOut!)}',
+      if (item.caloriesOut != null) 'Калории: ${_number(item.caloriesOut!)}',
       if (item.isGroup) 'Групповое',
+      item.isPublic ? 'Доступно всем' : 'Только автору',
     ];
     return parts.join(' · ');
   },
@@ -250,7 +266,6 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Тип упражнения',
-  trainerOwned: true,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
@@ -285,11 +300,17 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
       label: 'Групповое упражнение',
       kind: CatalogFieldKind.boolean,
     ),
+    CatalogFieldSpec(
+      key: 'isPublic',
+      label: 'Доступно всем',
+      kind: CatalogFieldKind.boolean,
+      adminOnly: true,
+      defaultBool: true,
+    ),
     CatalogFieldSpec(key: 'note', label: 'Замечание'),
   ],
   extraStatLabel: 'Групповых',
-  extraStatValue: (all) =>
-      all.where((item) => item.isGroup).length.toString(),
+  extraStatValue: (all) => all.where((item) => item.isGroup).length.toString(),
 );
 
 final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
@@ -335,13 +356,11 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
     CatalogFieldSpec(key: 'note', label: 'Замечание'),
   ],
   extraStatLabel: 'Упражнений всего',
-  extraStatValue: (all) => all
-      .fold<int>(0, (acc, item) => acc + item.exerciseQty)
-      .toString(),
+  extraStatValue: (all) =>
+      all.fold<int>(0, (acc, item) => acc + item.exerciseQty).toString(),
 );
 
-final trainingPlansCatalogConfig =
-    CatalogScreenConfig<TrainingPlanTemplate>(
+final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
   path: 'training-plans',
   resource: 'catalog.training_plans',
   title: 'Планы тренировок',
@@ -432,8 +451,7 @@ final dutyScheduleCatalogConfig = CatalogScreenConfig<EmployeeDuty>(
       all.where((item) => item.dutyFinishAt == null).length.toString(),
 );
 
-final qualificationsCatalogConfig =
-    CatalogScreenConfig<EmployeeQualification>(
+final qualificationsCatalogConfig = CatalogScreenConfig<EmployeeQualification>(
   path: 'qualifications',
   resource: 'catalog.qualifications',
   title: 'Квалификации',
@@ -493,8 +511,7 @@ final qualificationsCatalogConfig =
       all.where((item) => item.educationLevel == 0).length.toString(),
 );
 
-List<CatalogOption> _educationOptionsLoader(WidgetRef ref) =>
-    _educationOptions;
+List<CatalogOption> _educationOptionsLoader(WidgetRef ref) => _educationOptions;
 
 List<CatalogOption> _specializationOptionsLoader(WidgetRef ref) =>
     _specializationOptions;

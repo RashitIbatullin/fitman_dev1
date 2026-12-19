@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../users/providers/auth_provider.dart';
 import '../providers/catalog_providers.dart';
 import 'catalog_screen_config.dart';
 
@@ -68,10 +69,11 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
           controller.addListener(_markDirty);
           _controllers[field.key] = controller;
         case CatalogFieldKind.boolean:
-          _values[field.key] = raw == true;
+          _values[field.key] = raw == null ? field.defaultBool : raw == true;
         case CatalogFieldKind.select:
-          _values[field.key] =
-              raw == null || raw.toString().isEmpty ? null : raw.toString();
+          _values[field.key] = raw == null || raw.toString().isEmpty
+              ? null
+              : raw.toString();
         case CatalogFieldKind.multiSelect:
           _values[field.key] = raw is List
               ? raw.map((item) => item.toString()).toList()
@@ -105,6 +107,8 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
   @override
   Widget build(BuildContext context) {
     final config = widget.config;
+    final user = ref.watch(authProvider).valueOrNull?.user;
+    final isAdmin = user?.roles.any((role) => role.name == 'admin') ?? false;
     final title = switch (widget.mode) {
       CatalogFormMode.create => 'Создание',
       CatalogFormMode.edit => 'Редактирование',
@@ -138,15 +142,16 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            for (final field in config.fields) _buildField(field),
+            for (final field in config.fields)
+              _buildField(field, isAdmin: isAdmin),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildField(CatalogFieldSpec field) {
-    final editable = !_isView;
+  Widget _buildField(CatalogFieldSpec field, {required bool isAdmin}) {
+    final editable = !_isView && (!field.adminOnly || isAdmin);
     switch (field.kind) {
       case CatalogFieldKind.text:
       case CatalogFieldKind.multiline:
@@ -161,8 +166,8 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
             keyboardType: switch (field.kind) {
               CatalogFieldKind.integer => TextInputType.number,
               CatalogFieldKind.decimal => const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
+                decimal: true,
+              ),
               _ => TextInputType.text,
             },
             decoration: InputDecoration(
@@ -182,9 +187,9 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
             value: _values[field.key] == true,
             onChanged: editable
                 ? (value) => setState(() {
-                      _values[field.key] = value;
-                      _dirty = true;
-                    })
+                    _values[field.key] = value;
+                    _dirty = true;
+                  })
                 : null,
           ),
         );
@@ -238,7 +243,10 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
       ),
       items: [
         if (field.allowEmpty)
-          const DropdownMenuItem<String?>(value: null, child: Text('Не выбрано')),
+          const DropdownMenuItem<String?>(
+            value: null,
+            child: Text('Не выбрано'),
+          ),
         for (final option in options)
           DropdownMenuItem<String?>(
             value: option.value,
@@ -252,9 +260,9 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
       ],
       onChanged: editable
           ? (value) => setState(() {
-                _values[field.key] = value;
-                _dirty = true;
-              })
+              _values[field.key] = value;
+              _dirty = true;
+            })
           : null,
       validator: (value) {
         if (field.required && (value == null || value.isEmpty)) {
@@ -267,7 +275,8 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
 
   Widget _buildMultiSelect(CatalogFieldSpec field, bool editable) {
     final options = field.options?.call(ref) ?? const <CatalogOption>[];
-    final selected = (_values[field.key] as List?)?.cast<String>() ?? <String>[];
+    final selected =
+        (_values[field.key] as List?)?.cast<String>() ?? <String>[];
     return InputDecorator(
       decoration: InputDecoration(
         labelText: field.label,
@@ -285,17 +294,17 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
                     selected: selected.contains(option.value),
                     onSelected: editable
                         ? (value) => setState(() {
-                              final next = [...selected];
-                              if (value) {
-                                if (!next.contains(option.value)) {
-                                  next.add(option.value);
-                                }
-                              } else {
-                                next.remove(option.value);
+                            final next = [...selected];
+                            if (value) {
+                              if (!next.contains(option.value)) {
+                                next.add(option.value);
                               }
-                              _values[field.key] = next;
-                              _dirty = true;
-                            })
+                            } else {
+                              next.remove(option.value);
+                            }
+                            _values[field.key] = next;
+                            _dirty = true;
+                          })
                         : null,
                   ),
               ],
@@ -316,7 +325,13 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     );
     if (date == null || !mounted) return;
 
-    var selected = DateTime(date.year, date.month, date.day, base.hour, base.minute);
+    var selected = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      base.hour,
+      base.minute,
+    );
     if (field.kind == CatalogFieldKind.dateTime) {
       final time = await showTimePicker(
         context: context,
@@ -347,7 +362,8 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     if (field.kind == CatalogFieldKind.integer && int.tryParse(text) == null) {
       return 'Введите целое число';
     }
-    if (field.kind == CatalogFieldKind.decimal && double.tryParse(text) == null) {
+    if (field.kind == CatalogFieldKind.decimal &&
+        double.tryParse(text) == null) {
       return 'Введите число';
     }
     return null;
@@ -399,15 +415,15 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
       }
       ref.invalidate(config.provider);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Сохранено')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Сохранено')));
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось сохранить: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Не удалось сохранить: $error')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
