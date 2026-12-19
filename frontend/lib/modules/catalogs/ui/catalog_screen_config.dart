@@ -24,6 +24,7 @@ class CatalogOption {
     this.durationExec,
     this.durationRest,
     this.caloriesOut,
+    this.caloriesPerMinute,
   });
 
   final String value;
@@ -34,6 +35,9 @@ class CatalogOption {
   final double? durationExec;
   final double? durationRest;
   final double? caloriesOut;
+
+  /// Ставка расхода калорий (ккал/мин) для этого варианта.
+  final double? caloriesPerMinute;
 }
 
 typedef CatalogOptionsLoader = List<CatalogOption> Function(WidgetRef ref);
@@ -51,6 +55,9 @@ class CatalogFieldSpec {
     this.adminOnly = false,
     this.defaultBool = false,
     this.readOnly = false,
+    this.calculatedFrom,
+    this.rateFrom,
+    this.optionRate,
   });
 
   final String key;
@@ -75,6 +82,15 @@ class CatalogFieldSpec {
 
   /// Поле только для чтения во всех режимах (например, автор записи).
   final bool readOnly;
+
+  /// Ключ поля-длительности, от которого автоматически считается значение.
+  final String? calculatedFrom;
+
+  /// Ключ поля выбора, значение которого задаёт ставку ккал/мин.
+  final String? rateFrom;
+
+  /// Ставка ккал/мин для выбранного значения поля `rateFrom`.
+  final double? Function(WidgetRef ref, String? value)? optionRate;
 }
 
 /// Описание экрана каталога для общего каркаса.

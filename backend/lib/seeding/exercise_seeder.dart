@@ -110,7 +110,8 @@ class ExerciseSeeder {
                 is_group, type_exercis_id, created_by, updated_by, note
               )
               VALUES (
-                @name, @repeatQty, @durationExec, @durationRest, @caloriesOut,
+                @name, CAST(@repeatQty AS integer), @durationExec,
+                @durationRest, @caloriesOut,
                 FALSE, CAST(@typeId AS uuid),
                 CAST(@createdBy AS uuid), CAST(@createdBy AS uuid), @note
               )
@@ -236,7 +237,7 @@ class _ExerciseProfile {
     required this.caloriesOut,
   });
 
-  final int repeatQty;
+  final int? repeatQty;
   final double durationExec;
   final double durationRest;
   final double caloriesOut;
@@ -259,44 +260,44 @@ class _KindDefinition {
 
 const _strengthProfile = _ExerciseProfile(
   repeatQty: 10,
-  durationExec: 30,
-  durationRest: 60,
-  caloriesOut: 8,
+  durationExec: 5,
+  durationRest: 2,
+  caloriesOut: 30,
 );
 
 const _cardioProfile = _ExerciseProfile(
-  repeatQty: 8,
-  durationExec: 60,
-  durationRest: 30,
-  caloriesOut: 10,
+  repeatQty: null,
+  durationExec: 10,
+  durationRest: 2,
+  caloriesOut: 90,
 );
 
 const _flexibilityProfile = _ExerciseProfile(
-  repeatQty: 1,
-  durationExec: 45,
-  durationRest: 15,
-  caloriesOut: 3,
+  repeatQty: null,
+  durationExec: 5,
+  durationRest: 2,
+  caloriesOut: 15,
 );
 
 const _balanceProfile = _ExerciseProfile(
-  repeatQty: 2,
-  durationExec: 30,
-  durationRest: 30,
-  caloriesOut: 4,
+  repeatQty: null,
+  durationExec: 5,
+  durationRest: 2,
+  caloriesOut: 20,
 );
 
 const _functionalProfile = _ExerciseProfile(
   repeatQty: 10,
-  durationExec: 45,
-  durationRest: 45,
-  caloriesOut: 8,
+  durationExec: 5,
+  durationRest: 2,
+  caloriesOut: 35,
 );
 
 const _sportProfile = _ExerciseProfile(
   repeatQty: 8,
-  durationExec: 45,
-  durationRest: 60,
-  caloriesOut: 9,
+  durationExec: 5,
+  durationRest: 2,
+  caloriesOut: 40,
 );
 
 /// Основное оборудование для каждого типа упражнений.

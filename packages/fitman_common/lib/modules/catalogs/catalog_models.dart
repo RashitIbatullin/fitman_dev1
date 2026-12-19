@@ -185,3 +185,46 @@ class EmployeeQualification with _$EmployeeQualification {
   factory EmployeeQualification.fromJson(Map<String, dynamic> json) =>
       _$EmployeeQualificationFromJson(json);
 }
+
+/// Расчёт расхода калорий (ккал) по видам упражнений.
+///
+/// Ставка задана в ккал/мин; калории упражнения — ставка × время
+/// выполнения. Для неизвестного вида используется запасная ставка.
+abstract final class ExerciseCalories {
+  static const double defaultRatePerMinute = 5;
+
+  static const Map<String, double> ratePerMinuteByKind = {
+    'Силовые упражнения': 6,
+    'Кардиоупражнения': 9,
+    'Упражнения на гибкость': 3,
+    'Упражнения на баланс': 4,
+    'Функциональные упражнения': 7,
+    'Спортивно-ориентированные упражнения': 8,
+  };
+
+  static double ratePerMinute(String? kindName) {
+    return ratePerMinuteByKind[kindName] ?? defaultRatePerMinute;
+  }
+
+  /// Калории за время выполнения; без времени — null.
+  static double? caloriesOut({
+    required String? kindName,
+    required double? durationExec,
+  }) {
+    if (durationExec == null) return null;
+    final value = ratePerMinute(kindName) * durationExec;
+    return double.parse(value.toStringAsFixed(1));
+  }
+
+  /// Ставка из уже сохранённых значений — запасной вариант, если вид
+  /// упражнения неизвестен.
+  static double? rateFromValues({
+    required double? durationExec,
+    required double? caloriesOut,
+  }) {
+    if (durationExec == null || durationExec <= 0 || caloriesOut == null) {
+      return null;
+    }
+    return caloriesOut / durationExec;
+  }
+}

@@ -16,6 +16,7 @@ List<CatalogOption> _exerciseOptions(WidgetRef ref) {
       durationExec: 2,
       durationRest: 1,
       caloriesOut: 5,
+      caloriesPerMinute: 6,
     ),
     CatalogOption(
       'ex2',
@@ -24,6 +25,7 @@ List<CatalogOption> _exerciseOptions(WidgetRef ref) {
       durationExec: 1.5,
       durationRest: 0.5,
       caloriesOut: 4,
+      caloriesPerMinute: 6,
     ),
   ];
 }
@@ -59,6 +61,51 @@ final _config = CatalogScreenConfig<ExerciseSet>(
   extraStatValue: (all) => all.length.toString(),
 );
 
+final _exerciseConfig = CatalogScreenConfig<ExerciseTemplate>(
+  path: 'exercises',
+  resource: 'catalog.exercises',
+  title: 'Упражнения',
+  singular: 'Упражнение',
+  icon: Icons.accessibility,
+  provider: FutureProvider.family<List<ExerciseTemplate>, bool>(
+    (ref, archived) async => const [],
+  ),
+  parse: ExerciseTemplate.fromJson,
+  toJson: (item) => item.toJson(),
+  titleOf: (item) => item.name,
+  groupOf: (item) => '',
+  metricOf: (item) => '',
+  searchTextOf: (item) => item.name,
+  archivedAtOf: (item) => null,
+  createdByOf: (item) => null,
+  groupLabel: 'Тип упражнения',
+  fields: [
+    const CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
+    const CatalogFieldSpec(
+      key: 'durationExec',
+      label: 'Время выполнения, мин',
+      kind: CatalogFieldKind.decimal,
+    ),
+    CatalogFieldSpec(
+      key: 'caloriesOut',
+      label: 'Расход калорий, ккал',
+      kind: CatalogFieldKind.decimal,
+      readOnly: true,
+      calculatedFrom: 'durationExec',
+      rateFrom: 'typeId',
+      optionRate: (ref, value) => value == 'type-1' ? 6 : null,
+    ),
+    CatalogFieldSpec(
+      key: 'typeId',
+      label: 'Тип упражнения',
+      kind: CatalogFieldKind.select,
+      options: (ref) => const [CatalogOption('type-1', 'Тип 1')],
+    ),
+  ],
+  extraStatLabel: 'Всего',
+  extraStatValue: (all) => all.length.toString(),
+);
+
 final _item = ExerciseSet.fromJson({
   'id': 'set-1',
   'name': 'Набор',
@@ -69,7 +116,7 @@ final _item = ExerciseSet.fromJson({
       'repeat_qty': 10,
       'duration_exec': 2.0,
       'duration_rest': 1.0,
-      'calories_out': 5.0,
+      'calories_out': 12.0,
     },
   ],
 });
@@ -77,6 +124,27 @@ final _item = ExerciseSet.fromJson({
 void main() {
   test('заголовок создания набора', () {
     expect(exerciseSetsCatalogConfig.createTitle, 'Создание набора');
+  });
+
+  test('ставка калорий по видам упражнений', () {
+    expect(ExerciseCalories.ratePerMinute('Силовые упражнения'), 6);
+    expect(ExerciseCalories.ratePerMinute('Кардиоупражнения'), 9);
+    expect(ExerciseCalories.ratePerMinute('Неизвестный вид'), 5);
+    expect(
+      ExerciseCalories.caloriesOut(
+        kindName: 'Кардиоупражнения',
+        durationExec: 10,
+      ),
+      90,
+    );
+    expect(
+      ExerciseCalories.caloriesOut(kindName: null, durationExec: null),
+      isNull,
+    );
+    expect(
+      ExerciseCalories.rateFromValues(durationExec: 5, caloriesOut: 30),
+      6,
+    );
   });
 
   testWidgets('параметры упражнения обновляются по ОК без ошибок', (
@@ -120,7 +188,7 @@ void main() {
     expect(
       find.descendant(
         of: totals,
-        matching: find.textContaining('Калории: 5 ккал'),
+        matching: find.textContaining('Калории: 12 ккал'),
       ),
       findsOneWidget,
     );
@@ -137,7 +205,6 @@ void main() {
     await tester.enterText(fields.at(0), '12');
     await tester.enterText(fields.at(1), '2,5');
     await tester.enterText(fields.at(2), '1,5');
-    await tester.enterText(fields.at(3), '7');
 
     await tester.tap(find.widgetWithText(FilledButton, 'ОК'));
     await tester.pumpAndSettle();
@@ -162,7 +229,7 @@ void main() {
     expect(
       find.descendant(
         of: totals,
-        matching: find.textContaining('Калории: 7 ккал'),
+        matching: find.textContaining('Калории: 15 ккал'),
       ),
       findsOneWidget,
     );
@@ -216,5 +283,41 @@ void main() {
 
     expect(picker, findsNothing);
     expect(find.textContaining('Повторы: 8'), findsOneWidget);
+  });
+
+  testWidgets('калории в карточке упражнения считаются от времени', (
+    tester,
+  ) async {
+    final item = ExerciseTemplate(
+      id: 'exercise-1',
+      name: 'Упражнение',
+      typeId: 'type-1',
+      durationExec: 2,
+      caloriesOut: 12,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(
+            (ref) => AuthNotifier(ref, loadStoredUser: false),
+          ),
+        ],
+        child: MaterialApp(
+          home: CatalogFormScreen<ExerciseTemplate>(
+            config: _exerciseConfig,
+            item: item,
+            mode: CatalogFormMode.edit,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(1), '3');
+    await tester.pump();
+
+    final caloriesField = tester.widget<TextFormField>(fields.at(2));
+    expect(caloriesField.controller?.text, '18');
   });
 }

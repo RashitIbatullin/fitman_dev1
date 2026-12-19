@@ -41,7 +41,14 @@ List<CatalogOption> _typeOptions(WidgetRef ref) {
   final items =
       ref.watch(exerciseTypesCatalogProvider(false)).valueOrNull ??
       const <ExerciseType>[];
-  return [for (final item in items) CatalogOption(item.id, item.name)];
+  return [
+    for (final item in items)
+      CatalogOption(
+        item.id,
+        item.name,
+        caloriesPerMinute: ExerciseCalories.ratePerMinute(item.kindName),
+      ),
+  ];
 }
 
 List<CatalogOption> _levelOptions(WidgetRef ref) {
@@ -62,6 +69,13 @@ List<CatalogOption> _exerciseOptions(WidgetRef ref) {
   final items =
       ref.watch(exercisesCatalogProvider(false)).valueOrNull ??
       const <ExerciseTemplate>[];
+  final types =
+      ref.watch(exerciseTypesCatalogProvider(false)).valueOrNull ??
+      const <ExerciseType>[];
+  final typeRates = {
+    for (final type in types)
+      type.id: ExerciseCalories.ratePerMinute(type.kindName),
+  };
   return [
     for (final item in items)
       CatalogOption(
@@ -71,8 +85,22 @@ List<CatalogOption> _exerciseOptions(WidgetRef ref) {
         durationExec: item.durationExec,
         durationRest: item.durationRest,
         caloriesOut: item.caloriesOut,
+        caloriesPerMinute: item.typeId == null ? null : typeRates[item.typeId],
       ),
   ];
+}
+
+double? _typeCaloriesPerMinute(WidgetRef ref, String? typeId) {
+  if (typeId == null || typeId.isEmpty) return null;
+  final types =
+      ref.read(exerciseTypesCatalogProvider(false)).valueOrNull ??
+      const <ExerciseType>[];
+  for (final type in types) {
+    if (type.id == typeId) {
+      return ExerciseCalories.ratePerMinute(type.kindName);
+    }
+  }
+  return null;
 }
 
 List<CatalogOption> _setOptions(WidgetRef ref) {
@@ -306,6 +334,10 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
       key: 'caloriesOut',
       label: 'Расход калорий, ккал',
       kind: CatalogFieldKind.decimal,
+      readOnly: true,
+      calculatedFrom: 'durationExec',
+      rateFrom: 'typeId',
+      optionRate: _typeCaloriesPerMinute,
     ),
     CatalogFieldSpec(
       key: 'isGroup',

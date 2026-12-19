@@ -98,6 +98,13 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
               : <Map<String, dynamic>>[];
       }
     }
+    final calculatedSources = <String>{
+      for (final field in widget.config.fields)
+        if (field.calculatedFrom != null) field.calculatedFrom!,
+    };
+    for (final key in calculatedSources) {
+      _controllers[key]?.addListener(_recalculateCalculatedFields);
+    }
   }
 
   @override
@@ -124,6 +131,42 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     if (!_dirty && mounted) {
       setState(() => _dirty = true);
     }
+  }
+
+  /// Пересчитывает зависимые поля (например, калории от времени).
+  void _recalculateCalculatedFields() {
+    for (final field in widget.config.fields) {
+      final sourceKey = field.calculatedFrom;
+      if (sourceKey == null) continue;
+      final controller = _controllers[field.key];
+      if (controller == null) continue;
+      final sourceText = _controllers[sourceKey]?.text.trim() ?? '';
+      final duration = double.tryParse(sourceText.replaceAll(',', '.'));
+      final rate = _rateForCalculatedField(field);
+      final nextText = duration == null || rate == null
+          ? ''
+          : _formatCalculatedValue(rate * duration);
+      if (controller.text != nextText) {
+        controller.text = nextText;
+      }
+    }
+  }
+
+  double? _rateForCalculatedField(CatalogFieldSpec field) {
+    final resolver = field.optionRate;
+    final rateKey = field.rateFrom;
+    if (resolver == null || rateKey == null) return null;
+    final value = _values[rateKey]?.toString();
+    if (value == null || value.isEmpty) return null;
+    return resolver(ref, value);
+  }
+
+  String _formatCalculatedValue(double value) {
+    final rounded = double.parse(value.toStringAsFixed(1));
+    if (rounded == rounded.roundToDouble()) {
+      return rounded.toInt().toString();
+    }
+    return rounded.toString();
   }
 
   String _formatDateTime(CatalogFieldKind kind, DateTime value) {
@@ -298,6 +341,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
           ? (value) => setState(() {
               _values[field.key] = value;
               _dirty = true;
+              _recalculateCalculatedFields();
             })
           : null,
       validator: (value) {
@@ -764,6 +808,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
         caloriesOut: _formatInputValue(
           _effectiveExerciseValue(item, option, 'caloriesOut'),
         ),
+        caloriesPerMinute: _caloriesRateForItem(item, option),
       ),
     );
     if (result == null || !mounted) return;
@@ -796,6 +841,26 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return null;
     return double.tryParse(text.replaceAll(',', '.'));
+  }
+
+  double? _caloriesRateForItem(
+    Map<String, dynamic> item,
+    CatalogOption? option,
+  ) {
+    final optionRate = option?.caloriesPerMinute;
+    if (optionRate != null) return optionRate;
+    final duration = _effectiveExerciseValue(item, option, 'durationExec');
+    final calories = _effectiveExerciseValue(item, option, 'caloriesOut');
+    final durationValue = duration is num
+        ? duration.toDouble()
+        : double.tryParse(duration?.toString().replaceAll(',', '.') ?? '');
+    final caloriesValue = calories is num
+        ? calories.toDouble()
+        : double.tryParse(calories?.toString().replaceAll(',', '.') ?? '');
+    if (durationValue == null || durationValue <= 0 || caloriesValue == null) {
+      return null;
+    }
+    return caloriesValue / durationValue;
   }
 
   Future<void> _pickDate(CatalogFieldSpec field) async {
@@ -1064,6 +1129,7 @@ class _ExerciseParamsDialog extends StatefulWidget {
     required this.durationExec,
     required this.durationRest,
     required this.caloriesOut,
+    required this.caloriesPerMinute,
   });
 
   final String title;
@@ -1071,6 +1137,7 @@ class _ExerciseParamsDialog extends StatefulWidget {
   final String durationExec;
   final String durationRest;
   final String caloriesOut;
+  final double? caloriesPerMinute;
 
   @override
   State<_ExerciseParamsDialog> createState() => _ExerciseParamsDialogState();
@@ -1090,6 +1157,7 @@ class _ExerciseParamsDialogState extends State<_ExerciseParamsDialog> {
     _execController = TextEditingController(text: widget.durationExec);
     _restController = TextEditingController(text: widget.durationRest);
     _caloriesController = TextEditingController(text: widget.caloriesOut);
+    _execController.addListener(_recalculateCalories);
   }
 
   @override
@@ -1109,6 +1177,34 @@ class _ExerciseParamsDialogState extends State<_ExerciseParamsDialog> {
       'durationRest': _restController.text.trim(),
       'caloriesOut': _caloriesController.text.trim(),
     });
+  }
+
+  void _recalculateCalories() {
+    final duration = _parseDouble(_execController.text);
+    if (duration == null) {
+      _caloriesController.text = '';
+      return;
+    }
+    final rate = widget.caloriesPerMinute;
+    if (rate == null) return;
+    final text = _formatNumber(rate * duration);
+    if (_caloriesController.text != text) {
+      _caloriesController.text = text;
+    }
+  }
+
+  double? _parseDouble(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    return double.tryParse(text.replaceAll(',', '.'));
+  }
+
+  String _formatNumber(double value) {
+    final rounded = double.parse(value.toStringAsFixed(1));
+    if (rounded == rounded.roundToDouble()) {
+      return rounded.toInt().toString();
+    }
+    return rounded.toString();
   }
 
   @override
@@ -1156,13 +1252,11 @@ class _ExerciseParamsDialogState extends State<_ExerciseParamsDialog> {
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _caloriesController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
+                  readOnly: true,
                   decoration: const InputDecoration(
                     labelText: 'Расход калорий, ккал',
+                    helperText: 'Рассчитывается автоматически',
                   ),
-                  validator: _validateNonNegativeDouble,
                 ),
               ],
             ),
