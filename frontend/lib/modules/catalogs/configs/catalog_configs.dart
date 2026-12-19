@@ -8,8 +8,8 @@ import '../ui/catalog_screen_config.dart';
 
 const _levelHint =
     'Значения: Новичок, Опытный, Продвинутый. Уровень влияет на расчёт '
-    'калорий: новичок тратит больше, продвинутый — меньше; множители '
-    'задаются в справочнике уровней.';
+    'калорий: новичок тратит больше, продвинутый — меньше; множители уровня '
+    'задаются в справочнике уровней, а для набора можно задать свой.';
 
 String _userName(User user) {
   return [
@@ -448,6 +448,12 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       allowEmpty: true,
       hint: _levelHint,
       options: _levelOptions,
+    ),
+    CatalogFieldSpec(
+      key: 'calorieMultiplier',
+      label: 'Множитель калорий',
+      kind: CatalogFieldKind.decimal,
+      hint: 'Если не заполнено — берётся множитель уровня подготовки',
     ),
     CatalogFieldSpec(
       key: 'description',

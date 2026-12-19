@@ -118,6 +118,7 @@ CREATE TABLE sets_exercises_templates (
   level_training_id UUID REFERENCES levels_training(id),
   description TEXT,
   is_public BOOLEAN NOT NULL DEFAULT TRUE,
+  calorie_multiplier DOUBLE PRECISION,
   company_id UUID DEFAULT '00000000-0000-0000-0000-000000000000',
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),

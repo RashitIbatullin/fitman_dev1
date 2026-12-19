@@ -58,6 +58,11 @@ final _config = CatalogScreenConfig<ExerciseSet>(
       options: _levelOptions,
     ),
     CatalogFieldSpec(
+      key: 'calorieMultiplier',
+      label: 'Множитель калорий',
+      kind: CatalogFieldKind.decimal,
+    ),
+    CatalogFieldSpec(
       key: 'exercises',
       label: 'Упражнения в наборе',
       kind: CatalogFieldKind.exerciseList,
@@ -303,6 +308,51 @@ void main() {
 
     expect(picker, findsNothing);
     expect(find.textContaining('Повторы: 8'), findsOneWidget);
+  });
+
+  testWidgets('свой множитель набора важнее множителя уровня', (tester) async {
+    final item = ExerciseSet.fromJson({
+      'id': 'set-2',
+      'name': 'Набор с множителем',
+      'level_training_id': 'level-1',
+      'calorie_multiplier': 2.0,
+      'exercises': [
+        {
+          'exercise_id': 'ex1',
+          'exercise_name': 'Упражнение 1',
+          'repeat_qty': 10,
+          'duration_exec': 2.0,
+          'duration_rest': 1.0,
+          'calories_out': 12.0,
+        },
+      ],
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(
+            (ref) => AuthNotifier(ref, loadStoredUser: false),
+          ),
+        ],
+        child: MaterialApp(
+          home: CatalogFormScreen<ExerciseSet>(
+            config: _config,
+            item: item,
+            mode: CatalogFormMode.edit,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final totals = find.byKey(const ValueKey('exercise-params-totals'));
+    expect(
+      find.descendant(
+        of: totals,
+        matching: find.textContaining('Калории: 24 ккал'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('калории в карточке упражнения считаются от времени', (

@@ -224,6 +224,8 @@ void main() {
         CatalogKind.exerciseSets,
         {
           'name': 'Набор с параметрами $suffix',
+          'levelTrainingId': levelId,
+          'calorieMultiplier': 1.5,
           'exercises': [
             {
               'exerciseId': exerciseB,
@@ -256,13 +258,15 @@ void main() {
       expect(created['durationExecSum'], closeTo(4.0, 0.001));
       expect(created['durationRestSum'], closeTo(1.5, 0.001));
       expect(created['durationSum'], closeTo(5.5, 0.001));
-      expect(created['caloriesOutSum'], closeTo(35.0, 0.001));
+      expect(created['caloriesOutSum'], closeTo(52.5, 0.001));
 
       final updated = await service.update(
         CatalogKind.exerciseSets,
         created['id']!.toString(),
         {
           'name': 'Набор с параметрами $suffix',
+          'levelTrainingId': levelId,
+          'calorieMultiplier': 1.5,
           'exercises': [
             {
               'exerciseId': exerciseA,

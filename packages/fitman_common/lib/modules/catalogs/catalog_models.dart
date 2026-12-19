@@ -78,6 +78,7 @@ class ExerciseSet with _$ExerciseSet {
     String? description,
     String? note,
     @Default(true) bool isPublic,
+    double? calorieMultiplier,
     String? createdByName,
     String? archivedAt,
     String? createdBy,

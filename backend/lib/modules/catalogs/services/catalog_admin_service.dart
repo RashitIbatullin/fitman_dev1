@@ -265,6 +265,7 @@ class CatalogAdminService {
         if (kind == CatalogKind.exerciseSets) ...{
           'levelTrainingId': old['levelTrainingId'],
           'description': old['description'],
+          'calorieMultiplier': old['calorieMultiplier'],
           'exercises': old['exercises'],
         } else ...{
           'goalTrainingId': old['goalTrainingId'],
@@ -554,6 +555,12 @@ class CatalogAdminService {
           'description': _optionalText(data, 'description'),
           if (allowVisibility && data.containsKey('isPublic'))
             'isPublic': _optionalBool(data, 'isPublic') ?? true,
+          if (data.containsKey('calorieMultiplier'))
+            'calorieMultiplier': _optionalDouble(
+              data,
+              'calorieMultiplier',
+              min: 0.01,
+            ),
           'note': _note(data),
           'exercises': exercises,
         };

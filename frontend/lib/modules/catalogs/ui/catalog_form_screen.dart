@@ -105,6 +105,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     for (final key in calculatedSources) {
       _controllers[key]?.addListener(_recalculateCalculatedFields);
     }
+    _controllers['calorieMultiplier']?.addListener(_onCalorieMultiplierChanged);
   }
 
   @override
@@ -131,6 +132,10 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     if (!_dirty && mounted) {
       setState(() => _dirty = true);
     }
+  }
+
+  void _onCalorieMultiplierChanged() {
+    if (mounted) setState(() {});
   }
 
   /// Пересчитывает зависимые поля (например, калории от времени).
@@ -550,6 +555,11 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
   }
 
   double _exerciseCalorieMultiplier() {
+    final customText = _controllers['calorieMultiplier']?.text.trim() ?? '';
+    if (customText.isNotEmpty) {
+      final custom = double.tryParse(customText.replaceAll(',', '.'));
+      if (custom != null && custom > 0) return custom;
+    }
     CatalogFieldSpec? levelField;
     for (final field in widget.config.fields) {
       if (field.key == 'levelTrainingId') {

@@ -506,6 +506,11 @@ class CatalogAdminRepository {
           _Column('levelTrainingId', 'level_training_id', 'uuid'),
           _Column('description', 'description'),
           _Column('isPublic', 'is_public', 'boolean'),
+          _Column(
+            'calorieMultiplier',
+            'calorie_multiplier',
+            'double precision',
+          ),
           _Column('note', 'note'),
         ];
       case CatalogKind.trainingPlans:
@@ -608,6 +613,7 @@ class CatalogAdminRepository {
                  t.level_training_id AS "levelTrainingId",
                  l.name AS "levelName",
                  t.description,
+                 t.calorie_multiplier AS "calorieMultiplier",
                  t.note,
                  t.is_public AS "isPublic",
                  NULLIF(TRIM(CONCAT_WS(' ',
@@ -652,7 +658,8 @@ class CatalogAdminRepository {
                     JOIN exercises_templates e
                       ON e.id = r.exercis_template_id
                    WHERE r.set_exercises_template_id = t.id), 0)::double precision
-                  * COALESCE(l.calorie_multiplier, 1.0))::double precision
+                  * COALESCE(t.calorie_multiplier,
+                             l.calorie_multiplier, 1.0))::double precision
                    AS "caloriesOutSum",
                  COALESCE((SELECT jsonb_agg(r.exercis_template_id
                                             ORDER BY r.position, r.created_at, r.id)
@@ -738,7 +745,8 @@ class CatalogAdminRepository {
                    AS "durationSum",
                  COALESCE((SELECT sum(COALESCE(se.calories_out,
                                                 e.calories_out, 0)
-                                      * COALESCE(l.calorie_multiplier, 1.0))
+                                      * COALESCE(s.calorie_multiplier,
+                                                 l.calorie_multiplier, 1.0))
                     FROM training_plan__templates_set_exercises_templates r
                     JOIN set_exercises_templates_exercis_templates se
                       ON se.set_exercises_template_id = r.set_exercises_template_id

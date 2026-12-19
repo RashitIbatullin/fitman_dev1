@@ -1205,6 +1205,7 @@ mixin _$ExerciseSet {
   String? get description => throw _privateConstructorUsedError;
   String? get note => throw _privateConstructorUsedError;
   bool get isPublic => throw _privateConstructorUsedError;
+  double? get calorieMultiplier => throw _privateConstructorUsedError;
   String? get createdByName => throw _privateConstructorUsedError;
   String? get archivedAt => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
@@ -1243,6 +1244,7 @@ abstract class $ExerciseSetCopyWith<$Res> {
     String? description,
     String? note,
     bool isPublic,
+    double? calorieMultiplier,
     String? createdByName,
     String? archivedAt,
     String? createdBy,
@@ -1280,6 +1282,7 @@ class _$ExerciseSetCopyWithImpl<$Res, $Val extends ExerciseSet>
     Object? description = freezed,
     Object? note = freezed,
     Object? isPublic = null,
+    Object? calorieMultiplier = freezed,
     Object? createdByName = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -1323,6 +1326,10 @@ class _$ExerciseSetCopyWithImpl<$Res, $Val extends ExerciseSet>
                 ? _value.isPublic
                 : isPublic // ignore: cast_nullable_to_non_nullable
                       as bool,
+            calorieMultiplier: freezed == calorieMultiplier
+                ? _value.calorieMultiplier
+                : calorieMultiplier // ignore: cast_nullable_to_non_nullable
+                      as double?,
             createdByName: freezed == createdByName
                 ? _value.createdByName
                 : createdByName // ignore: cast_nullable_to_non_nullable
@@ -1394,6 +1401,7 @@ abstract class _$$ExerciseSetImplCopyWith<$Res>
     String? description,
     String? note,
     bool isPublic,
+    double? calorieMultiplier,
     String? createdByName,
     String? archivedAt,
     String? createdBy,
@@ -1430,6 +1438,7 @@ class __$$ExerciseSetImplCopyWithImpl<$Res>
     Object? description = freezed,
     Object? note = freezed,
     Object? isPublic = null,
+    Object? calorieMultiplier = freezed,
     Object? createdByName = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -1473,6 +1482,10 @@ class __$$ExerciseSetImplCopyWithImpl<$Res>
             ? _value.isPublic
             : isPublic // ignore: cast_nullable_to_non_nullable
                   as bool,
+        calorieMultiplier: freezed == calorieMultiplier
+            ? _value.calorieMultiplier
+            : calorieMultiplier // ignore: cast_nullable_to_non_nullable
+                  as double?,
         createdByName: freezed == createdByName
             ? _value.createdByName
             : createdByName // ignore: cast_nullable_to_non_nullable
@@ -1537,6 +1550,7 @@ class _$ExerciseSetImpl implements _ExerciseSet {
     this.description,
     this.note,
     this.isPublic = true,
+    this.calorieMultiplier,
     this.createdByName,
     this.archivedAt,
     this.createdBy,
@@ -1570,6 +1584,8 @@ class _$ExerciseSetImpl implements _ExerciseSet {
   @override
   @JsonKey()
   final bool isPublic;
+  @override
+  final double? calorieMultiplier;
   @override
   final String? createdByName;
   @override
@@ -1616,7 +1632,7 @@ class _$ExerciseSetImpl implements _ExerciseSet {
 
   @override
   String toString() {
-    return 'ExerciseSet(id: $id, name: $name, levelTrainingId: $levelTrainingId, levelName: $levelName, description: $description, note: $note, isPublic: $isPublic, createdByName: $createdByName, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt, exerciseIds: $exerciseIds, exercises: $exercises, exerciseQty: $exerciseQty, durationExecSum: $durationExecSum, durationRestSum: $durationRestSum, durationSum: $durationSum, caloriesOutSum: $caloriesOutSum)';
+    return 'ExerciseSet(id: $id, name: $name, levelTrainingId: $levelTrainingId, levelName: $levelName, description: $description, note: $note, isPublic: $isPublic, calorieMultiplier: $calorieMultiplier, createdByName: $createdByName, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt, exerciseIds: $exerciseIds, exercises: $exercises, exerciseQty: $exerciseQty, durationExecSum: $durationExecSum, durationRestSum: $durationRestSum, durationSum: $durationSum, caloriesOutSum: $caloriesOutSum)';
   }
 
   @override
@@ -1635,6 +1651,8 @@ class _$ExerciseSetImpl implements _ExerciseSet {
             (identical(other.note, note) || other.note == note) &&
             (identical(other.isPublic, isPublic) ||
                 other.isPublic == isPublic) &&
+            (identical(other.calorieMultiplier, calorieMultiplier) ||
+                other.calorieMultiplier == calorieMultiplier) &&
             (identical(other.createdByName, createdByName) ||
                 other.createdByName == createdByName) &&
             (identical(other.archivedAt, archivedAt) ||
@@ -1676,6 +1694,7 @@ class _$ExerciseSetImpl implements _ExerciseSet {
     description,
     note,
     isPublic,
+    calorieMultiplier,
     createdByName,
     archivedAt,
     createdBy,
@@ -1713,6 +1732,7 @@ abstract class _ExerciseSet implements ExerciseSet {
     final String? description,
     final String? note,
     final bool isPublic,
+    final double? calorieMultiplier,
     final String? createdByName,
     final String? archivedAt,
     final String? createdBy,
@@ -1744,6 +1764,8 @@ abstract class _ExerciseSet implements ExerciseSet {
   String? get note;
   @override
   bool get isPublic;
+  @override
+  double? get calorieMultiplier;
   @override
   String? get createdByName;
   @override
