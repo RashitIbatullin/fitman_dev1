@@ -151,6 +151,22 @@ void main() {
     expect(field.hint, isNotEmpty);
   });
 
+  test('доступность новых типов, наборов и планов выключена по умолчанию', () {
+    for (final config in [
+      exerciseTypesCatalogConfig,
+      exerciseSetsCatalogConfig,
+      trainingPlansCatalogConfig,
+    ]) {
+      final field = config.fields.firstWhere((item) => item.key == 'isPublic');
+      expect(field.defaultBool, isFalse);
+      expect(field.adminOnly, isTrue);
+    }
+    final exerciseField = exercisesCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'isPublic',
+    );
+    expect(exerciseField.defaultBool, isTrue);
+  });
+
   test('ставка калорий по видам упражнений', () {
     expect(ExerciseCalories.ratePerMinute('Силовые упражнения'), 6);
     expect(ExerciseCalories.ratePerMinute('Кардиоупражнения'), 9);

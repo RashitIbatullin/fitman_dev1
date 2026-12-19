@@ -57,6 +57,9 @@ class CatalogAdminService {
       data,
       allowVisibility: CatalogAccess.isAdmin(user),
     );
+    if (!CatalogAccess.isAdmin(user) && kind.privateForNonAdminCreate) {
+      normalized['isPublic'] = false;
+    }
     final id = await _database.runTx((session) async {
       await _validateReferences(kind, normalized, user: user, session: session);
       final createdId = await _repository.create(
@@ -274,9 +277,10 @@ class CatalogAdminService {
         },
       };
       final normalized = _normalize(kind, data, allowVisibility: false);
-      // Копия сохраняет доступность исходной записи; менять признак
-      // у существующей записи по-прежнему может только администратор.
-      normalized['isPublic'] = old['isPublic'] == true;
+      // Администратор получает копию с той же доступностью, остальные —
+      // непубличную: менять признак может только администратор.
+      normalized['isPublic'] =
+          CatalogAccess.isAdmin(user) && old['isPublic'] == true;
       await _validateReferences(kind, normalized, user: user, session: session);
       final createdId = await _repository.create(
         kind,
