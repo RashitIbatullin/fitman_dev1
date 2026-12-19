@@ -10,16 +10,38 @@ enum CatalogFieldKind {
   boolean,
   select,
   multiSelect,
+  exerciseList,
   date,
   dateTime,
 }
 
 /// Вариант выпадающего списка.
 class CatalogOption {
-  const CatalogOption(this.value, this.label);
+  const CatalogOption(
+    this.value,
+    this.label, {
+    this.repeatQty,
+    this.durationExec,
+    this.durationRest,
+    this.caloriesOut,
+    this.caloriesPerMinute,
+    this.calorieMultiplier,
+  });
 
   final String value;
   final String label;
+
+  /// Параметры упражнения из шаблона (для выбора в наборе).
+  final int? repeatQty;
+  final double? durationExec;
+  final double? durationRest;
+  final double? caloriesOut;
+
+  /// Ставка расхода калорий (ккал/мин) для этого варианта.
+  final double? caloriesPerMinute;
+
+  /// Множитель калорий уровня подготовки для этого варианта.
+  final double? calorieMultiplier;
 }
 
 typedef CatalogOptionsLoader = List<CatalogOption> Function(WidgetRef ref);
@@ -34,6 +56,12 @@ class CatalogFieldSpec {
     this.options,
     this.allowEmpty = false,
     this.hint,
+    this.adminOnly = false,
+    this.defaultBool = false,
+    this.readOnly = false,
+    this.calculatedFrom,
+    this.rateFrom,
+    this.optionRate,
   });
 
   final String key;
@@ -48,6 +76,25 @@ class CatalogFieldSpec {
   final bool allowEmpty;
 
   final String? hint;
+
+  /// Поле может менять только администратор; остальным оно показывается
+  /// только для чтения.
+  final bool adminOnly;
+
+  /// Значение boolean-поля при создании, если данных ещё нет.
+  final bool defaultBool;
+
+  /// Поле только для чтения во всех режимах (например, автор записи).
+  final bool readOnly;
+
+  /// Ключ поля-длительности, от которого автоматически считается значение.
+  final String? calculatedFrom;
+
+  /// Ключ поля выбора, значение которого задаёт ставку ккал/мин.
+  final String? rateFrom;
+
+  /// Ставка ккал/мин для выбранного значения поля `rateFrom`.
+  final double? Function(WidgetRef ref, String? value)? optionRate;
 }
 
 /// Описание экрана каталога для общего каркаса.
@@ -73,6 +120,11 @@ class CatalogScreenConfig<T> {
     required this.extraStatValue,
     this.trainerOwned = false,
     this.listOnly = false,
+    this.cloneable = false,
+    this.ownerOf,
+    this.createTitle,
+    this.groupOptions,
+    this.groupHint,
   });
 
   /// Сегмент `/api/catalog/<path>`.
@@ -115,4 +167,20 @@ class CatalogScreenConfig<T> {
 
   /// Показывать только список без плашек показателей и фильтров.
   final bool listOnly;
+
+  /// Можно ли клонировать запись (действие в меню строки).
+  final bool cloneable;
+
+  /// Владелец/автор записи для отображения и фильтра; пустая строка — нет.
+  final String Function(T item)? ownerOf;
+
+  /// Заголовок экрана создания записи; по умолчанию «Создание».
+  final String? createTitle;
+
+  /// Варианты для фильтра по разделу из справочника (например, уровни
+  /// подготовки). Если не задано, фильтр строится по загруженным записям.
+  final List<String> Function(WidgetRef ref)? groupOptions;
+
+  /// Подсказка под фильтром по разделу (значения и влияние параметра).
+  final String? groupHint;
 }

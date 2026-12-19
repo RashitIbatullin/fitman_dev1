@@ -50,6 +50,12 @@ class CatalogsScreen extends StatelessWidget {
           ),
           _tile(
             context,
+            icon: Icons.trending_up,
+            title: 'Уровни фитнес-подготовки',
+            builder: (_) => CatalogDashboardScreen(config: levelsCatalogConfig),
+          ),
+          _tile(
+            context,
             icon: Icons.directions_run,
             title: 'Виды упражнений',
             builder: (_) =>
@@ -118,10 +124,7 @@ class CatalogsScreen extends StatelessWidget {
       leading: Icon(icon),
       title: Text(title),
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(builder: builder),
-        );
+        Navigator.push(context, MaterialPageRoute<void>(builder: builder));
       },
     );
   }

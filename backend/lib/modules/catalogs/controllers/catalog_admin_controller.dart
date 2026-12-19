@@ -19,18 +19,18 @@ class CatalogAdminController {
   );
 
   Future<Response> list(Request request, CatalogKind kind) async {
-    _currentUser(request);
+    final user = _currentUser(request);
     final archived =
         _parseBool(request.url.queryParameters['archived'], 'archived') ??
-            false;
-    final items = await _service.list(kind, archived: archived);
+        false;
+    final items = await _service.list(kind, archived: archived, user: user);
     return _json(items);
   }
 
   Future<Response> getById(Request request, CatalogKind kind, String id) async {
-    _currentUser(request);
+    final user = _currentUser(request);
     _validateId(id);
-    return _json(await _service.getById(kind, id));
+    return _json(await _service.getById(kind, id, user: user));
   }
 
   Future<Response> create(Request request, CatalogKind kind) async {
@@ -45,11 +45,7 @@ class CatalogAdminController {
     return _json(created, statusCode: 201);
   }
 
-  Future<Response> update(
-    Request request,
-    CatalogKind kind,
-    String id,
-  ) async {
+  Future<Response> update(Request request, CatalogKind kind, String id) async {
     final user = _currentUser(request);
     _validateId(id);
     final data = await _readBody(request);
@@ -63,11 +59,7 @@ class CatalogAdminController {
     return _json(updated);
   }
 
-  Future<Response> archive(
-    Request request,
-    CatalogKind kind,
-    String id,
-  ) async {
+  Future<Response> archive(Request request, CatalogKind kind, String id) async {
     final user = _currentUser(request);
     _validateId(id);
     final data = await _readBody(request, allowEmpty: true);
@@ -96,6 +88,19 @@ class CatalogAdminController {
       audit: AuditContext.fromRequest(request, user: user),
     );
     return _json(restored);
+  }
+
+  /// Создание копии набора упражнений или плана тренировок.
+  Future<Response> clone(Request request, CatalogKind kind, String id) async {
+    final user = _currentUser(request);
+    _validateId(id);
+    final created = await _service.clone(
+      kind,
+      id,
+      user: user,
+      audit: AuditContext.fromRequest(request, user: user),
+    );
+    return _json(created, statusCode: 201);
   }
 
   Future<Map<String, dynamic>> _readBody(

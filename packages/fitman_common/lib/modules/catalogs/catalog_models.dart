@@ -30,6 +30,7 @@ class ExerciseType with _$ExerciseType {
     String? kindName,
     String? equipmentTypeId,
     String? equipmentTypeName,
+    @Default(true) bool isPublic,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -54,6 +55,7 @@ class ExerciseTemplate with _$ExerciseTemplate {
     @Default(false) bool isGroup,
     String? typeId,
     String? typeName,
+    @Default(true) bool isPublic,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -75,11 +77,15 @@ class ExerciseSet with _$ExerciseSet {
     String? levelName,
     String? description,
     String? note,
+    @Default(true) bool isPublic,
+    double? calorieMultiplier,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,
     String? updatedAt,
     @Default([]) List<String> exerciseIds,
+    @Default([]) List<SetExercise> exercises,
     @Default(0) int exerciseQty,
     @Default(0) double durationExecSum,
     @Default(0) double durationRestSum,
@@ -91,6 +97,25 @@ class ExerciseSet with _$ExerciseSet {
       _$ExerciseSetFromJson(json);
 }
 
+/// Упражнение в наборе с собственными параметрами.
+///
+/// Значения — эффективные (собственные или из шаблона упражнения);
+/// при сохранении набора отправляются в связку «набор — упражнение».
+@freezed
+class SetExercise with _$SetExercise {
+  const factory SetExercise({
+    required String exerciseId,
+    String? exerciseName,
+    int? repeatQty,
+    double? durationExec,
+    double? durationRest,
+    double? caloriesOut,
+  }) = _SetExercise;
+
+  factory SetExercise.fromJson(Map<String, dynamic> json) =>
+      _$SetExerciseFromJson(json);
+}
+
 /// План тренировок шаблона (каталог `training_plan_templates`).
 @freezed
 class TrainingPlanTemplate with _$TrainingPlanTemplate {
@@ -99,7 +124,10 @@ class TrainingPlanTemplate with _$TrainingPlanTemplate {
     required String name,
     String? goalTrainingId,
     String? goalName,
+    String? description,
     String? note,
+    @Default(true) bool isPublic,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,
@@ -157,4 +185,47 @@ class EmployeeQualification with _$EmployeeQualification {
 
   factory EmployeeQualification.fromJson(Map<String, dynamic> json) =>
       _$EmployeeQualificationFromJson(json);
+}
+
+/// Расчёт расхода калорий (ккал) по видам упражнений.
+///
+/// Ставка задана в ккал/мин; калории упражнения — ставка × время
+/// выполнения. Для неизвестного вида используется запасная ставка.
+abstract final class ExerciseCalories {
+  static const double defaultRatePerMinute = 5;
+
+  static const Map<String, double> ratePerMinuteByKind = {
+    'Силовые упражнения': 6,
+    'Кардиоупражнения': 9,
+    'Упражнения на гибкость': 3,
+    'Упражнения на баланс': 4,
+    'Функциональные упражнения': 7,
+    'Спортивно-ориентированные упражнения': 8,
+  };
+
+  static double ratePerMinute(String? kindName) {
+    return ratePerMinuteByKind[kindName] ?? defaultRatePerMinute;
+  }
+
+  /// Калории за время выполнения; без времени — null.
+  static double? caloriesOut({
+    required String? kindName,
+    required double? durationExec,
+  }) {
+    if (durationExec == null) return null;
+    final value = ratePerMinute(kindName) * durationExec;
+    return double.parse(value.toStringAsFixed(1));
+  }
+
+  /// Ставка из уже сохранённых значений — запасной вариант, если вид
+  /// упражнения неизвестен.
+  static double? rateFromValues({
+    required double? durationExec,
+    required double? caloriesOut,
+  }) {
+    if (durationExec == null || durationExec <= 0 || caloriesOut == null) {
+      return null;
+    }
+    return caloriesOut / durationExec;
+  }
 }

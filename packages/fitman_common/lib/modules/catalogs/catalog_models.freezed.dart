@@ -323,6 +323,7 @@ mixin _$ExerciseType {
   String? get kindName => throw _privateConstructorUsedError;
   String? get equipmentTypeId => throw _privateConstructorUsedError;
   String? get equipmentTypeName => throw _privateConstructorUsedError;
+  bool get isPublic => throw _privateConstructorUsedError;
   String? get note => throw _privateConstructorUsedError;
   String? get archivedAt => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
@@ -353,6 +354,7 @@ abstract class $ExerciseTypeCopyWith<$Res> {
     String? kindName,
     String? equipmentTypeId,
     String? equipmentTypeName,
+    bool isPublic,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -382,6 +384,7 @@ class _$ExerciseTypeCopyWithImpl<$Res, $Val extends ExerciseType>
     Object? kindName = freezed,
     Object? equipmentTypeId = freezed,
     Object? equipmentTypeName = freezed,
+    Object? isPublic = null,
     Object? note = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -414,6 +417,10 @@ class _$ExerciseTypeCopyWithImpl<$Res, $Val extends ExerciseType>
                 ? _value.equipmentTypeName
                 : equipmentTypeName // ignore: cast_nullable_to_non_nullable
                       as String?,
+            isPublic: null == isPublic
+                ? _value.isPublic
+                : isPublic // ignore: cast_nullable_to_non_nullable
+                      as bool,
             note: freezed == note
                 ? _value.note
                 : note // ignore: cast_nullable_to_non_nullable
@@ -456,6 +463,7 @@ abstract class _$$ExerciseTypeImplCopyWith<$Res>
     String? kindName,
     String? equipmentTypeId,
     String? equipmentTypeName,
+    bool isPublic,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -484,6 +492,7 @@ class __$$ExerciseTypeImplCopyWithImpl<$Res>
     Object? kindName = freezed,
     Object? equipmentTypeId = freezed,
     Object? equipmentTypeName = freezed,
+    Object? isPublic = null,
     Object? note = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -516,6 +525,10 @@ class __$$ExerciseTypeImplCopyWithImpl<$Res>
             ? _value.equipmentTypeName
             : equipmentTypeName // ignore: cast_nullable_to_non_nullable
                   as String?,
+        isPublic: null == isPublic
+            ? _value.isPublic
+            : isPublic // ignore: cast_nullable_to_non_nullable
+                  as bool,
         note: freezed == note
             ? _value.note
             : note // ignore: cast_nullable_to_non_nullable
@@ -551,6 +564,7 @@ class _$ExerciseTypeImpl implements _ExerciseType {
     this.kindName,
     this.equipmentTypeId,
     this.equipmentTypeName,
+    this.isPublic = true,
     this.note,
     this.archivedAt,
     this.createdBy,
@@ -574,6 +588,9 @@ class _$ExerciseTypeImpl implements _ExerciseType {
   @override
   final String? equipmentTypeName;
   @override
+  @JsonKey()
+  final bool isPublic;
+  @override
   final String? note;
   @override
   final String? archivedAt;
@@ -586,7 +603,7 @@ class _$ExerciseTypeImpl implements _ExerciseType {
 
   @override
   String toString() {
-    return 'ExerciseType(id: $id, name: $name, kindId: $kindId, kindName: $kindName, equipmentTypeId: $equipmentTypeId, equipmentTypeName: $equipmentTypeName, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'ExerciseType(id: $id, name: $name, kindId: $kindId, kindName: $kindName, equipmentTypeId: $equipmentTypeId, equipmentTypeName: $equipmentTypeName, isPublic: $isPublic, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -603,6 +620,8 @@ class _$ExerciseTypeImpl implements _ExerciseType {
                 other.equipmentTypeId == equipmentTypeId) &&
             (identical(other.equipmentTypeName, equipmentTypeName) ||
                 other.equipmentTypeName == equipmentTypeName) &&
+            (identical(other.isPublic, isPublic) ||
+                other.isPublic == isPublic) &&
             (identical(other.note, note) || other.note == note) &&
             (identical(other.archivedAt, archivedAt) ||
                 other.archivedAt == archivedAt) &&
@@ -624,6 +643,7 @@ class _$ExerciseTypeImpl implements _ExerciseType {
     kindName,
     equipmentTypeId,
     equipmentTypeName,
+    isPublic,
     note,
     archivedAt,
     createdBy,
@@ -653,6 +673,7 @@ abstract class _ExerciseType implements ExerciseType {
     final String? kindName,
     final String? equipmentTypeId,
     final String? equipmentTypeName,
+    final bool isPublic,
     final String? note,
     final String? archivedAt,
     final String? createdBy,
@@ -675,6 +696,8 @@ abstract class _ExerciseType implements ExerciseType {
   String? get equipmentTypeId;
   @override
   String? get equipmentTypeName;
+  @override
+  bool get isPublic;
   @override
   String? get note;
   @override
@@ -709,6 +732,7 @@ mixin _$ExerciseTemplate {
   bool get isGroup => throw _privateConstructorUsedError;
   String? get typeId => throw _privateConstructorUsedError;
   String? get typeName => throw _privateConstructorUsedError;
+  bool get isPublic => throw _privateConstructorUsedError;
   String? get note => throw _privateConstructorUsedError;
   String? get archivedAt => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
@@ -742,6 +766,7 @@ abstract class $ExerciseTemplateCopyWith<$Res> {
     bool isGroup,
     String? typeId,
     String? typeName,
+    bool isPublic,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -774,6 +799,7 @@ class _$ExerciseTemplateCopyWithImpl<$Res, $Val extends ExerciseTemplate>
     Object? isGroup = null,
     Object? typeId = freezed,
     Object? typeName = freezed,
+    Object? isPublic = null,
     Object? note = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -818,6 +844,10 @@ class _$ExerciseTemplateCopyWithImpl<$Res, $Val extends ExerciseTemplate>
                 ? _value.typeName
                 : typeName // ignore: cast_nullable_to_non_nullable
                       as String?,
+            isPublic: null == isPublic
+                ? _value.isPublic
+                : isPublic // ignore: cast_nullable_to_non_nullable
+                      as bool,
             note: freezed == note
                 ? _value.note
                 : note // ignore: cast_nullable_to_non_nullable
@@ -863,6 +893,7 @@ abstract class _$$ExerciseTemplateImplCopyWith<$Res>
     bool isGroup,
     String? typeId,
     String? typeName,
+    bool isPublic,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -894,6 +925,7 @@ class __$$ExerciseTemplateImplCopyWithImpl<$Res>
     Object? isGroup = null,
     Object? typeId = freezed,
     Object? typeName = freezed,
+    Object? isPublic = null,
     Object? note = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -938,6 +970,10 @@ class __$$ExerciseTemplateImplCopyWithImpl<$Res>
             ? _value.typeName
             : typeName // ignore: cast_nullable_to_non_nullable
                   as String?,
+        isPublic: null == isPublic
+            ? _value.isPublic
+            : isPublic // ignore: cast_nullable_to_non_nullable
+                  as bool,
         note: freezed == note
             ? _value.note
             : note // ignore: cast_nullable_to_non_nullable
@@ -976,6 +1012,7 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
     this.isGroup = false,
     this.typeId,
     this.typeName,
+    this.isPublic = true,
     this.note,
     this.archivedAt,
     this.createdBy,
@@ -1006,6 +1043,9 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
   @override
   final String? typeName;
   @override
+  @JsonKey()
+  final bool isPublic;
+  @override
   final String? note;
   @override
   final String? archivedAt;
@@ -1018,7 +1058,7 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
 
   @override
   String toString() {
-    return 'ExerciseTemplate(id: $id, name: $name, repeatQty: $repeatQty, durationExec: $durationExec, durationRest: $durationRest, caloriesOut: $caloriesOut, isGroup: $isGroup, typeId: $typeId, typeName: $typeName, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'ExerciseTemplate(id: $id, name: $name, repeatQty: $repeatQty, durationExec: $durationExec, durationRest: $durationRest, caloriesOut: $caloriesOut, isGroup: $isGroup, typeId: $typeId, typeName: $typeName, isPublic: $isPublic, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -1040,6 +1080,8 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
             (identical(other.typeId, typeId) || other.typeId == typeId) &&
             (identical(other.typeName, typeName) ||
                 other.typeName == typeName) &&
+            (identical(other.isPublic, isPublic) ||
+                other.isPublic == isPublic) &&
             (identical(other.note, note) || other.note == note) &&
             (identical(other.archivedAt, archivedAt) ||
                 other.archivedAt == archivedAt) &&
@@ -1064,6 +1106,7 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
     isGroup,
     typeId,
     typeName,
+    isPublic,
     note,
     archivedAt,
     createdBy,
@@ -1099,6 +1142,7 @@ abstract class _ExerciseTemplate implements ExerciseTemplate {
     final bool isGroup,
     final String? typeId,
     final String? typeName,
+    final bool isPublic,
     final String? note,
     final String? archivedAt,
     final String? createdBy,
@@ -1127,6 +1171,8 @@ abstract class _ExerciseTemplate implements ExerciseTemplate {
   String? get typeId;
   @override
   String? get typeName;
+  @override
+  bool get isPublic;
   @override
   String? get note;
   @override
@@ -1158,11 +1204,15 @@ mixin _$ExerciseSet {
   String? get levelName => throw _privateConstructorUsedError;
   String? get description => throw _privateConstructorUsedError;
   String? get note => throw _privateConstructorUsedError;
+  bool get isPublic => throw _privateConstructorUsedError;
+  double? get calorieMultiplier => throw _privateConstructorUsedError;
+  String? get createdByName => throw _privateConstructorUsedError;
   String? get archivedAt => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
   String? get createdAt => throw _privateConstructorUsedError;
   String? get updatedAt => throw _privateConstructorUsedError;
   List<String> get exerciseIds => throw _privateConstructorUsedError;
+  List<SetExercise> get exercises => throw _privateConstructorUsedError;
   int get exerciseQty => throw _privateConstructorUsedError;
   double get durationExecSum => throw _privateConstructorUsedError;
   double get durationRestSum => throw _privateConstructorUsedError;
@@ -1193,11 +1243,15 @@ abstract class $ExerciseSetCopyWith<$Res> {
     String? levelName,
     String? description,
     String? note,
+    bool isPublic,
+    double? calorieMultiplier,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,
     String? updatedAt,
     List<String> exerciseIds,
+    List<SetExercise> exercises,
     int exerciseQty,
     double durationExecSum,
     double durationRestSum,
@@ -1227,11 +1281,15 @@ class _$ExerciseSetCopyWithImpl<$Res, $Val extends ExerciseSet>
     Object? levelName = freezed,
     Object? description = freezed,
     Object? note = freezed,
+    Object? isPublic = null,
+    Object? calorieMultiplier = freezed,
+    Object? createdByName = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
     Object? createdAt = freezed,
     Object? updatedAt = freezed,
     Object? exerciseIds = null,
+    Object? exercises = null,
     Object? exerciseQty = null,
     Object? durationExecSum = null,
     Object? durationRestSum = null,
@@ -1264,6 +1322,18 @@ class _$ExerciseSetCopyWithImpl<$Res, $Val extends ExerciseSet>
                 ? _value.note
                 : note // ignore: cast_nullable_to_non_nullable
                       as String?,
+            isPublic: null == isPublic
+                ? _value.isPublic
+                : isPublic // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            calorieMultiplier: freezed == calorieMultiplier
+                ? _value.calorieMultiplier
+                : calorieMultiplier // ignore: cast_nullable_to_non_nullable
+                      as double?,
+            createdByName: freezed == createdByName
+                ? _value.createdByName
+                : createdByName // ignore: cast_nullable_to_non_nullable
+                      as String?,
             archivedAt: freezed == archivedAt
                 ? _value.archivedAt
                 : archivedAt // ignore: cast_nullable_to_non_nullable
@@ -1284,6 +1354,10 @@ class _$ExerciseSetCopyWithImpl<$Res, $Val extends ExerciseSet>
                 ? _value.exerciseIds
                 : exerciseIds // ignore: cast_nullable_to_non_nullable
                       as List<String>,
+            exercises: null == exercises
+                ? _value.exercises
+                : exercises // ignore: cast_nullable_to_non_nullable
+                      as List<SetExercise>,
             exerciseQty: null == exerciseQty
                 ? _value.exerciseQty
                 : exerciseQty // ignore: cast_nullable_to_non_nullable
@@ -1326,11 +1400,15 @@ abstract class _$$ExerciseSetImplCopyWith<$Res>
     String? levelName,
     String? description,
     String? note,
+    bool isPublic,
+    double? calorieMultiplier,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,
     String? updatedAt,
     List<String> exerciseIds,
+    List<SetExercise> exercises,
     int exerciseQty,
     double durationExecSum,
     double durationRestSum,
@@ -1359,11 +1437,15 @@ class __$$ExerciseSetImplCopyWithImpl<$Res>
     Object? levelName = freezed,
     Object? description = freezed,
     Object? note = freezed,
+    Object? isPublic = null,
+    Object? calorieMultiplier = freezed,
+    Object? createdByName = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
     Object? createdAt = freezed,
     Object? updatedAt = freezed,
     Object? exerciseIds = null,
+    Object? exercises = null,
     Object? exerciseQty = null,
     Object? durationExecSum = null,
     Object? durationRestSum = null,
@@ -1396,6 +1478,18 @@ class __$$ExerciseSetImplCopyWithImpl<$Res>
             ? _value.note
             : note // ignore: cast_nullable_to_non_nullable
                   as String?,
+        isPublic: null == isPublic
+            ? _value.isPublic
+            : isPublic // ignore: cast_nullable_to_non_nullable
+                  as bool,
+        calorieMultiplier: freezed == calorieMultiplier
+            ? _value.calorieMultiplier
+            : calorieMultiplier // ignore: cast_nullable_to_non_nullable
+                  as double?,
+        createdByName: freezed == createdByName
+            ? _value.createdByName
+            : createdByName // ignore: cast_nullable_to_non_nullable
+                  as String?,
         archivedAt: freezed == archivedAt
             ? _value.archivedAt
             : archivedAt // ignore: cast_nullable_to_non_nullable
@@ -1416,6 +1510,10 @@ class __$$ExerciseSetImplCopyWithImpl<$Res>
             ? _value._exerciseIds
             : exerciseIds // ignore: cast_nullable_to_non_nullable
                   as List<String>,
+        exercises: null == exercises
+            ? _value._exercises
+            : exercises // ignore: cast_nullable_to_non_nullable
+                  as List<SetExercise>,
         exerciseQty: null == exerciseQty
             ? _value.exerciseQty
             : exerciseQty // ignore: cast_nullable_to_non_nullable
@@ -1451,17 +1549,22 @@ class _$ExerciseSetImpl implements _ExerciseSet {
     this.levelName,
     this.description,
     this.note,
+    this.isPublic = true,
+    this.calorieMultiplier,
+    this.createdByName,
     this.archivedAt,
     this.createdBy,
     this.createdAt,
     this.updatedAt,
     final List<String> exerciseIds = const [],
+    final List<SetExercise> exercises = const [],
     this.exerciseQty = 0,
     this.durationExecSum = 0,
     this.durationRestSum = 0,
     this.durationSum = 0,
     this.caloriesOutSum = 0,
-  }) : _exerciseIds = exerciseIds;
+  }) : _exerciseIds = exerciseIds,
+       _exercises = exercises;
 
   factory _$ExerciseSetImpl.fromJson(Map<String, dynamic> json) =>
       _$$ExerciseSetImplFromJson(json);
@@ -1479,6 +1582,13 @@ class _$ExerciseSetImpl implements _ExerciseSet {
   @override
   final String? note;
   @override
+  @JsonKey()
+  final bool isPublic;
+  @override
+  final double? calorieMultiplier;
+  @override
+  final String? createdByName;
+  @override
   final String? archivedAt;
   @override
   final String? createdBy;
@@ -1493,6 +1603,15 @@ class _$ExerciseSetImpl implements _ExerciseSet {
     if (_exerciseIds is EqualUnmodifiableListView) return _exerciseIds;
     // ignore: implicit_dynamic_type
     return EqualUnmodifiableListView(_exerciseIds);
+  }
+
+  final List<SetExercise> _exercises;
+  @override
+  @JsonKey()
+  List<SetExercise> get exercises {
+    if (_exercises is EqualUnmodifiableListView) return _exercises;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_exercises);
   }
 
   @override
@@ -1513,7 +1632,7 @@ class _$ExerciseSetImpl implements _ExerciseSet {
 
   @override
   String toString() {
-    return 'ExerciseSet(id: $id, name: $name, levelTrainingId: $levelTrainingId, levelName: $levelName, description: $description, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt, exerciseIds: $exerciseIds, exerciseQty: $exerciseQty, durationExecSum: $durationExecSum, durationRestSum: $durationRestSum, durationSum: $durationSum, caloriesOutSum: $caloriesOutSum)';
+    return 'ExerciseSet(id: $id, name: $name, levelTrainingId: $levelTrainingId, levelName: $levelName, description: $description, note: $note, isPublic: $isPublic, calorieMultiplier: $calorieMultiplier, createdByName: $createdByName, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt, exerciseIds: $exerciseIds, exercises: $exercises, exerciseQty: $exerciseQty, durationExecSum: $durationExecSum, durationRestSum: $durationRestSum, durationSum: $durationSum, caloriesOutSum: $caloriesOutSum)';
   }
 
   @override
@@ -1530,6 +1649,12 @@ class _$ExerciseSetImpl implements _ExerciseSet {
             (identical(other.description, description) ||
                 other.description == description) &&
             (identical(other.note, note) || other.note == note) &&
+            (identical(other.isPublic, isPublic) ||
+                other.isPublic == isPublic) &&
+            (identical(other.calorieMultiplier, calorieMultiplier) ||
+                other.calorieMultiplier == calorieMultiplier) &&
+            (identical(other.createdByName, createdByName) ||
+                other.createdByName == createdByName) &&
             (identical(other.archivedAt, archivedAt) ||
                 other.archivedAt == archivedAt) &&
             (identical(other.createdBy, createdBy) ||
@@ -1541,6 +1666,10 @@ class _$ExerciseSetImpl implements _ExerciseSet {
             const DeepCollectionEquality().equals(
               other._exerciseIds,
               _exerciseIds,
+            ) &&
+            const DeepCollectionEquality().equals(
+              other._exercises,
+              _exercises,
             ) &&
             (identical(other.exerciseQty, exerciseQty) ||
                 other.exerciseQty == exerciseQty) &&
@@ -1556,7 +1685,7 @@ class _$ExerciseSetImpl implements _ExerciseSet {
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     runtimeType,
     id,
     name,
@@ -1564,17 +1693,21 @@ class _$ExerciseSetImpl implements _ExerciseSet {
     levelName,
     description,
     note,
+    isPublic,
+    calorieMultiplier,
+    createdByName,
     archivedAt,
     createdBy,
     createdAt,
     updatedAt,
     const DeepCollectionEquality().hash(_exerciseIds),
+    const DeepCollectionEquality().hash(_exercises),
     exerciseQty,
     durationExecSum,
     durationRestSum,
     durationSum,
     caloriesOutSum,
-  );
+  ]);
 
   /// Create a copy of ExerciseSet
   /// with the given fields replaced by the non-null parameter values.
@@ -1598,11 +1731,15 @@ abstract class _ExerciseSet implements ExerciseSet {
     final String? levelName,
     final String? description,
     final String? note,
+    final bool isPublic,
+    final double? calorieMultiplier,
+    final String? createdByName,
     final String? archivedAt,
     final String? createdBy,
     final String? createdAt,
     final String? updatedAt,
     final List<String> exerciseIds,
+    final List<SetExercise> exercises,
     final int exerciseQty,
     final double durationExecSum,
     final double durationRestSum,
@@ -1626,6 +1763,12 @@ abstract class _ExerciseSet implements ExerciseSet {
   @override
   String? get note;
   @override
+  bool get isPublic;
+  @override
+  double? get calorieMultiplier;
+  @override
+  String? get createdByName;
+  @override
   String? get archivedAt;
   @override
   String? get createdBy;
@@ -1635,6 +1778,8 @@ abstract class _ExerciseSet implements ExerciseSet {
   String? get updatedAt;
   @override
   List<String> get exerciseIds;
+  @override
+  List<SetExercise> get exercises;
   @override
   int get exerciseQty;
   @override
@@ -1654,6 +1799,283 @@ abstract class _ExerciseSet implements ExerciseSet {
       throw _privateConstructorUsedError;
 }
 
+SetExercise _$SetExerciseFromJson(Map<String, dynamic> json) {
+  return _SetExercise.fromJson(json);
+}
+
+/// @nodoc
+mixin _$SetExercise {
+  String get exerciseId => throw _privateConstructorUsedError;
+  String? get exerciseName => throw _privateConstructorUsedError;
+  int? get repeatQty => throw _privateConstructorUsedError;
+  double? get durationExec => throw _privateConstructorUsedError;
+  double? get durationRest => throw _privateConstructorUsedError;
+  double? get caloriesOut => throw _privateConstructorUsedError;
+
+  /// Serializes this SetExercise to a JSON map.
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+
+  /// Create a copy of SetExercise
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $SetExerciseCopyWith<SetExercise> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $SetExerciseCopyWith<$Res> {
+  factory $SetExerciseCopyWith(
+    SetExercise value,
+    $Res Function(SetExercise) then,
+  ) = _$SetExerciseCopyWithImpl<$Res, SetExercise>;
+  @useResult
+  $Res call({
+    String exerciseId,
+    String? exerciseName,
+    int? repeatQty,
+    double? durationExec,
+    double? durationRest,
+    double? caloriesOut,
+  });
+}
+
+/// @nodoc
+class _$SetExerciseCopyWithImpl<$Res, $Val extends SetExercise>
+    implements $SetExerciseCopyWith<$Res> {
+  _$SetExerciseCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of SetExercise
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? exerciseId = null,
+    Object? exerciseName = freezed,
+    Object? repeatQty = freezed,
+    Object? durationExec = freezed,
+    Object? durationRest = freezed,
+    Object? caloriesOut = freezed,
+  }) {
+    return _then(
+      _value.copyWith(
+            exerciseId: null == exerciseId
+                ? _value.exerciseId
+                : exerciseId // ignore: cast_nullable_to_non_nullable
+                      as String,
+            exerciseName: freezed == exerciseName
+                ? _value.exerciseName
+                : exerciseName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            repeatQty: freezed == repeatQty
+                ? _value.repeatQty
+                : repeatQty // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            durationExec: freezed == durationExec
+                ? _value.durationExec
+                : durationExec // ignore: cast_nullable_to_non_nullable
+                      as double?,
+            durationRest: freezed == durationRest
+                ? _value.durationRest
+                : durationRest // ignore: cast_nullable_to_non_nullable
+                      as double?,
+            caloriesOut: freezed == caloriesOut
+                ? _value.caloriesOut
+                : caloriesOut // ignore: cast_nullable_to_non_nullable
+                      as double?,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$SetExerciseImplCopyWith<$Res>
+    implements $SetExerciseCopyWith<$Res> {
+  factory _$$SetExerciseImplCopyWith(
+    _$SetExerciseImpl value,
+    $Res Function(_$SetExerciseImpl) then,
+  ) = __$$SetExerciseImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({
+    String exerciseId,
+    String? exerciseName,
+    int? repeatQty,
+    double? durationExec,
+    double? durationRest,
+    double? caloriesOut,
+  });
+}
+
+/// @nodoc
+class __$$SetExerciseImplCopyWithImpl<$Res>
+    extends _$SetExerciseCopyWithImpl<$Res, _$SetExerciseImpl>
+    implements _$$SetExerciseImplCopyWith<$Res> {
+  __$$SetExerciseImplCopyWithImpl(
+    _$SetExerciseImpl _value,
+    $Res Function(_$SetExerciseImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of SetExercise
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? exerciseId = null,
+    Object? exerciseName = freezed,
+    Object? repeatQty = freezed,
+    Object? durationExec = freezed,
+    Object? durationRest = freezed,
+    Object? caloriesOut = freezed,
+  }) {
+    return _then(
+      _$SetExerciseImpl(
+        exerciseId: null == exerciseId
+            ? _value.exerciseId
+            : exerciseId // ignore: cast_nullable_to_non_nullable
+                  as String,
+        exerciseName: freezed == exerciseName
+            ? _value.exerciseName
+            : exerciseName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        repeatQty: freezed == repeatQty
+            ? _value.repeatQty
+            : repeatQty // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        durationExec: freezed == durationExec
+            ? _value.durationExec
+            : durationExec // ignore: cast_nullable_to_non_nullable
+                  as double?,
+        durationRest: freezed == durationRest
+            ? _value.durationRest
+            : durationRest // ignore: cast_nullable_to_non_nullable
+                  as double?,
+        caloriesOut: freezed == caloriesOut
+            ? _value.caloriesOut
+            : caloriesOut // ignore: cast_nullable_to_non_nullable
+                  as double?,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$SetExerciseImpl implements _SetExercise {
+  const _$SetExerciseImpl({
+    required this.exerciseId,
+    this.exerciseName,
+    this.repeatQty,
+    this.durationExec,
+    this.durationRest,
+    this.caloriesOut,
+  });
+
+  factory _$SetExerciseImpl.fromJson(Map<String, dynamic> json) =>
+      _$$SetExerciseImplFromJson(json);
+
+  @override
+  final String exerciseId;
+  @override
+  final String? exerciseName;
+  @override
+  final int? repeatQty;
+  @override
+  final double? durationExec;
+  @override
+  final double? durationRest;
+  @override
+  final double? caloriesOut;
+
+  @override
+  String toString() {
+    return 'SetExercise(exerciseId: $exerciseId, exerciseName: $exerciseName, repeatQty: $repeatQty, durationExec: $durationExec, durationRest: $durationRest, caloriesOut: $caloriesOut)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$SetExerciseImpl &&
+            (identical(other.exerciseId, exerciseId) ||
+                other.exerciseId == exerciseId) &&
+            (identical(other.exerciseName, exerciseName) ||
+                other.exerciseName == exerciseName) &&
+            (identical(other.repeatQty, repeatQty) ||
+                other.repeatQty == repeatQty) &&
+            (identical(other.durationExec, durationExec) ||
+                other.durationExec == durationExec) &&
+            (identical(other.durationRest, durationRest) ||
+                other.durationRest == durationRest) &&
+            (identical(other.caloriesOut, caloriesOut) ||
+                other.caloriesOut == caloriesOut));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    exerciseId,
+    exerciseName,
+    repeatQty,
+    durationExec,
+    durationRest,
+    caloriesOut,
+  );
+
+  /// Create a copy of SetExercise
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$SetExerciseImplCopyWith<_$SetExerciseImpl> get copyWith =>
+      __$$SetExerciseImplCopyWithImpl<_$SetExerciseImpl>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$SetExerciseImplToJson(this);
+  }
+}
+
+abstract class _SetExercise implements SetExercise {
+  const factory _SetExercise({
+    required final String exerciseId,
+    final String? exerciseName,
+    final int? repeatQty,
+    final double? durationExec,
+    final double? durationRest,
+    final double? caloriesOut,
+  }) = _$SetExerciseImpl;
+
+  factory _SetExercise.fromJson(Map<String, dynamic> json) =
+      _$SetExerciseImpl.fromJson;
+
+  @override
+  String get exerciseId;
+  @override
+  String? get exerciseName;
+  @override
+  int? get repeatQty;
+  @override
+  double? get durationExec;
+  @override
+  double? get durationRest;
+  @override
+  double? get caloriesOut;
+
+  /// Create a copy of SetExercise
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$SetExerciseImplCopyWith<_$SetExerciseImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
 TrainingPlanTemplate _$TrainingPlanTemplateFromJson(Map<String, dynamic> json) {
   return _TrainingPlanTemplate.fromJson(json);
 }
@@ -1664,7 +2086,10 @@ mixin _$TrainingPlanTemplate {
   String get name => throw _privateConstructorUsedError;
   String? get goalTrainingId => throw _privateConstructorUsedError;
   String? get goalName => throw _privateConstructorUsedError;
+  String? get description => throw _privateConstructorUsedError;
   String? get note => throw _privateConstructorUsedError;
+  bool get isPublic => throw _privateConstructorUsedError;
+  String? get createdByName => throw _privateConstructorUsedError;
   String? get archivedAt => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
   String? get createdAt => throw _privateConstructorUsedError;
@@ -1699,7 +2124,10 @@ abstract class $TrainingPlanTemplateCopyWith<$Res> {
     String name,
     String? goalTrainingId,
     String? goalName,
+    String? description,
     String? note,
+    bool isPublic,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,
@@ -1736,7 +2164,10 @@ class _$TrainingPlanTemplateCopyWithImpl<
     Object? name = null,
     Object? goalTrainingId = freezed,
     Object? goalName = freezed,
+    Object? description = freezed,
     Object? note = freezed,
+    Object? isPublic = null,
+    Object? createdByName = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
     Object? createdAt = freezed,
@@ -1767,9 +2198,21 @@ class _$TrainingPlanTemplateCopyWithImpl<
                 ? _value.goalName
                 : goalName // ignore: cast_nullable_to_non_nullable
                       as String?,
+            description: freezed == description
+                ? _value.description
+                : description // ignore: cast_nullable_to_non_nullable
+                      as String?,
             note: freezed == note
                 ? _value.note
                 : note // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            isPublic: null == isPublic
+                ? _value.isPublic
+                : isPublic // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            createdByName: freezed == createdByName
+                ? _value.createdByName
+                : createdByName // ignore: cast_nullable_to_non_nullable
                       as String?,
             archivedAt: freezed == archivedAt
                 ? _value.archivedAt
@@ -1835,7 +2278,10 @@ abstract class _$$TrainingPlanTemplateImplCopyWith<$Res>
     String name,
     String? goalTrainingId,
     String? goalName,
+    String? description,
     String? note,
+    bool isPublic,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,
@@ -1868,7 +2314,10 @@ class __$$TrainingPlanTemplateImplCopyWithImpl<$Res>
     Object? name = null,
     Object? goalTrainingId = freezed,
     Object? goalName = freezed,
+    Object? description = freezed,
     Object? note = freezed,
+    Object? isPublic = null,
+    Object? createdByName = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
     Object? createdAt = freezed,
@@ -1899,9 +2348,21 @@ class __$$TrainingPlanTemplateImplCopyWithImpl<$Res>
             ? _value.goalName
             : goalName // ignore: cast_nullable_to_non_nullable
                   as String?,
+        description: freezed == description
+            ? _value.description
+            : description // ignore: cast_nullable_to_non_nullable
+                  as String?,
         note: freezed == note
             ? _value.note
             : note // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        isPublic: null == isPublic
+            ? _value.isPublic
+            : isPublic // ignore: cast_nullable_to_non_nullable
+                  as bool,
+        createdByName: freezed == createdByName
+            ? _value.createdByName
+            : createdByName // ignore: cast_nullable_to_non_nullable
                   as String?,
         archivedAt: freezed == archivedAt
             ? _value.archivedAt
@@ -1960,7 +2421,10 @@ class _$TrainingPlanTemplateImpl implements _TrainingPlanTemplate {
     required this.name,
     this.goalTrainingId,
     this.goalName,
+    this.description,
     this.note,
+    this.isPublic = true,
+    this.createdByName,
     this.archivedAt,
     this.createdBy,
     this.createdAt,
@@ -1986,7 +2450,14 @@ class _$TrainingPlanTemplateImpl implements _TrainingPlanTemplate {
   @override
   final String? goalName;
   @override
+  final String? description;
+  @override
   final String? note;
+  @override
+  @JsonKey()
+  final bool isPublic;
+  @override
+  final String? createdByName;
   @override
   final String? archivedAt;
   @override
@@ -2025,7 +2496,7 @@ class _$TrainingPlanTemplateImpl implements _TrainingPlanTemplate {
 
   @override
   String toString() {
-    return 'TrainingPlanTemplate(id: $id, name: $name, goalTrainingId: $goalTrainingId, goalName: $goalName, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt, setIds: $setIds, setQty: $setQty, exerciseQty: $exerciseQty, durationExecSum: $durationExecSum, durationRestSum: $durationRestSum, durationSum: $durationSum, caloriesOutSum: $caloriesOutSum)';
+    return 'TrainingPlanTemplate(id: $id, name: $name, goalTrainingId: $goalTrainingId, goalName: $goalName, description: $description, note: $note, isPublic: $isPublic, createdByName: $createdByName, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt, setIds: $setIds, setQty: $setQty, exerciseQty: $exerciseQty, durationExecSum: $durationExecSum, durationRestSum: $durationRestSum, durationSum: $durationSum, caloriesOutSum: $caloriesOutSum)';
   }
 
   @override
@@ -2039,7 +2510,13 @@ class _$TrainingPlanTemplateImpl implements _TrainingPlanTemplate {
                 other.goalTrainingId == goalTrainingId) &&
             (identical(other.goalName, goalName) ||
                 other.goalName == goalName) &&
+            (identical(other.description, description) ||
+                other.description == description) &&
             (identical(other.note, note) || other.note == note) &&
+            (identical(other.isPublic, isPublic) ||
+                other.isPublic == isPublic) &&
+            (identical(other.createdByName, createdByName) ||
+                other.createdByName == createdByName) &&
             (identical(other.archivedAt, archivedAt) ||
                 other.archivedAt == archivedAt) &&
             (identical(other.createdBy, createdBy) ||
@@ -2064,13 +2541,16 @@ class _$TrainingPlanTemplateImpl implements _TrainingPlanTemplate {
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     runtimeType,
     id,
     name,
     goalTrainingId,
     goalName,
+    description,
     note,
+    isPublic,
+    createdByName,
     archivedAt,
     createdBy,
     createdAt,
@@ -2082,7 +2562,7 @@ class _$TrainingPlanTemplateImpl implements _TrainingPlanTemplate {
     durationRestSum,
     durationSum,
     caloriesOutSum,
-  );
+  ]);
 
   /// Create a copy of TrainingPlanTemplate
   /// with the given fields replaced by the non-null parameter values.
@@ -2108,7 +2588,10 @@ abstract class _TrainingPlanTemplate implements TrainingPlanTemplate {
     required final String name,
     final String? goalTrainingId,
     final String? goalName,
+    final String? description,
     final String? note,
+    final bool isPublic,
+    final String? createdByName,
     final String? archivedAt,
     final String? createdBy,
     final String? createdAt,
@@ -2134,7 +2617,13 @@ abstract class _TrainingPlanTemplate implements TrainingPlanTemplate {
   @override
   String? get goalName;
   @override
+  String? get description;
+  @override
   String? get note;
+  @override
+  bool get isPublic;
+  @override
+  String? get createdByName;
   @override
   String? get archivedAt;
   @override

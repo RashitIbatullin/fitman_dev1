@@ -36,6 +36,7 @@ _$ExerciseTypeImpl _$$ExerciseTypeImplFromJson(Map<String, dynamic> json) =>
       kindName: json['kind_name'] as String?,
       equipmentTypeId: json['equipment_type_id'] as String?,
       equipmentTypeName: json['equipment_type_name'] as String?,
+      isPublic: json['is_public'] as bool? ?? true,
       note: json['note'] as String?,
       archivedAt: json['archived_at'] as String?,
       createdBy: json['created_by'] as String?,
@@ -51,6 +52,7 @@ Map<String, dynamic> _$$ExerciseTypeImplToJson(_$ExerciseTypeImpl instance) =>
       'kind_name': instance.kindName,
       'equipment_type_id': instance.equipmentTypeId,
       'equipment_type_name': instance.equipmentTypeName,
+      'is_public': instance.isPublic,
       'note': instance.note,
       'archived_at': instance.archivedAt,
       'created_by': instance.createdBy,
@@ -70,6 +72,7 @@ _$ExerciseTemplateImpl _$$ExerciseTemplateImplFromJson(
   isGroup: json['is_group'] as bool? ?? false,
   typeId: json['type_id'] as String?,
   typeName: json['type_name'] as String?,
+  isPublic: json['is_public'] as bool? ?? true,
   note: json['note'] as String?,
   archivedAt: json['archived_at'] as String?,
   createdBy: json['created_by'] as String?,
@@ -89,6 +92,7 @@ Map<String, dynamic> _$$ExerciseTemplateImplToJson(
   'is_group': instance.isGroup,
   'type_id': instance.typeId,
   'type_name': instance.typeName,
+  'is_public': instance.isPublic,
   'note': instance.note,
   'archived_at': instance.archivedAt,
   'created_by': instance.createdBy,
@@ -104,6 +108,9 @@ _$ExerciseSetImpl _$$ExerciseSetImplFromJson(Map<String, dynamic> json) =>
       levelName: json['level_name'] as String?,
       description: json['description'] as String?,
       note: json['note'] as String?,
+      isPublic: json['is_public'] as bool? ?? true,
+      calorieMultiplier: (json['calorie_multiplier'] as num?)?.toDouble(),
+      createdByName: json['created_by_name'] as String?,
       archivedAt: json['archived_at'] as String?,
       createdBy: json['created_by'] as String?,
       createdAt: json['created_at'] as String?,
@@ -111,6 +118,11 @@ _$ExerciseSetImpl _$$ExerciseSetImplFromJson(Map<String, dynamic> json) =>
       exerciseIds:
           (json['exercise_ids'] as List<dynamic>?)
               ?.map((e) => e as String)
+              .toList() ??
+          const [],
+      exercises:
+          (json['exercises'] as List<dynamic>?)
+              ?.map((e) => SetExercise.fromJson(e as Map<String, dynamic>))
               .toList() ??
           const [],
       exerciseQty: (json['exercise_qty'] as num?)?.toInt() ?? 0,
@@ -128,16 +140,40 @@ Map<String, dynamic> _$$ExerciseSetImplToJson(_$ExerciseSetImpl instance) =>
       'level_name': instance.levelName,
       'description': instance.description,
       'note': instance.note,
+      'is_public': instance.isPublic,
+      'calorie_multiplier': instance.calorieMultiplier,
+      'created_by_name': instance.createdByName,
       'archived_at': instance.archivedAt,
       'created_by': instance.createdBy,
       'created_at': instance.createdAt,
       'updated_at': instance.updatedAt,
       'exercise_ids': instance.exerciseIds,
+      'exercises': instance.exercises,
       'exercise_qty': instance.exerciseQty,
       'duration_exec_sum': instance.durationExecSum,
       'duration_rest_sum': instance.durationRestSum,
       'duration_sum': instance.durationSum,
       'calories_out_sum': instance.caloriesOutSum,
+    };
+
+_$SetExerciseImpl _$$SetExerciseImplFromJson(Map<String, dynamic> json) =>
+    _$SetExerciseImpl(
+      exerciseId: json['exercise_id'] as String,
+      exerciseName: json['exercise_name'] as String?,
+      repeatQty: (json['repeat_qty'] as num?)?.toInt(),
+      durationExec: (json['duration_exec'] as num?)?.toDouble(),
+      durationRest: (json['duration_rest'] as num?)?.toDouble(),
+      caloriesOut: (json['calories_out'] as num?)?.toDouble(),
+    );
+
+Map<String, dynamic> _$$SetExerciseImplToJson(_$SetExerciseImpl instance) =>
+    <String, dynamic>{
+      'exercise_id': instance.exerciseId,
+      'exercise_name': instance.exerciseName,
+      'repeat_qty': instance.repeatQty,
+      'duration_exec': instance.durationExec,
+      'duration_rest': instance.durationRest,
+      'calories_out': instance.caloriesOut,
     };
 
 _$TrainingPlanTemplateImpl _$$TrainingPlanTemplateImplFromJson(
@@ -147,7 +183,10 @@ _$TrainingPlanTemplateImpl _$$TrainingPlanTemplateImplFromJson(
   name: json['name'] as String,
   goalTrainingId: json['goal_training_id'] as String?,
   goalName: json['goal_name'] as String?,
+  description: json['description'] as String?,
   note: json['note'] as String?,
+  isPublic: json['is_public'] as bool? ?? true,
+  createdByName: json['created_by_name'] as String?,
   archivedAt: json['archived_at'] as String?,
   createdBy: json['created_by'] as String?,
   createdAt: json['created_at'] as String?,
@@ -170,7 +209,10 @@ Map<String, dynamic> _$$TrainingPlanTemplateImplToJson(
   'name': instance.name,
   'goal_training_id': instance.goalTrainingId,
   'goal_name': instance.goalName,
+  'description': instance.description,
   'note': instance.note,
+  'is_public': instance.isPublic,
+  'created_by_name': instance.createdByName,
   'archived_at': instance.archivedAt,
   'created_by': instance.createdBy,
   'created_at': instance.createdAt,

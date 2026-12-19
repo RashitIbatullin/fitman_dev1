@@ -116,6 +116,10 @@ void main() {
       );
       expect(_resolve('POST', '/api/chat')?.action, ResourceAction.create);
       expect(
+        _resolve('POST', '/api/catalog/exercise-sets/42/clone')?.action,
+        ResourceAction.create,
+      );
+      expect(
         _resolve('POST', '/api/chats/private')?.action,
         ResourceAction.create,
       );

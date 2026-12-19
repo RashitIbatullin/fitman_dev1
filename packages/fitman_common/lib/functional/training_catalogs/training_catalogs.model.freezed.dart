@@ -320,6 +320,7 @@ mixin _$LevelTraining {
   String get id => throw _privateConstructorUsedError;
   String get name => throw _privateConstructorUsedError;
   String? get description => throw _privateConstructorUsedError;
+  double get calorieMultiplier => throw _privateConstructorUsedError;
   String? get note => throw _privateConstructorUsedError;
   String? get archivedAt => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
@@ -347,6 +348,7 @@ abstract class $LevelTrainingCopyWith<$Res> {
     String id,
     String name,
     String? description,
+    double calorieMultiplier,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -373,6 +375,7 @@ class _$LevelTrainingCopyWithImpl<$Res, $Val extends LevelTraining>
     Object? id = null,
     Object? name = null,
     Object? description = freezed,
+    Object? calorieMultiplier = null,
     Object? note = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -393,6 +396,10 @@ class _$LevelTrainingCopyWithImpl<$Res, $Val extends LevelTraining>
                 ? _value.description
                 : description // ignore: cast_nullable_to_non_nullable
                       as String?,
+            calorieMultiplier: null == calorieMultiplier
+                ? _value.calorieMultiplier
+                : calorieMultiplier // ignore: cast_nullable_to_non_nullable
+                      as double,
             note: freezed == note
                 ? _value.note
                 : note // ignore: cast_nullable_to_non_nullable
@@ -432,6 +439,7 @@ abstract class _$$LevelTrainingImplCopyWith<$Res>
     String id,
     String name,
     String? description,
+    double calorieMultiplier,
     String? note,
     String? archivedAt,
     String? createdBy,
@@ -457,6 +465,7 @@ class __$$LevelTrainingImplCopyWithImpl<$Res>
     Object? id = null,
     Object? name = null,
     Object? description = freezed,
+    Object? calorieMultiplier = null,
     Object? note = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
@@ -477,6 +486,10 @@ class __$$LevelTrainingImplCopyWithImpl<$Res>
             ? _value.description
             : description // ignore: cast_nullable_to_non_nullable
                   as String?,
+        calorieMultiplier: null == calorieMultiplier
+            ? _value.calorieMultiplier
+            : calorieMultiplier // ignore: cast_nullable_to_non_nullable
+                  as double,
         note: freezed == note
             ? _value.note
             : note // ignore: cast_nullable_to_non_nullable
@@ -509,6 +522,7 @@ class _$LevelTrainingImpl implements _LevelTraining {
     required this.id,
     required this.name,
     this.description,
+    this.calorieMultiplier = 1.0,
     this.note,
     this.archivedAt,
     this.createdBy,
@@ -526,6 +540,9 @@ class _$LevelTrainingImpl implements _LevelTraining {
   @override
   final String? description;
   @override
+  @JsonKey()
+  final double calorieMultiplier;
+  @override
   final String? note;
   @override
   final String? archivedAt;
@@ -538,7 +555,7 @@ class _$LevelTrainingImpl implements _LevelTraining {
 
   @override
   String toString() {
-    return 'LevelTraining(id: $id, name: $name, description: $description, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'LevelTraining(id: $id, name: $name, description: $description, calorieMultiplier: $calorieMultiplier, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -550,6 +567,8 @@ class _$LevelTrainingImpl implements _LevelTraining {
             (identical(other.name, name) || other.name == name) &&
             (identical(other.description, description) ||
                 other.description == description) &&
+            (identical(other.calorieMultiplier, calorieMultiplier) ||
+                other.calorieMultiplier == calorieMultiplier) &&
             (identical(other.note, note) || other.note == note) &&
             (identical(other.archivedAt, archivedAt) ||
                 other.archivedAt == archivedAt) &&
@@ -568,6 +587,7 @@ class _$LevelTrainingImpl implements _LevelTraining {
     id,
     name,
     description,
+    calorieMultiplier,
     note,
     archivedAt,
     createdBy,
@@ -594,6 +614,7 @@ abstract class _LevelTraining implements LevelTraining {
     required final String id,
     required final String name,
     final String? description,
+    final double calorieMultiplier,
     final String? note,
     final String? archivedAt,
     final String? createdBy,
@@ -610,6 +631,8 @@ abstract class _LevelTraining implements LevelTraining {
   String get name;
   @override
   String? get description;
+  @override
+  double get calorieMultiplier;
   @override
   String? get note;
   @override

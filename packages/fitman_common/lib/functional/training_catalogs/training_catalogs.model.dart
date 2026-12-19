@@ -25,6 +25,7 @@ class LevelTraining with _$LevelTraining {
     required String id,
     required String name,
     String? description,
+    @Default(1.0) double calorieMultiplier,
     String? note,
     String? archivedAt,
     String? createdBy,

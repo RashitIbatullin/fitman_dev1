@@ -16,5 +16,6 @@ void main() {
     expect(find.text('Упражнения'), findsNWidgets(2));
     expect(find.text('Наборы упражнений'), findsOneWidget);
     expect(find.text('Планы тренировок'), findsOneWidget);
+    expect(find.text('Уровни фитнес-подготовки'), findsOneWidget);
   });
 }

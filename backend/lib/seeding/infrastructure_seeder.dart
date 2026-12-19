@@ -206,6 +206,11 @@ class InfrastructureSeeder {
       {'name': 'Петли TRX', 'category': 3, 'schematic_icon': 'trx'},
       {'name': 'Медбол', 'category': 3, 'schematic_icon': 'med_ball'},
       {'name': 'Плиобокс', 'category': 3, 'schematic_icon': 'plyo_box'},
+      {
+        'name': 'Эспандер (резинка)',
+        'category': 3,
+        'schematic_icon': 'resistance_band',
+      },
       {'name': 'Скакалка', 'category': 3, 'schematic_icon': 'jump_rope'},
       {
         'name': 'Боксерский мешок',

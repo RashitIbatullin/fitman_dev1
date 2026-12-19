@@ -27,6 +27,7 @@ class _CatalogDashboardScreenState<T>
   final TextEditingController _searchController = TextEditingController();
 
   String? _groupFilter;
+  String? _ownerFilter;
   bool _showArchived = false;
 
   @override
@@ -76,24 +77,37 @@ class _CatalogDashboardScreenState<T>
       return config.createdByOf(item) == user?.id;
     }
 
-    final groups = source
-        .map(config.groupOf)
-        .where((group) => group.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
-    final effectiveGroup =
-        _groupFilter != null && groups.contains(_groupFilter) ? _groupFilter : null;
+    final groups = <String>{
+      ...?config.groupOptions?.call(ref),
+      ...source.map(config.groupOf),
+    }.where((group) => group.isNotEmpty).toList()..sort();
+    final effectiveGroup = _groupFilter != null && groups.contains(_groupFilter)
+        ? _groupFilter
+        : null;
+    final ownerOf = config.ownerOf;
+    final owners = ownerOf == null
+        ? const <String>[]
+        : (source
+              .map(ownerOf)
+              .where((owner) => owner.isNotEmpty)
+              .toSet()
+              .toList()
+            ..sort());
+    final effectiveOwner = _ownerFilter != null && owners.contains(_ownerFilter)
+        ? _ownerFilter
+        : null;
 
     final query = _searchController.text.trim().toLowerCase();
     final filtered = source.where((item) {
       if (effectiveGroup != null && config.groupOf(item) != effectiveGroup) {
         return false;
       }
+      if (effectiveOwner != null && ownerOf?.call(item) != effectiveOwner) {
+        return false;
+      }
       if (query.isEmpty) return true;
       return config.searchTextOf(item).toLowerCase().contains(query);
-    }).toList()
-      ..sort((a, b) => config.titleOf(a).compareTo(config.titleOf(b)));
+    }).toList()..sort((a, b) => config.titleOf(a).compareTo(config.titleOf(b)));
 
     final canCreate = hasPermission('create');
 
@@ -134,6 +148,7 @@ class _CatalogDashboardScreenState<T>
                       setState(() {
                         _showArchived = true;
                         _groupFilter = null;
+                        _ownerFilter = null;
                       });
                     }),
                     _CatalogStat(
@@ -143,10 +158,17 @@ class _CatalogDashboardScreenState<T>
                   ],
                 ),
               if (!config.listOnly)
-                _buildFilters(context, groups, effectiveGroup),
+                _buildFilters(
+                  context,
+                  groups,
+                  effectiveGroup,
+                  owners,
+                  effectiveOwner,
+                ),
               Expanded(
                 child: currentAsync.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (error, stackTrace) => _ErrorState(
                     message: 'Не удалось загрузить каталог: $error',
                     onRetry: _reload,
@@ -156,7 +178,9 @@ class _CatalogDashboardScreenState<T>
                       return _EmptyState(
                         icon: config.icon,
                         filtered:
-                            query.isNotEmpty || effectiveGroup != null,
+                            query.isNotEmpty ||
+                            effectiveGroup != null ||
+                            effectiveOwner != null,
                         archived: _showArchived,
                       );
                     }
@@ -177,6 +201,7 @@ class _CatalogDashboardScreenState<T>
                                 context,
                                 item,
                                 canModify: canModify,
+                                canClone: config.cloneable && canCreate,
                               );
                             },
                           ),
@@ -197,29 +222,58 @@ class _CatalogDashboardScreenState<T>
     BuildContext context,
     List<String> groups,
     String? effectiveGroup,
+    List<String> owners,
+    String? effectiveOwner,
   ) {
     final theme = Theme.of(context);
-    final dropdown = DropdownButtonFormField<String>(
-      key: ValueKey('catalog-group-${_config.path}'),
-      value: effectiveGroup ?? '',
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: _config.groupLabel,
-        border: const OutlineInputBorder(),
-        isDense: true,
-      ),
-      items: [
-        const DropdownMenuItem(value: '', child: Text('Все')),
-        for (final group in groups)
-          DropdownMenuItem(
-            value: group,
-            child: Text(group, overflow: TextOverflow.ellipsis),
-          ),
-      ],
-      onChanged: (value) => setState(() {
-        _groupFilter = value == null || value.isEmpty ? null : value;
-      }),
-    );
+    final groupDropdown = groups.isEmpty
+        ? null
+        : DropdownButtonFormField<String>(
+            key: ValueKey('catalog-group-${_config.path}'),
+            value: effectiveGroup ?? '',
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: _config.groupLabel,
+              helperText: _config.groupHint,
+              helperMaxLines: 4,
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Все')),
+              for (final group in groups)
+                DropdownMenuItem(
+                  value: group,
+                  child: Text(group, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (value) => setState(() {
+              _groupFilter = value == null || value.isEmpty ? null : value;
+            }),
+          );
+    final ownerDropdown = owners.isEmpty
+        ? null
+        : DropdownButtonFormField<String>(
+            key: ValueKey('catalog-owner-${_config.path}'),
+            value: effectiveOwner ?? '',
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Владелец',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Все')),
+              for (final owner in owners)
+                DropdownMenuItem(
+                  value: owner,
+                  child: Text(owner, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (value) => setState(() {
+              _ownerFilter = value == null || value.isEmpty ? null : value;
+            }),
+          );
     final archiveSwitch = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -229,6 +283,7 @@ class _CatalogDashboardScreenState<T>
           onChanged: (value) => setState(() {
             _showArchived = value;
             _groupFilter = null;
+            _ownerFilter = null;
           }),
         ),
       ],
@@ -259,20 +314,36 @@ class _CatalogDashboardScreenState<T>
           const SizedBox(height: 10),
           LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth < 480) {
+              final narrowWidth = groupDropdown != null && ownerDropdown != null
+                  ? 700
+                  : 480;
+              if (constraints.maxWidth < narrowWidth) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    dropdown,
-                    const SizedBox(height: 4),
-                    Align(alignment: Alignment.centerRight, child: archiveSwitch),
+                    ?groupDropdown,
+                    if (ownerDropdown != null) ...[
+                      if (groupDropdown != null) const SizedBox(height: 8),
+                      ownerDropdown,
+                    ],
+                    if (groupDropdown != null || ownerDropdown != null)
+                      const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: archiveSwitch,
+                    ),
                   ],
                 );
               }
               return Row(
                 children: [
-                  Expanded(child: dropdown),
-                  const SizedBox(width: 12),
+                  if (groupDropdown != null) Expanded(child: groupDropdown),
+                  if (ownerDropdown != null) ...[
+                    if (groupDropdown != null) const SizedBox(width: 12),
+                    Expanded(child: ownerDropdown),
+                  ],
+                  if (groupDropdown != null || ownerDropdown != null)
+                    const SizedBox(width: 12),
                   archiveSwitch,
                 ],
               );
@@ -287,6 +358,7 @@ class _CatalogDashboardScreenState<T>
     BuildContext context,
     T item, {
     required bool Function(T item, String action) canModify,
+    required bool canClone,
   }) {
     final config = _config;
     final theme = Theme.of(context);
@@ -295,17 +367,17 @@ class _CatalogDashboardScreenState<T>
     final canArchive = canModify(item, 'archive');
     final actions = <String>[
       if (canEdit) 'edit',
+      if (canClone) 'clone',
       if (canArchive && archived) 'unarchive',
       if (canArchive && !archived) 'archive',
     ];
     final group = config.groupOf(item);
+    final owner = config.ownerOf?.call(item) ?? '';
     final metric = config.metricOf(item);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
-      color: archived
-          ? theme.colorScheme.surfaceContainerHighest
-          : null,
+      color: archived ? theme.colorScheme.surfaceContainerHighest : null,
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         onTap: () => _openView(item, canEdit: canEdit),
@@ -336,6 +408,15 @@ class _CatalogDashboardScreenState<T>
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall,
             ),
+            if (owner.isNotEmpty)
+              Text(
+                'Автор: $owner',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             if (metric.isNotEmpty)
               Text(
                 metric,
@@ -350,7 +431,6 @@ class _CatalogDashboardScreenState<T>
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _StatusChip(archived: archived),
             if (actions.isNotEmpty)
               PopupMenuButton<String>(
                 tooltip: 'Действия',
@@ -358,6 +438,11 @@ class _CatalogDashboardScreenState<T>
                 itemBuilder: (context) => [
                   if (actions.contains('edit'))
                     const PopupMenuItem(value: 'edit', child: Text('Изменить')),
+                  if (actions.contains('clone'))
+                    const PopupMenuItem(
+                      value: 'clone',
+                      child: Text('Клонировать'),
+                    ),
                   if (actions.contains('unarchive'))
                     const PopupMenuItem(
                       value: 'unarchive',
@@ -380,6 +465,8 @@ class _CatalogDashboardScreenState<T>
     switch (action) {
       case 'edit':
         await _openEdit(item);
+      case 'clone':
+        await _clone(item);
       case 'archive':
         await _archive(item);
       case 'unarchive':
@@ -390,10 +477,8 @@ class _CatalogDashboardScreenState<T>
   Future<void> _openCreate() async {
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (context) => CatalogFormScreen<T>(
-          config: _config,
-          mode: CatalogFormMode.create,
-        ),
+        builder: (context) =>
+            CatalogFormScreen<T>(config: _config, mode: CatalogFormMode.create),
       ),
     );
     if (created == true) _reload();
@@ -426,6 +511,26 @@ class _CatalogDashboardScreenState<T>
     if (saved == true) _reload();
   }
 
+  Future<void> _clone(T item) async {
+    try {
+      final config = _config;
+      final id = config.toJson(item)['id']?.toString() ?? '';
+      await ref
+          .read(catalogAdminApiProvider)
+          .clone(config.path, id, config.parse);
+      _reload();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Создана копия записи')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Не удалось клонировать: $error')));
+    }
+  }
+
   Future<void> _archive(T item) async {
     final reason = await _askArchiveReason();
     if (reason == null || !mounted) return;
@@ -453,9 +558,9 @@ class _CatalogDashboardScreenState<T>
       await ref.read(catalogAdminApiProvider).unarchive(_config.path, id);
       _reload();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Запись восстановлена')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Запись восстановлена')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -570,33 +675,6 @@ class _CatalogStatsBar extends StatelessWidget {
   }
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.archived});
-
-  final bool archived;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = archived ? scheme.outline : scheme.primary;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withAlpha(24),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        archived ? 'Архив' : 'Активна',
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.icon,
@@ -613,8 +691,8 @@ class _EmptyState extends StatelessWidget {
     final message = filtered
         ? 'Ничего не найдено по текущим фильтрам'
         : archived
-            ? 'В архиве пока нет записей'
-            : 'Записей пока нет';
+        ? 'В архиве пока нет записей'
+        : 'Записей пока нет';
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,

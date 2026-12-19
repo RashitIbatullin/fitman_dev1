@@ -6,10 +6,17 @@ import '../../equipment/providers/equipment/equipment_provider.dart';
 import '../providers/catalog_providers.dart';
 import '../ui/catalog_screen_config.dart';
 
+const _levelHint =
+    'Значения: Новичок, Опытный, Продвинутый. Уровень влияет на расчёт '
+    'ккал: новичок тратит больше, продвинутый — меньше; множители уровня '
+    'задаются в справочнике уровней, а для набора можно задать свой.';
+
 String _userName(User user) {
-  return [user.lastName, user.firstName, user.middleName]
-      .where((part) => part != null && part.isNotEmpty)
-      .join(' ');
+  return [
+    user.lastName,
+    user.firstName,
+    user.middleName,
+  ].where((part) => part != null && part.isNotEmpty).join(' ');
 }
 
 List<CatalogOption> _userOptions(WidgetRef ref, {required bool pedagogy}) {
@@ -17,62 +24,136 @@ List<CatalogOption> _userOptions(WidgetRef ref, {required bool pedagogy}) {
   const staffRoles = {'admin', 'manager', 'trainer', 'instructor'};
   const trainingRoles = {'trainer', 'instructor'};
   final allowed = pedagogy ? trainingRoles : staffRoles;
-  final result = users
-      .where(
-        (user) => user.roles.any((role) => allowed.contains(role.name)),
-      )
-      .map((user) => CatalogOption(user.id, _userName(user)))
-      .toList()
-    ..sort((a, b) => a.label.compareTo(b.label));
+  final result =
+      users
+          .where(
+            (user) => user.roles.any((role) => allowed.contains(role.name)),
+          )
+          .map((user) => CatalogOption(user.id, _userName(user)))
+          .toList()
+        ..sort((a, b) => a.label.compareTo(b.label));
   return result;
 }
 
 List<CatalogOption> _kindOptions(WidgetRef ref) {
   final items =
       ref.watch(exerciseKindsCatalogProvider(false)).valueOrNull ??
-          const <ExerciseKind>[];
+      const <ExerciseKind>[];
   return [for (final item in items) CatalogOption(item.id, item.name)];
 }
 
 List<CatalogOption> _typeOptions(WidgetRef ref) {
   final items =
       ref.watch(exerciseTypesCatalogProvider(false)).valueOrNull ??
-          const <ExerciseType>[];
-  return [for (final item in items) CatalogOption(item.id, item.name)];
+      const <ExerciseType>[];
+  return [
+    for (final item in items)
+      CatalogOption(
+        item.id,
+        item.name,
+        caloriesPerMinute: ExerciseCalories.ratePerMinute(item.kindName),
+      ),
+  ];
 }
 
 List<CatalogOption> _levelOptions(WidgetRef ref) {
   final items =
       ref.watch(levelsCatalogProvider(false)).valueOrNull ??
-          const <LevelTraining>[];
-  return [for (final item in items) CatalogOption(item.id, item.name)];
+      const <LevelTraining>[];
+  return [
+    for (final item in items)
+      CatalogOption(
+        item.id,
+        item.name,
+        calorieMultiplier: item.calorieMultiplier,
+      ),
+  ];
+}
+
+List<String> _levelNames(WidgetRef ref) {
+  final items =
+      ref.watch(levelsCatalogProvider(false)).valueOrNull ??
+      const <LevelTraining>[];
+  return [for (final item in items) item.name];
+}
+
+List<String> _kindNames(WidgetRef ref) {
+  final items =
+      ref.watch(exerciseKindsCatalogProvider(false)).valueOrNull ??
+      const <ExerciseKind>[];
+  return [for (final item in items) item.name];
+}
+
+List<String> _typeNames(WidgetRef ref) {
+  final items =
+      ref.watch(exerciseTypesCatalogProvider(false)).valueOrNull ??
+      const <ExerciseType>[];
+  return [for (final item in items) item.name];
+}
+
+List<String> _goalNames(WidgetRef ref) {
+  final items =
+      ref.watch(goalsCatalogProvider(false)).valueOrNull ??
+      const <GoalTraining>[];
+  return [for (final item in items) item.name];
 }
 
 List<CatalogOption> _goalOptions(WidgetRef ref) {
   final items =
       ref.watch(goalsCatalogProvider(false)).valueOrNull ??
-          const <GoalTraining>[];
+      const <GoalTraining>[];
   return [for (final item in items) CatalogOption(item.id, item.name)];
 }
 
 List<CatalogOption> _exerciseOptions(WidgetRef ref) {
   final items =
       ref.watch(exercisesCatalogProvider(false)).valueOrNull ??
-          const <ExerciseTemplate>[];
-  return [for (final item in items) CatalogOption(item.id, item.name)];
+      const <ExerciseTemplate>[];
+  final types =
+      ref.watch(exerciseTypesCatalogProvider(false)).valueOrNull ??
+      const <ExerciseType>[];
+  final typeRates = {
+    for (final type in types)
+      type.id: ExerciseCalories.ratePerMinute(type.kindName),
+  };
+  return [
+    for (final item in items)
+      CatalogOption(
+        item.id,
+        item.name,
+        repeatQty: item.repeatQty,
+        durationExec: item.durationExec,
+        durationRest: item.durationRest,
+        caloriesOut: item.caloriesOut,
+        caloriesPerMinute: item.typeId == null ? null : typeRates[item.typeId],
+      ),
+  ];
+}
+
+double? _typeCaloriesPerMinute(WidgetRef ref, String? typeId) {
+  if (typeId == null || typeId.isEmpty) return null;
+  final types =
+      ref.read(exerciseTypesCatalogProvider(false)).valueOrNull ??
+      const <ExerciseType>[];
+  for (final type in types) {
+    if (type.id == typeId) {
+      return ExerciseCalories.ratePerMinute(type.kindName);
+    }
+  }
+  return null;
 }
 
 List<CatalogOption> _setOptions(WidgetRef ref) {
   final items =
       ref.watch(exerciseSetsCatalogProvider(false)).valueOrNull ??
-          const <ExerciseSet>[];
+      const <ExerciseSet>[];
   return [for (final item in items) CatalogOption(item.id, item.name)];
 }
 
 List<CatalogOption> _equipmentTypeOptions(WidgetRef ref) {
   final items =
       ref.watch(allEquipmentTypesProvider).valueOrNull ??
-          const <EquipmentType>[];
+      const <EquipmentType>[];
   return [for (final item in items) CatalogOption(item.id, item.name)];
 }
 
@@ -149,10 +230,47 @@ final goalsCatalogConfig = CatalogScreenConfig<GoalTraining>(
   groupLabel: 'Раздел',
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
-  extraStatLabel: 'С замечанием',
-  extraStatValue: (all) => all.where((item) => item.note != null).length.toString(),
+  extraStatLabel: 'С примечанием',
+  extraStatValue: (all) =>
+      all.where((item) => item.note != null).length.toString(),
+);
+
+final levelsCatalogConfig = CatalogScreenConfig<LevelTraining>(
+  path: 'levels-training',
+  resource: 'catalog.levels_training',
+  title: 'Уровни фитнес-подготовки',
+  singular: 'Уровень подготовки',
+  icon: Icons.trending_up,
+  provider: levelsCatalogProvider,
+  parse: LevelTraining.fromJson,
+  toJson: (item) => item.toJson(),
+  titleOf: (item) => item.name,
+  groupOf: (_) => '',
+  metricOf: (item) => 'Множитель ккал: ${_number(item.calorieMultiplier)}',
+  searchTextOf: (item) =>
+      '${item.name} ${item.description ?? ''} ${item.note ?? ''}',
+  archivedAtOf: (item) => item.archivedAt,
+  createdByOf: (item) => item.createdBy,
+  groupLabel: 'Раздел',
+  fields: const [
+    CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
+    CatalogFieldSpec(
+      key: 'description',
+      label: 'Описание',
+      kind: CatalogFieldKind.multiline,
+    ),
+    CatalogFieldSpec(
+      key: 'calorieMultiplier',
+      label: 'Множитель ккал',
+      kind: CatalogFieldKind.decimal,
+      hint: '1.0 — базовый расход',
+    ),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
+  ],
+  extraStatLabel: 'Уровней всего',
+  extraStatValue: (all) => all.length.toString(),
 );
 
 final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(
@@ -161,6 +279,7 @@ final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(
   title: 'Виды упражнений',
   singular: 'Вид упражнения',
   icon: Icons.directions_run,
+  listOnly: true,
   provider: exerciseKindsCatalogProvider,
   parse: ExerciseKind.fromJson,
   toJson: (item) => item.toJson(),
@@ -173,10 +292,11 @@ final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(
   groupLabel: 'Раздел',
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
-  extraStatLabel: 'С замечанием',
-  extraStatValue: (all) => all.where((item) => item.note != null).length.toString(),
+  extraStatLabel: 'С примечанием',
+  extraStatValue: (all) =>
+      all.where((item) => item.note != null).length.toString(),
 );
 
 final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
@@ -190,14 +310,19 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
   toJson: (item) => item.toJson(),
   titleOf: (item) => item.name,
   groupOf: (item) => item.kindName ?? 'Без вида',
-  metricOf: (item) => item.equipmentTypeName == null
-      ? 'Оборудование не указано'
-      : 'Оборудование: ${item.equipmentTypeName}',
+  metricOf: (item) {
+    final equipment = item.equipmentTypeName == null
+        ? 'Оборудование не указано'
+        : 'Оборудование: ${item.equipmentTypeName}';
+    final access = item.isPublic ? 'Доступно всем' : 'Только автору';
+    return '$equipment · $access';
+  },
   searchTextOf: (item) =>
       '${item.name} ${item.kindName ?? ''} ${item.equipmentTypeName ?? ''}',
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Вид упражнения',
+  groupOptions: _kindNames,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
@@ -214,7 +339,14 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
       allowEmpty: true,
       options: _equipmentTypeOptions,
     ),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(
+      key: 'isPublic',
+      label: 'Доступно всем',
+      kind: CatalogFieldKind.boolean,
+      adminOnly: true,
+      defaultBool: true,
+    ),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
   extraStatLabel: 'С оборудованием',
   extraStatValue: (all) =>
@@ -239,9 +371,9 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
         'Время: ${_number(item.durationExec!)} мин',
       if (item.durationRest != null)
         'Отдых: ${_number(item.durationRest!)} мин',
-      if (item.caloriesOut != null)
-        'Калории: ${_number(item.caloriesOut!)}',
+      if (item.caloriesOut != null) '${_number(item.caloriesOut!)} ккал',
       if (item.isGroup) 'Групповое',
+      item.isPublic ? 'Доступно всем' : 'Только автору',
     ];
     return parts.join(' · ');
   },
@@ -250,7 +382,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Тип упражнения',
-  trainerOwned: true,
+  groupOptions: _typeNames,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
@@ -277,19 +409,29 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
     ),
     CatalogFieldSpec(
       key: 'caloriesOut',
-      label: 'Расход калорий',
+      label: 'Расход, ккал',
       kind: CatalogFieldKind.decimal,
+      readOnly: true,
+      calculatedFrom: 'durationExec',
+      rateFrom: 'typeId',
+      optionRate: _typeCaloriesPerMinute,
     ),
     CatalogFieldSpec(
       key: 'isGroup',
       label: 'Групповое упражнение',
       kind: CatalogFieldKind.boolean,
     ),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(
+      key: 'isPublic',
+      label: 'Доступно всем',
+      kind: CatalogFieldKind.boolean,
+      adminOnly: true,
+      defaultBool: true,
+    ),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
   extraStatLabel: 'Групповых',
-  extraStatValue: (all) =>
-      all.where((item) => item.isGroup).length.toString(),
+  extraStatValue: (all) => all.where((item) => item.isGroup).length.toString(),
 );
 
 final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
@@ -305,13 +447,20 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
   groupOf: (item) => item.levelName ?? 'Без уровня',
   metricOf: (item) =>
       'Упражнений: ${item.exerciseQty} · Длительность: '
-      '${_number(item.durationSum)} мин · Калории: ${_number(item.caloriesOutSum)}',
+      '${_number(item.durationSum)} мин · '
+      '${_number(item.caloriesOutSum)} ккал',
   searchTextOf: (item) =>
-      '${item.name} ${item.levelName ?? ''} ${item.description ?? ''} ${item.note ?? ''}',
+      '${item.name} ${item.levelName ?? ''} ${item.description ?? ''} '
+      '${item.note ?? ''} ${item.createdByName ?? ''}',
+  ownerOf: (item) => item.createdByName ?? '',
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Уровень подготовки',
+  groupHint: _levelHint,
   trainerOwned: true,
+  cloneable: true,
+  createTitle: 'Создание набора',
+  groupOptions: _levelNames,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
@@ -319,7 +468,14 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       label: 'Уровень подготовки',
       kind: CatalogFieldKind.select,
       allowEmpty: true,
+      hint: _levelHint,
       options: _levelOptions,
+    ),
+    CatalogFieldSpec(
+      key: 'calorieMultiplier',
+      label: 'Множитель ккал',
+      kind: CatalogFieldKind.decimal,
+      hint: 'Если не заполнено — берётся множитель уровня подготовки',
     ),
     CatalogFieldSpec(
       key: 'description',
@@ -327,21 +483,27 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       kind: CatalogFieldKind.multiline,
     ),
     CatalogFieldSpec(
-      key: 'exerciseIds',
+      key: 'exercises',
       label: 'Упражнения в наборе',
-      kind: CatalogFieldKind.multiSelect,
+      kind: CatalogFieldKind.exerciseList,
       options: _exerciseOptions,
     ),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(
+      key: 'isPublic',
+      label: 'Доступно всем',
+      kind: CatalogFieldKind.boolean,
+      adminOnly: true,
+      defaultBool: true,
+    ),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
+    CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
   ],
   extraStatLabel: 'Упражнений всего',
-  extraStatValue: (all) => all
-      .fold<int>(0, (acc, item) => acc + item.exerciseQty)
-      .toString(),
+  extraStatValue: (all) =>
+      all.fold<int>(0, (acc, item) => acc + item.exerciseQty).toString(),
 );
 
-final trainingPlansCatalogConfig =
-    CatalogScreenConfig<TrainingPlanTemplate>(
+final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
   path: 'training-plans',
   resource: 'catalog.training_plans',
   title: 'Планы тренировок',
@@ -355,13 +517,17 @@ final trainingPlansCatalogConfig =
   metricOf: (item) =>
       'Наборов: ${item.setQty} · Упражнений: ${item.exerciseQty} · '
       'Длительность: ${_number(item.durationSum)} мин · '
-      'Калории: ${_number(item.caloriesOutSum)}',
+      '${_number(item.caloriesOutSum)} ккал',
   searchTextOf: (item) =>
-      '${item.name} ${item.goalName ?? ''} ${item.note ?? ''}',
+      '${item.name} ${item.goalName ?? ''} ${item.description ?? ''} '
+      '${item.note ?? ''} ${item.createdByName ?? ''}',
+  ownerOf: (item) => item.createdByName ?? '',
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Цель тренировок',
+  groupOptions: _goalNames,
   trainerOwned: true,
+  cloneable: true,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
@@ -372,12 +538,25 @@ final trainingPlansCatalogConfig =
       options: _goalOptions,
     ),
     CatalogFieldSpec(
+      key: 'description',
+      label: 'Описание',
+      kind: CatalogFieldKind.multiline,
+    ),
+    CatalogFieldSpec(
       key: 'setIds',
       label: 'Наборы упражнений в плане',
       kind: CatalogFieldKind.multiSelect,
       options: _setOptions,
     ),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(
+      key: 'isPublic',
+      label: 'Доступно всем',
+      kind: CatalogFieldKind.boolean,
+      adminOnly: true,
+      defaultBool: true,
+    ),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
+    CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
   ],
   extraStatLabel: 'Наборов всего',
   extraStatValue: (all) =>
@@ -425,15 +604,14 @@ final dutyScheduleCatalogConfig = CatalogScreenConfig<EmployeeDuty>(
       label: 'Окончание дежурства',
       kind: CatalogFieldKind.dateTime,
     ),
-    const CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    const CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
   extraStatLabel: 'Не завершено',
   extraStatValue: (all) =>
       all.where((item) => item.dutyFinishAt == null).length.toString(),
 );
 
-final qualificationsCatalogConfig =
-    CatalogScreenConfig<EmployeeQualification>(
+final qualificationsCatalogConfig = CatalogScreenConfig<EmployeeQualification>(
   path: 'qualifications',
   resource: 'catalog.qualifications',
   title: 'Квалификации',
@@ -486,15 +664,14 @@ final qualificationsCatalogConfig =
       label: 'Документ об образовании (ссылка)',
       hint: 'URL скана диплома или сертификата',
     ),
-    const CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    const CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
   extraStatLabel: 'Высшее образование',
   extraStatValue: (all) =>
       all.where((item) => item.educationLevel == 0).length.toString(),
 );
 
-List<CatalogOption> _educationOptionsLoader(WidgetRef ref) =>
-    _educationOptions;
+List<CatalogOption> _educationOptionsLoader(WidgetRef ref) => _educationOptions;
 
 List<CatalogOption> _specializationOptionsLoader(WidgetRef ref) =>
     _specializationOptions;

@@ -166,9 +166,9 @@ abstract final class AccessPolicy {
     // центра менеджеру разрешено редактировать — это отдельное право.
     'catalog.goals_training': _catalogManagerEditable,
     'catalog.levels_training': _catalogManagerEditable,
-    'catalog.exercise_kinds': _catalogTrainerEditable,
-    'catalog.exercise_types': _catalogTrainerEditable,
-    'catalog.exercises': _catalogTrainerEditable,
+    'catalog.exercise_kinds': _catalogAdminEditable,
+    'catalog.exercise_types': _catalogTrainerFull,
+    'catalog.exercises': _catalogTrainerFull,
     'catalog.exercise_sets': _catalogTrainerEditable,
     'catalog.training_plans': _catalogTrainerEditable,
     'catalog.leads': _catalogManagerEditable,
@@ -191,6 +191,23 @@ abstract final class AccessPolicy {
     'admin': _all,
     'manager': _v,
     'trainer': _vce,
+    'instructor': _v,
+  };
+
+  /// Виды упражнений ведёт только администратор; остальные смотрят.
+  static const Map<String, Set<ResourceAction>> _catalogAdminEditable = {
+    'admin': _all,
+    'manager': _v,
+    'trainer': _v,
+    'instructor': _v,
+  };
+
+  /// Типы и упражнения: любой тренер создаёт, меняет и архивирует;
+  /// менеджер и инструктор только смотрят.
+  static const Map<String, Set<ResourceAction>> _catalogTrainerFull = {
+    'admin': _all,
+    'manager': _v,
+    'trainer': _all,
     'instructor': _v,
   };
 

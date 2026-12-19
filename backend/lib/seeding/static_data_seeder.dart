@@ -27,16 +27,34 @@ class StaticDataSeeder {
 
   Future<void> _seedTrainingLevels() async {
     final levels = [
-      {'name': 'Новичок', 'description': 'Человек, который никогда не занимался или имел длительный перерыв.'},
-      {'name': 'Опытный', 'description': 'Человек, который занимается регулярно от 6 месяцев до 2 лет.'},
-      {'name': 'Продвинутый', 'description': 'Человек, который занимается более 2 лет и имеет хорошие силовые показатели.'},
+      {
+        'name': 'Новичок',
+        'description':
+            'Человек, который никогда не занимался или имел длительный перерыв.',
+        'calorie_multiplier': 1.10,
+      },
+      {
+        'name': 'Опытный',
+        'description':
+            'Человек, который занимается регулярно от 6 месяцев до 2 лет.',
+        'calorie_multiplier': 1.0,
+      },
+      {
+        'name': 'Продвинутый',
+        'description':
+            'Человек, который занимается более 2 лет и имеет хорошие силовые показатели.',
+        'calorie_multiplier': 0.90,
+      },
     ];
     for (final level in levels) {
-      await _connection.execute(Sql.named('''
-          INSERT INTO levels_training (name, description)
-          VALUES (@name, @description)
+      await _connection.execute(
+        Sql.named('''
+          INSERT INTO levels_training (name, description, calorie_multiplier)
+          VALUES (@name, @description, @calorie_multiplier)
           ON CONFLICT (name) DO NOTHING;
-        '''), parameters: level);
+        '''),
+        parameters: level,
+      );
     }
   }
 
@@ -130,25 +148,42 @@ class StaticDataSeeder {
   Future<void> _seedBodyBuildTypes() async {
     final bodyTypes = [
       {'name': 'Эктоморф', 'gender': 'M', 'wrist_max': 17, 'ankle_max': 21},
-      {'name': 'Мезоморф', 'gender': 'M', 'wrist_min': 17, 'wrist_max': 20, 'ankle_min': 21, 'ankle_max': 25},
+      {
+        'name': 'Мезоморф',
+        'gender': 'M',
+        'wrist_min': 17,
+        'wrist_max': 20,
+        'ankle_min': 21,
+        'ankle_max': 25,
+      },
       {'name': 'Эндоморф', 'gender': 'M', 'wrist_min': 20, 'ankle_min': 25},
       {'name': 'Эктоморф', 'gender': 'Ж', 'wrist_max': 15, 'ankle_max': 21},
-      {'name': 'Мезоморф', 'gender': 'Ж', 'wrist_min': 15, 'wrist_max': 17, 'ankle_min': 21, 'ankle_max': 25},
+      {
+        'name': 'Мезоморф',
+        'gender': 'Ж',
+        'wrist_min': 15,
+        'wrist_max': 17,
+        'ankle_min': 21,
+        'ankle_max': 25,
+      },
       {'name': 'Эндоморф', 'gender': 'Ж', 'wrist_min': 17, 'ankle_min': 25},
     ];
     for (final type in bodyTypes) {
-      await _connection.execute(Sql.named('''
+      await _connection.execute(
+        Sql.named('''
         INSERT INTO types_body_build (name, gender, wrist_min, wrist_max, ankle_min, ankle_max)
         VALUES (@name, @gender, @wrist_min, @wrist_max, @ankle_min, @ankle_max)
         ON CONFLICT (name, gender) DO NOTHING;
-      '''), parameters: {
-        'name': type['name'],
-        'gender': type['gender'],
-        'wrist_min': type['wrist_min'],
-        'wrist_max': type['wrist_max'],
-        'ankle_min': type['ankle_min'],
-        'ankle_max': type['ankle_max'],
-      });
+      '''),
+        parameters: {
+          'name': type['name'],
+          'gender': type['gender'],
+          'wrist_min': type['wrist_min'],
+          'wrist_max': type['wrist_max'],
+          'ankle_min': type['ankle_min'],
+          'ankle_max': type['ankle_max'],
+        },
+      );
     }
   }
 }
