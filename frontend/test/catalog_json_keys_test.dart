@@ -1,0 +1,51 @@
+import 'package:fitman_app/services/api/catalog_admin_api.dart';
+import 'package:fitman_common/fitman_common.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('ответ каталога в camelCase читается моделями в snake_case', () {
+    final type = ExerciseType.fromJson(
+      catalogResponseToSnakeCase({
+        'id': 'type-1',
+        'name': 'Динамические',
+        'kindId': 'kind-1',
+        'kindName': 'Силовые упражнения',
+        'equipmentTypeName': 'Тренажёр',
+        'isPublic': false,
+      }),
+    );
+    expect(type.kindId, 'kind-1');
+    expect(type.kindName, 'Силовые упражнения');
+    expect(type.equipmentTypeName, 'Тренажёр');
+    expect(type.isPublic, isFalse);
+
+    final exercise = ExerciseTemplate.fromJson(
+      catalogResponseToSnakeCase({
+        'id': 'exercise-1',
+        'name': 'Приседания',
+        'typeId': 'type-1',
+        'typeName': 'Многосуставные (базовые)',
+        'isPublic': true,
+      }),
+    );
+    expect(exercise.typeId, 'type-1');
+    expect(exercise.typeName, 'Многосуставные (базовые)');
+    expect(exercise.isPublic, isTrue);
+  });
+
+  test('данные карточки из модели переводятся в camelCase для формы', () {
+    final initial = catalogItemToCamelCase({
+      'id': 'exercise-1',
+      'kind_id': 'kind-1',
+      'type_id': 'type-1',
+      'duration_exec': 1.5,
+      'is_public': true,
+      'exercise_ids': ['a', 'b'],
+    });
+    expect(initial['kindId'], 'kind-1');
+    expect(initial['typeId'], 'type-1');
+    expect(initial['durationExec'], 1.5);
+    expect(initial['isPublic'], isTrue);
+    expect(initial['exerciseIds'], ['a', 'b']);
+  });
+}

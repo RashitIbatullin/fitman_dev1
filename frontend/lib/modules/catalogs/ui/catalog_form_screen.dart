@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../services/api/catalog_admin_api.dart';
 import '../../users/providers/auth_provider.dart';
 import '../providers/catalog_providers.dart';
 import 'catalog_screen_config.dart';
@@ -46,7 +47,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     super.initState();
     final initial = widget.item == null
         ? <String, dynamic>{}
-        : widget.config.toJson(widget.item as T);
+        : catalogItemToCamelCase(widget.config.toJson(widget.item as T));
     for (final field in widget.config.fields) {
       final raw = initial[field.key];
       switch (field.kind) {
