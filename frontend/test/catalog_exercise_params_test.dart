@@ -195,8 +195,14 @@ void main() {
     expect(find.text('Упражнение 1'), findsOneWidget);
     expect(find.text('Упражнение 2'), findsOneWidget);
 
+    final picker = find.byKey(const ValueKey('exercise-picker-dialog'));
+    expect(picker, findsOneWidget);
+    final pickerSize = tester.getSize(picker);
+    expect(pickerSize.width, closeTo(720, 1));
+    expect(pickerSize.height, closeTo(510, 1));
+
     final search = find.descendant(
-      of: find.byType(AlertDialog),
+      of: picker,
       matching: find.byType(TextField),
     );
     await tester.enterText(search, '2');
@@ -208,7 +214,7 @@ void main() {
     await tester.tap(find.text('Упражнение 2'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(picker, findsNothing);
     expect(find.textContaining('Повторы: 8'), findsOneWidget);
   });
 }
