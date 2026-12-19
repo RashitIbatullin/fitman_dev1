@@ -22,6 +22,8 @@ class TrainingSlotsScreen extends ConsumerStatefulWidget {
     this.initialFormat,
     this.initialRoomId,
     this.initialTrainerId,
+    this.openCreateOnStart = false,
+    this.pickSlotForLessonOnStart = false,
   });
 
   /// Начальный фильтр по формату: 1 — индивидуальные, 2 — мини-группы,
@@ -33,6 +35,12 @@ class TrainingSlotsScreen extends ConsumerStatefulWidget {
 
   /// Начальный фильтр по тренеру.
   final String? initialTrainerId;
+
+  /// Сразу открыть диалог создания слота после загрузки данных.
+  final bool openCreateOnStart;
+
+  /// Сразу предложить выбрать слот и запланировать занятие.
+  final bool pickSlotForLessonOnStart;
 
   @override
   ConsumerState<TrainingSlotsScreen> createState() =>
@@ -53,6 +61,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   Map<String, String> _equipmentNames = {};
   bool _isLoading = true;
   String? _error;
+  bool _startActionHandled = false;
 
   @override
   void initState() {
@@ -122,6 +131,17 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         };
         _isLoading = false;
       });
+      if (!_startActionHandled) {
+        _startActionHandled = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (widget.openCreateOnStart) {
+            _openSlotDialog();
+          } else if (widget.pickSlotForLessonOnStart) {
+            _startLessonCreation();
+          }
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -155,6 +175,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         equipmentNames: _equipmentNames,
         initialSlot: slot,
         initialFormat: slot == null ? _formatFilter : null,
+        initialTrainerId: slot == null ? widget.initialTrainerId : null,
       ),
     );
     if (result == null || !mounted) return;
@@ -427,6 +448,68 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         ),
       ),
     );
+  }
+
+  /// Выбор слота и переход к планированию занятий из быстрых действий.
+  Future<void> _startLessonCreation() async {
+    final slots = _slots.where((slot) {
+      if (slot['archived'] == true) return false;
+      final trainerId = slot['trainer_id']?.toString();
+      if (_trainerFilter != null && trainerId != _trainerFilter) return false;
+      return true;
+    }).toList();
+    if (slots.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Нет слотов для планирования занятий')),
+      );
+      return;
+    }
+    Map<String, dynamic>? selected;
+    if (slots.length == 1) {
+      selected = slots.first;
+    } else {
+      selected = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Выберите слот для занятия'),
+          content: SizedBox(
+            width: 420,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final slot in slots)
+                  ListTile(
+                    title: Text(_slotPickerTitle(slot)),
+                    subtitle: Text(_slotPickerSubtitle(slot)),
+                    onTap: () => Navigator.of(dialogContext).pop(slot),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Отмена'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (selected == null || !mounted) return;
+    await _openScheduleDialog(selected);
+  }
+
+  String _slotPickerTitle(Map<String, dynamic> slot) {
+    final format = _formatStyle(slot['format'] as int? ?? 1);
+    final trainer = _trainerNames[slot['trainer_id']?.toString()];
+    return '${format.label} · ${trainer ?? 'Тренер не назначен'}';
+  }
+
+  String _slotPickerSubtitle(Map<String, dynamic> slot) {
+    final room = _roomNames[slot['room_id']?.toString()];
+    final duration = slot['duration_minutes'] ?? 60;
+    return '${room ?? 'Место не указано'} · $duration мин';
   }
 
   Future<void> _openLessons(Map<String, dynamic> slot) async {
@@ -1077,6 +1160,7 @@ class _TrainingSlotDialog extends StatefulWidget {
     required this.equipmentNames,
     this.initialSlot,
     this.initialFormat,
+    this.initialTrainerId,
   });
 
   final Map<String, String> trainerNames;
@@ -1086,6 +1170,7 @@ class _TrainingSlotDialog extends StatefulWidget {
   final Map<String, String> equipmentNames;
   final Map<String, dynamic>? initialSlot;
   final int? initialFormat;
+  final String? initialTrainerId;
 
   @override
   State<_TrainingSlotDialog> createState() => _TrainingSlotDialogState();
@@ -1125,8 +1210,11 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
           : widget.groupNames.keys.first;
     }
     final trainerId = slot?['trainer_id']?.toString();
+    final preferredTrainerId = widget.initialTrainerId;
     _trainerId = widget.trainerNames.containsKey(trainerId)
         ? trainerId!
+        : widget.trainerNames.containsKey(preferredTrainerId)
+        ? preferredTrainerId!
         : widget.trainerNames.keys.first;
     final roomId = slot?['room_id']?.toString();
     _roomId = widget.roomNames.containsKey(roomId)
