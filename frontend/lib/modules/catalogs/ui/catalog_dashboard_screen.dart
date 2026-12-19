@@ -232,6 +232,8 @@ class _CatalogDashboardScreenState<T>
       isExpanded: true,
       decoration: InputDecoration(
         labelText: _config.groupLabel,
+        helperText: _config.groupHint,
+        helperMaxLines: 4,
         border: const OutlineInputBorder(),
         isDense: true,
       ),

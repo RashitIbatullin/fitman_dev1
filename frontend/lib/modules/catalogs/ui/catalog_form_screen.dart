@@ -318,6 +318,8 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
       isExpanded: true,
       decoration: InputDecoration(
         labelText: field.label,
+        helperText: field.hint,
+        helperMaxLines: 4,
         border: const OutlineInputBorder(),
       ),
       items: [

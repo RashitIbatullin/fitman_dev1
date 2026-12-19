@@ -124,6 +124,7 @@ class CatalogScreenConfig<T> {
     this.ownerOf,
     this.createTitle,
     this.groupOptions,
+    this.groupHint,
   });
 
   /// Сегмент `/api/catalog/<path>`.
@@ -179,4 +180,7 @@ class CatalogScreenConfig<T> {
   /// Варианты для фильтра по разделу из справочника (например, уровни
   /// подготовки). Если не задано, фильтр строится по загруженным записям.
   final List<String> Function(WidgetRef ref)? groupOptions;
+
+  /// Подсказка под фильтром по разделу (значения и влияние параметра).
+  final String? groupHint;
 }

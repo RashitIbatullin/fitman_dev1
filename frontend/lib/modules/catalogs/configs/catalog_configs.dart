@@ -6,6 +6,11 @@ import '../../equipment/providers/equipment/equipment_provider.dart';
 import '../providers/catalog_providers.dart';
 import '../ui/catalog_screen_config.dart';
 
+const _levelHint =
+    'Значения: Новичок, Опытный, Продвинутый. Уровень влияет на расчёт '
+    'калорий: новичок тратит больше, продвинутый — меньше; множители '
+    'задаются в справочнике уровней.';
+
 String _userName(User user) {
   return [
     user.lastName,
@@ -429,6 +434,7 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Уровень подготовки',
+  groupHint: _levelHint,
   trainerOwned: true,
   cloneable: true,
   createTitle: 'Создание набора',
@@ -440,6 +446,7 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       label: 'Уровень подготовки',
       kind: CatalogFieldKind.select,
       allowEmpty: true,
+      hint: _levelHint,
       options: _levelOptions,
     ),
     CatalogFieldSpec(

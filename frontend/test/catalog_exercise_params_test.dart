@@ -138,6 +138,14 @@ void main() {
     expect(exerciseSetsCatalogConfig.createTitle, 'Создание набора');
   });
 
+  test('подсказка уровня подготовки задана у поля и фильтра', () {
+    expect(exerciseSetsCatalogConfig.groupHint, isNotEmpty);
+    final field = exerciseSetsCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'levelTrainingId',
+    );
+    expect(field.hint, isNotEmpty);
+  });
+
   test('ставка калорий по видам упражнений', () {
     expect(ExerciseCalories.ratePerMinute('Силовые упражнения'), 6);
     expect(ExerciseCalories.ratePerMinute('Кардиоупражнения'), 9);
