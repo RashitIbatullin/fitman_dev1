@@ -55,9 +55,14 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
         case CatalogFieldKind.multiline:
         case CatalogFieldKind.integer:
         case CatalogFieldKind.decimal:
-          final controller = TextEditingController(
-            text: raw == null ? '' : raw.toString(),
-          );
+          var text = raw == null ? '' : raw.toString();
+          if (widget.item == null &&
+              field.readOnly &&
+              field.key == 'createdByName' &&
+              text.isEmpty) {
+            text = _currentUserAuthorName();
+          }
+          final controller = TextEditingController(text: text);
           controller.addListener(_markDirty);
           _controllers[field.key] = controller;
         case CatalogFieldKind.date:
@@ -89,6 +94,18 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  /// Автор новой записи — текущий пользователь: «Фамилия И.».
+  String _currentUserAuthorName() {
+    final user = ref.read(authProvider).valueOrNull?.user;
+    if (user == null) return '';
+    final lastName = user.lastName.trim();
+    final firstName = user.firstName.trim();
+    final initial = firstName.isEmpty
+        ? ''
+        : ' ${firstName.substring(0, 1).toUpperCase()}.';
+    return '$lastName$initial'.trim();
   }
 
   void _markDirty() {

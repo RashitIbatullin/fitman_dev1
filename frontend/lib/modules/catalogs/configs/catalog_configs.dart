@@ -152,7 +152,7 @@ final goalsCatalogConfig = CatalogScreenConfig<GoalTraining>(
   groupLabel: 'Раздел',
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
   extraStatLabel: 'С замечанием',
   extraStatValue: (all) =>
@@ -178,7 +178,7 @@ final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(
   groupLabel: 'Раздел',
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
   extraStatLabel: 'С замечанием',
   extraStatValue: (all) =>
@@ -231,7 +231,7 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
       adminOnly: true,
       defaultBool: true,
     ),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
   extraStatLabel: 'С оборудованием',
   extraStatValue: (all) =>
@@ -308,7 +308,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
       adminOnly: true,
       defaultBool: true,
     ),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
   extraStatLabel: 'Групповых',
   extraStatValue: (all) => all.where((item) => item.isGroup).length.toString(),
@@ -364,7 +364,7 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       adminOnly: true,
       defaultBool: true,
     ),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
     CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
   ],
   extraStatLabel: 'Упражнений всего',
@@ -423,7 +423,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
       adminOnly: true,
       defaultBool: true,
     ),
-    CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
     CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
   ],
   extraStatLabel: 'Наборов всего',
@@ -472,7 +472,7 @@ final dutyScheduleCatalogConfig = CatalogScreenConfig<EmployeeDuty>(
       label: 'Окончание дежурства',
       kind: CatalogFieldKind.dateTime,
     ),
-    const CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    const CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
   extraStatLabel: 'Не завершено',
   extraStatValue: (all) =>
@@ -532,7 +532,7 @@ final qualificationsCatalogConfig = CatalogScreenConfig<EmployeeQualification>(
       label: 'Документ об образовании (ссылка)',
       hint: 'URL скана диплома или сертификата',
     ),
-    const CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    const CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
   extraStatLabel: 'Высшее образование',
   extraStatValue: (all) =>

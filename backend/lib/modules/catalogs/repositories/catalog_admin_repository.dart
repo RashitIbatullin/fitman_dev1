@@ -513,7 +513,7 @@ class CatalogAdminRepository {
                  NULLIF(TRIM(CONCAT_WS(' ',
                    u.last_name,
                    CASE WHEN COALESCE(u.first_name, '') <> ''
-                        THEN LEFT(u.first_name, 1) || '.' END
+                        THEN UPPER(LEFT(u.first_name, 1)) || '.' END
                  )), '') AS "createdByName",
                  t.archived_at AS "archivedAt",
                  t.created_by AS "createdBy",
@@ -568,7 +568,7 @@ class CatalogAdminRepository {
                  NULLIF(TRIM(CONCAT_WS(' ',
                    u.last_name,
                    CASE WHEN COALESCE(u.first_name, '') <> ''
-                        THEN LEFT(u.first_name, 1) || '.' END
+                        THEN UPPER(LEFT(u.first_name, 1)) || '.' END
                  )), '') AS "createdByName",
                  t.archived_at AS "archivedAt",
                  t.created_by AS "createdBy",

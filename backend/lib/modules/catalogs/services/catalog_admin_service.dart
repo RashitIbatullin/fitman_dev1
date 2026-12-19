@@ -597,7 +597,7 @@ class CatalogAdminService {
   String? _note(Map<String, dynamic> data) {
     final value = _optionalText(data, 'note');
     if (value != null && value.length > 100) {
-      throw const ValidationException('Замечание — не более 100 символов');
+      throw const ValidationException('Примечание — не более 100 символов');
     }
     return value;
   }
