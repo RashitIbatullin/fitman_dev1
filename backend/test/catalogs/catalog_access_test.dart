@@ -50,7 +50,8 @@ void main() {
       for (final kind in CatalogKind.values) {
         expect(
           kind.privateForNonAdminCreate,
-          kind == CatalogKind.exerciseTypes ||
+          kind == CatalogKind.exercises ||
+              kind == CatalogKind.exerciseTypes ||
               kind == CatalogKind.exerciseSets ||
               kind == CatalogKind.trainingPlans,
           reason: kind.name,

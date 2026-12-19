@@ -891,10 +891,10 @@ List<_QuickActionData> _trainerQuickActions(String? trainerId) {
       ),
     ),
     _QuickActionData(
-      icon: Icons.list_alt,
-      label: 'Тип упражнения',
-      page: CatalogFormScreen<ExerciseType>(
-        config: exerciseTypesCatalogConfig,
+      icon: Icons.accessibility,
+      label: 'Упражнение',
+      page: CatalogFormScreen<ExerciseTemplate>(
+        config: exercisesCatalogConfig,
         mode: CatalogFormMode.create,
       ),
     ),

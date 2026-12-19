@@ -151,8 +151,9 @@ void main() {
     expect(field.hint, isNotEmpty);
   });
 
-  test('доступность новых типов, наборов и планов выключена по умолчанию', () {
+  test('доступность новых упражнений, типов, наборов и планов выключена', () {
     for (final config in [
+      exercisesCatalogConfig,
       exerciseTypesCatalogConfig,
       exerciseSetsCatalogConfig,
       trainingPlansCatalogConfig,
@@ -161,10 +162,6 @@ void main() {
       expect(field.defaultBool, isFalse);
       expect(field.adminOnly, isTrue);
     }
-    final exerciseField = exercisesCatalogConfig.fields.firstWhere(
-      (item) => item.key == 'isPublic',
-    );
-    expect(exerciseField.defaultBool, isTrue);
   });
 
   test('ставка калорий по видам упражнений', () {

@@ -93,7 +93,7 @@ void main() {
     expect(find.text('Создать'), findsOneWidget);
     expect(find.text('Слот'), findsOneWidget);
     expect(find.text('Занятие'), findsOneWidget);
-    expect(find.text('Тип упражнения'), findsOneWidget);
+    expect(find.text('Упражнение'), findsOneWidget);
     expect(find.text('Набор упражнений'), findsOneWidget);
     expect(find.text('План тренировок'), findsOneWidget);
     expect(find.text('Показатели'), findsNothing);

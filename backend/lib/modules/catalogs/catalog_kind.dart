@@ -81,6 +81,7 @@ enum CatalogKind {
 
   /// Запись, созданная не администратором, изначально не публична.
   bool get privateForNonAdminCreate =>
+      this == CatalogKind.exercises ||
       this == CatalogKind.exerciseTypes ||
       this == CatalogKind.exerciseSets ||
       this == CatalogKind.trainingPlans;

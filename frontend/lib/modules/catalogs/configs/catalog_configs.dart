@@ -431,7 +431,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
       label: 'Доступно всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
-      defaultBool: true,
+      defaultBool: false,
     ),
     CatalogFieldSpec(key: 'note', label: 'Примечание'),
   ],
