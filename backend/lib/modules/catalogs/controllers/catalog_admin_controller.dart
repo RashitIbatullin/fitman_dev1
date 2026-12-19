@@ -90,6 +90,19 @@ class CatalogAdminController {
     return _json(restored);
   }
 
+  /// Создание копии набора упражнений или плана тренировок.
+  Future<Response> clone(Request request, CatalogKind kind, String id) async {
+    final user = _currentUser(request);
+    _validateId(id);
+    final created = await _service.clone(
+      kind,
+      id,
+      user: user,
+      audit: AuditContext.fromRequest(request, user: user),
+    );
+    return _json(created, statusCode: 201);
+  }
+
   Future<Map<String, dynamic>> _readBody(
     Request request, {
     bool allowEmpty = false,

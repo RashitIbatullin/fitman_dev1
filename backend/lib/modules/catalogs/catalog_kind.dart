@@ -75,6 +75,10 @@ enum CatalogKind {
   bool get hasTrainerOwnership =>
       this == CatalogKind.exerciseSets || this == CatalogKind.trainingPlans;
 
+  /// Клонирование поддерживается для наборов упражнений и планов тренировок.
+  bool get supportsClone =>
+      this == CatalogKind.exerciseSets || this == CatalogKind.trainingPlans;
+
   static CatalogKind? byPath(String path) {
     for (final kind in CatalogKind.values) {
       if (kind.path == path) return kind;
@@ -98,7 +102,10 @@ abstract final class CatalogAccess {
       user.roles.any((role) => role.name == 'trainer');
 
   static bool supportsVisibility(CatalogKind kind) =>
-      kind == CatalogKind.exerciseTypes || kind == CatalogKind.exercises;
+      kind == CatalogKind.exerciseTypes ||
+      kind == CatalogKind.exercises ||
+      kind == CatalogKind.exerciseSets ||
+      kind == CatalogKind.trainingPlans;
 
   /// Можно ли видеть запись: администратор видит всё, автор — свою
   /// непубличную запись, остальные — только доступные всем.

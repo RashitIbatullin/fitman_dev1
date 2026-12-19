@@ -197,23 +197,26 @@ class ExerciseSeeder {
       },
     );
     final setId = rows.first[0].toString();
-    for (final exerciseId in exerciseIds) {
+    for (var position = 0; position < exerciseIds.length; position++) {
+      final exerciseId = exerciseIds[position];
       await _connection.execute(
         Sql.named('''
           INSERT INTO set_exercises_templates_exercis_templates (
             set_exercises_template_id, exercis_template_id,
-            created_by, updated_by
+            position, created_by, updated_by
           )
           VALUES (
             CAST(@setId AS uuid), CAST(@exerciseId AS uuid),
+            @position,
             CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
           )
           ON CONFLICT (set_exercises_template_id, exercis_template_id)
-          DO NOTHING
+          DO UPDATE SET position = EXCLUDED.position
         '''),
         parameters: {
           'setId': setId,
           'exerciseId': exerciseId,
+          'position': position,
           'createdBy': ownerId,
         },
       );

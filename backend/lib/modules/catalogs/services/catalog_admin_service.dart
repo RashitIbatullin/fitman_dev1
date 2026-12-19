@@ -163,6 +163,14 @@ class CatalogAdminService {
       if (old['archivedAt'] != null) {
         throw ConflictException('${kind.title}: запись уже в архиве');
       }
+      final blocker = await _repository.archiveBlocker(
+        kind,
+        id,
+        session: session,
+      );
+      if (blocker != null) {
+        throw ConflictException(blocker);
+      }
       await _repository.archive(
         kind,
         id,
@@ -230,6 +238,85 @@ class CatalogAdminService {
     return getById(kind, id, user: user);
   }
 
+  /// Создаёт копию набора упражнений или плана тренировок.
+  ///
+  /// Копия принадлежит автору действия, сохраняет состав и порядок
+  /// элементов и доступность исходной записи. Клонировать можно только
+  /// видимую пользователю запись.
+  Future<Map<String, Object?>> clone(
+    CatalogKind kind,
+    String id, {
+    required User user,
+    required AuditContext audit,
+  }) async {
+    if (!kind.supportsClone) {
+      throw ValidationException(
+        'Клонирование недоступно для каталога «${kind.title}»',
+      );
+    }
+    final cloneId = await _database.runTx((session) async {
+      final old = await _repository.getById(kind, id, session: session);
+      if (old == null || !_isVisible(kind, old, user)) {
+        throw NotFoundException('${kind.title}: запись не найдена');
+      }
+      final data = <String, dynamic>{
+        'name': _cloneName(old['name']?.toString() ?? ''),
+        'note': old['note'],
+        if (kind == CatalogKind.exerciseSets) ...{
+          'levelTrainingId': old['levelTrainingId'],
+          'description': old['description'],
+          'exerciseIds': old['exerciseIds'],
+        } else ...{
+          'goalTrainingId': old['goalTrainingId'],
+          'description': old['description'],
+          'setIds': old['setIds'],
+        },
+      };
+      final normalized = _normalize(kind, data, allowVisibility: false);
+      // Копия сохраняет доступность исходной записи; менять признак
+      // у существующей записи по-прежнему может только администратор.
+      normalized['isPublic'] = old['isPublic'] == true;
+      await _validateReferences(kind, normalized, user: user, session: session);
+      final createdId = await _repository.create(
+        kind,
+        normalized,
+        actorId: user.id,
+        session: session,
+      );
+      await _auditService.record(
+        session: session,
+        tableName: kind.table,
+        rowPk: createdId,
+        action: 'INSERT',
+        context: audit,
+        newValues: normalized,
+      );
+      return createdId;
+    });
+    appLog.info(
+      'Запись каталога склонирована',
+      fields: {
+        'entity': kind.table,
+        'entity_id': cloneId,
+        'source_id': id,
+        'actor_id': audit.actorId,
+        'request_id': audit.requestId,
+      },
+    );
+    return getById(kind, cloneId, user: user);
+  }
+
+  static const String _cloneSuffix = ' (копия)';
+
+  String _cloneName(String name) {
+    final base = name.trim();
+    final maxBaseLength = 100 - _cloneSuffix.length;
+    final truncated = base.length > maxBaseLength
+        ? base.substring(0, maxBaseLength).trimRight()
+        : base;
+    return '$truncated$_cloneSuffix';
+  }
+
   Future<Map<String, Object?>> _requireExisting(
     CatalogKind kind,
     String id, {
@@ -265,52 +352,102 @@ class CatalogAdminService {
     required Session session,
     Map<String, Object?>? old,
   }) async {
-    if (kind == CatalogKind.exercises) {
-      final typeId = data['typeId']?.toString();
-      final oldTypeId = old?['typeId']?.toString();
-      if (typeId != null && (old == null || typeId != oldTypeId)) {
-        final visible = await _isReferenceVisible(
+    switch (kind) {
+      case CatalogKind.exercises:
+        await _validateOptionalReference(
           CatalogKind.exerciseTypes,
-          typeId,
-          user,
-          session,
+          data['typeId']?.toString(),
+          old?['typeId']?.toString(),
+          user: user,
+          session: session,
+          message: 'Тип упражнения недоступен',
         );
-        if (!visible) {
-          throw const ValidationException('Тип упражнения недоступен');
-        }
-      }
-      return;
+        return;
+      case CatalogKind.exerciseSets:
+        await _validateOptionalReference(
+          CatalogKind.levelsTraining,
+          data['levelTrainingId']?.toString(),
+          old?['levelTrainingId']?.toString(),
+          user: user,
+          session: session,
+          message: 'Уровень подготовки недоступен',
+        );
+        await _validateReferenceList(
+          CatalogKind.exercises,
+          data['exerciseIds'],
+          old?['exerciseIds'],
+          user: user,
+          session: session,
+          message: 'Упражнение недоступно или находится в архиве',
+        );
+        return;
+      case CatalogKind.trainingPlans:
+        await _validateOptionalReference(
+          CatalogKind.goalsTraining,
+          data['goalTrainingId']?.toString(),
+          old?['goalTrainingId']?.toString(),
+          user: user,
+          session: session,
+          message: 'Цель тренировок недоступна',
+        );
+        await _validateReferenceList(
+          CatalogKind.exerciseSets,
+          data['setIds'],
+          old?['setIds'],
+          user: user,
+          session: session,
+          message: 'Набор упражнений недоступен или находится в архиве',
+        );
+        return;
+      default:
+        return;
     }
-    if (kind != CatalogKind.exerciseSets) return;
-    final raw = data['exerciseIds'];
+  }
+
+  Future<void> _validateOptionalReference(
+    CatalogKind kind,
+    String? id,
+    String? oldId, {
+    required User user,
+    required Session session,
+    required String message,
+  }) async {
+    if (id == null) return;
+    if (oldId != null && id == oldId) return;
+    if (!await _isActiveVisibleReference(kind, id, user, session)) {
+      throw ValidationException(message);
+    }
+  }
+
+  Future<void> _validateReferenceList(
+    CatalogKind kind,
+    Object? raw,
+    Object? oldRaw, {
+    required User user,
+    required Session session,
+    required String message,
+  }) async {
     if (raw is! List) return;
     final ids = raw.map((item) => item.toString()).toList();
-    final oldRaw = old?['exerciseIds'];
     final oldIds = oldRaw is List
         ? oldRaw.map((item) => item.toString()).toList()
         : const <String>[];
-    if (old != null && _sameIds(ids, oldIds)) return;
+    if (oldRaw != null && _sameIds(ids, oldIds)) return;
     for (final id in ids) {
-      final visible = await _isReferenceVisible(
-        CatalogKind.exercises,
-        id,
-        user,
-        session,
-      );
-      if (!visible) {
-        throw const ValidationException('Упражнение недоступно');
+      if (!await _isActiveVisibleReference(kind, id, user, session)) {
+        throw ValidationException(message);
       }
     }
   }
 
-  Future<bool> _isReferenceVisible(
+  Future<bool> _isActiveVisibleReference(
     CatalogKind kind,
     String id,
     User user,
     Session session,
   ) async {
     final item = await _repository.getById(kind, id, session: session);
-    if (item == null) return false;
+    if (item == null || item['archivedAt'] != null) return false;
     return _isVisible(kind, item, user);
   }
 
@@ -365,6 +502,12 @@ class CatalogAdminService {
           'note': _note(data),
         };
       case CatalogKind.exerciseSets:
+        final exerciseIds = _uuidList(data, 'exerciseIds');
+        if (exerciseIds.isEmpty) {
+          throw const ValidationException(
+            'В наборе должно быть хотя бы одно упражнение',
+          );
+        }
         return {
           'name': _requiredText(data, 'name'),
           'levelTrainingId': _optionalUuid(
@@ -373,10 +516,18 @@ class CatalogAdminService {
             'Некорректный уровень подготовки',
           ),
           'description': _optionalText(data, 'description'),
+          if (allowVisibility && data.containsKey('isPublic'))
+            'isPublic': _optionalBool(data, 'isPublic') ?? true,
           'note': _note(data),
-          'exerciseIds': _uuidList(data, 'exerciseIds'),
+          'exerciseIds': exerciseIds,
         };
       case CatalogKind.trainingPlans:
+        final setIds = _uuidList(data, 'setIds');
+        if (setIds.isEmpty) {
+          throw const ValidationException(
+            'В плане должен быть хотя бы один набор упражнений',
+          );
+        }
         return {
           'name': _requiredText(data, 'name'),
           'goalTrainingId': _optionalUuid(
@@ -384,8 +535,11 @@ class CatalogAdminService {
             'goalTrainingId',
             'Некорректная цель тренировок',
           ),
+          'description': _optionalText(data, 'description'),
+          if (allowVisibility && data.containsKey('isPublic'))
+            'isPublic': _optionalBool(data, 'isPublic') ?? true,
           'note': _note(data),
-          'setIds': _uuidList(data, 'setIds'),
+          'setIds': setIds,
         };
       case CatalogKind.dutySchedule:
         final start = _requiredTimestamp(

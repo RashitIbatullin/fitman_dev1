@@ -35,6 +35,16 @@ void main() {
       expect(paths.length, CatalogKind.values.length);
       expect(tables.length, CatalogKind.values.length);
     });
+
+    test('клонирование доступно только наборам и планам', () {
+      for (final kind in CatalogKind.values) {
+        expect(
+          kind.supportsClone,
+          kind == CatalogKind.exerciseSets || kind == CatalogKind.trainingPlans,
+          reason: kind.name,
+        );
+      }
+    });
   });
 
   group('CatalogAccess: владелец записи', () {
@@ -113,7 +123,12 @@ void main() {
     final instructor = _user('instructor', ['instructor']);
 
     test('доступные всем видят все роли', () {
-      for (final kind in [CatalogKind.exerciseTypes, CatalogKind.exercises]) {
+      for (final kind in [
+        CatalogKind.exerciseTypes,
+        CatalogKind.exercises,
+        CatalogKind.exerciseSets,
+        CatalogKind.trainingPlans,
+      ]) {
         for (final user in [
           admin,
           manager,
@@ -135,7 +150,12 @@ void main() {
     });
 
     test('непубличную запись видит только автор и администратор', () {
-      for (final kind in [CatalogKind.exerciseTypes, CatalogKind.exercises]) {
+      for (final kind in [
+        CatalogKind.exerciseTypes,
+        CatalogKind.exercises,
+        CatalogKind.exerciseSets,
+        CatalogKind.trainingPlans,
+      ]) {
         expect(
           CatalogAccess.canSee(
             kind,
@@ -176,7 +196,12 @@ void main() {
     });
 
     test('автор видит свою непубличную запись', () {
-      for (final kind in [CatalogKind.exerciseTypes, CatalogKind.exercises]) {
+      for (final kind in [
+        CatalogKind.exerciseTypes,
+        CatalogKind.exercises,
+        CatalogKind.exerciseSets,
+        CatalogKind.trainingPlans,
+      ]) {
         expect(
           CatalogAccess.canSee(
             kind,
@@ -198,6 +223,21 @@ void main() {
           createdBy: 'author',
         ),
         isTrue,
+      );
+    });
+
+    test('наборы и планы поддерживают признак доступности', () {
+      for (final kind in [
+        CatalogKind.exerciseTypes,
+        CatalogKind.exercises,
+        CatalogKind.exerciseSets,
+        CatalogKind.trainingPlans,
+      ]) {
+        expect(CatalogAccess.supportsVisibility(kind), isTrue);
+      }
+      expect(
+        CatalogAccess.supportsVisibility(CatalogKind.exerciseKinds),
+        isFalse,
       );
     });
   });

@@ -27,6 +27,7 @@ class _CatalogDashboardScreenState<T>
   final TextEditingController _searchController = TextEditingController();
 
   String? _groupFilter;
+  String? _ownerFilter;
   bool _showArchived = false;
 
   @override
@@ -86,10 +87,25 @@ class _CatalogDashboardScreenState<T>
     final effectiveGroup = _groupFilter != null && groups.contains(_groupFilter)
         ? _groupFilter
         : null;
+    final ownerOf = config.ownerOf;
+    final owners = ownerOf == null
+        ? const <String>[]
+        : (source
+              .map(ownerOf)
+              .where((owner) => owner.isNotEmpty)
+              .toSet()
+              .toList()
+            ..sort());
+    final effectiveOwner = _ownerFilter != null && owners.contains(_ownerFilter)
+        ? _ownerFilter
+        : null;
 
     final query = _searchController.text.trim().toLowerCase();
     final filtered = source.where((item) {
       if (effectiveGroup != null && config.groupOf(item) != effectiveGroup) {
+        return false;
+      }
+      if (effectiveOwner != null && ownerOf?.call(item) != effectiveOwner) {
         return false;
       }
       if (query.isEmpty) return true;
@@ -135,6 +151,7 @@ class _CatalogDashboardScreenState<T>
                       setState(() {
                         _showArchived = true;
                         _groupFilter = null;
+                        _ownerFilter = null;
                       });
                     }),
                     _CatalogStat(
@@ -144,7 +161,13 @@ class _CatalogDashboardScreenState<T>
                   ],
                 ),
               if (!config.listOnly)
-                _buildFilters(context, groups, effectiveGroup),
+                _buildFilters(
+                  context,
+                  groups,
+                  effectiveGroup,
+                  owners,
+                  effectiveOwner,
+                ),
               Expanded(
                 child: currentAsync.when(
                   loading: () =>
@@ -157,7 +180,10 @@ class _CatalogDashboardScreenState<T>
                     if (filtered.isEmpty) {
                       return _EmptyState(
                         icon: config.icon,
-                        filtered: query.isNotEmpty || effectiveGroup != null,
+                        filtered:
+                            query.isNotEmpty ||
+                            effectiveGroup != null ||
+                            effectiveOwner != null,
                         archived: _showArchived,
                       );
                     }
@@ -178,6 +204,7 @@ class _CatalogDashboardScreenState<T>
                                 context,
                                 item,
                                 canModify: canModify,
+                                canClone: config.cloneable && canCreate,
                               );
                             },
                           ),
@@ -198,9 +225,11 @@ class _CatalogDashboardScreenState<T>
     BuildContext context,
     List<String> groups,
     String? effectiveGroup,
+    List<String> owners,
+    String? effectiveOwner,
   ) {
     final theme = Theme.of(context);
-    final dropdown = DropdownButtonFormField<String>(
+    final groupDropdown = DropdownButtonFormField<String>(
       key: ValueKey('catalog-group-${_config.path}'),
       value: effectiveGroup ?? '',
       isExpanded: true,
@@ -221,6 +250,29 @@ class _CatalogDashboardScreenState<T>
         _groupFilter = value == null || value.isEmpty ? null : value;
       }),
     );
+    final ownerDropdown = owners.isEmpty
+        ? null
+        : DropdownButtonFormField<String>(
+            key: ValueKey('catalog-owner-${_config.path}'),
+            value: effectiveOwner ?? '',
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Владелец',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Все')),
+              for (final owner in owners)
+                DropdownMenuItem(
+                  value: owner,
+                  child: Text(owner, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (value) => setState(() {
+              _ownerFilter = value == null || value.isEmpty ? null : value;
+            }),
+          );
     final archiveSwitch = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -230,6 +282,7 @@ class _CatalogDashboardScreenState<T>
           onChanged: (value) => setState(() {
             _showArchived = value;
             _groupFilter = null;
+            _ownerFilter = null;
           }),
         ),
       ],
@@ -260,11 +313,16 @@ class _CatalogDashboardScreenState<T>
           const SizedBox(height: 10),
           LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth < 480) {
+              final narrowWidth = ownerDropdown == null ? 480 : 700;
+              if (constraints.maxWidth < narrowWidth) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    dropdown,
+                    groupDropdown,
+                    if (ownerDropdown != null) ...[
+                      const SizedBox(height: 8),
+                      ownerDropdown,
+                    ],
                     const SizedBox(height: 4),
                     Align(
                       alignment: Alignment.centerRight,
@@ -275,7 +333,11 @@ class _CatalogDashboardScreenState<T>
               }
               return Row(
                 children: [
-                  Expanded(child: dropdown),
+                  Expanded(child: groupDropdown),
+                  if (ownerDropdown != null) ...[
+                    const SizedBox(width: 12),
+                    Expanded(child: ownerDropdown),
+                  ],
                   const SizedBox(width: 12),
                   archiveSwitch,
                 ],
@@ -291,6 +353,7 @@ class _CatalogDashboardScreenState<T>
     BuildContext context,
     T item, {
     required bool Function(T item, String action) canModify,
+    required bool canClone,
   }) {
     final config = _config;
     final theme = Theme.of(context);
@@ -299,10 +362,12 @@ class _CatalogDashboardScreenState<T>
     final canArchive = canModify(item, 'archive');
     final actions = <String>[
       if (canEdit) 'edit',
+      if (canClone) 'clone',
       if (canArchive && archived) 'unarchive',
       if (canArchive && !archived) 'archive',
     ];
     final group = config.groupOf(item);
+    final owner = config.ownerOf?.call(item) ?? '';
     final metric = config.metricOf(item);
 
     return Card(
@@ -338,6 +403,15 @@ class _CatalogDashboardScreenState<T>
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall,
             ),
+            if (owner.isNotEmpty)
+              Text(
+                'Автор: $owner',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             if (metric.isNotEmpty)
               Text(
                 metric,
@@ -359,6 +433,11 @@ class _CatalogDashboardScreenState<T>
                 itemBuilder: (context) => [
                   if (actions.contains('edit'))
                     const PopupMenuItem(value: 'edit', child: Text('Изменить')),
+                  if (actions.contains('clone'))
+                    const PopupMenuItem(
+                      value: 'clone',
+                      child: Text('Клонировать'),
+                    ),
                   if (actions.contains('unarchive'))
                     const PopupMenuItem(
                       value: 'unarchive',
@@ -381,6 +460,8 @@ class _CatalogDashboardScreenState<T>
     switch (action) {
       case 'edit':
         await _openEdit(item);
+      case 'clone':
+        await _clone(item);
       case 'archive':
         await _archive(item);
       case 'unarchive':
@@ -423,6 +504,26 @@ class _CatalogDashboardScreenState<T>
       ),
     );
     if (saved == true) _reload();
+  }
+
+  Future<void> _clone(T item) async {
+    try {
+      final config = _config;
+      final id = config.toJson(item)['id']?.toString() ?? '';
+      await ref
+          .read(catalogAdminApiProvider)
+          .clone(config.path, id, config.parse);
+      _reload();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Создана копия записи')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Не удалось клонировать: $error')));
+    }
   }
 
   Future<void> _archive(T item) async {

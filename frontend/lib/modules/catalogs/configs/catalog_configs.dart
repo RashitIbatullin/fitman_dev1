@@ -329,11 +329,14 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       'Упражнений: ${item.exerciseQty} · Длительность: '
       '${_number(item.durationSum)} мин · Калории: ${_number(item.caloriesOutSum)}',
   searchTextOf: (item) =>
-      '${item.name} ${item.levelName ?? ''} ${item.description ?? ''} ${item.note ?? ''}',
+      '${item.name} ${item.levelName ?? ''} ${item.description ?? ''} '
+      '${item.note ?? ''} ${item.createdByName ?? ''}',
+  ownerOf: (item) => item.createdByName ?? '',
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Уровень подготовки',
   trainerOwned: true,
+  cloneable: true,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
@@ -354,7 +357,15 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       kind: CatalogFieldKind.multiSelect,
       options: _exerciseOptions,
     ),
+    CatalogFieldSpec(
+      key: 'isPublic',
+      label: 'Доступно всем',
+      kind: CatalogFieldKind.boolean,
+      adminOnly: true,
+      defaultBool: true,
+    ),
     CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
   ],
   extraStatLabel: 'Упражнений всего',
   extraStatValue: (all) =>
@@ -377,11 +388,14 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
       'Длительность: ${_number(item.durationSum)} мин · '
       'Калории: ${_number(item.caloriesOutSum)}',
   searchTextOf: (item) =>
-      '${item.name} ${item.goalName ?? ''} ${item.note ?? ''}',
+      '${item.name} ${item.goalName ?? ''} ${item.description ?? ''} '
+      '${item.note ?? ''} ${item.createdByName ?? ''}',
+  ownerOf: (item) => item.createdByName ?? '',
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Цель тренировок',
   trainerOwned: true,
+  cloneable: true,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
@@ -392,12 +406,25 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
       options: _goalOptions,
     ),
     CatalogFieldSpec(
+      key: 'description',
+      label: 'Описание',
+      kind: CatalogFieldKind.multiline,
+    ),
+    CatalogFieldSpec(
       key: 'setIds',
       label: 'Наборы упражнений в плане',
       kind: CatalogFieldKind.multiSelect,
       options: _setOptions,
     ),
+    CatalogFieldSpec(
+      key: 'isPublic',
+      label: 'Доступно всем',
+      kind: CatalogFieldKind.boolean,
+      adminOnly: true,
+      defaultBool: true,
+    ),
     CatalogFieldSpec(key: 'note', label: 'Замечание'),
+    CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
   ],
   extraStatLabel: 'Наборов всего',
   extraStatValue: (all) =>

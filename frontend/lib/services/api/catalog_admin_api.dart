@@ -99,4 +99,15 @@ class CatalogAdminApiService extends BaseApiService {
   Future<void> unarchive(String path, String id) async {
     await post('/api/catalog/$path/$id/unarchive', body: const {});
   }
+
+  Future<T> clone<T>(
+    String path,
+    String id,
+    T Function(Map<String, dynamic> json) parse,
+  ) async {
+    final data = await post('/api/catalog/$path/$id/clone', body: const {});
+    return parse(
+      catalogResponseToSnakeCase((data as Map).cast<String, dynamic>()),
+    );
+  }
 }

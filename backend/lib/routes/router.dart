@@ -368,6 +368,12 @@ Handler _catalogAdminRouter(CatalogAdminController controller) {
       '$path/<id>/unarchive',
       (Request request, String id) => controller.unarchive(request, kind, id),
     );
+    if (kind.supportsClone) {
+      router.post(
+        '$path/<id>/clone',
+        (Request request, String id) => controller.clone(request, kind, id),
+      );
+    }
   }
   return router.call;
 }

@@ -152,7 +152,8 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
   }
 
   Widget _buildField(CatalogFieldSpec field, {required bool isAdmin}) {
-    final editable = !_isView && (!field.adminOnly || isAdmin);
+    final editable =
+        !_isView && !field.readOnly && (!field.adminOnly || isAdmin);
     switch (field.kind) {
       case CatalogFieldKind.text:
       case CatalogFieldKind.multiline:
@@ -276,40 +277,109 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
 
   Widget _buildMultiSelect(CatalogFieldSpec field, bool editable) {
     final options = field.options?.call(ref) ?? const <CatalogOption>[];
-    final selected =
-        (_values[field.key] as List?)?.cast<String>() ?? <String>[];
+    final labels = {for (final option in options) option.value: option.label};
+    final selected = <String>[
+      ...(_values[field.key] as List?)?.cast<String>() ?? const <String>[],
+    ];
+    final available = options
+        .where((option) => !selected.contains(option.value))
+        .toList();
+
+    void update(List<String> next) {
+      setState(() {
+        _values[field.key] = next;
+        _dirty = true;
+      });
+    }
+
     return InputDecorator(
       decoration: InputDecoration(
         labelText: field.label,
         border: const OutlineInputBorder(),
       ),
-      child: options.isEmpty
-          ? const Text('Нет доступных элементов')
-          : Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (final option in options)
-                  FilterChip(
-                    label: Text(option.label),
-                    selected: selected.contains(option.value),
-                    onSelected: editable
-                        ? (value) => setState(() {
-                            final next = [...selected];
-                            if (value) {
-                              if (!next.contains(option.value)) {
-                                next.add(option.value);
-                              }
-                            } else {
-                              next.remove(option.value);
-                            }
-                            _values[field.key] = next;
-                            _dirty = true;
-                          })
-                        : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (options.isEmpty && selected.isEmpty)
+            const Text('Нет доступных элементов')
+          else if (selected.isEmpty)
+            const Text('Ничего не выбрано')
+          else
+            for (var i = 0; i < selected.length; i++)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      labels[selected[i]] ?? 'Недоступный элемент',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (editable) ...[
+                    IconButton(
+                      tooltip: 'Выше',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: i == 0
+                          ? null
+                          : () {
+                              final next = [...selected];
+                              final moved = next.removeAt(i);
+                              next.insert(i - 1, moved);
+                              update(next);
+                            },
+                      icon: const Icon(Icons.arrow_upward),
+                    ),
+                    IconButton(
+                      tooltip: 'Ниже',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: i == selected.length - 1
+                          ? null
+                          : () {
+                              final next = [...selected];
+                              final moved = next.removeAt(i);
+                              next.insert(i + 1, moved);
+                              update(next);
+                            },
+                      icon: const Icon(Icons.arrow_downward),
+                    ),
+                    IconButton(
+                      tooltip: 'Убрать',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        final next = [...selected]..removeAt(i);
+                        update(next);
+                      },
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ],
+              ),
+          if (editable && available.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              key: ValueKey(
+                'catalog-multiselect-add-${field.key}-${selected.length}',
+              ),
+              isExpanded: true,
+              decoration: const InputDecoration(
+                hintText: 'Добавить элемент',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: [
+                for (final option in available)
+                  DropdownMenuItem(
+                    value: option.value,
+                    child: Text(option.label, overflow: TextOverflow.ellipsis),
                   ),
               ],
+              onChanged: (value) {
+                if (value == null || value.isEmpty) return;
+                update([...selected, value]);
+              },
             ),
+          ],
+        ],
+      ),
     );
   }
 

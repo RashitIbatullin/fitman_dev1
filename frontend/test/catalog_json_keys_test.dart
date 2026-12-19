@@ -48,4 +48,36 @@ void main() {
     expect(initial['isPublic'], isTrue);
     expect(initial['exerciseIds'], ['a', 'b']);
   });
+
+  test('набор и план читают автора, доступность, описание и порядок', () {
+    final set = ExerciseSet.fromJson(
+      catalogResponseToSnakeCase({
+        'id': 'set-1',
+        'name': 'Силовой набор',
+        'levelName': 'Начальный',
+        'description': 'Базовые упражнения',
+        'isPublic': false,
+        'createdByName': 'Иванов И.',
+        'exerciseIds': ['b', 'a'],
+      }),
+    );
+    expect(set.isPublic, isFalse);
+    expect(set.createdByName, 'Иванов И.');
+    expect(set.exerciseIds, ['b', 'a']);
+
+    final plan = TrainingPlanTemplate.fromJson(
+      catalogResponseToSnakeCase({
+        'id': 'plan-1',
+        'name': 'План силы',
+        'description': 'Три раза в неделю',
+        'isPublic': true,
+        'createdByName': 'Петров П.',
+        'setIds': ['set-2', 'set-1'],
+      }),
+    );
+    expect(plan.description, 'Три раза в неделю');
+    expect(plan.isPublic, isTrue);
+    expect(plan.createdByName, 'Петров П.');
+    expect(plan.setIds, ['set-2', 'set-1']);
+  });
 }

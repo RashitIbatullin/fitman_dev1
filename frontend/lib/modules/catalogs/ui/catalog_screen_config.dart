@@ -36,6 +36,7 @@ class CatalogFieldSpec {
     this.hint,
     this.adminOnly = false,
     this.defaultBool = false,
+    this.readOnly = false,
   });
 
   final String key;
@@ -57,6 +58,9 @@ class CatalogFieldSpec {
 
   /// Значение boolean-поля при создании, если данных ещё нет.
   final bool defaultBool;
+
+  /// Поле только для чтения во всех режимах (например, автор записи).
+  final bool readOnly;
 }
 
 /// Описание экрана каталога для общего каркаса.
@@ -82,6 +86,8 @@ class CatalogScreenConfig<T> {
     required this.extraStatValue,
     this.trainerOwned = false,
     this.listOnly = false,
+    this.cloneable = false,
+    this.ownerOf,
   });
 
   /// Сегмент `/api/catalog/<path>`.
@@ -124,4 +130,10 @@ class CatalogScreenConfig<T> {
 
   /// Показывать только список без плашек показателей и фильтров.
   final bool listOnly;
+
+  /// Можно ли клонировать запись (действие в меню строки).
+  final bool cloneable;
+
+  /// Владелец/автор записи для отображения и фильтра; пустая строка — нет.
+  final String Function(T item)? ownerOf;
 }

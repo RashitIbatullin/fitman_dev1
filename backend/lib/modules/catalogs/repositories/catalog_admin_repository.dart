@@ -178,6 +178,93 @@ class CatalogAdminRepository {
     );
   }
 
+  /// Причина, по которой запись нельзя архивировать (набор используется
+  /// в планах или назначениях, план — в группах, слотах или назначениях),
+  /// либо `null`, если архивация допустима.
+  Future<String?> archiveBlocker(
+    CatalogKind kind,
+    String id, {
+    required Session session,
+  }) async {
+    if (kind == CatalogKind.exerciseSets) {
+      final planUse = await session.execute(
+        Sql.named('''
+          SELECT 1
+            FROM training_plan__templates_set_exercises_templates r
+            JOIN training_plan_templates p
+              ON p.id = r.training_plan_template_id
+           WHERE r.set_exercises_template_id = CAST(@id AS uuid)
+             AND p.archived_at IS NULL
+           LIMIT 1
+        '''),
+        parameters: {'id': id},
+      );
+      if (planUse.isNotEmpty) {
+        return 'Набор используется в активных планах тренировок';
+      }
+      final clientUse = await session.execute(
+        Sql.named('''
+          SELECT 1
+            FROM client_set_exercises c
+            JOIN client_training_plans p
+              ON p.id = c.client_training_plan_id
+           WHERE c.set_exercise_template_id = CAST(@id AS uuid)
+             AND c.archived_at IS NULL
+             AND p.archived_at IS NULL
+           LIMIT 1
+        '''),
+        parameters: {'id': id},
+      );
+      if (clientUse.isNotEmpty) {
+        return 'Набор используется в назначениях клиентам';
+      }
+      return null;
+    }
+    if (kind == CatalogKind.trainingPlans) {
+      final groupUse = await session.execute(
+        Sql.named('''
+          SELECT 1
+            FROM training_groups g
+           WHERE g.program_id = CAST(@id AS uuid)
+             AND g.archived_at IS NULL
+           LIMIT 1
+        '''),
+        parameters: {'id': id},
+      );
+      if (groupUse.isNotEmpty) {
+        return 'План используется в группах тренировок';
+      }
+      final slotUse = await session.execute(
+        Sql.named('''
+          SELECT 1
+            FROM training_slots s
+           WHERE s.plan_id = CAST(@id AS uuid)
+             AND s.archived_at IS NULL
+           LIMIT 1
+        '''),
+        parameters: {'id': id},
+      );
+      if (slotUse.isNotEmpty) {
+        return 'План используется в слотах расписания';
+      }
+      final clientUse = await session.execute(
+        Sql.named('''
+          SELECT 1
+            FROM client_training_plans p
+           WHERE p.training_plan_template_id = CAST(@id AS uuid)
+             AND p.archived_at IS NULL
+           LIMIT 1
+        '''),
+        parameters: {'id': id},
+      );
+      if (clientUse.isNotEmpty) {
+        return 'План используется в назначениях клиентам';
+      }
+      return null;
+    }
+    return null;
+  }
+
   Future<void> _replaceRelation(
     _Relation relation, {
     required String ownerId,
@@ -192,22 +279,26 @@ class CatalogAdminRepository {
       ),
       parameters: {'ownerId': ownerId},
     );
-    for (final target in targets) {
+    for (var position = 0; position < targets.length; position++) {
+      final target = targets[position];
       await session.execute(
         Sql.named('''
           INSERT INTO ${relation.table}
-            (${relation.ownerColumn}, ${relation.targetColumn}, created_by)
+            (${relation.ownerColumn}, ${relation.targetColumn}, position,
+             created_by)
           VALUES (
             CAST(@ownerId AS uuid),
             CAST(@targetId AS uuid),
+            @position,
             CAST(@actorId AS uuid)
           )
           ON CONFLICT (${relation.ownerColumn}, ${relation.targetColumn})
-          DO NOTHING
+          DO UPDATE SET position = EXCLUDED.position
         '''),
         parameters: {
           'ownerId': ownerId,
           'targetId': target,
+          'position': position,
           'actorId': actorId,
         },
       );
@@ -316,12 +407,15 @@ class CatalogAdminRepository {
           _Column('name', 'name'),
           _Column('levelTrainingId', 'level_training_id', 'uuid'),
           _Column('description', 'description'),
+          _Column('isPublic', 'is_public', 'boolean'),
           _Column('note', 'note'),
         ];
       case CatalogKind.trainingPlans:
         return const [
           _Column('name', 'name'),
           _Column('goalTrainingId', 'goal_training_id', 'uuid'),
+          _Column('description', 'description'),
+          _Column('isPublic', 'is_public', 'boolean'),
           _Column('note', 'note'),
         ];
       case CatalogKind.dutySchedule:
@@ -415,6 +509,12 @@ class CatalogAdminRepository {
                  l.name AS "levelName",
                  t.description,
                  t.note,
+                 t.is_public AS "isPublic",
+                 NULLIF(TRIM(CONCAT_WS(' ',
+                   u.last_name,
+                   CASE WHEN COALESCE(u.first_name, '') <> ''
+                        THEN LEFT(u.first_name, 1) || '.' END
+                 )), '') AS "createdByName",
                  t.archived_at AS "archivedAt",
                  t.created_by AS "createdBy",
                  t.created_at AS "createdAt",
@@ -448,19 +548,28 @@ class CatalogAdminRepository {
                       ON e.id = r.exercis_template_id
                    WHERE r.set_exercises_template_id = t.id), 0)::double precision
                    AS "caloriesOutSum",
-                 COALESCE((SELECT jsonb_agg(r.exercis_template_id ORDER BY r.created_at)
+                 COALESCE((SELECT jsonb_agg(r.exercis_template_id
+                                            ORDER BY r.position, r.created_at, r.id)
                     FROM set_exercises_templates_exercis_templates r
                    WHERE r.set_exercises_template_id = t.id), '[]'::jsonb)
                    AS "exerciseIds"
           FROM sets_exercises_templates t
           LEFT JOIN levels_training l ON l.id = t.level_training_id
+          LEFT JOIN users u ON u.id = t.created_by
         ''';
       case CatalogKind.trainingPlans:
         return '''
           SELECT t.id, t.name,
                  t.goal_training_id AS "goalTrainingId",
                  g.name AS "goalName",
+                 t.description,
                  t.note,
+                 t.is_public AS "isPublic",
+                 NULLIF(TRIM(CONCAT_WS(' ',
+                   u.last_name,
+                   CASE WHEN COALESCE(u.first_name, '') <> ''
+                        THEN LEFT(u.first_name, 1) || '.' END
+                 )), '') AS "createdByName",
                  t.archived_at AS "archivedAt",
                  t.created_by AS "createdBy",
                  t.created_at AS "createdAt",
@@ -509,12 +618,13 @@ class CatalogAdminRepository {
                    WHERE r.training_plan_template_id = t.id), 0)::double precision
                    AS "caloriesOutSum",
                  COALESCE((SELECT jsonb_agg(r.set_exercises_template_id
-                                            ORDER BY r.created_at)
+                                            ORDER BY r.position, r.created_at, r.id)
                     FROM training_plan__templates_set_exercises_templates r
                    WHERE r.training_plan_template_id = t.id), '[]'::jsonb)
                    AS "setIds"
           FROM training_plan_templates t
           LEFT JOIN goals_training g ON g.id = t.goal_training_id
+          LEFT JOIN users u ON u.id = t.created_by
         ''';
       case CatalogKind.dutySchedule:
         return '''
