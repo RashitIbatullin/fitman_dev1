@@ -105,6 +105,9 @@ import '../modules/leads/controllers/login_lead_controller.dart';
 import '../modules/leads/repositories/login_lead_repository.dart';
 import '../modules/leads/services/lead_client_directory.dart';
 import '../modules/leads/services/login_lead_service.dart';
+import '../modules/admin_dashboard/controllers/admin_dashboard_controller.dart';
+import '../modules/admin_dashboard/repositories/admin_dashboard_repository.dart';
+import '../modules/admin_dashboard/services/admin_dashboard_service.dart';
 import '../modules/users/user_providers.dart';
 
 final Database _db = Database();
@@ -171,6 +174,25 @@ final _loginPageController = LoginPageController(_loginPageService);
 final _publicInfoRepository = PublicInfoRepositoryImpl(_db);
 final _publicInfoService = PublicInfoService(_publicInfoRepository);
 final _publicInfoController = PublicInfoController(_publicInfoService);
+final _adminDashboardRepository = AdminDashboardRepositoryImpl(_db);
+final _adminDashboardService = AdminDashboardService(
+  _adminDashboardRepository,
+  _publicInfoService,
+  _auditQueryService,
+);
+final _adminDashboardController = AdminDashboardController(
+  _adminDashboardService,
+);
+final _managerDashboardController = AdminDashboardController(
+  _adminDashboardService,
+  includeAudit: false,
+  managerScoped: true,
+);
+final _trainerDashboardController = AdminDashboardController(
+  _adminDashboardService,
+  includeAudit: false,
+  trainerScoped: true,
+);
 final _centerPhotoRepository = CenterPhotoRepositoryImpl(_db);
 final _centerPhotoService = CenterPhotoService(_centerPhotoRepository);
 final _centerPhotoController = CenterPhotoController(_centerPhotoService);
@@ -328,18 +350,12 @@ Handler _catalogAdminRouter(CatalogAdminController controller) {
   final router = Router();
   for (final kind in CatalogKind.values) {
     final path = '/${kind.path}';
-    router.get(
-      path,
-      (Request request) => controller.list(request, kind),
-    );
+    router.get(path, (Request request) => controller.list(request, kind));
     router.get(
       '$path/<id>',
       (Request request, String id) => controller.getById(request, kind, id),
     );
-    router.post(
-      path,
-      (Request request) => controller.create(request, kind),
-    );
+    router.post(path, (Request request) => controller.create(request, kind));
     router.put(
       '$path/<id>',
       (Request request, String id) => controller.update(request, kind, id),
@@ -360,7 +376,8 @@ final Router router = Router()
   // Public routes
   ..get(
     '/api/health',
-    (_) => Response.ok('{"status": "OK", "message": "ФитСинтез Dart API MVP1"}'),
+    (_) =>
+        Response.ok('{"status": "OK", "message": "ФитСинтез Dart API MVP1"}'),
   )
   ..get('/api/config', CenterSettingsController.getPublicConfig)
   ..post('/api/auth/login', AuthController.login)
@@ -427,8 +444,7 @@ final Router router = Router()
   )
   ..get(
     '/api/admin/leads',
-    (Request request) =>
-        _managerHandler(_loginLeadController.getAll)(request),
+    (Request request) => _managerHandler(_loginLeadController.getAll)(request),
   )
   ..get(
     '/api/admin/leads/managers',
@@ -618,6 +634,25 @@ final Router router = Router()
   ..get(
     '/api/audit',
     (Request request) => _auditHandler(_auditController.getAll)(request),
+  )
+  // Сводка для главного экрана администратора. Маршрут не входит в матрицу
+  // прав, поэтому по умолчанию доступен только администратору.
+  ..get(
+    '/api/admin/dashboard',
+    (Request request) =>
+        _adminHandler(_adminDashboardController.getSummary)(request),
+  )
+  ..get(
+    '/api/manager/dashboard',
+    (Request request) => _protectedHandler(
+      requireManagerOrAdmin()(_managerDashboardController.getSummary),
+    )(request),
+  )
+  ..get(
+    '/api/trainer/dashboard',
+    (Request request) => _protectedHandler(
+      requireTrainerDashboardAccess()(_trainerDashboardController.getSummary),
+    )(request),
   )
   // Матрица прав: просмотр и изменение — только администратор.
   ..get(
@@ -1084,11 +1119,6 @@ final Router router = Router()
         _protectedHandler(_usersController.updateClientProfile)(request),
   )
   ..get(
-    '/api/client/trainer',
-    (Request request) =>
-        _protectedHandler(_usersController.getTrainerForClient)(request),
-  )
-  ..get(
     '/api/client/instructor',
     (Request request) =>
         _protectedHandler(_usersController.getInstructorForClient)(request),
@@ -1530,9 +1560,9 @@ final Router router = Router()
     )(request);
   })
   ..get('/api/club-cards/<id>/qr', (Request request, String id) {
-    return _guardByPath(
-      (Request req) => _clientClubCardController.qr(req, id),
-    )(request);
+    return _guardByPath((Request req) => _clientClubCardController.qr(req, id))(
+      request,
+    );
   })
   ..post('/api/club-cards/<id>/activate', (Request request, String id) {
     return _guardByPath(

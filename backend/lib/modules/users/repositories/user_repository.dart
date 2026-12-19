@@ -11,6 +11,8 @@ abstract class UserRepository {
   Future<List<User>> getAllUsers({
     bool? isArchived,
     String? role,
+    String? managerId,
+    String? trainerId,
     Session? session,
   });
   Future<User?> getUserByEmail(String email, {Session? session});
@@ -115,7 +117,6 @@ abstract class UserRepository {
   Future<List<User>> getClientsForInstructor(String instructorId);
   Future<List<User>> getTrainersForInstructor(String instructorId);
   Future<User?> getManagerForInstructor(String instructorId);
-  Future<User?> getTrainerForClient(String clientId);
   Future<User?> getInstructorForClient(String clientId);
   Future<User?> getManagerForClient(String clientId);
 }
@@ -199,6 +200,8 @@ class UserRepositoryImpl implements UserRepository {
   Future<List<User>> getAllUsers({
     bool? isArchived,
     String? role,
+    String? managerId,
+    String? trainerId,
     Session? session,
   }) async {
     try {
@@ -212,7 +215,16 @@ class UserRepositoryImpl implements UserRepository {
           isArchived ? 'u.archived_at IS NOT NULL' : 'u.archived_at IS NULL',
         );
       }
-      if (role != null && role != 'all') {
+      if (role == 'staff') {
+        whereClauses.add('''
+          EXISTS (
+            SELECT 1
+            FROM user_roles ur
+            INNER JOIN roles r ON ur.role_id = r.id
+            WHERE ur.user_id = u.id AND r.name <> 'client'
+          )
+        ''');
+      } else if (role != null && role != 'all') {
         whereClauses.add('''
           EXISTS (
             SELECT 1
@@ -222,6 +234,44 @@ class UserRepositoryImpl implements UserRepository {
           )
         ''');
         parameters['roleName'] = role;
+      }
+      if (managerId != null) {
+        whereClauses.add('''
+          EXISTS (
+            SELECT 1
+            FROM manager_clients mc
+            WHERE mc.client_id = u.id
+              AND mc.manager_id = CAST(@managerId AS uuid)
+          )
+        ''');
+        parameters['managerId'] = managerId;
+      }
+      if (trainerId != null) {
+        whereClauses.add('''
+          (
+            EXISTS (
+              SELECT 1
+                FROM training_slot_bookings tsb
+                JOIN training_slots ts ON ts.id = tsb.slot_id
+               WHERE tsb.client_id = u.id
+                 AND tsb.status = 0
+                 AND ts.archived_at IS NULL
+                 AND ts.trainer_id = CAST(@trainerId AS uuid)
+            )
+            OR EXISTS (
+              SELECT 1
+                FROM training_group_members tgm
+                JOIN training_groups tg
+                  ON tg.id = tgm.training_group_id
+               WHERE tgm.user_id = u.id
+                 AND tgm.left_at IS NULL
+                 AND tg.archived_at IS NULL
+                 AND COALESCE(tg.is_active, TRUE)
+                 AND tg.primary_trainer_id = CAST(@trainerId AS uuid)
+            )
+          )
+        ''');
+        parameters['trainerId'] = trainerId;
       }
 
       final whereString = whereClauses.isNotEmpty
@@ -299,7 +349,10 @@ class UserRepositoryImpl implements UserRepository {
   }
 
   @override
-  Future<User?> getUserByIdentifier(String identifier, {Session? session}) async {
+  Future<User?> getUserByIdentifier(
+    String identifier, {
+    Session? session,
+  }) async {
     return _getSingle(
       'WHERE (u.phone = @value OR lower(u.email) = lower(@value))',
       identifier,
@@ -1160,29 +1213,6 @@ class UserRepositoryImpl implements UserRepository {
   Future<User?> getManagerForInstructor(String instructorId) async {
     // ... implementation
     return null;
-  }
-
-  @override
-  Future<User?> getTrainerForClient(String clientId) async {
-    try {
-      final conn = await _connection;
-      final results = await conn.execute(
-        Sql.named(
-          'SELECT trainer_id FROM trainer_clients WHERE client_id = @clientId LIMIT 1',
-        ),
-        parameters: {'clientId': clientId},
-      );
-
-      if (results.isEmpty) {
-        return null;
-      }
-
-      final trainerId = results.first[0] as String;
-      return await getUserById(trainerId);
-    } catch (e) {
-      appLog.error('❌ getTrainerForClient error: $e');
-      rethrow;
-    }
   }
 
   @override

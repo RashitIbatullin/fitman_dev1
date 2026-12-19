@@ -95,8 +95,18 @@ class UserService {
   final Database _database;
   final PhotoService _photoService = PhotoService();
 
-  Future<List<User>> getUsers({bool? isArchived, String? role}) {
-    return _repository.getAllUsers(isArchived: isArchived, role: role);
+  Future<List<User>> getUsers({
+    bool? isArchived,
+    String? role,
+    String? managerId,
+    String? trainerId,
+  }) {
+    return _repository.getAllUsers(
+      isArchived: isArchived,
+      role: role,
+      managerId: managerId,
+      trainerId: trainerId,
+    );
   }
 
   Future<User?> getById(String id) => _repository.getUserById(id);
@@ -919,10 +929,6 @@ class UserService {
 
   Future<User?> getManagerForInstructor(String instructorId) {
     return _runRead(() => _repository.getManagerForInstructor(instructorId));
-  }
-
-  Future<User?> getTrainerForClient(String clientId) {
-    return _runRead(() => _repository.getTrainerForClient(clientId));
   }
 
   Future<User?> getInstructorForClient(String clientId) {

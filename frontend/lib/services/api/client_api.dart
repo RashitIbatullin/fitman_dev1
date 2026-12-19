@@ -11,12 +11,6 @@ class ClientApiService extends BaseApiService {
     return await get('/api/dashboard/client/$userId');
   }
 
-  Future<User?> getTrainerForClient() async {
-    final data = await getAllow404('/api/client/trainer');
-    if (data == null) return null;
-    return User.fromJson(data['trainer']);
-  }
-
   Future<User?> getInstructorForClient() async {
     final data = await getAllow404('/api/client/instructor');
     if (data == null) return null;
@@ -29,8 +23,9 @@ class ClientApiService extends BaseApiService {
     return User.fromJson(data['manager']);
   }
 
-  Future<List<AnthropometryMeasurement>> getAnthropometryMeasurements(
-      {bool? includeArchived}) async {
+  Future<List<AnthropometryMeasurement>> getAnthropometryMeasurements({
+    bool? includeArchived,
+  }) async {
     var endpoint = '/api/client/anthropometry';
     if (includeArchived != null) {
       endpoint += '?includeArchived=$includeArchived';
@@ -42,7 +37,10 @@ class ClientApiService extends BaseApiService {
   Future<AnthropometryMeasurement> saveAnthropometryMeasurement(
     AnthropometryMeasurement measurement,
   ) async {
-    final data = await post('/api/client/anthropometry', body: measurement.toJson());
+    final data = await post(
+      '/api/client/anthropometry',
+      body: measurement.toJson(),
+    );
     return AnthropometryMeasurement.fromJson(data);
   }
 
@@ -55,7 +53,10 @@ class ClientApiService extends BaseApiService {
   Future<AnthropometryFixed> saveFixedAnthropometry(
     AnthropometryFixed fixedData,
   ) async {
-    final data = await post('/api/client/anthropometry/fixed', body: fixedData.toJson());
+    final data = await post(
+      '/api/client/anthropometry/fixed',
+      body: fixedData.toJson(),
+    );
     return AnthropometryFixed.fromJson(data);
   }
 
@@ -73,7 +74,11 @@ class ClientApiService extends BaseApiService {
     required List<int> photoBytes,
     required String fileName,
   }) async {
-    final file = http.MultipartFile.fromBytes('photo', photoBytes, filename: fileName);
+    final file = http.MultipartFile.fromBytes(
+      'photo',
+      photoBytes,
+      filename: fileName,
+    );
     return await multipartPost(
       '/api/client/anthropometry/photo',
       fields: {},
@@ -106,10 +111,7 @@ class ClientApiService extends BaseApiService {
     String clientId,
     Map<String, dynamic> preferences,
   ) async {
-    return await put(
-      '/api/clients/$clientId/preferences',
-      body: preferences,
-    );
+    return await put('/api/clients/$clientId/preferences', body: preferences);
   }
 
   Future<Map<String, dynamic>> getProgressData() async {
@@ -117,12 +119,15 @@ class ClientApiService extends BaseApiService {
   }
 
   Future<WhtrProfile> getWhtrForMeasurement(String measurementId) async {
-    final data = await get('/api/client/anthropometry/measurements/$measurementId/whtr');
+    final data = await get(
+      '/api/client/anthropometry/measurements/$measurementId/whtr',
+    );
     return WhtrProfile.fromJson(data);
   }
 
   Future<List<VisualizationDataPoint>> getVisualizationData(
-      List<String> measurementIds) async {
+    List<String> measurementIds,
+  ) async {
     final response = await post(
       '/api/measurements/visualize',
       body: {'measurement_ids': measurementIds},

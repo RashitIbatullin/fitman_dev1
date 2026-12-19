@@ -21,6 +21,7 @@ export 'functional/schedule/schedule_item.model.dart';
 export 'modules/equipment/executors/available_executor.model.dart';
 export 'modules/clients/preferences/client_schedule_preference.model.dart';
 export 'modules/clients/dashboard/dashboard_data.model.dart';
+export 'modules/admin_dashboard/admin_dashboard.model.dart';
 export 'functional/training_catalogs/training_catalogs.model.dart';
 export 'modules/catalogs/catalog_models.dart';
 export 'modules/clients/anthropometry/anthropometry_profile.dart';

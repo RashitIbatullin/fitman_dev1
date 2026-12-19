@@ -11,6 +11,12 @@ abstract class ScheduleRepository {
     required DateTime from,
     required DateTime to,
   });
+  Future<List<Map<String, dynamic>>> getScheduleForManager(
+    String managerId, {
+    required bool onlyPublished,
+    required DateTime from,
+    required DateTime to,
+  });
 }
 
 /// Единое расписание пользователя: клиент видит занятия, где он участник,
@@ -25,6 +31,70 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
   @override
   Future<List<Map<String, dynamic>>> getScheduleForUser(
     String userId, {
+    required bool onlyPublished,
+    required DateTime from,
+    required DateTime to,
+  }) {
+    return _getSchedule(
+      scope: '''
+        (
+          l.trainer_id = CAST(@userId AS uuid)
+          OR l.instructor_id = CAST(@userId AS uuid)
+          OR l.client_id = CAST(@userId AS uuid)
+          OR EXISTS (
+            SELECT 1 FROM lesson_participants lp
+            WHERE lp.lesson_id = l.id
+              AND lp.client_id = CAST(@userId AS uuid)
+          )
+        )
+      ''',
+      scopeParameters: {'userId': userId},
+      onlyPublished: onlyPublished,
+      from: from,
+      to: to,
+    );
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getScheduleForManager(
+    String managerId, {
+    required bool onlyPublished,
+    required DateTime from,
+    required DateTime to,
+  }) {
+    return _getSchedule(
+      scope: '''
+        (
+          l.group_id IN (
+            SELECT tg.id
+              FROM training_groups tg
+             WHERE tg.responsible_manager_id = CAST(@managerId AS uuid)
+          )
+          OR l.client_id IN (
+            SELECT mc.client_id
+              FROM manager_clients mc
+             WHERE mc.manager_id = CAST(@managerId AS uuid)
+          )
+          OR EXISTS (
+            SELECT 1
+              FROM lesson_participants lp
+              JOIN manager_clients mc ON mc.client_id = lp.client_id
+             WHERE lp.lesson_id = l.id
+               AND lp.status <> 3
+               AND mc.manager_id = CAST(@managerId AS uuid)
+          )
+        )
+      ''',
+      scopeParameters: {'managerId': managerId},
+      onlyPublished: onlyPublished,
+      from: from,
+      to: to,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _getSchedule({
+    required String scope,
+    required Map<String, dynamic> scopeParameters,
     required bool onlyPublished,
     required DateTime from,
     required DateTime to,
@@ -88,20 +158,11 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
             AND l.start_plan_at >= CAST(@from AS timestamptz)
             AND l.start_plan_at < CAST(@to AS timestamptz)
             AND (NOT @onlyPublished OR l.published_at IS NOT NULL)
-            AND (
-              l.trainer_id = CAST(@userId AS uuid)
-              OR l.instructor_id = CAST(@userId AS uuid)
-              OR l.client_id = CAST(@userId AS uuid)
-              OR EXISTS (
-                SELECT 1 FROM lesson_participants lp
-                WHERE lp.lesson_id = l.id
-                  AND lp.client_id = CAST(@userId AS uuid)
-              )
-            )
+            AND $scope
           ORDER BY l.start_plan_at, l.id
         '''),
         parameters: {
-          'userId': userId,
+          ...scopeParameters,
           'onlyPublished': onlyPublished,
           'from': from,
           'to': to,
@@ -139,15 +200,14 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
             for (final name in (map['participant_names'] as List? ?? const []))
               name.toString(),
           ],
-          'participants_count': (map['participants_count'] as num?)?.toInt() ?? 0,
+          'participants_count':
+              (map['participants_count'] as num?)?.toInt() ?? 0,
           'is_draft': map['published_at'] == null,
           'cancel_reason_title': map['cancel_reason_code'] == null
               ? null
-              : LessonCancelReasons.label(
-                  map['cancel_reason_code'].toString(),
-                ),
-          'rescheduled_from':
-              (map['rescheduled_from'] as DateTime?)?.toIso8601String(),
+              : LessonCancelReasons.label(map['cancel_reason_code'].toString()),
+          'rescheduled_from': (map['rescheduled_from'] as DateTime?)
+              ?.toIso8601String(),
           'reschedule_reason': map['reschedule_reason'],
           'reschedule_reason_title': map['reschedule_reason_code'] == null
               ? null
@@ -157,7 +217,7 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
         };
       }).toList();
     } catch (e) {
-      appLog.error('❌ getScheduleForUser error: $e');
+      appLog.error('❌ getSchedule error: $e');
       rethrow;
     }
   }

@@ -210,6 +210,9 @@ void main() {
     test('неизвестный маршрут не получает права', () {
       expect(_resolve('GET', '/api/unknown'), isNull);
       expect(_resolve('GET', '/api/profile'), isNull);
+      // Сводка администратора намеренно не входит в матрицу: доступ только
+      // администратору по безопасному умолчанию.
+      expect(_resolve('GET', '/api/admin/dashboard'), isNull);
     });
 
     test('клубные карты: права на тарифы, карты, действия и QR', () {

@@ -38,6 +38,8 @@ const _managerCreatableRoles = [
 // 1. Providers for filters
 final userRoleFilterProvider = StateProvider<String?>((ref) => 'all');
 final userIsArchivedFilterProvider = StateProvider<bool>((ref) => false);
+final userManagerFilterProvider = StateProvider<String?>((ref) => null);
+final userTrainerFilterProvider = StateProvider<String?>((ref) => null);
 
 // Constants for pagination
 const int _usersLimit = 20; // Number of users to fetch per page
@@ -68,10 +70,14 @@ class EmployeesNotifier extends AsyncNotifier<List<User>> {
     try {
       final role = ref.watch(userRoleFilterProvider);
       final isArchived = ref.watch(userIsArchivedFilterProvider);
+      final managerId = ref.watch(userManagerFilterProvider);
+      final trainerId = ref.watch(userTrainerFilterProvider);
 
       final newUsers = await ApiService.getUsers(
         role: (role == 'all' || role == null) ? null : role,
         isArchived: isArchived,
+        managerId: managerId,
+        trainerId: trainerId,
         offset: _offset,
         limit: _usersLimit,
       );
@@ -132,12 +138,16 @@ final newlyCreatedUserProvider = StateProvider<User?>((ref) => null);
 
 class UserListScreen extends ConsumerStatefulWidget {
   final String? initialFilter;
+  final String? managerId;
+  final String? trainerId;
   final ScrollController? scrollController;
   final bool showToolbar;
 
   const UserListScreen({
     super.key,
     this.initialFilter,
+    this.managerId,
+    this.trainerId,
     this.scrollController,
     required this.showToolbar,
   });
@@ -161,9 +171,10 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
     _scrollController.addListener(_scrollListener);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (widget.initialFilter != null) {
-        ref.read(userRoleFilterProvider.notifier).state = widget.initialFilter;
-      }
+      ref.read(userRoleFilterProvider.notifier).state =
+          widget.initialFilter ?? 'all';
+      ref.read(userManagerFilterProvider.notifier).state = widget.managerId;
+      ref.read(userTrainerFilterProvider.notifier).state = widget.trainerId;
     });
     _searchController.addListener(() => setState(() {}));
   }
@@ -541,6 +552,7 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
                                     value,
                             allOptionText: 'Все роли',
                             options: const [
+                              FilterOption(label: 'Сотрудники', value: 'staff'),
                               FilterOption(
                                 label: 'Администраторы',
                                 value: 'admin',

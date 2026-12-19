@@ -12,6 +12,7 @@ import 'manager/schedule_page.dart';
 import 'manager/user_list_page.dart';
 import 'manager/timesheet_page.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
+import 'package:fitman_app/modules/catalogs/widgets/exercises_drawer_section.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 
 class InstructorDashboard extends ConsumerWidget {
@@ -145,6 +146,7 @@ class InstructorDashboard extends ConsumerWidget {
                 TrainingGroupsScreen(userId: user.id, userRole: 'instructor'),
               ),
             ),
+            const ExercisesDrawerSection(),
             ListTile(
               leading: const Icon(Icons.school),
               title: const Text('Компетенции'),

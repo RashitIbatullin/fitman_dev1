@@ -28,6 +28,8 @@ class UsersController {
       final users = await _userService.getUsers(
         isArchived: isArchived,
         role: query['role'],
+        managerId: query['manager_id'],
+        trainerId: query['trainer_id'],
       );
       return Response.ok(
         jsonEncode({'users': users.map((user) => user.toJson()).toList()}),
@@ -344,10 +346,6 @@ class UsersController {
         }),
       );
     });
-  }
-
-  Future<Response> getTrainerForClient(Request request) {
-    return _relation(request, _userService.getTrainerForClient, 'trainer');
   }
 
   Future<Response> getInstructorForClient(Request request) {

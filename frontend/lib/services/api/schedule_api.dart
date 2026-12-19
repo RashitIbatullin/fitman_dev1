@@ -10,6 +10,7 @@ class ScheduleApiService extends BaseApiService {
     DateTime? from,
     DateTime? to,
     String? userId,
+    String? managerId,
   }) async {
     final data = await get(
       '/api/schedule',
@@ -17,6 +18,7 @@ class ScheduleApiService extends BaseApiService {
         if (from != null) 'from': from.toUtc().toIso8601String(),
         if (to != null) 'to': to.toUtc().toIso8601String(),
         'user_id': ?userId,
+        'manager_id': ?managerId,
       },
     );
     final scheduleList = data['schedule'] as List;

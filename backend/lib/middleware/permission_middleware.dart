@@ -29,6 +29,42 @@ Middleware requirePermission(
   };
 }
 
+/// Пропускает только администратора и менеджера.
+///
+/// Используется для сводки менеджера: она не привязана к одной сущности
+/// матрицы прав, поэтому роль проверяется явно.
+Middleware requireManagerOrAdmin() {
+  return (Handler innerHandler) {
+    return (Request request) async {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        return _unauthorized();
+      }
+      if (!AccessPolicy.isManagerOrAdmin(user)) {
+        return _forbidden();
+      }
+      return innerHandler(request);
+    };
+  };
+}
+
+/// Сводка тренера доступна тренеру, менеджеру и администратору.
+Middleware requireTrainerDashboardAccess() {
+  return (Handler innerHandler) {
+    return (Request request) async {
+      final user = request.context['user'] as User?;
+      if (user == null) {
+        return _unauthorized();
+      }
+      final roles = user.roles.map((role) => role.name).toSet();
+      if (!roles.any(const {'admin', 'manager', 'trainer'}.contains)) {
+        return _forbidden();
+      }
+      return innerHandler(request);
+    };
+  };
+}
+
 /// Проверяет право по маршруту: сущность определяется путём, действие —
 /// методом ([resolveRequest]). Неизвестный маршрут доступен только
 /// администратору.
@@ -58,12 +94,12 @@ Middleware requireResourcePath(PermissionService permissionService) {
 }
 
 Response _unauthorized() => Response(
-      401,
-      body: jsonEncode({'error': 'Требуется авторизация'}),
-      headers: {'Content-Type': 'application/json'},
-    );
+  401,
+  body: jsonEncode({'error': 'Требуется авторизация'}),
+  headers: {'Content-Type': 'application/json'},
+);
 
 Response _forbidden() => Response.forbidden(
-      jsonEncode({'error': 'Недостаточно прав'}),
-      headers: {'Content-Type': 'application/json'},
-    );
+  jsonEncode({'error': 'Недостаточно прав'}),
+  headers: {'Content-Type': 'application/json'},
+);

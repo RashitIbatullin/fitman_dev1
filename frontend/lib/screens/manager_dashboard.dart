@@ -12,6 +12,7 @@ import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import 'manager/user_list_page.dart';
 import 'manager/timesheet_page.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
+import 'package:fitman_app/modules/catalogs/widgets/exercises_drawer_section.dart';
 
 import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
@@ -19,6 +20,8 @@ import 'package:fitman_app/modules/club_cards/screens/club_card_tariffs_screen.d
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/theme/theme_mode_tile.dart';
 import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
+import 'package:fitman_app/modules/admin_dashboard/screens/admin_home_screen.dart';
+import 'package:fitman_app/modules/manager_dashboard/providers/manager_dashboard_providers.dart';
 
 class ManagerDashboard extends ConsumerWidget {
   final User? manager;
@@ -58,6 +61,7 @@ class ManagerDashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = manager ?? ref.watch(authProvider).value!.user!;
+    final managerId = manager?.id ?? user.id;
 
     void navigateTo(Widget page) {
       Navigator.push(context, MaterialPageRoute(builder: (context) => page));
@@ -79,7 +83,7 @@ class ManagerDashboard extends ConsumerWidget {
           navigateTo(const UserListPage());
           break;
         case 2:
-          navigateTo(SchedulePage(userId: manager?.id));
+          navigateTo(SchedulePage(managerId: managerId));
           break;
         case 3:
           navigateTo(const TimesheetPage());
@@ -90,7 +94,7 @@ class ManagerDashboard extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: showBackButton ? const BackButton() : null,
-        title: Text(manager == null ? 'Главное' : user.shortName),
+        title: manager == null ? null : Text(user.shortName),
         actions: [
           const NotificationBell(),
           if (manager == null) const LogoutButton(),
@@ -136,7 +140,7 @@ class ManagerDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.calendar_today),
               title: const Text('Занятия'),
-              onTap: () => handleDrawerTap(SchedulePage(userId: manager?.id)),
+              onTap: () => handleDrawerTap(SchedulePage(managerId: managerId)),
             ),
             ListTile(
               leading: const Icon(Icons.event_available),
@@ -160,6 +164,7 @@ class ManagerDashboard extends ConsumerWidget {
                 TrainingGroupsScreen(userId: user.id, userRole: 'manager'),
               ),
             ),
+            const ExercisesDrawerSection(),
             ListTile(
               leading: const Icon(Icons.spa_outlined),
               title: const Text('Услуги'),
@@ -202,7 +207,12 @@ class ManagerDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: const SizedBox.shrink(),
+      body: HomeDashboardScreen(
+        summaryProvider: managerDashboardSummaryProvider(managerId),
+        role: HomeDashboardRole.manager,
+        managerId: managerId,
+        userName: dashboardGreetingName(user),
+      ),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),

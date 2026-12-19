@@ -14,6 +14,7 @@ import 'service_seeder.dart';
 import 'static_data_seeder.dart';
 import 'user_seeder.dart';
 import 'client_preference_seeder.dart';
+import 'exercise_seeder.dart';
 import 'package:fitman_backend/logging/app_logger.dart';
 
 class DatabaseSeeder {
@@ -31,6 +32,7 @@ class DatabaseSeeder {
   late final ServiceSeeder _serviceSeeder;
   late final ClubCardSeeder _clubCardSeeder;
   late final ClientPreferenceSeeder _clientPreferenceSeeder;
+  late final ExerciseSeeder _exerciseSeeder;
 
   Future<void> connect() async {
     final dbConfig = AppConfig.instance;
@@ -54,6 +56,7 @@ class DatabaseSeeder {
     _serviceSeeder = ServiceSeeder(_connection, _userSeeder);
     _clubCardSeeder = ClubCardSeeder(_connection);
     _clientPreferenceSeeder = ClientPreferenceSeeder(_connection);
+    _exerciseSeeder = ExerciseSeeder(_connection);
 
     appLog.info('📦 Connected to database: ${dbConfig.dbName}');
   }
@@ -223,15 +226,19 @@ class DatabaseSeeder {
       createdBy: adminId,
     );
     await _serviceSeeder.seedClubAccessServices(createdBy: adminId);
-    await _clubCardSeeder.seedCards(
-      clientIds: [clientId],
-      createdBy: adminId,
-    );
+    await _clubCardSeeder.seedCards(clientIds: [clientId], createdBy: adminId);
 
     appLog.info('📖 Seeding recommendation data...');
     await _recommendationSeeder.seedBodyShapeRecommendations(goals, levels);
     await _recommendationSeeder.seedWhtrRefinements(goals);
     appLog.info('   📖 Created recommendation data.');
+
+    appLog.info('🏋️ Seeding exercise catalogs...');
+    await _exerciseSeeder.seed(
+      adminId: adminId,
+      trainers: [ExerciseSeedOwner(id: trainerId, label: 'Тренер')],
+      levels: levels,
+    );
   }
 
   Future<void> runMediumCenter() async {
@@ -1013,6 +1020,17 @@ class DatabaseSeeder {
     );
 
     appLog.info('   ✅ Members assigned.');
+
+    appLog.info('🏋️ Seeding exercise catalogs...');
+    await _exerciseSeeder.seed(
+      adminId: adminId,
+      trainers: [
+        ExerciseSeedOwner(id: trainerIdStatic, label: 'Тренер'),
+        for (var i = 0; i < trainerIds.length; i++)
+          ExerciseSeedOwner(id: trainerIds[i], label: 'Тренер-${i + 1}'),
+      ],
+      levels: levels,
+    );
   }
 
   Future<void> runLoadTest({int userCount = 100}) async {
@@ -1067,7 +1085,7 @@ class DatabaseSeeder {
     }
   }
 
-/// Помещения демо-центра: разная вместимость, метраж и политика
+  /// Помещения демо-центра: разная вместимость, метраж и политика
   /// совместного использования. В зале групповых — три зоны.
   Future<Map<String, String>> _seedRooms(
     String building1Id,
@@ -1329,10 +1347,7 @@ class DatabaseSeeder {
       if (zone != null) {
         parameters['zone'] = zone;
       }
-      await _connection.execute(
-        Sql.named(sql),
-        parameters: parameters,
-      );
+      await _connection.execute(Sql.named(sql), parameters: parameters);
     }
   }
 

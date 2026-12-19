@@ -12,7 +12,10 @@ import 'manager/schedule_page.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
 import 'manager/user_list_page.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
+import 'package:fitman_app/modules/catalogs/widgets/exercises_drawer_section.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
+import 'package:fitman_app/modules/admin_dashboard/screens/admin_home_screen.dart';
+import 'package:fitman_app/modules/trainer_dashboard/providers/trainer_dashboard_providers.dart';
 
 class TrainerDashboard extends ConsumerWidget {
   final User? trainer;
@@ -52,6 +55,7 @@ class TrainerDashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = trainer ?? ref.watch(authProvider).value!.user!;
+    final trainerId = trainer?.id ?? user.id;
 
     void navigateTo(Widget page) {
       Navigator.push(context, MaterialPageRoute(builder: (context) => page));
@@ -76,7 +80,7 @@ class TrainerDashboard extends ConsumerWidget {
           navigateTo(const UserListPage());
           break;
         case 3:
-          navigateTo(SchedulePage(userId: trainer?.id));
+          navigateTo(SchedulePage(userId: trainerId, title: 'Мои занятия'));
           break;
       }
     }
@@ -84,7 +88,7 @@ class TrainerDashboard extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: showBackButton ? const BackButton() : null,
-        title: Text(trainer == null ? 'Главное' : user.shortName),
+        title: trainer == null ? null : Text(user.shortName),
         actions: [
           const NotificationBell(),
           if (trainer == null) const LogoutButton(),
@@ -127,7 +131,9 @@ class TrainerDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.schedule),
               title: const Text('Занятия'),
-              onTap: () => handleDrawerTap(SchedulePage(userId: trainer?.id)),
+              onTap: () => handleDrawerTap(
+                SchedulePage(userId: trainerId, title: 'Мои занятия'),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.event_available),
@@ -141,6 +147,7 @@ class TrainerDashboard extends ConsumerWidget {
                 TrainingGroupsScreen(userId: user.id, userRole: 'trainer'),
               ),
             ),
+            const ExercisesDrawerSection(),
             ListTile(
               leading: const Icon(Icons.credit_card),
               title: const Text('Клубные карты'),
@@ -170,7 +177,12 @@ class TrainerDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: const SizedBox.shrink(),
+      body: HomeDashboardScreen(
+        summaryProvider: trainerDashboardSummaryProvider(trainerId),
+        role: HomeDashboardRole.trainer,
+        trainerId: trainerId,
+        userName: dashboardGreetingName(user),
+      ),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),
