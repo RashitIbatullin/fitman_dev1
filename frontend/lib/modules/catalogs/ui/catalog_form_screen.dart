@@ -634,7 +634,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
             style: style,
           ),
           Text(
-            'Калории: ${_formatExerciseValue(caloriesOut * calorieMultiplier, 'ккал')}',
+            _formatExerciseValue(caloriesOut * calorieMultiplier, 'ккал'),
             style: style,
           ),
         ],
@@ -793,7 +793,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
       'ккал',
     );
     return 'Повторы: ${repeats ?? '—'} · Время: $exec · '
-        'Отдых: $rest · Калории: $calories';
+        'Отдых: $rest · $calories';
   }
 
   String _formatExerciseValue(Object? value, String unit) {
@@ -1319,7 +1319,7 @@ class _ExerciseParamsDialogState extends State<_ExerciseParamsDialog> {
                   controller: _caloriesController,
                   readOnly: true,
                   decoration: const InputDecoration(
-                    labelText: 'Расход калорий, ккал',
+                    labelText: 'Расход, ккал',
                     helperText: 'Рассчитывается автоматически с учётом уровня',
                   ),
                 ),

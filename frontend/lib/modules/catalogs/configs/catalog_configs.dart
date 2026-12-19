@@ -8,7 +8,7 @@ import '../ui/catalog_screen_config.dart';
 
 const _levelHint =
     'Значения: Новичок, Опытный, Продвинутый. Уровень влияет на расчёт '
-    'калорий: новичок тратит больше, продвинутый — меньше; множители уровня '
+    'ккал: новичок тратит больше, продвинутый — меньше; множители уровня '
     'задаются в справочнике уровней, а для набора можно задать свой.';
 
 String _userName(User user) {
@@ -227,7 +227,7 @@ final levelsCatalogConfig = CatalogScreenConfig<LevelTraining>(
   toJson: (item) => item.toJson(),
   titleOf: (item) => item.name,
   groupOf: (_) => '',
-  metricOf: (item) => 'Множитель калорий: ${_number(item.calorieMultiplier)}',
+  metricOf: (item) => 'Множитель ккал: ${_number(item.calorieMultiplier)}',
   searchTextOf: (item) =>
       '${item.name} ${item.description ?? ''} ${item.note ?? ''}',
   archivedAtOf: (item) => item.archivedAt,
@@ -242,7 +242,7 @@ final levelsCatalogConfig = CatalogScreenConfig<LevelTraining>(
     ),
     CatalogFieldSpec(
       key: 'calorieMultiplier',
-      label: 'Множитель калорий',
+      label: 'Множитель ккал',
       kind: CatalogFieldKind.decimal,
       hint: '1.0 — базовый расход',
     ),
@@ -349,8 +349,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
         'Время: ${_number(item.durationExec!)} мин',
       if (item.durationRest != null)
         'Отдых: ${_number(item.durationRest!)} мин',
-      if (item.caloriesOut != null)
-        'Калории: ${_number(item.caloriesOut!)} ккал',
+      if (item.caloriesOut != null) '${_number(item.caloriesOut!)} ккал',
       if (item.isGroup) 'Групповое',
       item.isPublic ? 'Доступно всем' : 'Только автору',
     ];
@@ -387,7 +386,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
     ),
     CatalogFieldSpec(
       key: 'caloriesOut',
-      label: 'Расход калорий, ккал',
+      label: 'Расход, ккал',
       kind: CatalogFieldKind.decimal,
       readOnly: true,
       calculatedFrom: 'durationExec',
@@ -426,7 +425,7 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
   metricOf: (item) =>
       'Упражнений: ${item.exerciseQty} · Длительность: '
       '${_number(item.durationSum)} мин · '
-      'Калории: ${_number(item.caloriesOutSum)} ккал',
+      '${_number(item.caloriesOutSum)} ккал',
   searchTextOf: (item) =>
       '${item.name} ${item.levelName ?? ''} ${item.description ?? ''} '
       '${item.note ?? ''} ${item.createdByName ?? ''}',
@@ -451,7 +450,7 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
     ),
     CatalogFieldSpec(
       key: 'calorieMultiplier',
-      label: 'Множитель калорий',
+      label: 'Множитель ккал',
       kind: CatalogFieldKind.decimal,
       hint: 'Если не заполнено — берётся множитель уровня подготовки',
     ),
@@ -495,7 +494,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
   metricOf: (item) =>
       'Наборов: ${item.setQty} · Упражнений: ${item.exerciseQty} · '
       'Длительность: ${_number(item.durationSum)} мин · '
-      'Калории: ${_number(item.caloriesOutSum)} ккал',
+      '${_number(item.caloriesOutSum)} ккал',
   searchTextOf: (item) =>
       '${item.name} ${item.goalName ?? ''} ${item.description ?? ''} '
       '${item.note ?? ''} ${item.createdByName ?? ''}',

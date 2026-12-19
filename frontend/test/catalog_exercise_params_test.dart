@@ -59,7 +59,7 @@ final _config = CatalogScreenConfig<ExerciseSet>(
     ),
     CatalogFieldSpec(
       key: 'calorieMultiplier',
-      label: 'Множитель калорий',
+      label: 'Множитель ккал',
       kind: CatalogFieldKind.decimal,
     ),
     CatalogFieldSpec(
@@ -100,7 +100,7 @@ final _exerciseConfig = CatalogScreenConfig<ExerciseTemplate>(
     ),
     CatalogFieldSpec(
       key: 'caloriesOut',
-      label: 'Расход калорий, ккал',
+      label: 'Расход, ккал',
       kind: CatalogFieldKind.decimal,
       readOnly: true,
       calculatedFrom: 'durationExec',
@@ -211,10 +211,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: totals,
-        matching: find.textContaining('Калории: 6 ккал'),
-      ),
+      find.descendant(of: totals, matching: find.textContaining('6 ккал')),
       findsOneWidget,
     );
 
@@ -252,10 +249,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: totals,
-        matching: find.textContaining('Калории: 7,5 ккал'),
-      ),
+      find.descendant(of: totals, matching: find.textContaining('7,5 ккал')),
       findsOneWidget,
     );
   });
@@ -347,10 +341,7 @@ void main() {
 
     final totals = find.byKey(const ValueKey('exercise-params-totals'));
     expect(
-      find.descendant(
-        of: totals,
-        matching: find.textContaining('Калории: 24 ккал'),
-      ),
+      find.descendant(of: totals, matching: find.textContaining('24 ккал')),
       findsOneWidget,
     );
   });
