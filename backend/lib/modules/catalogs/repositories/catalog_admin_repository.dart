@@ -471,6 +471,11 @@ class CatalogAdminRepository {
         return const [
           _Column('name', 'name'),
           _Column('description', 'description'),
+          _Column(
+            'calorieMultiplier',
+            'calorie_multiplier',
+            'double precision',
+          ),
           _Column('note', 'note'),
         ];
       case CatalogKind.exerciseKinds:
@@ -543,7 +548,9 @@ class CatalogAdminRepository {
         ''';
       case CatalogKind.levelsTraining:
         return '''
-          SELECT t.id, t.name, t.description, t.note,
+          SELECT t.id, t.name, t.description,
+                 t.calorie_multiplier AS "calorieMultiplier",
+                 t.note,
                  t.archived_at AS "archivedAt",
                  t.created_by AS "createdBy",
                  t.created_at AS "createdAt",
@@ -639,12 +646,13 @@ class CatalogAdminRepository {
                       ON e.id = r.exercis_template_id
                    WHERE r.set_exercises_template_id = t.id), 0)::double precision
                    AS "durationSum",
-                 COALESCE((SELECT sum(COALESCE(r.calories_out,
+                 (COALESCE((SELECT sum(COALESCE(r.calories_out,
                                                 e.calories_out, 0))
                     FROM set_exercises_templates_exercis_templates r
                     JOIN exercises_templates e
                       ON e.id = r.exercis_template_id
                    WHERE r.set_exercises_template_id = t.id), 0)::double precision
+                  * COALESCE(l.calorie_multiplier, 1.0))::double precision
                    AS "caloriesOutSum",
                  COALESCE((SELECT jsonb_agg(r.exercis_template_id
                                             ORDER BY r.position, r.created_at, r.id)
@@ -729,12 +737,17 @@ class CatalogAdminRepository {
                    WHERE r.training_plan_template_id = t.id), 0)::double precision
                    AS "durationSum",
                  COALESCE((SELECT sum(COALESCE(se.calories_out,
-                                                e.calories_out, 0))
+                                                e.calories_out, 0)
+                                      * COALESCE(l.calorie_multiplier, 1.0))
                     FROM training_plan__templates_set_exercises_templates r
                     JOIN set_exercises_templates_exercis_templates se
                       ON se.set_exercises_template_id = r.set_exercises_template_id
                     JOIN exercises_templates e
                       ON e.id = se.exercis_template_id
+                    JOIN sets_exercises_templates s
+                      ON s.id = se.set_exercises_template_id
+                    LEFT JOIN levels_training l
+                      ON l.id = s.level_training_id
                    WHERE r.training_plan_template_id = t.id), 0)::double precision
                    AS "caloriesOutSum",
                  COALESCE((SELECT jsonb_agg(r.set_exercises_template_id

@@ -51,6 +51,13 @@ final _config = CatalogScreenConfig<ExerciseSet>(
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
+      key: 'levelTrainingId',
+      label: 'Уровень подготовки',
+      kind: CatalogFieldKind.select,
+      allowEmpty: true,
+      options: _levelOptions,
+    ),
+    CatalogFieldSpec(
       key: 'exercises',
       label: 'Упражнения в наборе',
       kind: CatalogFieldKind.exerciseList,
@@ -109,6 +116,7 @@ final _exerciseConfig = CatalogScreenConfig<ExerciseTemplate>(
 final _item = ExerciseSet.fromJson({
   'id': 'set-1',
   'name': 'Набор',
+  'level_training_id': 'level-1',
   'exercises': [
     {
       'exercise_id': 'ex1',
@@ -120,6 +128,10 @@ final _item = ExerciseSet.fromJson({
     },
   ],
 });
+
+List<CatalogOption> _levelOptions(WidgetRef ref) {
+  return const [CatalogOption('level-1', 'Новичок', calorieMultiplier: 0.5)];
+}
 
 void main() {
   test('заголовок создания набора', () {
@@ -188,7 +200,7 @@ void main() {
     expect(
       find.descendant(
         of: totals,
-        matching: find.textContaining('Калории: 12 ккал'),
+        matching: find.textContaining('Калории: 6 ккал'),
       ),
       findsOneWidget,
     );
@@ -229,7 +241,7 @@ void main() {
     expect(
       find.descendant(
         of: totals,
-        matching: find.textContaining('Калории: 15 ккал'),
+        matching: find.textContaining('Калории: 7,5 ккал'),
       ),
       findsOneWidget,
     );

@@ -485,6 +485,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     }
 
     final totals = _exerciseTotals(items, optionsById);
+    final calorieMultiplier = _exerciseCalorieMultiplier();
     final input = InputDecorator(
       decoration: InputDecoration(
         labelText: field.label,
@@ -503,6 +504,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
                 optionsById: optionsById,
                 editable: editable,
                 update: update,
+                calorieMultiplier: calorieMultiplier,
               ),
           if (editable && available.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -539,9 +541,28 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
           durationExec: totals.durationExec,
           durationRest: totals.durationRest,
           caloriesOut: totals.caloriesOut,
+          calorieMultiplier: calorieMultiplier,
         ),
       ],
     );
+  }
+
+  double _exerciseCalorieMultiplier() {
+    CatalogFieldSpec? levelField;
+    for (final field in widget.config.fields) {
+      if (field.key == 'levelTrainingId') {
+        levelField = field;
+        break;
+      }
+    }
+    if (levelField == null) return 1.0;
+    final selected = _values['levelTrainingId']?.toString();
+    if (selected == null || selected.isEmpty) return 1.0;
+    final options = levelField.options?.call(ref) ?? const <CatalogOption>[];
+    for (final option in options) {
+      if (option.value == selected) return option.calorieMultiplier ?? 1.0;
+    }
+    return 1.0;
   }
 
   ({double durationExec, double durationRest, double caloriesOut})
@@ -575,6 +596,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     required double durationExec,
     required double durationRest,
     required double caloriesOut,
+    required double calorieMultiplier,
   }) {
     final theme = Theme.of(context);
     final style = theme.textTheme.bodyMedium;
@@ -600,7 +622,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
             style: style,
           ),
           Text(
-            'Калории: ${_formatExerciseValue(caloriesOut, 'ккал')}',
+            'Калории: ${_formatExerciseValue(caloriesOut * calorieMultiplier, 'ккал')}',
             style: style,
           ),
         ],
@@ -614,6 +636,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     required Map<String, CatalogOption> optionsById,
     required bool editable,
     required void Function(List<Map<String, dynamic>>) update,
+    required double calorieMultiplier,
   }) {
     final item = items[index];
     final option = optionsById[item['exerciseId']?.toString()];
@@ -644,7 +667,11 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      _exerciseParamsSummary(item, option),
+                      _exerciseParamsSummary(
+                        item,
+                        option,
+                        calorieMultiplier: calorieMultiplier,
+                      ),
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
@@ -658,6 +685,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
                     index: index,
                     option: option,
                     onChanged: update,
+                    calorieMultiplier: calorieMultiplier,
                   ),
                   icon: const Icon(Icons.edit_outlined),
                 ),
@@ -733,8 +761,9 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
 
   String _exerciseParamsSummary(
     Map<String, dynamic> item,
-    CatalogOption? option,
-  ) {
+    CatalogOption? option, {
+    double calorieMultiplier = 1.0,
+  }) {
     final repeats = _effectiveExerciseValue(item, option, 'repeatQty');
     final exec = _formatExerciseValue(
       _effectiveExerciseValue(item, option, 'durationExec'),
@@ -745,7 +774,10 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
       'мин',
     );
     final calories = _formatExerciseValue(
-      _effectiveExerciseValue(item, option, 'caloriesOut'),
+      _scaledExerciseValue(
+        _effectiveExerciseValue(item, option, 'caloriesOut'),
+        calorieMultiplier,
+      ),
       'ккал',
     );
     return 'Повторы: ${repeats ?? '—'} · Время: $exec · '
@@ -762,6 +794,15 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
         ? number.toInt().toString()
         : number.toStringAsFixed(1).replaceAll('.', ',');
     return '$text $unit';
+  }
+
+  Object? _scaledExerciseValue(Object? value, double multiplier) {
+    if (value == null) return null;
+    final number = value is num
+        ? value.toDouble()
+        : double.tryParse(value.toString().replaceAll(',', '.'));
+    if (number == null) return value;
+    return double.parse((number * multiplier).toStringAsFixed(1));
   }
 
   Future<void> _openExercisePicker({
@@ -789,6 +830,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     required int index,
     required CatalogOption? option,
     required void Function(List<Map<String, dynamic>>) onChanged,
+    required double calorieMultiplier,
   }) async {
     final item = items[index];
     final name = _exerciseName(item, option);
@@ -809,6 +851,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
           _effectiveExerciseValue(item, option, 'caloriesOut'),
         ),
         caloriesPerMinute: _caloriesRateForItem(item, option),
+        calorieMultiplier: calorieMultiplier,
       ),
     );
     if (result == null || !mounted) return;
@@ -1130,6 +1173,7 @@ class _ExerciseParamsDialog extends StatefulWidget {
     required this.durationRest,
     required this.caloriesOut,
     required this.caloriesPerMinute,
+    required this.calorieMultiplier,
   });
 
   final String title;
@@ -1138,6 +1182,7 @@ class _ExerciseParamsDialog extends StatefulWidget {
   final String durationRest;
   final String caloriesOut;
   final double? caloriesPerMinute;
+  final double calorieMultiplier;
 
   @override
   State<_ExerciseParamsDialog> createState() => _ExerciseParamsDialogState();
@@ -1149,6 +1194,7 @@ class _ExerciseParamsDialogState extends State<_ExerciseParamsDialog> {
   late final TextEditingController _execController;
   late final TextEditingController _restController;
   late final TextEditingController _caloriesController;
+  double? _caloriesBase;
 
   @override
   void initState() {
@@ -1156,7 +1202,12 @@ class _ExerciseParamsDialogState extends State<_ExerciseParamsDialog> {
     _repeatController = TextEditingController(text: widget.repeatQty);
     _execController = TextEditingController(text: widget.durationExec);
     _restController = TextEditingController(text: widget.durationRest);
-    _caloriesController = TextEditingController(text: widget.caloriesOut);
+    _caloriesBase = _parseDouble(widget.caloriesOut);
+    _caloriesController = TextEditingController(
+      text: _caloriesBase == null
+          ? ''
+          : _formatNumber(_caloriesBase! * widget.calorieMultiplier),
+    );
     _execController.addListener(_recalculateCalories);
   }
 
@@ -1175,19 +1226,21 @@ class _ExerciseParamsDialogState extends State<_ExerciseParamsDialog> {
       'repeatQty': _repeatController.text.trim(),
       'durationExec': _execController.text.trim(),
       'durationRest': _restController.text.trim(),
-      'caloriesOut': _caloriesController.text.trim(),
+      'caloriesOut': _caloriesBase == null ? '' : _formatNumber(_caloriesBase!),
     });
   }
 
   void _recalculateCalories() {
     final duration = _parseDouble(_execController.text);
     if (duration == null) {
+      _caloriesBase = null;
       _caloriesController.text = '';
       return;
     }
     final rate = widget.caloriesPerMinute;
     if (rate == null) return;
-    final text = _formatNumber(rate * duration);
+    _caloriesBase = double.parse((rate * duration).toStringAsFixed(1));
+    final text = _formatNumber(_caloriesBase! * widget.calorieMultiplier);
     if (_caloriesController.text != text) {
       _caloriesController.text = text;
     }
@@ -1255,7 +1308,7 @@ class _ExerciseParamsDialogState extends State<_ExerciseParamsDialog> {
                   readOnly: true,
                   decoration: const InputDecoration(
                     labelText: 'Расход калорий, ккал',
-                    helperText: 'Рассчитывается автоматически',
+                    helperText: 'Рассчитывается автоматически с учётом уровня',
                   ),
                 ),
               ],

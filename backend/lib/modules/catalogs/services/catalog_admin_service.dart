@@ -505,6 +505,8 @@ class CatalogAdminService {
         return {
           'name': _requiredText(data, 'name'),
           'description': _optionalText(data, 'description'),
+          'calorieMultiplier':
+              _optionalDouble(data, 'calorieMultiplier', min: 0.01) ?? 1.0,
           'note': _note(data),
         };
       case CatalogKind.exerciseKinds:

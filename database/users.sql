@@ -127,6 +127,7 @@ CREATE TABLE levels_training (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) UNIQUE NOT NULL,
     description TEXT,
+    calorie_multiplier DOUBLE PRECISION NOT NULL DEFAULT 1.0,
     company_id UUID DEFAULT '00000000-0000-0000-0000-000000000000',
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),

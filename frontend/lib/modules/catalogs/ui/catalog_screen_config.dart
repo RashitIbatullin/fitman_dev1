@@ -25,6 +25,7 @@ class CatalogOption {
     this.durationRest,
     this.caloriesOut,
     this.caloriesPerMinute,
+    this.calorieMultiplier,
   });
 
   final String value;
@@ -38,6 +39,9 @@ class CatalogOption {
 
   /// Ставка расхода калорий (ккал/мин) для этого варианта.
   final double? caloriesPerMinute;
+
+  /// Множитель калорий уровня подготовки для этого варианта.
+  final double? calorieMultiplier;
 }
 
 typedef CatalogOptionsLoader = List<CatalogOption> Function(WidgetRef ref);

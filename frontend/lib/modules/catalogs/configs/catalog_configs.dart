@@ -55,7 +55,14 @@ List<CatalogOption> _levelOptions(WidgetRef ref) {
   final items =
       ref.watch(levelsCatalogProvider(false)).valueOrNull ??
       const <LevelTraining>[];
-  return [for (final item in items) CatalogOption(item.id, item.name)];
+  return [
+    for (final item in items)
+      CatalogOption(
+        item.id,
+        item.name,
+        calorieMultiplier: item.calorieMultiplier,
+      ),
+  ];
 }
 
 List<CatalogOption> _goalOptions(WidgetRef ref) {
@@ -195,6 +202,42 @@ final goalsCatalogConfig = CatalogScreenConfig<GoalTraining>(
   extraStatLabel: 'С замечанием',
   extraStatValue: (all) =>
       all.where((item) => item.note != null).length.toString(),
+);
+
+final levelsCatalogConfig = CatalogScreenConfig<LevelTraining>(
+  path: 'levels-training',
+  resource: 'catalog.levels_training',
+  title: 'Уровни фитнес-подготовки',
+  singular: 'Уровень подготовки',
+  icon: Icons.trending_up,
+  provider: levelsCatalogProvider,
+  parse: LevelTraining.fromJson,
+  toJson: (item) => item.toJson(),
+  titleOf: (item) => item.name,
+  groupOf: (_) => '',
+  metricOf: (item) => 'Множитель калорий: ${_number(item.calorieMultiplier)}',
+  searchTextOf: (item) =>
+      '${item.name} ${item.description ?? ''} ${item.note ?? ''}',
+  archivedAtOf: (item) => item.archivedAt,
+  createdByOf: (item) => item.createdBy,
+  groupLabel: 'Раздел',
+  fields: const [
+    CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
+    CatalogFieldSpec(
+      key: 'description',
+      label: 'Описание',
+      kind: CatalogFieldKind.multiline,
+    ),
+    CatalogFieldSpec(
+      key: 'calorieMultiplier',
+      label: 'Множитель калорий',
+      kind: CatalogFieldKind.decimal,
+      hint: '1.0 — базовый расход',
+    ),
+    CatalogFieldSpec(key: 'note', label: 'Примечание'),
+  ],
+  extraStatLabel: 'Уровней всего',
+  extraStatValue: (all) => all.length.toString(),
 );
 
 final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(

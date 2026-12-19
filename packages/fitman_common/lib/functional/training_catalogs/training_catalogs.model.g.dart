@@ -33,6 +33,8 @@ _$LevelTrainingImpl _$$LevelTrainingImplFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String,
       name: json['name'] as String,
       description: json['description'] as String?,
+      calorieMultiplier:
+          (json['calorie_multiplier'] as num?)?.toDouble() ?? 1.0,
       note: json['note'] as String?,
       archivedAt: json['archived_at'] as String?,
       createdBy: json['created_by'] as String?,
@@ -45,6 +47,7 @@ Map<String, dynamic> _$$LevelTrainingImplToJson(_$LevelTrainingImpl instance) =>
       'id': instance.id,
       'name': instance.name,
       'description': instance.description,
+      'calorie_multiplier': instance.calorieMultiplier,
       'note': instance.note,
       'archived_at': instance.archivedAt,
       'created_by': instance.createdBy,
