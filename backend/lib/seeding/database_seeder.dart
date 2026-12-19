@@ -234,11 +234,7 @@ class DatabaseSeeder {
     appLog.info('   📖 Created recommendation data.');
 
     appLog.info('🏋️ Seeding exercise catalogs...');
-    await _exerciseSeeder.seed(
-      adminId: adminId,
-      trainers: [ExerciseSeedOwner(id: trainerId, label: 'Тренер')],
-      levels: levels,
-    );
+    await _exerciseSeeder.seed(adminId: adminId, levels: levels);
   }
 
   Future<void> runMediumCenter() async {
@@ -1022,15 +1018,7 @@ class DatabaseSeeder {
     appLog.info('   ✅ Members assigned.');
 
     appLog.info('🏋️ Seeding exercise catalogs...');
-    await _exerciseSeeder.seed(
-      adminId: adminId,
-      trainers: [
-        ExerciseSeedOwner(id: trainerIdStatic, label: 'Тренер'),
-        for (var i = 0; i < trainerIds.length; i++)
-          ExerciseSeedOwner(id: trainerIds[i], label: 'Тренер-${i + 1}'),
-      ],
-      levels: levels,
-    );
+    await _exerciseSeeder.seed(adminId: adminId, levels: levels);
   }
 
   Future<void> runLoadTest({int userCount = 100}) async {
