@@ -2087,6 +2087,8 @@ mixin _$TrainingPlanTemplate {
   String? get goalTrainingId => throw _privateConstructorUsedError;
   String? get goalName => throw _privateConstructorUsedError;
   String? get description => throw _privateConstructorUsedError;
+  int get trainingFormat => throw _privateConstructorUsedError;
+  int get planningHorizon => throw _privateConstructorUsedError;
   String? get note => throw _privateConstructorUsedError;
   bool get isPublic => throw _privateConstructorUsedError;
   String? get createdByName => throw _privateConstructorUsedError;
@@ -2125,6 +2127,8 @@ abstract class $TrainingPlanTemplateCopyWith<$Res> {
     String? goalTrainingId,
     String? goalName,
     String? description,
+    int trainingFormat,
+    int planningHorizon,
     String? note,
     bool isPublic,
     String? createdByName,
@@ -2165,6 +2169,8 @@ class _$TrainingPlanTemplateCopyWithImpl<
     Object? goalTrainingId = freezed,
     Object? goalName = freezed,
     Object? description = freezed,
+    Object? trainingFormat = null,
+    Object? planningHorizon = null,
     Object? note = freezed,
     Object? isPublic = null,
     Object? createdByName = freezed,
@@ -2202,6 +2208,14 @@ class _$TrainingPlanTemplateCopyWithImpl<
                 ? _value.description
                 : description // ignore: cast_nullable_to_non_nullable
                       as String?,
+            trainingFormat: null == trainingFormat
+                ? _value.trainingFormat
+                : trainingFormat // ignore: cast_nullable_to_non_nullable
+                      as int,
+            planningHorizon: null == planningHorizon
+                ? _value.planningHorizon
+                : planningHorizon // ignore: cast_nullable_to_non_nullable
+                      as int,
             note: freezed == note
                 ? _value.note
                 : note // ignore: cast_nullable_to_non_nullable
@@ -2279,6 +2293,8 @@ abstract class _$$TrainingPlanTemplateImplCopyWith<$Res>
     String? goalTrainingId,
     String? goalName,
     String? description,
+    int trainingFormat,
+    int planningHorizon,
     String? note,
     bool isPublic,
     String? createdByName,
@@ -2315,6 +2331,8 @@ class __$$TrainingPlanTemplateImplCopyWithImpl<$Res>
     Object? goalTrainingId = freezed,
     Object? goalName = freezed,
     Object? description = freezed,
+    Object? trainingFormat = null,
+    Object? planningHorizon = null,
     Object? note = freezed,
     Object? isPublic = null,
     Object? createdByName = freezed,
@@ -2352,6 +2370,14 @@ class __$$TrainingPlanTemplateImplCopyWithImpl<$Res>
             ? _value.description
             : description // ignore: cast_nullable_to_non_nullable
                   as String?,
+        trainingFormat: null == trainingFormat
+            ? _value.trainingFormat
+            : trainingFormat // ignore: cast_nullable_to_non_nullable
+                  as int,
+        planningHorizon: null == planningHorizon
+            ? _value.planningHorizon
+            : planningHorizon // ignore: cast_nullable_to_non_nullable
+                  as int,
         note: freezed == note
             ? _value.note
             : note // ignore: cast_nullable_to_non_nullable
@@ -2422,6 +2448,8 @@ class _$TrainingPlanTemplateImpl implements _TrainingPlanTemplate {
     this.goalTrainingId,
     this.goalName,
     this.description,
+    this.trainingFormat = 0,
+    this.planningHorizon = 1,
     this.note,
     this.isPublic = true,
     this.createdByName,
@@ -2451,6 +2479,12 @@ class _$TrainingPlanTemplateImpl implements _TrainingPlanTemplate {
   final String? goalName;
   @override
   final String? description;
+  @override
+  @JsonKey()
+  final int trainingFormat;
+  @override
+  @JsonKey()
+  final int planningHorizon;
   @override
   final String? note;
   @override
@@ -2496,7 +2530,7 @@ class _$TrainingPlanTemplateImpl implements _TrainingPlanTemplate {
 
   @override
   String toString() {
-    return 'TrainingPlanTemplate(id: $id, name: $name, goalTrainingId: $goalTrainingId, goalName: $goalName, description: $description, note: $note, isPublic: $isPublic, createdByName: $createdByName, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt, setIds: $setIds, setQty: $setQty, exerciseQty: $exerciseQty, durationExecSum: $durationExecSum, durationRestSum: $durationRestSum, durationSum: $durationSum, caloriesOutSum: $caloriesOutSum)';
+    return 'TrainingPlanTemplate(id: $id, name: $name, goalTrainingId: $goalTrainingId, goalName: $goalName, description: $description, trainingFormat: $trainingFormat, planningHorizon: $planningHorizon, note: $note, isPublic: $isPublic, createdByName: $createdByName, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt, setIds: $setIds, setQty: $setQty, exerciseQty: $exerciseQty, durationExecSum: $durationExecSum, durationRestSum: $durationRestSum, durationSum: $durationSum, caloriesOutSum: $caloriesOutSum)';
   }
 
   @override
@@ -2512,6 +2546,10 @@ class _$TrainingPlanTemplateImpl implements _TrainingPlanTemplate {
                 other.goalName == goalName) &&
             (identical(other.description, description) ||
                 other.description == description) &&
+            (identical(other.trainingFormat, trainingFormat) ||
+                other.trainingFormat == trainingFormat) &&
+            (identical(other.planningHorizon, planningHorizon) ||
+                other.planningHorizon == planningHorizon) &&
             (identical(other.note, note) || other.note == note) &&
             (identical(other.isPublic, isPublic) ||
                 other.isPublic == isPublic) &&
@@ -2548,6 +2586,8 @@ class _$TrainingPlanTemplateImpl implements _TrainingPlanTemplate {
     goalTrainingId,
     goalName,
     description,
+    trainingFormat,
+    planningHorizon,
     note,
     isPublic,
     createdByName,
@@ -2589,6 +2629,8 @@ abstract class _TrainingPlanTemplate implements TrainingPlanTemplate {
     final String? goalTrainingId,
     final String? goalName,
     final String? description,
+    final int trainingFormat,
+    final int planningHorizon,
     final String? note,
     final bool isPublic,
     final String? createdByName,
@@ -2618,6 +2660,10 @@ abstract class _TrainingPlanTemplate implements TrainingPlanTemplate {
   String? get goalName;
   @override
   String? get description;
+  @override
+  int get trainingFormat;
+  @override
+  int get planningHorizon;
   @override
   String? get note;
   @override

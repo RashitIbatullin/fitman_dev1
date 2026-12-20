@@ -199,6 +199,32 @@ String _specializationLabel(int value) {
   }
 }
 
+String _trainingFormatLabel(int value) {
+  switch (value) {
+    case 1:
+      return 'Индивидуальный';
+    case 2:
+      return 'Мини-группа';
+    case 3:
+      return 'Групповой';
+    default:
+      return 'Универсальный';
+  }
+}
+
+String _planningHorizonLabel(int value) {
+  switch (value) {
+    case 2:
+      return '2–6 недель';
+    case 3:
+      return 'Сезон';
+    case 4:
+      return 'Год';
+    default:
+      return 'Недельный';
+  }
+}
+
 const _educationOptions = [
   CatalogOption('0', 'Высшее'),
   CatalogOption('1', 'Среднее'),
@@ -209,6 +235,20 @@ const _specializationOptions = [
   CatalogOption('0', 'Фитнес'),
   CatalogOption('1', 'Йога'),
   CatalogOption('2', 'Реабилитация'),
+];
+
+const _trainingFormatOptions = [
+  CatalogOption('0', 'Универсальный'),
+  CatalogOption('1', 'Индивидуальный'),
+  CatalogOption('3', 'Групповой'),
+  CatalogOption('2', 'Мини-группа'),
+];
+
+const _planningHorizonOptions = [
+  CatalogOption('1', 'Недельный'),
+  CatalogOption('2', '2–6 недель'),
+  CatalogOption('3', 'Сезон'),
+  CatalogOption('4', 'Год'),
 ];
 
 final goalsCatalogConfig = CatalogScreenConfig<GoalTraining>(
@@ -521,12 +561,16 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
   titleOf: (item) => item.name,
   groupOf: (item) => item.goalName ?? 'Без цели',
   metricOf: (item) =>
+      '${_trainingFormatLabel(item.trainingFormat)} · '
+      '${_planningHorizonLabel(item.planningHorizon)} · '
       'Наборов: ${item.setQty} · Упражнений: ${item.exerciseQty} · '
       'Длительность: ${_number(item.durationSum)} мин · '
       '${_number(item.caloriesOutSum)} ккал',
   searchTextOf: (item) =>
       '${item.name} ${item.goalName ?? ''} ${item.description ?? ''} '
-      '${item.note ?? ''} ${item.createdByName ?? ''}',
+      '${item.note ?? ''} ${item.createdByName ?? ''} '
+      '${_trainingFormatLabel(item.trainingFormat)} '
+      '${_planningHorizonLabel(item.planningHorizon)}',
   ownerOf: (item) => item.createdByName ?? '',
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
@@ -542,6 +586,22 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
       kind: CatalogFieldKind.select,
       allowEmpty: true,
       options: _goalOptions,
+    ),
+    CatalogFieldSpec(
+      key: 'trainingFormat',
+      label: 'Формат тренировок',
+      kind: CatalogFieldKind.select,
+      required: true,
+      defaultValue: '0',
+      options: _trainingFormatOptionsLoader,
+    ),
+    CatalogFieldSpec(
+      key: 'planningHorizon',
+      label: 'Горизонт планирования',
+      kind: CatalogFieldKind.select,
+      required: true,
+      defaultValue: '1',
+      options: _planningHorizonOptionsLoader,
     ),
     CatalogFieldSpec(
       key: 'description',
@@ -683,3 +743,9 @@ List<CatalogOption> _educationOptionsLoader(WidgetRef ref) => _educationOptions;
 
 List<CatalogOption> _specializationOptionsLoader(WidgetRef ref) =>
     _specializationOptions;
+
+List<CatalogOption> _trainingFormatOptionsLoader(WidgetRef ref) =>
+    _trainingFormatOptions;
+
+List<CatalogOption> _planningHorizonOptionsLoader(WidgetRef ref) =>
+    _planningHorizonOptions;

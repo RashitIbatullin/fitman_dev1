@@ -355,12 +355,16 @@ void main() {
           'name': 'План тренировок $suffix',
           'goalTrainingId': goalId,
           'description': 'Описание плана',
+          'trainingFormat': 3,
+          'planningHorizon': 2,
           'setIds': [secondSet['id'], set['id']],
         },
         user: admin,
         audit: auditOf(admin),
       );
       expect(plan['description'], 'Описание плана');
+      expect(plan['trainingFormat'], 3);
+      expect(plan['planningHorizon'], 2);
       expect(plan['setIds'], [secondSet['id'], set['id']]);
       expect(plan['setQty'], 2);
       expect(plan['createdByName'], 'Иванов И.');

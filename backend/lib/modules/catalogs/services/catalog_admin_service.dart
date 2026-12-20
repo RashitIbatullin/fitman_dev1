@@ -273,6 +273,8 @@ class CatalogAdminService {
         } else ...{
           'goalTrainingId': old['goalTrainingId'],
           'description': old['description'],
+          'trainingFormat': old['trainingFormat'],
+          'planningHorizon': old['planningHorizon'],
           'setIds': old['setIds'],
         },
       };
@@ -557,6 +559,12 @@ class CatalogAdminService {
             'Некорректный уровень подготовки',
           ),
           'description': _optionalText(data, 'description'),
+          if (data.containsKey('trainingFormat'))
+            'trainingFormat':
+                _optionalInt(data, 'trainingFormat', min: 0, max: 3) ?? 0,
+          if (data.containsKey('planningHorizon'))
+            'planningHorizon':
+                _optionalInt(data, 'planningHorizon', min: 1, max: 4) ?? 1,
           if (allowVisibility && data.containsKey('isPublic'))
             'isPublic': _optionalBool(data, 'isPublic') ?? true,
           if (data.containsKey('calorieMultiplier'))
@@ -752,7 +760,12 @@ class CatalogAdminService {
     return result;
   }
 
-  int? _optionalInt(Map<String, dynamic> data, String field, {int? min}) {
+  int? _optionalInt(
+    Map<String, dynamic> data,
+    String field, {
+    int? min,
+    int? max,
+  }) {
     final raw = data[field];
     if (raw == null || raw.toString().trim().isEmpty) return null;
     final value = raw is num ? raw.toInt() : int.tryParse(raw.toString());
@@ -761,6 +774,9 @@ class CatalogAdminService {
     }
     if (min != null && value < min) {
       throw ValidationException('Поле $field не может быть меньше $min');
+    }
+    if (max != null && value > max) {
+      throw ValidationException('Поле $field не может быть больше $max');
     }
     return value;
   }

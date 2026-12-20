@@ -62,6 +62,7 @@ class CatalogFieldSpec {
     this.calculatedFrom,
     this.rateFrom,
     this.optionRate,
+    this.defaultValue,
   });
 
   final String key;
@@ -95,6 +96,9 @@ class CatalogFieldSpec {
 
   /// Ставка ккал/мин для выбранного значения поля `rateFrom`.
   final double? Function(WidgetRef ref, String? value)? optionRate;
+
+  /// Значение по умолчанию для select-поля при создании записи.
+  final String? defaultValue;
 }
 
 /// Описание экрана каталога для общего каркаса.

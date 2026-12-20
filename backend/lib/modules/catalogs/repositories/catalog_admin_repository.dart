@@ -518,6 +518,8 @@ class CatalogAdminRepository {
           _Column('name', 'name'),
           _Column('goalTrainingId', 'goal_training_id', 'uuid'),
           _Column('description', 'description'),
+          _Column('trainingFormat', 'training_format', 'smallint'),
+          _Column('planningHorizon', 'planning_horizon', 'smallint'),
           _Column('isPublic', 'is_public', 'boolean'),
           _Column('note', 'note'),
         ];
@@ -693,6 +695,8 @@ class CatalogAdminRepository {
                  t.goal_training_id AS "goalTrainingId",
                  g.name AS "goalName",
                  t.description,
+                 t.training_format AS "trainingFormat",
+                 t.planning_horizon AS "planningHorizon",
                  t.note,
                  t.is_public AS "isPublic",
                  NULLIF(TRIM(CONCAT_WS(' ',

@@ -88,12 +88,16 @@ void main() {
         'id': 'plan-1',
         'name': 'План силы',
         'description': 'Три раза в неделю',
+        'trainingFormat': 3,
+        'planningHorizon': 2,
         'isPublic': true,
         'createdByName': 'Петров П.',
         'setIds': ['set-2', 'set-1'],
       }),
     );
     expect(plan.description, 'Три раза в неделю');
+    expect(plan.trainingFormat, 3);
+    expect(plan.planningHorizon, 2);
     expect(plan.isPublic, isTrue);
     expect(plan.createdByName, 'Петров П.');
     expect(plan.setIds, ['set-2', 'set-1']);

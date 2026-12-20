@@ -83,7 +83,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
           _values[field.key] = raw == null ? field.defaultBool : raw == true;
         case CatalogFieldKind.select:
           _values[field.key] = raw == null || raw.toString().isEmpty
-              ? null
+              ? field.defaultValue
               : raw.toString();
         case CatalogFieldKind.multiSelect:
           _values[field.key] = raw is List

@@ -125,6 +125,8 @@ class TrainingPlanTemplate with _$TrainingPlanTemplate {
     String? goalTrainingId,
     String? goalName,
     String? description,
+    @Default(0) int trainingFormat,
+    @Default(1) int planningHorizon,
     String? note,
     @Default(true) bool isPublic,
     String? createdByName,

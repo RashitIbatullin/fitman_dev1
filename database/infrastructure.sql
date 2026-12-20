@@ -154,6 +154,8 @@ CREATE TABLE training_plan_templates (
   goal_training_id UUID REFERENCES goals_training(id),
   description TEXT,
   is_public BOOLEAN NOT NULL DEFAULT TRUE,
+  training_format SMALLINT NOT NULL DEFAULT 0,
+  planning_horizon SMALLINT NOT NULL DEFAULT 1,
   company_id UUID DEFAULT '00000000-0000-0000-0000-000000000000',
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),

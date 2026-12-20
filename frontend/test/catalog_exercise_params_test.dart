@@ -164,6 +164,19 @@ void main() {
     }
   });
 
+  test('формат и горизонт планирования заданы у плана по умолчанию', () {
+    final format = trainingPlansCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'trainingFormat',
+    );
+    final horizon = trainingPlansCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'planningHorizon',
+    );
+    expect(format.defaultValue, '0');
+    expect(horizon.defaultValue, '1');
+    expect(format.required, isTrue);
+    expect(horizon.required, isTrue);
+  });
+
   test('ставка калорий по видам упражнений', () {
     expect(ExerciseCalories.ratePerMinute('Силовые упражнения'), 6);
     expect(ExerciseCalories.ratePerMinute('Кардиоупражнения'), 9);
