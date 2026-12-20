@@ -612,6 +612,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
       key: 'setIds',
       label: 'Наборы упражнений в плане',
       kind: CatalogFieldKind.multiSelect,
+      hint: 'Добавить набор',
       options: _setOptions,
     ),
     CatalogFieldSpec(

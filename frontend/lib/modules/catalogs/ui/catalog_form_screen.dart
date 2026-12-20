@@ -445,9 +445,9 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
                 'catalog-multiselect-add-${field.key}-${selected.length}',
               ),
               isExpanded: true,
-              decoration: const InputDecoration(
-                hintText: 'Добавить элемент',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: field.hint ?? 'Добавить элемент',
+                border: const OutlineInputBorder(),
                 isDense: true,
               ),
               items: [

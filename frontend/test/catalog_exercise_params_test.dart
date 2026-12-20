@@ -175,6 +175,10 @@ void main() {
     expect(horizon.defaultValue, '1');
     expect(format.required, isTrue);
     expect(horizon.required, isTrue);
+    final setIdsField = trainingPlansCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'setIds',
+    );
+    expect(setIdsField.hint, 'Добавить набор');
   });
 
   test('ставка калорий по видам упражнений', () {
