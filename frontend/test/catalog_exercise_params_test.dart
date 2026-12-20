@@ -179,6 +179,7 @@ void main() {
       (item) => item.key == 'setIds',
     );
     expect(setIdsField.hint, 'Добавить набор');
+    expect(trainingPlansCatalogConfig.detailsBuilder, isNotNull);
   });
 
   test('ставка калорий по видам упражнений', () {

@@ -46,6 +46,10 @@ class CatalogOption {
 
 typedef CatalogOptionsLoader = List<CatalogOption> Function(WidgetRef ref);
 
+/// Дополнительный блок под полями карточки каталога.
+typedef CatalogDetailsBuilder<T> =
+    Widget Function(BuildContext context, WidgetRef ref, T item);
+
 /// Описание поля формы каталога.
 class CatalogFieldSpec {
   const CatalogFieldSpec({
@@ -129,6 +133,7 @@ class CatalogScreenConfig<T> {
     this.createTitle,
     this.groupOptions,
     this.groupHint,
+    this.detailsBuilder,
   });
 
   /// Сегмент `/api/catalog/<path>`.
@@ -187,4 +192,7 @@ class CatalogScreenConfig<T> {
 
   /// Подсказка под фильтром по разделу (значения и влияние параметра).
   final String? groupHint;
+
+  /// Например, связанные слоты в карточке плана тренировок.
+  final CatalogDetailsBuilder<T>? detailsBuilder;
 }

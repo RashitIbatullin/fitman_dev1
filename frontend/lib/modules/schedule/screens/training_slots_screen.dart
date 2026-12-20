@@ -9,6 +9,7 @@ import '../../../modules/users/providers/auth_provider.dart';
 import '../../../services/api/services_api.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../../catalogs/providers/catalog_providers.dart';
 import '../../services/utils/purchase_ui.dart';
 import 'slot_lessons_screen.dart';
 import 'lesson_reschedules_screen.dart';
@@ -165,6 +166,15 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       return;
     }
 
+    var planNames = const <String, String>{};
+    try {
+      final plans = await ref.read(trainingPlansCatalogProvider(false).future);
+      planNames = {for (final plan in plans) plan.id: plan.name};
+    } catch (_) {
+      planNames = const <String, String>{};
+    }
+    if (!mounted) return;
+
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (context) => _TrainingSlotDialog(
@@ -173,6 +183,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         groupNames: _groupNames,
         groupCapacities: _groupCapacities,
         equipmentNames: _equipmentNames,
+        planNames: planNames,
         initialSlot: slot,
         initialFormat: slot == null ? _formatFilter : null,
         initialTrainerId: slot == null ? widget.initialTrainerId : null,
@@ -1158,6 +1169,7 @@ class _TrainingSlotDialog extends StatefulWidget {
     required this.groupNames,
     required this.groupCapacities,
     required this.equipmentNames,
+    required this.planNames,
     this.initialSlot,
     this.initialFormat,
     this.initialTrainerId,
@@ -1168,6 +1180,7 @@ class _TrainingSlotDialog extends StatefulWidget {
   final Map<String, String> groupNames;
   final Map<String, int> groupCapacities;
   final Map<String, String> equipmentNames;
+  final Map<String, String> planNames;
   final Map<String, dynamic>? initialSlot;
   final int? initialFormat;
   final String? initialTrainerId;
@@ -1181,6 +1194,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   late String _trainerId;
   late String _roomId;
   String? _groupId;
+  String? _planId;
   String? _zoneId;
   int _programMode = 1;
   int _subgroupCount = 1;
@@ -1209,6 +1223,8 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
           ? null
           : widget.groupNames.keys.first;
     }
+    final planId = slot?['plan_id']?.toString();
+    _planId = planId == null || planId.isEmpty ? null : planId;
     final trainerId = slot?['trainer_id']?.toString();
     final preferredTrainerId = widget.initialTrainerId;
     _trainerId = widget.trainerNames.containsKey(trainerId)
@@ -1538,6 +1554,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       'room_id': _roomId,
       'room_zone_id': _zoneId,
       'group_id': _format == 3 ? _groupId : null,
+      'plan_id': _planId,
       'program_mode': _format == 2 ? _programMode : 1,
       'subgroup_count': _format == 2 ? _subgroupCount : 1,
       'capacity_min': _format == 2 ? 2 : 1,
@@ -1599,6 +1616,29 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                   }),
                 ),
               ],
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String?>(
+                initialValue: _planId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'План тренировок'),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('Без плана'),
+                  ),
+                  if (_planId != null && !widget.planNames.containsKey(_planId))
+                    DropdownMenuItem<String?>(
+                      value: _planId,
+                      child: const Text('Текущий план'),
+                    ),
+                  for (final entry in widget.planNames.entries)
+                    DropdownMenuItem<String?>(
+                      value: entry.key,
+                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (value) => setState(() => _planId = value),
+              ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _trainerId,

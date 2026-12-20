@@ -2,6 +2,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../services/api_service.dart';
 import '../../equipment/providers/equipment/equipment_provider.dart';
 import '../providers/catalog_providers.dart';
 import '../ui/catalog_screen_config.dart';
@@ -578,6 +579,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
   groupOptions: _goalNames,
   trainerOwned: true,
   cloneable: true,
+  detailsBuilder: _planLinkedSlotsDetails,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
@@ -750,3 +752,121 @@ List<CatalogOption> _trainingFormatOptionsLoader(WidgetRef ref) =>
 
 List<CatalogOption> _planningHorizonOptionsLoader(WidgetRef ref) =>
     _planningHorizonOptions;
+
+Widget _planLinkedSlotsDetails(
+  BuildContext context,
+  WidgetRef ref,
+  TrainingPlanTemplate plan,
+) {
+  return _PlanLinkedSlots(planId: plan.id);
+}
+
+/// Связанные с планом слоты и их расписание (только для чтения).
+class _PlanLinkedSlots extends StatefulWidget {
+  const _PlanLinkedSlots({required this.planId});
+
+  final String planId;
+
+  @override
+  State<_PlanLinkedSlots> createState() => _PlanLinkedSlotsState();
+}
+
+class _PlanLinkedSlotsState extends State<_PlanLinkedSlots> {
+  late Future<List<dynamic>> _slotsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _slotsFuture = ApiService.getTrainingSlots();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FutureBuilder<List<dynamic>>(
+      future: _slotsFuture,
+      builder: (context, snapshot) {
+        final slots = (snapshot.data ?? const [])
+            .whereType<Map>()
+            .where((slot) => slot['plan_id']?.toString() == widget.planId)
+            .toList();
+        return Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.event_repeat,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Расписание по плану',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const LinearProgressIndicator()
+              else if (snapshot.hasError)
+                Text(
+                  'Не удалось загрузить связанные слоты',
+                  style: TextStyle(color: theme.colorScheme.error),
+                )
+              else if (slots.isEmpty)
+                const Text('План пока не привязан ни к одному слоту')
+              else
+                for (final slot in slots)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '${_slotFormatLabel((slot['format'] as num?)?.toInt() ?? 1)} · '
+                      '${_slotScheduleLabel(slot)}',
+                    ),
+                  ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+String _slotFormatLabel(int format) {
+  switch (format) {
+    case 2:
+      return 'Мини-группа';
+    case 3:
+      return 'Групповой';
+    default:
+      return 'Индивидуальный';
+  }
+}
+
+String _slotScheduleLabel(Map slot) {
+  final schedule = (slot['schedule'] as List? ?? const [])
+      .whereType<Map>()
+      .toList();
+  if (schedule.isEmpty) return 'расписание не задано';
+  const days = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  return schedule
+      .map((item) {
+        final day = (item['day_of_week'] as num?)?.toInt() ?? 0;
+        final start = item['start_time']?.toString() ?? '';
+        final end = item['end_time']?.toString() ?? '';
+        final startText = start.length >= 5 ? start.substring(0, 5) : start;
+        final endText = end.length >= 5 ? end.substring(0, 5) : end;
+        return '${day >= 1 && day <= 7 ? days[day] : '?'} $startText–$endText';
+      })
+      .join(', ');
+}

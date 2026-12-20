@@ -222,6 +222,8 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
           children: [
             for (final field in config.fields)
               _buildField(field, isAdmin: isAdmin),
+            if (widget.item != null && config.detailsBuilder != null)
+              config.detailsBuilder!(context, ref, widget.item as T),
           ],
         ),
       ),
