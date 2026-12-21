@@ -11,12 +11,14 @@ void main() {
         'kindId': 'kind-1',
         'kindName': 'Силовые упражнения',
         'equipmentTypeName': 'Тренажёр',
+        'createdByName': 'Петров П.',
         'isPublic': false,
       }),
     );
     expect(type.kindId, 'kind-1');
     expect(type.kindName, 'Силовые упражнения');
     expect(type.equipmentTypeName, 'Тренажёр');
+    expect(type.createdByName, 'Петров П.');
     expect(type.isPublic, isFalse);
 
     final exercise = ExerciseTemplate.fromJson(

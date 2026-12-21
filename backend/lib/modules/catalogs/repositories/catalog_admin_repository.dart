@@ -594,6 +594,7 @@ class CatalogAdminRepository {
           FROM types_exercis t
           LEFT JOIN kinds_exercis k ON k.id = t.kind_exercis_id
           LEFT JOIN equipment_types e ON e.id = t.equipment_type_id
+          LEFT JOIN users u ON u.id = t.created_by
         ''';
       case CatalogKind.exercises:
         return '''

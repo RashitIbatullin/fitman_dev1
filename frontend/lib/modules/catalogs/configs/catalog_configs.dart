@@ -354,6 +354,7 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
   parse: ExerciseType.fromJson,
   toJson: (item) => item.toJson(),
   titleOf: (item) => item.name,
+  viewTitleOf: (item) => 'Тип: ${item.name}',
   groupOf: (item) => item.kindName ?? 'Без вида',
   metricOf: (item) {
     final equipment = item.equipmentTypeName == null
@@ -363,7 +364,8 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
     return '$equipment · $access';
   },
   searchTextOf: (item) =>
-      '${item.name} ${item.kindName ?? ''} ${item.equipmentTypeName ?? ''}',
+      '${item.name} ${item.kindName ?? ''} ${item.equipmentTypeName ?? ''} '
+      '${item.createdByName ?? ''}',
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Вид упражнения',
@@ -392,6 +394,7 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
       defaultBool: false,
     ),
     CatalogFieldSpec(key: 'note', label: 'Примечание'),
+    CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
   ],
   extraStatLabel: 'С оборудованием',
   extraStatValue: (all) =>

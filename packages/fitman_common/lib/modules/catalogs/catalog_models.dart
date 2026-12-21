@@ -32,6 +32,7 @@ class ExerciseType with _$ExerciseType {
     String? equipmentTypeName,
     @Default(true) bool isPublic,
     String? note,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,

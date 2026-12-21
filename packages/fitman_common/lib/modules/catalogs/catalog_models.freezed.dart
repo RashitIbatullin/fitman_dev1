@@ -325,6 +325,7 @@ mixin _$ExerciseType {
   String? get equipmentTypeName => throw _privateConstructorUsedError;
   bool get isPublic => throw _privateConstructorUsedError;
   String? get note => throw _privateConstructorUsedError;
+  String? get createdByName => throw _privateConstructorUsedError;
   String? get archivedAt => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
   String? get createdAt => throw _privateConstructorUsedError;
@@ -356,6 +357,7 @@ abstract class $ExerciseTypeCopyWith<$Res> {
     String? equipmentTypeName,
     bool isPublic,
     String? note,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,
@@ -386,6 +388,7 @@ class _$ExerciseTypeCopyWithImpl<$Res, $Val extends ExerciseType>
     Object? equipmentTypeName = freezed,
     Object? isPublic = null,
     Object? note = freezed,
+    Object? createdByName = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
     Object? createdAt = freezed,
@@ -424,6 +427,10 @@ class _$ExerciseTypeCopyWithImpl<$Res, $Val extends ExerciseType>
             note: freezed == note
                 ? _value.note
                 : note // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            createdByName: freezed == createdByName
+                ? _value.createdByName
+                : createdByName // ignore: cast_nullable_to_non_nullable
                       as String?,
             archivedAt: freezed == archivedAt
                 ? _value.archivedAt
@@ -465,6 +472,7 @@ abstract class _$$ExerciseTypeImplCopyWith<$Res>
     String? equipmentTypeName,
     bool isPublic,
     String? note,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,
@@ -494,6 +502,7 @@ class __$$ExerciseTypeImplCopyWithImpl<$Res>
     Object? equipmentTypeName = freezed,
     Object? isPublic = null,
     Object? note = freezed,
+    Object? createdByName = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
     Object? createdAt = freezed,
@@ -533,6 +542,10 @@ class __$$ExerciseTypeImplCopyWithImpl<$Res>
             ? _value.note
             : note // ignore: cast_nullable_to_non_nullable
                   as String?,
+        createdByName: freezed == createdByName
+            ? _value.createdByName
+            : createdByName // ignore: cast_nullable_to_non_nullable
+                  as String?,
         archivedAt: freezed == archivedAt
             ? _value.archivedAt
             : archivedAt // ignore: cast_nullable_to_non_nullable
@@ -566,6 +579,7 @@ class _$ExerciseTypeImpl implements _ExerciseType {
     this.equipmentTypeName,
     this.isPublic = true,
     this.note,
+    this.createdByName,
     this.archivedAt,
     this.createdBy,
     this.createdAt,
@@ -593,6 +607,8 @@ class _$ExerciseTypeImpl implements _ExerciseType {
   @override
   final String? note;
   @override
+  final String? createdByName;
+  @override
   final String? archivedAt;
   @override
   final String? createdBy;
@@ -603,7 +619,7 @@ class _$ExerciseTypeImpl implements _ExerciseType {
 
   @override
   String toString() {
-    return 'ExerciseType(id: $id, name: $name, kindId: $kindId, kindName: $kindName, equipmentTypeId: $equipmentTypeId, equipmentTypeName: $equipmentTypeName, isPublic: $isPublic, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'ExerciseType(id: $id, name: $name, kindId: $kindId, kindName: $kindName, equipmentTypeId: $equipmentTypeId, equipmentTypeName: $equipmentTypeName, isPublic: $isPublic, note: $note, createdByName: $createdByName, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -623,6 +639,8 @@ class _$ExerciseTypeImpl implements _ExerciseType {
             (identical(other.isPublic, isPublic) ||
                 other.isPublic == isPublic) &&
             (identical(other.note, note) || other.note == note) &&
+            (identical(other.createdByName, createdByName) ||
+                other.createdByName == createdByName) &&
             (identical(other.archivedAt, archivedAt) ||
                 other.archivedAt == archivedAt) &&
             (identical(other.createdBy, createdBy) ||
@@ -645,6 +663,7 @@ class _$ExerciseTypeImpl implements _ExerciseType {
     equipmentTypeName,
     isPublic,
     note,
+    createdByName,
     archivedAt,
     createdBy,
     createdAt,
@@ -675,6 +694,7 @@ abstract class _ExerciseType implements ExerciseType {
     final String? equipmentTypeName,
     final bool isPublic,
     final String? note,
+    final String? createdByName,
     final String? archivedAt,
     final String? createdBy,
     final String? createdAt,
@@ -700,6 +720,8 @@ abstract class _ExerciseType implements ExerciseType {
   bool get isPublic;
   @override
   String? get note;
+  @override
+  String? get createdByName;
   @override
   String? get archivedAt;
   @override

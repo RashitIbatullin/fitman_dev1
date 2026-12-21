@@ -195,6 +195,19 @@ void main() {
     );
   });
 
+  test('карточка типа показывает автора и заголовок «Тип: …»', () {
+    final authorField = exerciseTypesCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'createdByName',
+    );
+    expect(authorField.label, 'Автор');
+    expect(authorField.readOnly, isTrue);
+    final type = ExerciseType(id: 't1', name: 'Циклические');
+    expect(
+      exerciseTypesCatalogConfig.viewTitleOf?.call(type),
+      'Тип: Циклические',
+    );
+  });
+
   test('ставка калорий по видам упражнений', () {
     expect(ExerciseCalories.ratePerMinute('Силовые упражнения'), 6);
     expect(ExerciseCalories.ratePerMinute('Кардиоупражнения'), 9);
