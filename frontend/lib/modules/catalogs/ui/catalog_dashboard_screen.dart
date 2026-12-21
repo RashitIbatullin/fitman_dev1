@@ -258,7 +258,7 @@ class _CatalogDashboardScreenState<T>
             value: effectiveOwner ?? '',
             isExpanded: true,
             decoration: const InputDecoration(
-              labelText: 'Владелец',
+              labelText: 'Автор',
               border: OutlineInputBorder(),
               isDense: true,
             ),
