@@ -582,6 +582,11 @@ class CatalogAdminRepository {
                  e.name AS "equipmentTypeName",
                  t.is_public AS "isPublic",
                  t.note,
+                 NULLIF(TRIM(CONCAT_WS(' ',
+                   u.last_name,
+                   CASE WHEN COALESCE(u.first_name, '') <> ''
+                        THEN UPPER(LEFT(u.first_name, 1)) || '.' END
+                 )), '') AS "createdByName",
                  t.archived_at AS "archivedAt",
                  t.created_by AS "createdBy",
                  t.created_at AS "createdAt",
@@ -608,6 +613,7 @@ class CatalogAdminRepository {
                  t.updated_at AS "updatedAt"
           FROM exercises_templates t
           LEFT JOIN types_exercis ty ON ty.id = t.type_exercis_id
+          LEFT JOIN users u ON u.id = t.created_by
         ''';
       case CatalogKind.exerciseSets:
         return '''

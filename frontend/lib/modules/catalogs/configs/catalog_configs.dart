@@ -409,6 +409,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
   parse: ExerciseTemplate.fromJson,
   toJson: (item) => item.toJson(),
   titleOf: (item) => item.name,
+  viewTitleOf: (item) => 'Упражнение: ${item.name}',
   groupOf: (item) => item.typeName ?? 'Без типа',
   metricOf: (item) {
     final parts = <String>[
@@ -424,7 +425,8 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
     return parts.join(' · ');
   },
   searchTextOf: (item) =>
-      '${item.name} ${item.typeName ?? ''} ${item.note ?? ''}',
+      '${item.name} ${item.typeName ?? ''} ${item.note ?? ''} '
+      '${item.createdByName ?? ''}',
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Тип упражнения',
@@ -475,6 +477,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
       defaultBool: false,
     ),
     CatalogFieldSpec(key: 'note', label: 'Примечание'),
+    CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
   ],
   extraStatLabel: 'Групповых',
   extraStatValue: (all) => all.where((item) => item.isGroup).length.toString(),

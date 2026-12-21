@@ -25,11 +25,13 @@ void main() {
         'name': 'Приседания',
         'typeId': 'type-1',
         'typeName': 'Многосуставные (базовые)',
+        'createdByName': 'Иванов И.',
         'isPublic': true,
       }),
     );
     expect(exercise.typeId, 'type-1');
     expect(exercise.typeName, 'Многосуставные (базовые)');
+    expect(exercise.createdByName, 'Иванов И.');
     expect(exercise.isPublic, isTrue);
   });
 

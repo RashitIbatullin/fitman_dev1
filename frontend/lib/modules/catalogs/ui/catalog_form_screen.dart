@@ -191,7 +191,9 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
       CatalogFormMode.create => config.createTitle ?? 'Создание',
       CatalogFormMode.edit => 'Редактирование',
       CatalogFormMode.view =>
-        widget.item == null ? config.title : config.titleOf(widget.item as T),
+        widget.item == null
+            ? config.title
+            : (config.viewTitleOf ?? config.titleOf)(widget.item as T),
     };
     final canSave = !_isView && !_saving && _dirty;
 

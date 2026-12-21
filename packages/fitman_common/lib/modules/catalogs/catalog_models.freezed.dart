@@ -734,6 +734,7 @@ mixin _$ExerciseTemplate {
   String? get typeName => throw _privateConstructorUsedError;
   bool get isPublic => throw _privateConstructorUsedError;
   String? get note => throw _privateConstructorUsedError;
+  String? get createdByName => throw _privateConstructorUsedError;
   String? get archivedAt => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
   String? get createdAt => throw _privateConstructorUsedError;
@@ -768,6 +769,7 @@ abstract class $ExerciseTemplateCopyWith<$Res> {
     String? typeName,
     bool isPublic,
     String? note,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,
@@ -801,6 +803,7 @@ class _$ExerciseTemplateCopyWithImpl<$Res, $Val extends ExerciseTemplate>
     Object? typeName = freezed,
     Object? isPublic = null,
     Object? note = freezed,
+    Object? createdByName = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
     Object? createdAt = freezed,
@@ -852,6 +855,10 @@ class _$ExerciseTemplateCopyWithImpl<$Res, $Val extends ExerciseTemplate>
                 ? _value.note
                 : note // ignore: cast_nullable_to_non_nullable
                       as String?,
+            createdByName: freezed == createdByName
+                ? _value.createdByName
+                : createdByName // ignore: cast_nullable_to_non_nullable
+                      as String?,
             archivedAt: freezed == archivedAt
                 ? _value.archivedAt
                 : archivedAt // ignore: cast_nullable_to_non_nullable
@@ -895,6 +902,7 @@ abstract class _$$ExerciseTemplateImplCopyWith<$Res>
     String? typeName,
     bool isPublic,
     String? note,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,
@@ -927,6 +935,7 @@ class __$$ExerciseTemplateImplCopyWithImpl<$Res>
     Object? typeName = freezed,
     Object? isPublic = null,
     Object? note = freezed,
+    Object? createdByName = freezed,
     Object? archivedAt = freezed,
     Object? createdBy = freezed,
     Object? createdAt = freezed,
@@ -978,6 +987,10 @@ class __$$ExerciseTemplateImplCopyWithImpl<$Res>
             ? _value.note
             : note // ignore: cast_nullable_to_non_nullable
                   as String?,
+        createdByName: freezed == createdByName
+            ? _value.createdByName
+            : createdByName // ignore: cast_nullable_to_non_nullable
+                  as String?,
         archivedAt: freezed == archivedAt
             ? _value.archivedAt
             : archivedAt // ignore: cast_nullable_to_non_nullable
@@ -1014,6 +1027,7 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
     this.typeName,
     this.isPublic = true,
     this.note,
+    this.createdByName,
     this.archivedAt,
     this.createdBy,
     this.createdAt,
@@ -1048,6 +1062,8 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
   @override
   final String? note;
   @override
+  final String? createdByName;
+  @override
   final String? archivedAt;
   @override
   final String? createdBy;
@@ -1058,7 +1074,7 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
 
   @override
   String toString() {
-    return 'ExerciseTemplate(id: $id, name: $name, repeatQty: $repeatQty, durationExec: $durationExec, durationRest: $durationRest, caloriesOut: $caloriesOut, isGroup: $isGroup, typeId: $typeId, typeName: $typeName, isPublic: $isPublic, note: $note, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'ExerciseTemplate(id: $id, name: $name, repeatQty: $repeatQty, durationExec: $durationExec, durationRest: $durationRest, caloriesOut: $caloriesOut, isGroup: $isGroup, typeId: $typeId, typeName: $typeName, isPublic: $isPublic, note: $note, createdByName: $createdByName, archivedAt: $archivedAt, createdBy: $createdBy, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -1083,6 +1099,8 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
             (identical(other.isPublic, isPublic) ||
                 other.isPublic == isPublic) &&
             (identical(other.note, note) || other.note == note) &&
+            (identical(other.createdByName, createdByName) ||
+                other.createdByName == createdByName) &&
             (identical(other.archivedAt, archivedAt) ||
                 other.archivedAt == archivedAt) &&
             (identical(other.createdBy, createdBy) ||
@@ -1108,6 +1126,7 @@ class _$ExerciseTemplateImpl implements _ExerciseTemplate {
     typeName,
     isPublic,
     note,
+    createdByName,
     archivedAt,
     createdBy,
     createdAt,
@@ -1144,6 +1163,7 @@ abstract class _ExerciseTemplate implements ExerciseTemplate {
     final String? typeName,
     final bool isPublic,
     final String? note,
+    final String? createdByName,
     final String? archivedAt,
     final String? createdBy,
     final String? createdAt,
@@ -1175,6 +1195,8 @@ abstract class _ExerciseTemplate implements ExerciseTemplate {
   bool get isPublic;
   @override
   String? get note;
+  @override
+  String? get createdByName;
   @override
   String? get archivedAt;
   @override

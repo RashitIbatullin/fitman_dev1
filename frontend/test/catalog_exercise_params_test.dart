@@ -182,6 +182,19 @@ void main() {
     expect(trainingPlansCatalogConfig.detailsBuilder, isNotNull);
   });
 
+  test('карточка упражнения показывает автора и заголовок с названием', () {
+    final authorField = exercisesCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'createdByName',
+    );
+    expect(authorField.label, 'Автор');
+    expect(authorField.readOnly, isTrue);
+    final exercise = ExerciseTemplate(id: 'e1', name: 'Бег');
+    expect(
+      exercisesCatalogConfig.viewTitleOf?.call(exercise),
+      'Упражнение: Бег',
+    );
+  });
+
   test('ставка калорий по видам упражнений', () {
     expect(ExerciseCalories.ratePerMinute('Силовые упражнения'), 6);
     expect(ExerciseCalories.ratePerMinute('Кардиоупражнения'), 9);

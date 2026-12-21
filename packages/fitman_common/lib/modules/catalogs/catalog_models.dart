@@ -57,6 +57,7 @@ class ExerciseTemplate with _$ExerciseTemplate {
     String? typeName,
     @Default(true) bool isPublic,
     String? note,
+    String? createdByName,
     String? archivedAt,
     String? createdBy,
     String? createdAt,

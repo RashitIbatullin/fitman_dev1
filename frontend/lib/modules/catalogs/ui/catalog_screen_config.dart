@@ -134,6 +134,7 @@ class CatalogScreenConfig<T> {
     this.groupOptions,
     this.groupHint,
     this.detailsBuilder,
+    this.viewTitleOf,
   });
 
   /// Сегмент `/api/catalog/<path>`.
@@ -195,4 +196,7 @@ class CatalogScreenConfig<T> {
 
   /// Например, связанные слоты в карточке плана тренировок.
   final CatalogDetailsBuilder<T>? detailsBuilder;
+
+  /// Заголовок карточки просмотра; по умолчанию используется [titleOf].
+  final String Function(T item)? viewTitleOf;
 }
