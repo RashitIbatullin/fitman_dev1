@@ -7,7 +7,7 @@ import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
 import '../utils/training_slot_status_ui.dart';
 
-/// Карточка слота с вкладками «Слот» и «Расписание».
+/// Карточка слота с вкладками «Слот» и «Занятия».
 class SlotLessonsScreen extends StatefulWidget {
   const SlotLessonsScreen({
     super.key,
@@ -18,7 +18,6 @@ class SlotLessonsScreen extends StatefulWidget {
     this.planName,
     this.equipmentNames = const {},
     this.seriesLabel,
-    this.title,
     this.initialTabIndex = 0,
   });
 
@@ -29,7 +28,6 @@ class SlotLessonsScreen extends StatefulWidget {
   final String? planName;
   final Map<String, String> equipmentNames;
   final String? seriesLabel;
-  final String? title;
   final int initialTabIndex;
 
   @override
@@ -157,14 +155,14 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
       initialIndex: widget.initialTabIndex,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.title ?? 'Слот', overflow: TextOverflow.ellipsis),
+          title: const Text('Слот расписания', overflow: TextOverflow.ellipsis),
           actions: [
             IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
           ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Слот'),
-              Tab(text: 'Расписание'),
+              Tab(text: 'Занятия'),
             ],
           ),
         ),

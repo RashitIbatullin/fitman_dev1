@@ -423,7 +423,6 @@ class _TrainingGroupDetailScreenState
                                       seriesLabel: GroupScheduleStep.label(
                                         rule.step,
                                       ),
-                                      title: 'Занятия группы',
                                       initialTabIndex: 1,
                                     ),
                                   ),

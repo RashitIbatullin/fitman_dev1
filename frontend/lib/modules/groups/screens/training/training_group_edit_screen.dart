@@ -1375,7 +1375,6 @@ class _GroupScheduleEditorState extends ConsumerState<_GroupScheduleEditor> {
                       trainerName: _trainerName,
                       roomName: view.roomName,
                       seriesLabel: 'По дням недели',
-                      title: 'Занятия группы',
                       initialTabIndex: 1,
                     ),
                   ),
