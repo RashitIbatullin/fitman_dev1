@@ -2,6 +2,9 @@
 $EnvName = "dev.mobile"
 $Release = $false
 $projectRoot = (Get-Item $PSScriptRoot).Parent.FullName
+# Уникальный монотонно растущий versionCode, чтобы debug-APK ставился
+# поверх release-сборки, а не блокировался как понижение версии.
+$buildNumber = [int]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 1700000000)
 
 Write-Host "Начинаю сборку Flutter APK для окружения '$EnvName' (Debug)..." -ForegroundColor Cyan
 
@@ -15,6 +18,7 @@ try {
         $buildCommand += " --debug"
     }
     $buildCommand += " --dart-define=env=$EnvName"
+    $buildCommand += " --build-number=$buildNumber"
 
     Write-Host "Выполняемая команда: $buildCommand" -ForegroundColor DarkGray
     # flutter пишет служебный вывод в stderr; при ErrorActionPreference=Stop
@@ -54,6 +58,7 @@ try {
         Write-Host ""
         Write-Host "УСПЕХ!" -ForegroundColor Green
         Write-Host "Создан файл: $destinationPath" -ForegroundColor Yellow
+        Write-Host "Версия (versionCode): $buildNumber" -ForegroundColor Yellow
         Write-Host "Размер: $([math]::Round((Get-Item $destinationPath).Length/1MB, 2)) MB" -ForegroundColor Cyan
     } else {
         Write-Host "Ошибка при сборке! Код выхода: $buildExitCode" -ForegroundColor Red
