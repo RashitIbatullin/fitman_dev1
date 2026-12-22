@@ -246,6 +246,7 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
     final planId = _slot['plan_id']?.toString();
     if (planId == null || planId.isEmpty) return;
     try {
+      ref.invalidate(trainingPlansCatalogProvider(false));
       final plans = await ref.read(trainingPlansCatalogProvider(false).future);
       TrainingPlanTemplate? found;
       for (final plan in plans) {

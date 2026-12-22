@@ -1643,6 +1643,7 @@ class _TrainingSlotDialogState extends ConsumerState<_TrainingSlotDialog> {
     final planId = _planId;
     if (planId == null || planId.isEmpty) return;
     try {
+      ref.invalidate(trainingPlansCatalogProvider(false));
       final plans = await ref.read(trainingPlansCatalogProvider(false).future);
       TrainingPlanTemplate? found;
       for (final plan in plans) {

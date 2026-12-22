@@ -923,6 +923,7 @@ Future<void> _openExerciseKindCard(
   String value,
   String _,
 ) {
+  _refreshCatalogProviders(ref);
   return _openCatalogCard<ExerciseKind>(
     context: context,
     load: () => ref.read(exerciseKindsCatalogProvider(false).future),
@@ -941,6 +942,7 @@ Future<void> _openExerciseTypeCard(
   String value,
   String _,
 ) {
+  _refreshCatalogProviders(ref);
   return _openCatalogCard<ExerciseType>(
     context: context,
     load: () => ref.read(exerciseTypesCatalogProvider(false).future),
@@ -959,6 +961,7 @@ Future<void> _openLevelCard(
   String value,
   String _,
 ) {
+  _refreshCatalogProviders(ref);
   return _openCatalogCard<LevelTraining>(
     context: context,
     load: () => ref.read(levelsCatalogProvider(false).future),
@@ -977,6 +980,7 @@ Future<void> _openGoalCard(
   String value,
   String _,
 ) {
+  _refreshCatalogProviders(ref);
   return _openCatalogCard<GoalTraining>(
     context: context,
     load: () => ref.read(goalsCatalogProvider(false).future),
@@ -1000,4 +1004,15 @@ Future<void> _openEquipmentTypeCard(
       builder: (_) => EquipmentTypeDetailScreen(equipmentTypeId: value),
     ),
   );
+}
+
+void _refreshCatalogProviders(WidgetRef ref) {
+  ref.invalidate(goalsCatalogProvider(false));
+  ref.invalidate(levelsCatalogProvider(false));
+  ref.invalidate(exerciseKindsCatalogProvider(false));
+  ref.invalidate(exerciseTypesCatalogProvider(false));
+  ref.invalidate(exercisesCatalogProvider(false));
+  ref.invalidate(exerciseSetsCatalogProvider(false));
+  ref.invalidate(trainingPlansCatalogProvider(false));
+  ref.invalidate(catalogUsersProvider);
 }
