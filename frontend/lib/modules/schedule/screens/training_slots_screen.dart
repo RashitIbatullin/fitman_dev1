@@ -6,10 +6,17 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../modules/users/access_policy.dart';
 import '../../../modules/users/providers/auth_provider.dart';
+import '../../../screens/shared/profile_screen.dart';
 import '../../../services/api/services_api.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../../catalogs/configs/catalog_configs.dart';
 import '../../catalogs/providers/catalog_providers.dart';
+import '../../catalogs/ui/catalog_form_screen.dart';
+import '../../equipment/screens/type/equipment_type_detail_screen.dart';
+import '../../groups/screens/training/training_group_detail_screen.dart';
+import '../../rooms/screens/room/room_detail_screen.dart';
+import '../../rooms/screens/room/room_zone_detail_screen.dart';
 import '../../services/utils/purchase_ui.dart';
 import 'slot_lessons_screen.dart';
 import 'lesson_reschedules_screen.dart';
@@ -546,6 +553,45 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
     }
   }
 
+  Future<void> _openTrainerFilterCard() async {
+    final trainerId = _trainerFilter;
+    if (trainerId == null || trainerId.isEmpty) return;
+    try {
+      final users = await ApiService.getUsers(role: 'trainer');
+      User? found;
+      for (final user in users) {
+        if (user.id == trainerId) {
+          found = user;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final trainer = found;
+      if (trainer == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Тренер не найден')));
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: trainer)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось открыть карточку тренера: $error')),
+      );
+    }
+  }
+
+  Future<void> _openRoomFilterCard() async {
+    final roomId = _roomFilter;
+    if (roomId == null || roomId.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => RoomDetailScreen(roomId: roomId)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).value?.user;
@@ -755,10 +801,17 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                 child: DropdownButtonFormField<String?>(
                   initialValue: _trainerFilter,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Тренер',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                     isDense: true,
+                    suffixIcon: _trainerFilter == null
+                        ? null
+                        : IconButton(
+                            tooltip: 'Открыть карточку тренера',
+                            icon: const Icon(Icons.search, size: 18),
+                            onPressed: _openTrainerFilterCard,
+                          ),
                   ),
                   items: [
                     const DropdownMenuItem<String?>(
@@ -784,10 +837,17 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                 child: DropdownButtonFormField<String?>(
                   initialValue: _roomFilter,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Помещение',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                     isDense: true,
+                    suffixIcon: _roomFilter == null
+                        ? null
+                        : IconButton(
+                            tooltip: 'Открыть карточку помещения',
+                            icon: const Icon(Icons.search, size: 18),
+                            onPressed: _openRoomFilterCard,
+                          ),
                   ),
                   items: [
                     const DropdownMenuItem<String?>(
@@ -1182,7 +1242,7 @@ class _SlotCard extends StatelessWidget {
 }
 
 /// Создание и редактирование слота.
-class _TrainingSlotDialog extends StatefulWidget {
+class _TrainingSlotDialog extends ConsumerStatefulWidget {
   const _TrainingSlotDialog({
     required this.trainerNames,
     required this.roomNames,
@@ -1206,10 +1266,11 @@ class _TrainingSlotDialog extends StatefulWidget {
   final String? initialTrainerId;
 
   @override
-  State<_TrainingSlotDialog> createState() => _TrainingSlotDialogState();
+  ConsumerState<_TrainingSlotDialog> createState() =>
+      _TrainingSlotDialogState();
 }
 
-class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
+class _TrainingSlotDialogState extends ConsumerState<_TrainingSlotDialog> {
   late int _format;
   late String _trainerId;
   late String _roomId;
@@ -1425,10 +1486,27 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                 Expanded(
                   flex: 3,
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 14),
-                    child: Text(
-                      widget.equipmentNames[id] ?? 'Оборудование',
-                      overflow: TextOverflow.ellipsis,
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.equipmentNames[id] ?? 'Оборудование',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Открыть карточку типа оборудования',
+                          icon: const Icon(Icons.search, size: 18),
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
+                          onPressed: () => _openEquipmentTypeCard(id),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -1464,6 +1542,140 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _withLookup(Widget field, VoidCallback? onLookup) {
+    if (onLookup == null) return field;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: field),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, top: 4),
+          child: IconButton(
+            tooltip: 'Открыть карточку значения',
+            icon: const Icon(Icons.search),
+            onPressed: onLookup,
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showLookupError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openTrainerCard() async {
+    try {
+      final users = await ApiService.getUsers(role: 'trainer');
+      User? found;
+      for (final user in users) {
+        if (user.id == _trainerId) {
+          found = user;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final trainer = found;
+      if (trainer == null) {
+        _showLookupError('Тренер не найден');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: trainer)),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку тренера: $error');
+    }
+  }
+
+  Future<void> _openRoomCard() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoomDetailScreen(roomId: _roomId),
+      ),
+    );
+  }
+
+  Future<void> _openZoneCard() async {
+    final zoneId = _zoneId;
+    if (zoneId == null) return;
+    RoomZone? found;
+    for (final zone in _zones) {
+      if (zone.id == zoneId) {
+        found = zone;
+        break;
+      }
+    }
+    if (!mounted) return;
+    final zone = found;
+    if (zone == null) {
+      _showLookupError('Зона не найдена');
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoomZoneDetailScreen(
+          roomId: _roomId,
+          zone: zone,
+          roomName: widget.roomNames[_roomId],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openGroupCard() async {
+    final groupId = _groupId;
+    if (groupId == null || groupId.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TrainingGroupDetailScreen(groupId: groupId),
+      ),
+    );
+  }
+
+  Future<void> _openPlanCard() async {
+    final planId = _planId;
+    if (planId == null || planId.isEmpty) return;
+    try {
+      final plans = await ref.read(trainingPlansCatalogProvider(false).future);
+      TrainingPlanTemplate? found;
+      for (final plan in plans) {
+        if (plan.id == planId) {
+          found = plan;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final plan = found;
+      if (plan == null) {
+        _showLookupError('План тренировок не найден');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CatalogFormScreen<TrainingPlanTemplate>(
+            config: trainingPlansCatalogConfig,
+            item: plan,
+            mode: CatalogFormMode.view,
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку плана: $error');
+    }
+  }
+
+  Future<void> _openEquipmentTypeCard(String id) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EquipmentTypeDetailScreen(equipmentTypeId: id),
+      ),
     );
   }
 
@@ -1613,12 +1825,72 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
               ),
               if (_format == 3) ...[
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _groupId,
+                _withLookup(
+                  DropdownButtonFormField<String>(
+                    initialValue: _groupId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Группа'),
+                    items: [
+                      for (final entry in widget.groupNames.entries)
+                        DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(
+                            entry.value,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      _groupId = value;
+                      if (value != null) {
+                        _capacityController.text =
+                            '${widget.groupCapacities[value] ?? 1}';
+                      }
+                    }),
+                  ),
+                  _groupId == null ? null : _openGroupCard,
+                ),
+              ],
+              const SizedBox(height: 12),
+              _withLookup(
+                DropdownButtonFormField<String?>(
+                  initialValue: _planId,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Группа'),
+                  decoration: const InputDecoration(
+                    labelText: 'План тренировок',
+                  ),
                   items: [
-                    for (final entry in widget.groupNames.entries)
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Без плана'),
+                    ),
+                    if (_planId != null &&
+                        !widget.planNames.containsKey(_planId))
+                      DropdownMenuItem<String?>(
+                        value: _planId,
+                        child: const Text('Текущий план'),
+                      ),
+                    for (final entry in widget.planNames.entries)
+                      DropdownMenuItem<String?>(
+                        value: entry.key,
+                        child: Text(
+                          entry.value,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _planId = value),
+                ),
+                _planId == null ? null : _openPlanCard,
+              ),
+              const SizedBox(height: 12),
+              _withLookup(
+                DropdownButtonFormField<String>(
+                  initialValue: _trainerId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Тренер'),
+                  items: [
+                    for (final entry in widget.trainerNames.entries)
                       DropdownMenuItem(
                         value: entry.key,
                         child: Text(
@@ -1627,73 +1899,37 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                         ),
                       ),
                   ],
-                  onChanged: (value) => setState(() {
-                    _groupId = value;
-                    if (value != null) {
-                      _capacityController.text =
-                          '${widget.groupCapacities[value] ?? 1}';
-                    }
-                  }),
+                  onChanged: (value) =>
+                      setState(() => _trainerId = value ?? _trainerId),
                 ),
-              ],
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String?>(
-                initialValue: _planId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'План тренировок'),
-                items: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('Без плана'),
-                  ),
-                  if (_planId != null && !widget.planNames.containsKey(_planId))
-                    DropdownMenuItem<String?>(
-                      value: _planId,
-                      child: const Text('Текущий план'),
-                    ),
-                  for (final entry in widget.planNames.entries)
-                    DropdownMenuItem<String?>(
-                      value: entry.key,
-                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (value) => setState(() => _planId = value),
+                _openTrainerCard,
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _trainerId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Тренер'),
-                items: [
-                  for (final entry in widget.trainerNames.entries)
-                    DropdownMenuItem(
-                      value: entry.key,
-                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (value) =>
-                    setState(() => _trainerId = value ?? _trainerId),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _roomId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Помещение'),
-                items: [
-                  for (final entry in widget.roomNames.entries)
-                    DropdownMenuItem(
-                      value: entry.key,
-                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value == null || value == _roomId) return;
-                  setState(() {
-                    _roomId = value;
-                    _zoneId = null;
-                  });
-                  _loadZones();
-                },
+              _withLookup(
+                DropdownButtonFormField<String>(
+                  initialValue: _roomId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Помещение'),
+                  items: [
+                    for (final entry in widget.roomNames.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(
+                          entry.value,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value == null || value == _roomId) return;
+                    setState(() {
+                      _roomId = value;
+                      _zoneId = null;
+                    });
+                    _loadZones();
+                  },
+                ),
+                _openRoomCard,
               ),
               if (_zonesLoading)
                 const Padding(
@@ -1702,28 +1938,34 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                 )
               else if (_zones.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _zoneId ?? '',
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Зона',
-                    helperText:
-                        '«Весь зал» — занятие занимает помещение целиком',
-                  ),
-                  items: [
-                    const DropdownMenuItem<String>(
-                      value: '',
-                      child: Text('Весь зал'),
+                _withLookup(
+                  DropdownButtonFormField<String>(
+                    initialValue: _zoneId ?? '',
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Зона',
+                      helperText:
+                          '«Весь зал» — занятие занимает помещение целиком',
                     ),
-                    for (final zone in _zones)
-                      DropdownMenuItem<String>(
-                        value: zone.id,
-                        child: Text(zone.name, overflow: TextOverflow.ellipsis),
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: '',
+                        child: Text('Весь зал'),
                       ),
-                  ],
-                  onChanged: (value) => setState(() {
-                    _zoneId = (value == null || value.isEmpty) ? null : value;
-                  }),
+                      for (final zone in _zones)
+                        DropdownMenuItem<String>(
+                          value: zone.id,
+                          child: Text(
+                            zone.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      _zoneId = (value == null || value.isEmpty) ? null : value;
+                    }),
+                  ),
+                  _zoneId == null ? null : _openZoneCard,
                 ),
               ],
               const SizedBox(height: 12),

@@ -1,14 +1,22 @@
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../screens/shared/profile_screen.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../../catalogs/configs/catalog_configs.dart';
+import '../../catalogs/providers/catalog_providers.dart';
+import '../../catalogs/ui/catalog_form_screen.dart';
+import '../../groups/screens/training/training_group_detail_screen.dart';
+import '../../rooms/screens/room/room_detail_screen.dart';
+import '../../rooms/screens/room/room_zone_detail_screen.dart';
 import '../utils/training_slot_status_ui.dart';
 
 /// Карточка слота с вкладками «Слот» и «Занятия».
-class SlotLessonsScreen extends StatefulWidget {
+class SlotLessonsScreen extends ConsumerStatefulWidget {
   const SlotLessonsScreen({
     super.key,
     required this.slot,
@@ -31,10 +39,10 @@ class SlotLessonsScreen extends StatefulWidget {
   final int initialTabIndex;
 
   @override
-  State<SlotLessonsScreen> createState() => _SlotLessonsScreenState();
+  ConsumerState<SlotLessonsScreen> createState() => _SlotLessonsScreenState();
 }
 
-class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
+class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
   List<Map<String, dynamic>> _lessons = [];
   late Map<String, dynamic> _slot;
   bool _isLoading = true;
@@ -148,6 +156,124 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
     await _load();
   }
 
+  void _showLookupError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openTrainerCard() async {
+    final trainerId = _slot['trainer_id']?.toString();
+    if (trainerId == null || trainerId.isEmpty) return;
+    try {
+      final users = await ApiService.getUsers(role: 'trainer');
+      User? found;
+      for (final user in users) {
+        if (user.id == trainerId) {
+          found = user;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final trainer = found;
+      if (trainer == null) {
+        _showLookupError('Тренер не найден');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: trainer)),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку тренера: $error');
+    }
+  }
+
+  Future<void> _openRoomCard() async {
+    final roomId = _slot['room_id']?.toString();
+    if (roomId == null || roomId.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => RoomDetailScreen(roomId: roomId)),
+    );
+  }
+
+  Future<void> _openZoneCard() async {
+    final roomId = _slot['room_id']?.toString();
+    final zoneId = _slot['room_zone_id']?.toString();
+    if (roomId == null || roomId.isEmpty || zoneId == null || zoneId.isEmpty) {
+      return;
+    }
+    try {
+      final zones = await ApiService.getRoomZones(roomId);
+      RoomZone? found;
+      for (final zone in zones) {
+        if (zone.id == zoneId) {
+          found = zone;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final zone = found;
+      if (zone == null) {
+        _showLookupError('Зона не найдена');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => RoomZoneDetailScreen(
+            roomId: roomId,
+            zone: zone,
+            roomName: widget.roomName ?? _slot['room_name']?.toString(),
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку зоны: $error');
+    }
+  }
+
+  Future<void> _openGroupCard() async {
+    final groupId = _slot['group_id']?.toString();
+    if (groupId == null || groupId.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TrainingGroupDetailScreen(groupId: groupId),
+      ),
+    );
+  }
+
+  Future<void> _openPlanCard() async {
+    final planId = _slot['plan_id']?.toString();
+    if (planId == null || planId.isEmpty) return;
+    try {
+      final plans = await ref.read(trainingPlansCatalogProvider(false).future);
+      TrainingPlanTemplate? found;
+      for (final plan in plans) {
+        if (plan.id == planId) {
+          found = plan;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final plan = found;
+      if (plan == null) {
+        _showLookupError('План тренировок не найден');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CatalogFormScreen<TrainingPlanTemplate>(
+            config: trainingPlansCatalogConfig,
+            item: plan,
+            mode: CatalogFormMode.view,
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку плана: $error');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
@@ -188,6 +314,23 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
             groupName: widget.groupName ?? _slot['group_name']?.toString(),
             planName: widget.planName ?? _slot['plan_name']?.toString(),
             equipmentNames: widget.equipmentNames,
+            onTrainerLookup:
+                (_slot['trainer_id']?.toString().isNotEmpty ?? false)
+                ? _openTrainerCard
+                : null,
+            onRoomLookup: (_slot['room_id']?.toString().isNotEmpty ?? false)
+                ? _openRoomCard
+                : null,
+            onZoneLookup:
+                (_slot['room_zone_id']?.toString().isNotEmpty ?? false)
+                ? _openZoneCard
+                : null,
+            onGroupLookup: (_slot['group_id']?.toString().isNotEmpty ?? false)
+                ? _openGroupCard
+                : null,
+            onPlanLookup: (_slot['plan_id']?.toString().isNotEmpty ?? false)
+                ? _openPlanCard
+                : null,
           ),
           if (_isLoading)
             const Padding(
@@ -288,6 +431,11 @@ class _SlotSummary extends StatelessWidget {
     required this.groupName,
     required this.planName,
     required this.equipmentNames,
+    required this.onTrainerLookup,
+    required this.onRoomLookup,
+    required this.onZoneLookup,
+    required this.onGroupLookup,
+    required this.onPlanLookup,
   });
 
   final Map<String, dynamic> slot;
@@ -298,6 +446,11 @@ class _SlotSummary extends StatelessWidget {
   final String? groupName;
   final String? planName;
   final Map<String, String> equipmentNames;
+  final VoidCallback? onTrainerLookup;
+  final VoidCallback? onRoomLookup;
+  final VoidCallback? onZoneLookup;
+  final VoidCallback? onGroupLookup;
+  final VoidCallback? onPlanLookup;
 
   @override
   Widget build(BuildContext context) {
@@ -351,11 +504,6 @@ class _SlotSummary extends StatelessWidget {
         .whereType<String>()
         .where((name) => name.trim().isNotEmpty)
         .toList();
-    final place = [
-      roomName ?? 'Место не указано',
-      if (zoneName != null && zoneName.isNotEmpty) zoneName,
-    ].join(' · ');
-
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -414,23 +562,34 @@ class _SlotSummary extends StatelessWidget {
               icon: Icons.person_outline,
               label: 'Тренер',
               value: trainerName ?? 'Тренер не назначен',
+              onLookup: onTrainerLookup,
             ),
             _SlotInfoRow(
               icon: Icons.place_outlined,
-              label: 'Место',
-              value: place,
+              label: 'Помещение',
+              value: roomName ?? 'Место не указано',
+              onLookup: onRoomLookup,
             ),
+            if (zoneName != null && zoneName.isNotEmpty)
+              _SlotInfoRow(
+                icon: Icons.crop_free,
+                label: 'Зона',
+                value: zoneName,
+                onLookup: onZoneLookup,
+              ),
             if (groupName != null && groupName!.isNotEmpty)
               _SlotInfoRow(
                 icon: Icons.groups_outlined,
                 label: 'Группа',
                 value: groupName!,
+                onLookup: onGroupLookup,
               ),
             if (planName != null && planName!.isNotEmpty)
               _SlotInfoRow(
                 icon: Icons.library_books_outlined,
                 label: 'План тренировок',
                 value: planName!,
+                onLookup: onPlanLookup,
               ),
             if (seriesLabel != null && seriesLabel!.isNotEmpty)
               _SlotInfoRow(
@@ -521,11 +680,13 @@ class _SlotInfoRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.onLookup,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final VoidCallback? onLookup;
 
   @override
   Widget build(BuildContext context) {
@@ -552,6 +713,15 @@ class _SlotInfoRow extends StatelessWidget {
               ],
             ),
           ),
+          if (onLookup != null)
+            IconButton(
+              tooltip: 'Открыть карточку значения',
+              icon: const Icon(Icons.search, size: 18),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: onLookup,
+            ),
         ],
       ),
     );
