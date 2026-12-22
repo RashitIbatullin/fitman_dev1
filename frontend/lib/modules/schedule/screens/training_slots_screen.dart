@@ -60,6 +60,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   Map<String, int> _groupCapacities = {};
   Map<String, String> _roomNames = {};
   Map<String, String> _equipmentNames = {};
+  Map<String, String> _planNames = {};
   bool _isLoading = true;
   String? _error;
   bool _startActionHandled = false;
@@ -107,10 +108,20 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       final rooms = results[2];
       final equipment = results[3];
       final groups = results[4];
+      var planNames = <String, String>{};
+      try {
+        final plans = await ref.read(
+          trainingPlansCatalogProvider(false).future,
+        );
+        planNames = {for (final plan in plans) plan.id: plan.name};
+      } catch (_) {
+        planNames = <String, String>{};
+      }
       await _enrichMissingSlotData(slots);
       if (!mounted) return;
       setState(() {
         _slots = slots;
+        _planNames = planNames;
         _trainerNames = {
           for (final trainer in trainers) trainer.id: trainer.fullName,
         };
@@ -166,15 +177,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       return;
     }
 
-    var planNames = const <String, String>{};
-    try {
-      final plans = await ref.read(trainingPlansCatalogProvider(false).future);
-      planNames = {for (final plan in plans) plan.id: plan.name};
-    } catch (_) {
-      planNames = const <String, String>{};
-    }
-    if (!mounted) return;
-
+    final planNames = _planNames;
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (context) => _TrainingSlotDialog(
@@ -822,9 +825,10 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                           if (name is String && name.isNotEmpty) name,
                       ],
                       roomName: _roomNames[filtered[index]['room_id']],
-                      zoneName: filtered[index]['room_zone_name']?.toString(),
-                      equipmentNames: _equipmentNames,
-                      canEdit: canEdit,
+                       zoneName: filtered[index]['room_zone_name']?.toString(),
+                       equipmentNames: _equipmentNames,
+                       planNames: _planNames,
+                       canEdit: canEdit,
                       canArchive: canArchive,
                       onSchedule: () => _openScheduleDialog(filtered[index]),
                       onLessons: () => _openLessons(filtered[index]),
@@ -852,6 +856,7 @@ class _SlotCard extends StatelessWidget {
     required this.roomName,
     required this.zoneName,
     required this.equipmentNames,
+    required this.planNames,
     required this.canEdit,
     required this.canArchive,
     required this.onSchedule,
@@ -871,6 +876,7 @@ class _SlotCard extends StatelessWidget {
   final String? roomName;
   final String? zoneName;
   final Map<String, String> equipmentNames;
+  final Map<String, String> planNames;
   final bool canEdit;
   final bool canArchive;
   final VoidCallback onSchedule;
@@ -891,6 +897,10 @@ class _SlotCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final format = slot['format'] as int? ?? 1;
     final isGroup = format == 3;
+    final planId = slot['plan_id']?.toString();
+    final planName = planId == null
+        ? null
+        : (slot['plan_name']?.toString() ?? planNames[planId]);
     final style = _formatStyle(format);
     final schedule = (slot['schedule'] as List? ?? const [])
         .whereType<Map>()
@@ -1012,6 +1022,11 @@ class _SlotCard extends StatelessWidget {
                                 Text(
                                   '· Клиент: ${clientNames.take(2).join(', ')}'
                                   '${clientNames.length > 2 ? '…' : ''}',
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              if (planId != null && planId.isNotEmpty)
+                                Text(
+                                  '· План: ${planName ?? 'не найден'}',
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                             ],
