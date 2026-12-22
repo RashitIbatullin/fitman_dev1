@@ -64,10 +64,19 @@ class _TrainingGroupDetailScreenState
         ApiService.getTrainingGroupById(widget.groupId),
         ApiService.getTrainingGroupMembers(widget.groupId),
       ]);
+      final members = (results[1] as List).cast<String>();
+      final knownUserIds = ref
+          .read(usersProvider)
+          .users
+          .map((user) => user.id)
+          .toSet();
+      if (members.any((id) => !knownUserIds.contains(id))) {
+        await ref.read(usersProvider.notifier).fetchUsers();
+      }
       if (!mounted) return;
       setState(() {
         _group = results[0] as TrainingGroup;
-        _members = (results[1] as List).cast<String>();
+        _members = members;
         _loading = false;
       });
     } catch (error) {
