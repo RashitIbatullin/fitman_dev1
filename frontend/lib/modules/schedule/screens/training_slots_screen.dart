@@ -556,6 +556,11 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   Future<void> _openTrainerFilterCard() async {
     final trainerId = _trainerFilter;
     if (trainerId == null || trainerId.isEmpty) return;
+    await _openTrainerCardById(trainerId);
+  }
+
+  Future<void> _openTrainerCardById(String trainerId) async {
+    if (trainerId.isEmpty) return;
     try {
       final users = await ApiService.getUsers(role: 'trainer');
       User? found;
@@ -587,9 +592,52 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   Future<void> _openRoomFilterCard() async {
     final roomId = _roomFilter;
     if (roomId == null || roomId.isEmpty) return;
+    await _openRoomCardById(roomId);
+  }
+
+  Future<void> _openRoomCardById(String roomId) async {
+    if (roomId.isEmpty) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => RoomDetailScreen(roomId: roomId)),
     );
+  }
+
+  int get _activeFilterCount {
+    return [
+      _formatFilter != null,
+      _trainerFilter != null,
+      _roomFilter != null,
+      _onlyEmpty,
+      _showArchived,
+    ].where((active) => active).length;
+  }
+
+  Future<void> _showFiltersSheet() async {
+    final result = await showModalBottomSheet<_SlotFiltersSelection>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => _SlotFiltersSheet(
+        initialFormat: _formatFilter,
+        initialTrainerId: _trainerFilter,
+        initialRoomId: _roomFilter,
+        initialOnlyEmpty: _onlyEmpty,
+        initialShowArchived: _showArchived,
+        trainerNames: _trainerNames,
+        roomNames: _roomNames,
+        onOpenTrainerCard: _openTrainerCardById,
+        onOpenRoomCard: _openRoomCardById,
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _formatFilter = result.format;
+      _trainerFilter = result.trainerId;
+      _roomFilter = result.roomId;
+      _onlyEmpty = result.onlyEmpty;
+      _showArchived = result.showArchived;
+    });
   }
 
   @override
@@ -787,107 +835,134 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
     return Column(
       children: [
         if (_formatFilter == 2) const _MiniGroupHint(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 600) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    formatFilterField,
-                    const SizedBox(height: 4),
-                    filterSwitches,
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: formatFilterField),
-                  const SizedBox(width: 8),
-                  filterSwitches,
-                ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 600) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _showFiltersSheet,
+                    icon: const Icon(Icons.tune),
+                    label: Text(
+                      _activeFilterCount == 0
+                          ? 'Фильтры'
+                          : 'Фильтры ($_activeFilterCount)',
+                    ),
+                  ),
+                ),
               );
-            },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<String?>(
-                  initialValue: _trainerFilter,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: 'Тренер',
-                    border: const OutlineInputBorder(),
-                    isDense: true,
-                    suffixIcon: _trainerFilter == null
-                        ? null
-                        : IconButton(
-                            tooltip: 'Открыть карточку тренера',
-                            icon: const Icon(Icons.search, size: 18),
-                            onPressed: _openTrainerFilterCard,
-                          ),
+            }
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < 600) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            formatFilterField,
+                            const SizedBox(height: 4),
+                            filterSwitches,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: formatFilterField),
+                          const SizedBox(width: 8),
+                          filterSwitches,
+                        ],
+                      );
+                    },
                   ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Все тренеры'),
-                    ),
-                    for (final entry
-                        in _trainerNames.entries.toList()
-                          ..sort((a, b) => a.value.compareTo(b.value)))
-                      DropdownMenuItem<String?>(
-                        value: entry.key,
-                        child: Text(
-                          entry.value,
-                          overflow: TextOverflow.ellipsis,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String?>(
+                          initialValue: _trainerFilter,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'Тренер',
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                            suffixIcon: _trainerFilter == null
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Открыть карточку тренера',
+                                    icon: const Icon(Icons.search, size: 18),
+                                    onPressed: _openTrainerFilterCard,
+                                  ),
+                          ),
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('Все тренеры'),
+                            ),
+                            for (final entry
+                                in _trainerNames.entries.toList()
+                                  ..sort((a, b) => a.value.compareTo(b.value)))
+                              DropdownMenuItem<String?>(
+                                value: entry.key,
+                                child: Text(
+                                  entry.value,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) =>
+                              setState(() => _trainerFilter = value),
                         ),
                       ),
-                  ],
-                  onChanged: (value) => setState(() => _trainerFilter = value),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: DropdownButtonFormField<String?>(
-                  initialValue: _roomFilter,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: 'Помещение',
-                    border: const OutlineInputBorder(),
-                    isDense: true,
-                    suffixIcon: _roomFilter == null
-                        ? null
-                        : IconButton(
-                            tooltip: 'Открыть карточку помещения',
-                            icon: const Icon(Icons.search, size: 18),
-                            onPressed: _openRoomFilterCard,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: DropdownButtonFormField<String?>(
+                          initialValue: _roomFilter,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'Помещение',
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                            suffixIcon: _roomFilter == null
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Открыть карточку помещения',
+                                    icon: const Icon(Icons.search, size: 18),
+                                    onPressed: _openRoomFilterCard,
+                                  ),
                           ),
-                  ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Все помещения'),
-                    ),
-                    for (final entry
-                        in _roomNames.entries.toList()
-                          ..sort((a, b) => a.value.compareTo(b.value)))
-                      DropdownMenuItem<String?>(
-                        value: entry.key,
-                        child: Text(
-                          entry.value,
-                          overflow: TextOverflow.ellipsis,
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('Все помещения'),
+                            ),
+                            for (final entry
+                                in _roomNames.entries.toList()
+                                  ..sort((a, b) => a.value.compareTo(b.value)))
+                              DropdownMenuItem<String?>(
+                                value: entry.key,
+                                child: Text(
+                                  entry.value,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) =>
+                              setState(() => _roomFilter = value),
                         ),
                       ),
-                  ],
-                  onChanged: (value) => setState(() => _roomFilter = value),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            );
+          },
         ),
         Expanded(
           child: filtered.isEmpty
@@ -3518,5 +3593,211 @@ _FormatStyle _formatStyle(int format) {
         Icons.person_outline,
         Colors.teal,
       );
+  }
+}
+
+class _SlotFiltersSelection {
+  const _SlotFiltersSelection({
+    required this.format,
+    required this.trainerId,
+    required this.roomId,
+    required this.onlyEmpty,
+    required this.showArchived,
+  });
+
+  final int? format;
+  final String? trainerId;
+  final String? roomId;
+  final bool onlyEmpty;
+  final bool showArchived;
+}
+
+class _SlotFiltersSheet extends StatefulWidget {
+  const _SlotFiltersSheet({
+    required this.initialFormat,
+    required this.initialTrainerId,
+    required this.initialRoomId,
+    required this.initialOnlyEmpty,
+    required this.initialShowArchived,
+    required this.trainerNames,
+    required this.roomNames,
+    required this.onOpenTrainerCard,
+    required this.onOpenRoomCard,
+  });
+
+  final int? initialFormat;
+  final String? initialTrainerId;
+  final String? initialRoomId;
+  final bool initialOnlyEmpty;
+  final bool initialShowArchived;
+  final Map<String, String> trainerNames;
+  final Map<String, String> roomNames;
+  final Future<void> Function(String id) onOpenTrainerCard;
+  final Future<void> Function(String id) onOpenRoomCard;
+
+  @override
+  State<_SlotFiltersSheet> createState() => _SlotFiltersSheetState();
+}
+
+class _SlotFiltersSheetState extends State<_SlotFiltersSheet> {
+  late int? _format;
+  late String? _trainerId;
+  late String? _roomId;
+  late bool _onlyEmpty;
+  late bool _showArchived;
+
+  @override
+  void initState() {
+    super.initState();
+    _format = widget.initialFormat;
+    _trainerId = widget.initialTrainerId;
+    _roomId = widget.initialRoomId;
+    _onlyEmpty = widget.initialOnlyEmpty;
+    _showArchived = widget.initialShowArchived;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text('Фильтры', style: Theme.of(context).textTheme.titleLarge),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _format = null;
+                    _trainerId = null;
+                    _roomId = null;
+                    _onlyEmpty = false;
+                    _showArchived = false;
+                  }),
+                  child: const Text('Сбросить'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<int?>(
+              key: ValueKey('slot-filter-format-$_format'),
+              initialValue: _format,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Формат занятий',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: const [
+                DropdownMenuItem<int?>(value: null, child: Text('Все')),
+                DropdownMenuItem<int?>(value: 1, child: Text('Индивидуальные')),
+                DropdownMenuItem<int?>(value: 2, child: Text('Мини-группы')),
+                DropdownMenuItem<int?>(value: 3, child: Text('Групповые')),
+              ],
+              onChanged: (value) => setState(() => _format = value),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Без занятий'),
+              value: _onlyEmpty,
+              onChanged: (value) => setState(() => _onlyEmpty = value),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Архив'),
+              value: _showArchived,
+              onChanged: (value) => setState(() => _showArchived = value),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String?>(
+              key: ValueKey('slot-filter-trainer-$_trainerId'),
+              initialValue: _trainerId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Тренер',
+                border: const OutlineInputBorder(),
+                isDense: true,
+                suffixIcon: _trainerId == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'Открыть карточку тренера',
+                        icon: const Icon(Icons.search, size: 18),
+                        onPressed: () => widget.onOpenTrainerCard(_trainerId!),
+                      ),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Все тренеры'),
+                ),
+                for (final entry
+                    in widget.trainerNames.entries.toList()
+                      ..sort((a, b) => a.value.compareTo(b.value)))
+                  DropdownMenuItem<String?>(
+                    value: entry.key,
+                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _trainerId = value),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String?>(
+              key: ValueKey('slot-filter-room-$_roomId'),
+              initialValue: _roomId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Помещение',
+                border: const OutlineInputBorder(),
+                isDense: true,
+                suffixIcon: _roomId == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'Открыть карточку помещения',
+                        icon: const Icon(Icons.search, size: 18),
+                        onPressed: () => widget.onOpenRoomCard(_roomId!),
+                      ),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Все помещения'),
+                ),
+                for (final entry
+                    in widget.roomNames.entries.toList()
+                      ..sort((a, b) => a.value.compareTo(b.value)))
+                  DropdownMenuItem<String?>(
+                    value: entry.key,
+                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _roomId = value),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).pop(
+                _SlotFiltersSelection(
+                  format: _format,
+                  trainerId: _trainerId,
+                  roomId: _roomId,
+                  onlyEmpty: _onlyEmpty,
+                  showArchived: _showArchived,
+                ),
+              ),
+              icon: const Icon(Icons.check),
+              label: const Text('Применить'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
