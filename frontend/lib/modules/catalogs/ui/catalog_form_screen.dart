@@ -321,7 +321,10 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     final selected = _values[field.key]?.toString();
     final hasSelected =
         selected != null && options.any((option) => option.value == selected);
-    return DropdownButtonFormField<String?>(
+    final selectedOption = hasSelected
+        ? options.firstWhere((option) => option.value == selected)
+        : null;
+    final dropdown = DropdownButtonFormField<String?>(
       key: ValueKey('catalog-select-${field.key}'),
       value: selected,
       isExpanded: true,
@@ -361,6 +364,29 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
         }
         return null;
       },
+    );
+    final lookup = field.lookup;
+    if (lookup == null) return dropdown;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: dropdown),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, top: 4),
+          child: IconButton(
+            tooltip: 'Открыть карточку значения',
+            icon: const Icon(Icons.search),
+            onPressed: selected == null || selected.isEmpty
+                ? null
+                : () => lookup(
+                    context,
+                    ref,
+                    selected,
+                    selectedOption?.label ?? '',
+                  ),
+          ),
+        ),
+      ],
     );
   }
 
