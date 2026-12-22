@@ -124,6 +124,11 @@ String _authGreetingName(WidgetRef ref, String fallback) {
   return user == null ? fallback : dashboardGreetingName(user);
 }
 
+DateTime _todayCenterDate() {
+  final now = CenterTime.now();
+  return DateTime(now.year, now.month, now.day);
+}
+
 /// Обёртка для вкладки «Главное» администратора.
 class AdminHomeScreen extends StatelessWidget {
   const AdminHomeScreen({super.key});
@@ -644,7 +649,10 @@ List<_MetricCard> _adminMetricCards(
       title: 'Занятия сегодня',
       value: summary.lessons.todayCount,
       caption: 'по расписанию',
-      onTap: () => _open(context, const TrainingSlotsScreen()),
+      onTap: () => _open(
+        context,
+        SchedulePage(day: _todayCenterDate(), title: 'Занятия сегодня'),
+      ),
     ),
     _MetricCard(
       icon: Icons.credit_card_outlined,
@@ -709,7 +717,14 @@ List<_MetricCard> _managerMetricCards(
       title: 'Мои занятия',
       value: summary.lessons.todayCount,
       caption: 'по расписанию',
-      onTap: () => _open(context, SchedulePage(managerId: managerId)),
+      onTap: () => _open(
+        context,
+        SchedulePage(
+          managerId: managerId,
+          day: _todayCenterDate(),
+          title: 'Мои занятия сегодня',
+        ),
+      ),
     ),
     _MetricCard(
       icon: Icons.credit_card_outlined,
@@ -771,8 +786,14 @@ List<_MetricCard> _trainerMetricCards(
       title: 'Мои занятия',
       value: summary.lessons.todayCount,
       caption: 'сегодня',
-      onTap: () =>
-          _open(context, SchedulePage(userId: trainerId, title: 'Мои занятия')),
+      onTap: () => _open(
+        context,
+        SchedulePage(
+          userId: trainerId,
+          day: _todayCenterDate(),
+          title: 'Мои занятия сегодня',
+        ),
+      ),
     ),
     _MetricCard(
       icon: Icons.event_repeat_outlined,

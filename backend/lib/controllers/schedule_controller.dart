@@ -49,6 +49,15 @@ class ScheduleController {
       }
 
       final requestedUserId = query['user_id'];
+      if (roles.contains('admin') &&
+          (requestedUserId == null || requestedUserId.isEmpty)) {
+        final schedule = await db.schedules.getAllSchedule(
+          onlyPublished: false,
+          from: from,
+          to: to,
+        );
+        return Response.ok(jsonEncode({'schedule': schedule}));
+      }
       var targetUserId = user.id;
       if (requestedUserId != null &&
           requestedUserId.isNotEmpty &&

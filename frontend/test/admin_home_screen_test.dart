@@ -2,6 +2,7 @@ import 'package:fitman_app/modules/admin_dashboard/providers/admin_dashboard_pro
 import 'package:fitman_app/modules/admin_dashboard/screens/admin_home_screen.dart';
 import 'package:fitman_app/modules/users/providers/auth_provider.dart';
 import 'package:fitman_app/modules/users/screens/user_list_screen.dart';
+import 'package:fitman_app/screens/manager/schedule_view.dart';
 import 'package:fitman_app/theme/app_theme.dart';
 import 'package:fitman_app/utils/center_time.dart';
 import 'package:fitman_common/fitman_common.dart';
@@ -164,5 +165,30 @@ void main() {
     expect(find.byType(UserListScreen), findsOneWidget);
     expect(find.text('Сотрудники'), findsWidgets);
     expect(container.read(userRoleFilterProvider), 'staff');
+  });
+
+  test('занятия фильтруются по дню в часовом поясе центра', () {
+    ScheduleItem item(String id, DateTime start) {
+      return ScheduleItem(
+        id: id,
+        trainingPlanName: 'План',
+        startTime: start,
+        endTime: start.add(const Duration(hours: 1)),
+        status: 'scheduled',
+        trainerName: 'Тренер',
+      );
+    }
+
+    final items = [
+      item('today', DateTime.utc(2026, 12, 21, 7)),
+      item('tomorrow', DateTime.utc(2026, 12, 22, 7)),
+      item('todayLate', DateTime.utc(2026, 12, 20, 20)),
+    ];
+    final day = DateTime(2026, 12, 21);
+    expect(filterScheduleByDay(items, day).map((item) => item.id), [
+      'today',
+      'todayLate',
+    ]);
+    expect(filterScheduleByDay(items, null), items);
   });
 }

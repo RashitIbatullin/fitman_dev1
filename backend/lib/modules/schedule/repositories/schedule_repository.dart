@@ -17,6 +17,11 @@ abstract class ScheduleRepository {
     required DateTime from,
     required DateTime to,
   });
+  Future<List<Map<String, dynamic>>> getAllSchedule({
+    required bool onlyPublished,
+    required DateTime from,
+    required DateTime to,
+  });
 }
 
 /// Единое расписание пользователя: клиент видит занятия, где он участник,
@@ -86,6 +91,21 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
         )
       ''',
       scopeParameters: {'managerId': managerId},
+      onlyPublished: onlyPublished,
+      from: from,
+      to: to,
+    );
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getAllSchedule({
+    required bool onlyPublished,
+    required DateTime from,
+    required DateTime to,
+  }) {
+    return _getSchedule(
+      scope: 'TRUE',
+      scopeParameters: const {},
       onlyPublished: onlyPublished,
       from: from,
       to: to,
