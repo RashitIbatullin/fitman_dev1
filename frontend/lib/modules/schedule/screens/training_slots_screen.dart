@@ -975,17 +975,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                     itemBuilder: (context, index) => _SlotCard(
                       slot: filtered[index],
                       trainerName: _trainerNames[filtered[index]['trainer_id']],
-                      groupName: _groupNames[filtered[index]['group_id']],
-                      clientNames: [
-                        for (final name
-                            in (filtered[index]['client_names'] as List? ??
-                                const []))
-                          if (name is String && name.isNotEmpty) name,
-                      ],
                       roomName: _roomNames[filtered[index]['room_id']],
-                      zoneName: filtered[index]['room_zone_name']?.toString(),
-                      equipmentNames: _equipmentNames,
-                      planNames: _planNames,
                       canEdit: canEdit,
                       canArchive: canArchive,
                       onSchedule: () => _openScheduleDialog(filtered[index]),
@@ -1009,12 +999,7 @@ class _SlotCard extends StatelessWidget {
   const _SlotCard({
     required this.slot,
     required this.trainerName,
-    required this.groupName,
-    required this.clientNames,
     required this.roomName,
-    required this.zoneName,
-    required this.equipmentNames,
-    required this.planNames,
     required this.canEdit,
     required this.canArchive,
     required this.onSchedule,
@@ -1029,12 +1014,7 @@ class _SlotCard extends StatelessWidget {
 
   final Map<String, dynamic> slot;
   final String? trainerName;
-  final String? groupName;
-  final List<String> clientNames;
   final String? roomName;
-  final String? zoneName;
-  final Map<String, String> equipmentNames;
-  final Map<String, String> planNames;
   final bool canEdit;
   final bool canArchive;
   final VoidCallback onSchedule;
@@ -1046,19 +1026,10 @@ class _SlotCard extends StatelessWidget {
   final VoidCallback onUnpublish;
   final VoidCallback onCancelAll;
 
-  String _slotDate(Object? value) {
-    final parsed = DateTime.tryParse(value?.toString() ?? '');
-    return parsed == null ? '—' : CenterTime.format(parsed, 'dd.MM.yyyy HH:mm');
-  }
-
   @override
   Widget build(BuildContext context) {
     final format = slot['format'] as int? ?? 1;
     final isGroup = format == 3;
-    final planId = slot['plan_id']?.toString();
-    final planName = planId == null
-        ? null
-        : (slot['plan_name']?.toString() ?? planNames[planId]);
     final style = _formatStyle(format);
     final schedule = (slot['schedule'] as List? ?? const [])
         .whereType<Map>()
@@ -1067,28 +1038,8 @@ class _SlotCard extends StatelessWidget {
     final slotStatus = TrainingSlotStatus.fromValue(
       (slot['status'] as num?)?.toInt() ?? 1,
     );
-    final intervalByType = <String, Map>{};
-    for (final item in (slot['equipment_intervals'] as List? ?? const [])) {
-      if (item is Map && item['equipment_type_id'] != null) {
-        intervalByType[item['equipment_type_id'].toString()] = item;
-      }
-    }
-    final equipment = (slot['equipment_type_ids'] as List? ?? const [])
-        .map((id) {
-          final name = equipmentNames[id.toString()];
-          if (name == null) return null;
-          final interval = intervalByType[id.toString()];
-          if (interval == null) return name;
-          final offset = (interval['offset_minutes'] as num?)?.toInt() ?? 0;
-          final duration = (interval['duration_minutes'] as num?)?.toInt();
-          if (duration == null) return name;
-          return '$name ($offset–${offset + duration} мин)';
-        })
-        .whereType<String>()
-        .toList();
-    final lessonsTotal = slot['lessons_total'] as int? ?? 0;
-    final lessonsActive = slot['lessons_active'] as int? ?? lessonsTotal;
-    final lessonsCancelled = slot['lessons_cancelled'] as int? ?? 0;
+    final lessonsActive =
+        slot['lessons_active'] as int? ?? slot['lessons_total'] as int? ?? 0;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1096,229 +1047,196 @@ class _SlotCard extends StatelessWidget {
         onTap: onLessons,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
           child: Opacity(
             opacity: archived ? 0.65 : 1,
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: style.color.withAlpha(30),
-                      child: Icon(style.icon, color: style.color),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                CircleAvatar(
+                  backgroundColor: style.color.withAlpha(30),
+                  child: Icon(style.icon, color: style.color),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Row(
-                            children: [
-                              Text(
-                                style.label,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              if (slot['is_trial'] == true) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.orange.shade100,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: const Text(
-                                    'Пробное',
-                                    style: TextStyle(fontSize: 11),
-                                  ),
-                                ),
-                              ],
-                              if (archived) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade300,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: const Text(
-                                    'Архив',
-                                    style: TextStyle(fontSize: 11),
-                                  ),
-                                ),
-                              ],
-                            ],
+                          Text(
+                            style.label,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
                           ),
-                          Wrap(
-                            spacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                'Изменён: ${_slotDate(slot['updated_at'])}',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              const Text('·'),
-                              Text(
-                                'Тренер: ${trainerName ?? 'не назначен'}',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              if (isGroup)
-                                Text(
-                                  '· Группа: ${groupName ?? 'Не указана'}',
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                )
-                              else if (clientNames.isNotEmpty)
-                                Text(
-                                  '· Клиент: ${clientNames.take(2).join(', ')}'
-                                  '${clientNames.length > 2 ? '…' : ''}',
-                                  style: Theme.of(context).textTheme.bodyMedium,
+                          if (slot['is_trial'] == true)
+                            _tag('Пробное', Colors.orange.shade100),
+                          if (archived) _tag('Архив', Colors.grey.shade300),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: slotStatus.color.withAlpha(28),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  slotStatus.icon,
+                                  size: 13,
+                                  color: slotStatus.color,
                                 ),
-                              if (planId != null && planId.isNotEmpty)
+                                const SizedBox(width: 3),
                                 Text(
-                                  '· План: ${planName ?? 'не найден'}',
-                                  style: Theme.of(context).textTheme.bodyMedium,
+                                  slotStatus.displayName,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: slotStatus.color,
+                                  ),
                                 ),
-                            ],
+                              ],
+                            ),
+                          ),
+                          _Meta(
+                            icon: Icons.event_note_outlined,
+                            text: _lessonsCountText(lessonsActive),
                           ),
                         ],
                       ),
-                    ),
-                    if (archived ? canArchive : (canEdit || canArchive))
-                      PopupMenuButton<String>(
-                        tooltip: 'Действия',
-                        onSelected: (value) {
-                          switch (value) {
-                            case 'schedule':
-                              onSchedule();
-                            case 'lessons':
-                              onLessons();
-                            case 'edit':
-                              onEdit();
-                            case 'archive':
-                              onArchive();
-                            case 'restore':
-                              onRestore();
-                            case 'cancel_all':
-                              onCancelAll();
-                            case 'publish':
-                              onPublish();
-                            case 'unpublish':
-                              onUnpublish();
-                          }
-                        },
-                        itemBuilder: (context) => archived
-                            ? [
-                                const PopupMenuItem(
-                                  value: 'restore',
-                                  child: Text('Вернуть из архива'),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Тренер: ${trainerName ?? 'не назначен'} · '
+                        '${roomName ?? 'Место не указано'}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      if (schedule.isNotEmpty || isGroup) ...[
+                        const SizedBox(height: 2),
+                        _Meta(
+                          icon: Icons.event_repeat,
+                          text: schedule.isNotEmpty
+                              ? _scheduleText(schedule)
+                              : 'Серия группы',
+                          maxLines: 2,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (archived ? canArchive : (canEdit || canArchive))
+                  PopupMenuButton<String>(
+                    tooltip: 'Действия',
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'schedule':
+                          onSchedule();
+                        case 'lessons':
+                          onLessons();
+                        case 'edit':
+                          onEdit();
+                        case 'archive':
+                          onArchive();
+                        case 'restore':
+                          onRestore();
+                        case 'cancel_all':
+                          onCancelAll();
+                        case 'publish':
+                          onPublish();
+                        case 'unpublish':
+                          onUnpublish();
+                      }
+                    },
+                    itemBuilder: (context) => archived
+                        ? [
+                            const PopupMenuItem(
+                              value: 'restore',
+                              child: Text('Вернуть из архива'),
+                            ),
+                          ]
+                        : [
+                            if (canEdit)
+                              const PopupMenuItem(
+                                value: 'schedule',
+                                child: Text('Запланировать'),
+                              ),
+                            const PopupMenuItem(
+                              value: 'lessons',
+                              child: Text('Занятия'),
+                            ),
+                            if (canEdit && !isGroup)
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Изменить'),
+                              ),
+                            if (canEdit)
+                              PopupMenuItem(
+                                value: slotStatus == TrainingSlotStatus.draft
+                                    ? 'publish'
+                                    : 'unpublish',
+                                child: Text(
+                                  slotStatus == TrainingSlotStatus.draft
+                                      ? 'Опубликовать'
+                                      : 'Снять с публикации',
                                 ),
-                              ]
-                            : [
-                                if (canEdit)
-                                  const PopupMenuItem(
-                                    value: 'schedule',
-                                    child: Text('Запланировать'),
-                                  ),
-                                const PopupMenuItem(
-                                  value: 'lessons',
-                                  child: Text('Занятия'),
-                                ),
-                                if (canEdit && !isGroup)
-                                  const PopupMenuItem(
-                                    value: 'edit',
-                                    child: Text('Изменить'),
-                                  ),
-                                if (canEdit)
-                                  PopupMenuItem(
-                                    value:
-                                        slotStatus == TrainingSlotStatus.draft
-                                        ? 'publish'
-                                        : 'unpublish',
-                                    child: Text(
-                                      slotStatus == TrainingSlotStatus.draft
-                                          ? 'Опубликовать'
-                                          : 'Снять с публикации',
-                                    ),
-                                  ),
-                                if (canEdit && lessonsActive > 0)
-                                  PopupMenuItem(
-                                    value: 'cancel_all',
-                                    enabled:
-                                        slotStatus == TrainingSlotStatus.draft,
-                                    child: const Text('Удалить все занятия'),
-                                  ),
-                                if (canArchive && !isGroup)
-                                  const PopupMenuItem(
-                                    value: 'archive',
-                                    child: Text('Архивировать'),
-                                  ),
-                              ],
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 6,
-                  children: [
-                    _Meta(icon: slotStatus.icon, text: slotStatus.displayName),
-                    _Meta(
-                      icon: Icons.place_outlined,
-                      text: roomName ?? 'Место не указано',
-                    ),
-                    if (zoneName != null && zoneName!.isNotEmpty)
-                      _Meta(icon: Icons.crop_free, text: zoneName!),
-                    if (equipment.isNotEmpty)
-                      _Meta(
-                        icon: Icons.fitness_center,
-                        text: equipment.join(', '),
-                      ),
-                    _Meta(
-                      icon: Icons.event_note_outlined,
-                      text:
-                          'Активных занятий: $lessonsActive · '
-                          'Отменено: $lessonsCancelled',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 4,
-                  children: [
-                    _Meta(
-                      icon: Icons.timer_outlined,
-                      text:
-                          'Длительность: ${slot['duration_minutes'] ?? 60} мин',
-                    ),
-                    if (schedule.isNotEmpty)
-                      _Meta(
-                        icon: Icons.event_repeat,
-                        text: _scheduleText(schedule),
-                      )
-                    else if (isGroup)
-                      const _Meta(
-                        icon: Icons.event_repeat_outlined,
-                        text: 'Серия группы',
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
+                              ),
+                            if (canEdit && lessonsActive > 0)
+                              PopupMenuItem(
+                                value: 'cancel_all',
+                                enabled: slotStatus == TrainingSlotStatus.draft,
+                                child: const Text('Удалить все занятия'),
+                              ),
+                            if (canArchive && !isGroup)
+                              const PopupMenuItem(
+                                value: 'archive',
+                                child: Text('Архивировать'),
+                              ),
+                          ],
+                  ),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _tag(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 11)),
+    );
+  }
+
+  String _lessonsCountText(int count) {
+    final mod10 = count % 10;
+    final mod100 = count % 100;
+    if (mod10 == 1 && mod100 != 11) return '$count занятие';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return '$count занятия';
+    }
+    return '$count занятий';
   }
 
   String _scheduleText(List<Map> schedule) {
@@ -3375,10 +3293,11 @@ class _ClientPickerDialogState extends State<_ClientPickerDialog> {
 }
 
 class _Meta extends StatelessWidget {
-  const _Meta({required this.icon, required this.text});
+  const _Meta({required this.icon, required this.text, this.maxLines = 1});
 
   final IconData icon;
   final String text;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -3391,7 +3310,7 @@ class _Meta extends StatelessWidget {
         Flexible(
           child: Text(
             text,
-            maxLines: 1,
+            maxLines: maxLines,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurface,
