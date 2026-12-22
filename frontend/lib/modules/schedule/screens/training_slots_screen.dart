@@ -742,55 +742,73 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
               : slot['archived'] != true,
         )
         .toList();
+    final formatFilterField = DropdownButtonFormField<int?>(
+      initialValue: _formatFilter,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Формат занятий',
+        border: OutlineInputBorder(),
+        isDense: true,
+      ),
+      items: const [
+        DropdownMenuItem<int?>(value: null, child: Text('Все')),
+        DropdownMenuItem<int?>(value: 1, child: Text('Индивидуальные')),
+        DropdownMenuItem<int?>(value: 2, child: Text('Мини-группы')),
+        DropdownMenuItem<int?>(value: 3, child: Text('Групповые')),
+      ],
+      onChanged: (value) => setState(() => _formatFilter = value),
+    );
+    final filterSwitches = Wrap(
+      spacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Switch(
+              value: _onlyEmpty,
+              onChanged: (value) => setState(() => _onlyEmpty = value),
+            ),
+            const Text('Без занятий'),
+          ],
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Switch(
+              value: _showArchived,
+              onChanged: (value) => setState(() => _showArchived = value),
+            ),
+            const Text('Архив'),
+          ],
+        ),
+      ],
+    );
     return Column(
       children: [
         if (_formatFilter == 2) const _MiniGroupHint(),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<int?>(
-                  initialValue: _formatFilter,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Формат занятий',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                  items: const [
-                    DropdownMenuItem<int?>(value: null, child: Text('Все')),
-                    DropdownMenuItem<int?>(
-                      value: 1,
-                      child: Text('Индивидуальные'),
-                    ),
-                    DropdownMenuItem<int?>(
-                      value: 2,
-                      child: Text('Мини-группы'),
-                    ),
-                    DropdownMenuItem<int?>(value: 3, child: Text('Групповые')),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 600) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    formatFilterField,
+                    const SizedBox(height: 4),
+                    filterSwitches,
                   ],
-                  onChanged: (value) => setState(() => _formatFilter = value),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+                );
+              }
+              return Row(
                 children: [
-                  Switch(
-                    value: _onlyEmpty,
-                    onChanged: (value) => setState(() => _onlyEmpty = value),
-                  ),
-                  const Text('Без занятий'),
-                  const SizedBox(width: 4),
-                  Switch(
-                    value: _showArchived,
-                    onChanged: (value) => setState(() => _showArchived = value),
-                  ),
-                  const Text('Архив'),
+                  Expanded(child: formatFilterField),
+                  const SizedBox(width: 8),
+                  filterSwitches,
                 ],
-              ),
-            ],
+              );
+            },
           ),
         ),
         Padding(
