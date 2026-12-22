@@ -10,6 +10,22 @@ import 'package:intl/intl.dart';
 /// Область расписания: занятия пользователя или занятия менеджера.
 typedef ScheduleScope = ({String? userId, String? managerId});
 
+/// Оставляет занятия за выбранный календарный день в часовом поясе центра.
+List<ScheduleItem> filterScheduleByDay(
+  List<ScheduleItem> items,
+  DateTime? day,
+) {
+  if (day == null) return items;
+  return [
+    for (final item in items)
+      if (_isSameDay(CenterTime.from(item.startTime), day)) item,
+  ];
+}
+
+bool _isSameDay(DateTime a, DateTime b) {
+  return a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
 /// Провайдер расписания: своего или просматриваемого пользователя.
 final scheduleProvider =
     AsyncNotifierProvider.family<
@@ -38,10 +54,11 @@ class ScheduleNotifier
 
 /// Расписание клиента, тренера или инструктора.
 class ScheduleView extends ConsumerStatefulWidget {
-  const ScheduleView({super.key, this.userId, this.managerId});
+  const ScheduleView({super.key, this.userId, this.managerId, this.day});
 
   final String? userId;
   final String? managerId;
+  final DateTime? day;
 
   @override
   ConsumerState<ScheduleView> createState() => _ScheduleViewState();
@@ -65,16 +82,24 @@ class _ScheduleViewState extends ConsumerState<ScheduleView> {
     return scheduleAsyncValue.when(
       skipLoadingOnRefresh: true,
       data: (items) {
+        final day = widget.day;
+        final dayItems = filterScheduleByDay(items, day);
         final filtered = _formatFilter == null
-            ? items
-            : items.where((item) => item.format == _formatFilter).toList();
+            ? dayItems
+            : dayItems.where((item) => item.format == _formatFilter).toList();
         return Column(
           children: [
-            _buildFilters(context, items),
+            _buildFilters(context, dayItems),
             const Divider(height: 1),
             Expanded(
               child: filtered.isEmpty
-                  ? const Center(child: Text('На ближайшее время занятий нет'))
+                  ? Center(
+                      child: Text(
+                        day == null
+                            ? 'На ближайшее время занятий нет'
+                            : 'На сегодня занятий нет',
+                      ),
+                    )
                   : RefreshIndicator(
                       onRefresh: () async {
                         await ref

@@ -83,7 +83,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
           _values[field.key] = raw == null ? field.defaultBool : raw == true;
         case CatalogFieldKind.select:
           _values[field.key] = raw == null || raw.toString().isEmpty
-              ? null
+              ? field.defaultValue
               : raw.toString();
         case CatalogFieldKind.multiSelect:
           _values[field.key] = raw is List
@@ -191,7 +191,9 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
       CatalogFormMode.create => config.createTitle ?? 'Создание',
       CatalogFormMode.edit => 'Редактирование',
       CatalogFormMode.view =>
-        widget.item == null ? config.title : config.titleOf(widget.item as T),
+        widget.item == null
+            ? config.title
+            : (config.viewTitleOf ?? config.titleOf)(widget.item as T),
     };
     final canSave = !_isView && !_saving && _dirty;
 
@@ -222,6 +224,8 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
           children: [
             for (final field in config.fields)
               _buildField(field, isAdmin: isAdmin),
+            if (widget.item != null && config.detailsBuilder != null)
+              config.detailsBuilder!(context, ref, widget.item as T),
           ],
         ),
       ),
@@ -445,9 +449,9 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
                 'catalog-multiselect-add-${field.key}-${selected.length}',
               ),
               isExpanded: true,
-              decoration: const InputDecoration(
-                hintText: 'Добавить элемент',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: field.hint ?? 'Добавить элемент',
+                border: const OutlineInputBorder(),
                 isDense: true,
               ),
               items: [

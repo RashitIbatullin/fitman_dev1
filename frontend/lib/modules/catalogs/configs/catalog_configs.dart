@@ -2,6 +2,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../services/api_service.dart';
 import '../../equipment/providers/equipment/equipment_provider.dart';
 import '../providers/catalog_providers.dart';
 import '../ui/catalog_screen_config.dart';
@@ -199,6 +200,32 @@ String _specializationLabel(int value) {
   }
 }
 
+String _trainingFormatLabel(int value) {
+  switch (value) {
+    case 1:
+      return 'Индивидуальный';
+    case 2:
+      return 'Мини-группа';
+    case 3:
+      return 'Групповой';
+    default:
+      return 'Универсальный';
+  }
+}
+
+String _planningHorizonLabel(int value) {
+  switch (value) {
+    case 2:
+      return '2–6 недель';
+    case 3:
+      return 'Сезон';
+    case 4:
+      return 'Год';
+    default:
+      return 'Недельный';
+  }
+}
+
 const _educationOptions = [
   CatalogOption('0', 'Высшее'),
   CatalogOption('1', 'Среднее'),
@@ -211,11 +238,26 @@ const _specializationOptions = [
   CatalogOption('2', 'Реабилитация'),
 ];
 
+const _trainingFormatOptions = [
+  CatalogOption('0', 'Универсальный'),
+  CatalogOption('1', 'Индивидуальный'),
+  CatalogOption('3', 'Групповой'),
+  CatalogOption('2', 'Мини-группа'),
+];
+
+const _planningHorizonOptions = [
+  CatalogOption('1', 'Недельный'),
+  CatalogOption('2', '2–6 недель'),
+  CatalogOption('3', 'Сезон'),
+  CatalogOption('4', 'Год'),
+];
+
 final goalsCatalogConfig = CatalogScreenConfig<GoalTraining>(
   path: 'goals-training',
   resource: 'catalog.goals_training',
   title: 'Цели тренировок',
   singular: 'Цель тренировки',
+  createTitle: 'Создание цели тренировки',
   icon: Icons.flag,
   listOnly: true,
   provider: goalsCatalogProvider,
@@ -242,6 +284,7 @@ final levelsCatalogConfig = CatalogScreenConfig<LevelTraining>(
   resource: 'catalog.levels_training',
   title: 'Уровни фитнес-подготовки',
   singular: 'Уровень подготовки',
+  createTitle: 'Создание уровня подготовки',
   icon: Icons.trending_up,
   provider: levelsCatalogProvider,
   parse: LevelTraining.fromJson,
@@ -278,6 +321,7 @@ final exerciseKindsCatalogConfig = CatalogScreenConfig<ExerciseKind>(
   resource: 'catalog.exercise_kinds',
   title: 'Виды упражнений',
   singular: 'Вид упражнения',
+  createTitle: 'Создание вида упражнения',
   icon: Icons.directions_run,
   listOnly: true,
   provider: exerciseKindsCatalogProvider,
@@ -304,11 +348,13 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
   resource: 'catalog.exercise_types',
   title: 'Типы упражнений',
   singular: 'Тип упражнения',
+  createTitle: 'Создание типа упражнения',
   icon: Icons.list_alt,
   provider: exerciseTypesCatalogProvider,
   parse: ExerciseType.fromJson,
   toJson: (item) => item.toJson(),
   titleOf: (item) => item.name,
+  viewTitleOf: (item) => 'Тип: ${item.name}',
   groupOf: (item) => item.kindName ?? 'Без вида',
   metricOf: (item) {
     final equipment = item.equipmentTypeName == null
@@ -318,7 +364,8 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
     return '$equipment · $access';
   },
   searchTextOf: (item) =>
-      '${item.name} ${item.kindName ?? ''} ${item.equipmentTypeName ?? ''}',
+      '${item.name} ${item.kindName ?? ''} ${item.equipmentTypeName ?? ''} '
+      '${item.createdByName ?? ''}',
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Вид упражнения',
@@ -344,9 +391,10 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
       label: 'Доступно всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
-      defaultBool: true,
+      defaultBool: false,
     ),
     CatalogFieldSpec(key: 'note', label: 'Примечание'),
+    CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
   ],
   extraStatLabel: 'С оборудованием',
   extraStatValue: (all) =>
@@ -358,11 +406,13 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
   resource: 'catalog.exercises',
   title: 'Упражнения',
   singular: 'Упражнение',
+  createTitle: 'Создание упражнения',
   icon: Icons.accessibility,
   provider: exercisesCatalogProvider,
   parse: ExerciseTemplate.fromJson,
   toJson: (item) => item.toJson(),
   titleOf: (item) => item.name,
+  viewTitleOf: (item) => 'Упражнение: ${item.name}',
   groupOf: (item) => item.typeName ?? 'Без типа',
   metricOf: (item) {
     final parts = <String>[
@@ -378,7 +428,8 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
     return parts.join(' · ');
   },
   searchTextOf: (item) =>
-      '${item.name} ${item.typeName ?? ''} ${item.note ?? ''}',
+      '${item.name} ${item.typeName ?? ''} ${item.note ?? ''} '
+      '${item.createdByName ?? ''}',
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
   groupLabel: 'Тип упражнения',
@@ -426,9 +477,10 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
       label: 'Доступно всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
-      defaultBool: true,
+      defaultBool: false,
     ),
     CatalogFieldSpec(key: 'note', label: 'Примечание'),
+    CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
   ],
   extraStatLabel: 'Групповых',
   extraStatValue: (all) => all.where((item) => item.isGroup).length.toString(),
@@ -493,7 +545,7 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       label: 'Доступно всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
-      defaultBool: true,
+      defaultBool: false,
     ),
     CatalogFieldSpec(key: 'note', label: 'Примечание'),
     CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
@@ -508,6 +560,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
   resource: 'catalog.training_plans',
   title: 'Планы тренировок',
   singular: 'План тренировок',
+  createTitle: 'Создание плана тренировок',
   icon: Icons.library_books,
   provider: trainingPlansCatalogProvider,
   parse: TrainingPlanTemplate.fromJson,
@@ -515,12 +568,16 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
   titleOf: (item) => item.name,
   groupOf: (item) => item.goalName ?? 'Без цели',
   metricOf: (item) =>
+      '${_trainingFormatLabel(item.trainingFormat)} · '
+      '${_planningHorizonLabel(item.planningHorizon)} · '
       'Наборов: ${item.setQty} · Упражнений: ${item.exerciseQty} · '
       'Длительность: ${_number(item.durationSum)} мин · '
       '${_number(item.caloriesOutSum)} ккал',
   searchTextOf: (item) =>
       '${item.name} ${item.goalName ?? ''} ${item.description ?? ''} '
-      '${item.note ?? ''} ${item.createdByName ?? ''}',
+      '${item.note ?? ''} ${item.createdByName ?? ''} '
+      '${_trainingFormatLabel(item.trainingFormat)} '
+      '${_planningHorizonLabel(item.planningHorizon)}',
   ownerOf: (item) => item.createdByName ?? '',
   archivedAtOf: (item) => item.archivedAt,
   createdByOf: (item) => item.createdBy,
@@ -528,6 +585,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
   groupOptions: _goalNames,
   trainerOwned: true,
   cloneable: true,
+  detailsBuilder: _planLinkedSlotsDetails,
   fields: const [
     CatalogFieldSpec(key: 'name', label: 'Наименование', required: true),
     CatalogFieldSpec(
@@ -538,6 +596,22 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
       options: _goalOptions,
     ),
     CatalogFieldSpec(
+      key: 'trainingFormat',
+      label: 'Формат тренировок',
+      kind: CatalogFieldKind.select,
+      required: true,
+      defaultValue: '0',
+      options: _trainingFormatOptionsLoader,
+    ),
+    CatalogFieldSpec(
+      key: 'planningHorizon',
+      label: 'Горизонт планирования',
+      kind: CatalogFieldKind.select,
+      required: true,
+      defaultValue: '1',
+      options: _planningHorizonOptionsLoader,
+    ),
+    CatalogFieldSpec(
       key: 'description',
       label: 'Описание',
       kind: CatalogFieldKind.multiline,
@@ -546,6 +620,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
       key: 'setIds',
       label: 'Наборы упражнений в плане',
       kind: CatalogFieldKind.multiSelect,
+      hint: 'Добавить набор',
       options: _setOptions,
     ),
     CatalogFieldSpec(
@@ -553,7 +628,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
       label: 'Доступно всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
-      defaultBool: true,
+      defaultBool: false,
     ),
     CatalogFieldSpec(key: 'note', label: 'Примечание'),
     CatalogFieldSpec(key: 'createdByName', label: 'Автор', readOnly: true),
@@ -568,6 +643,7 @@ final dutyScheduleCatalogConfig = CatalogScreenConfig<EmployeeDuty>(
   resource: 'catalog.duty_schedule',
   title: 'Дежурства сотрудников',
   singular: 'Дежурство',
+  createTitle: 'Создание дежурства',
   icon: Icons.calendar_month,
   provider: dutyScheduleCatalogProvider,
   parse: EmployeeDuty.fromJson,
@@ -616,6 +692,7 @@ final qualificationsCatalogConfig = CatalogScreenConfig<EmployeeQualification>(
   resource: 'catalog.qualifications',
   title: 'Квалификации',
   singular: 'Квалификация',
+  createTitle: 'Создание квалификации',
   icon: Icons.school,
   provider: qualificationsCatalogProvider,
   parse: EmployeeQualification.fromJson,
@@ -675,3 +752,127 @@ List<CatalogOption> _educationOptionsLoader(WidgetRef ref) => _educationOptions;
 
 List<CatalogOption> _specializationOptionsLoader(WidgetRef ref) =>
     _specializationOptions;
+
+List<CatalogOption> _trainingFormatOptionsLoader(WidgetRef ref) =>
+    _trainingFormatOptions;
+
+List<CatalogOption> _planningHorizonOptionsLoader(WidgetRef ref) =>
+    _planningHorizonOptions;
+
+Widget _planLinkedSlotsDetails(
+  BuildContext context,
+  WidgetRef ref,
+  TrainingPlanTemplate plan,
+) {
+  return _PlanLinkedSlots(planId: plan.id);
+}
+
+/// Связанные с планом слоты и их расписание (только для чтения).
+class _PlanLinkedSlots extends StatefulWidget {
+  const _PlanLinkedSlots({required this.planId});
+
+  final String planId;
+
+  @override
+  State<_PlanLinkedSlots> createState() => _PlanLinkedSlotsState();
+}
+
+class _PlanLinkedSlotsState extends State<_PlanLinkedSlots> {
+  late Future<List<dynamic>> _slotsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _slotsFuture = ApiService.getTrainingSlots();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FutureBuilder<List<dynamic>>(
+      future: _slotsFuture,
+      builder: (context, snapshot) {
+        final slots = (snapshot.data ?? const [])
+            .whereType<Map>()
+            .where((slot) => slot['plan_id']?.toString() == widget.planId)
+            .toList();
+        return Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.event_repeat,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Расписание по плану',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const LinearProgressIndicator()
+              else if (snapshot.hasError)
+                Text(
+                  'Не удалось загрузить связанные слоты',
+                  style: TextStyle(color: theme.colorScheme.error),
+                )
+              else if (slots.isEmpty)
+                const Text('План пока не привязан ни к одному слоту')
+              else
+                for (final slot in slots)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '${_slotFormatLabel((slot['format'] as num?)?.toInt() ?? 1)} · '
+                      '${_slotScheduleLabel(slot)}',
+                    ),
+                  ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+String _slotFormatLabel(int format) {
+  switch (format) {
+    case 2:
+      return 'Мини-группа';
+    case 3:
+      return 'Групповой';
+    default:
+      return 'Индивидуальный';
+  }
+}
+
+String _slotScheduleLabel(Map slot) {
+  final schedule = (slot['schedule'] as List? ?? const [])
+      .whereType<Map>()
+      .toList();
+  if (schedule.isEmpty) return 'расписание не задано';
+  const days = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  return schedule
+      .map((item) {
+        final day = (item['day_of_week'] as num?)?.toInt() ?? 0;
+        final start = item['start_time']?.toString() ?? '';
+        final end = item['end_time']?.toString() ?? '';
+        final startText = start.length >= 5 ? start.substring(0, 5) : start;
+        final endText = end.length >= 5 ? end.substring(0, 5) : end;
+        return '${day >= 1 && day <= 7 ? days[day] : '?'} $startText–$endText';
+      })
+      .join(', ');
+}

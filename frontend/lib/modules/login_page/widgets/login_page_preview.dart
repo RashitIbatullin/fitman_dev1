@@ -472,45 +472,77 @@ class _PreviewLoadPanel extends StatelessWidget {
         color: isDark ? scheme.surfaceContainerHighest : LoginPageTheme.panel,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withAlpha(18),
-                ),
-                child: Icon(Icons.insights, color: scheme.secondary, size: 14),
-              ),
-              const SizedBox(width: 7),
-              const Expanded(
-                child: Text(
-                  'Загрузка центра',
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Центр',
                   style: TextStyle(color: Colors.white70, fontSize: 8),
                 ),
-              ),
-              const Text(
-                '5%',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                const SizedBox(height: 5),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(18),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.lock_open_rounded,
+                        size: 10,
+                        color: Colors.white,
+                      ),
+                      SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          'Открыт до 21:00',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 5),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: LinearProgressIndicator(
-              value: 0.05,
-              minHeight: 3,
-              backgroundColor: Colors.white.withAlpha(50),
-              valueColor: AlwaysStoppedAnimation(scheme.secondary),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 40,
+            height: 40,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox.expand(
+                  child: CircularProgressIndicator(
+                    value: 0.05,
+                    strokeWidth: 3,
+                    backgroundColor: Colors.white.withAlpha(40),
+                    valueColor: AlwaysStoppedAnimation<Color>(scheme.secondary),
+                  ),
+                ),
+                const Text(
+                  '5%',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

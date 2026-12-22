@@ -234,7 +234,7 @@ class DatabaseSeeder {
     appLog.info('   📖 Created recommendation data.');
 
     appLog.info('🏋️ Seeding exercise catalogs...');
-    await _exerciseSeeder.seed(adminId: adminId, levels: levels);
+    await _exerciseSeeder.seed(adminId: adminId, levels: levels, goals: goals);
   }
 
   Future<void> runMediumCenter() async {
@@ -711,6 +711,13 @@ class DatabaseSeeder {
     );
     appLog.info('   🛠️ Created support staff and competencies.');
 
+    appLog.info('🏋️ Seeding exercise catalogs, sets and plans...');
+    final exerciseSeed = await _exerciseSeeder.seed(
+      adminId: adminId,
+      levels: levels,
+      goals: goals,
+    );
+
     // 4. Create Training Groups
     appLog.info('🤸 Seeding training groups...');
     final yogaGroup = await _groupSeeder.createTrainingGroup(
@@ -954,12 +961,20 @@ class DatabaseSeeder {
 
     // Мини-группы и индивидуальные занятия — обобщённые слоты,
     // а не training_groups. Участники добавляются к конкретным занятиям.
+    final planStrength =
+        exerciseSeed.planIds[ExerciseSeeder.planStrengthStartName];
+    final planCardio = exerciseSeed.planIds[ExerciseSeeder.planCardioName];
+    final planMiniGroup =
+        exerciseSeed.planIds[ExerciseSeeder.planMiniGroupName];
+    final planIndividualYear =
+        exerciseSeed.planIds[ExerciseSeeder.planIndividualYearName];
     await _createTrainingSlot(
       format: 2,
       trainerId: trainerIds[0],
       roomId: rooms['strength']!,
       capacityMin: 2,
       capacityMax: 4,
+      planId: planMiniGroup,
       weekdays: const [1, 3],
       startTime: '19:00',
       createdBy: adminId,
@@ -970,6 +985,7 @@ class DatabaseSeeder {
       roomId: rooms['strength']!,
       capacityMin: 2,
       capacityMax: 4,
+      planId: planCardio,
       weekdays: const [2, 4],
       startTime: '18:00',
       createdBy: adminId,
@@ -980,6 +996,7 @@ class DatabaseSeeder {
       roomId: rooms['strength']!,
       capacityMin: 1,
       capacityMax: 1,
+      planId: planIndividualYear,
       weekdays: const [5],
       startTime: '10:00',
       createdBy: adminId,
@@ -990,6 +1007,7 @@ class DatabaseSeeder {
       roomId: rooms['strength']!,
       capacityMin: 1,
       capacityMax: 1,
+      planId: planStrength,
       weekdays: const [6],
       startTime: '11:00',
       createdBy: adminId,
@@ -1000,6 +1018,7 @@ class DatabaseSeeder {
       roomId: rooms['strength']!,
       capacityMin: 1,
       capacityMax: 1,
+      planId: planIndividualYear,
       weekdays: const [1],
       startTime: '10:00',
       createdBy: adminId,
@@ -1010,15 +1029,46 @@ class DatabaseSeeder {
       roomId: rooms['strength']!,
       capacityMin: 2,
       capacityMax: 4,
+      planId: planMiniGroup,
       weekdays: const [3],
       startTime: '12:00',
       createdBy: adminId,
     );
+    await _createTrainingSlot(
+      format: 1,
+      trainerId: trainerIds[0],
+      roomId: rooms['cardio']!,
+      capacityMin: 1,
+      capacityMax: 1,
+      planId: planCardio,
+      weekdays: const [2, 4],
+      startTime: '08:00',
+      createdBy: adminId,
+    );
+    await _createTrainingSlot(
+      format: 1,
+      trainerId: trainerIdStatic,
+      roomId: rooms['yoga']!,
+      capacityMin: 1,
+      capacityMax: 1,
+      planId: planStrength,
+      weekdays: const [3, 5],
+      startTime: '17:00',
+      createdBy: adminId,
+    );
+    await _createTrainingSlot(
+      format: 2,
+      trainerId: trainerIds[1],
+      roomId: rooms['group']!,
+      capacityMin: 2,
+      capacityMax: 4,
+      planId: planMiniGroup,
+      weekdays: const [5],
+      startTime: '19:00',
+      createdBy: adminId,
+    );
 
     appLog.info('   ✅ Members assigned.');
-
-    appLog.info('🏋️ Seeding exercise catalogs...');
-    await _exerciseSeeder.seed(adminId: adminId, levels: levels);
   }
 
   Future<void> runLoadTest({int userCount = 100}) async {

@@ -1,9 +1,10 @@
 import 'package:fitman_app/modules/admin_dashboard/providers/admin_dashboard_providers.dart';
 import 'package:fitman_app/modules/audit/screens/audit_log_screen.dart';
+import 'package:fitman_app/modules/catalogs/configs/catalog_configs.dart';
+import 'package:fitman_app/modules/catalogs/ui/catalog_form_screen.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
-import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
 import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
 import 'package:fitman_app/modules/login_page/screens/login_page_settings_screen.dart';
@@ -107,11 +108,11 @@ class HomeDashboardScreen extends ConsumerWidget {
           quickActions: switch (role) {
             HomeDashboardRole.admin => _adminQuickActions(),
             HomeDashboardRole.manager => _managerQuickActions(managerId),
-            HomeDashboardRole.trainer => _trainerQuickActions(
-              trainerId,
-              resolvedName,
-            ),
+            HomeDashboardRole.trainer => _trainerQuickActions(trainerId),
           },
+          quickActionsTitle: role == HomeDashboardRole.trainer
+              ? 'Создать'
+              : null,
         ),
       ),
     );
@@ -121,6 +122,11 @@ class HomeDashboardScreen extends ConsumerWidget {
 String _authGreetingName(WidgetRef ref, String fallback) {
   final user = ref.watch(authProvider).valueOrNull?.user;
   return user == null ? fallback : dashboardGreetingName(user);
+}
+
+DateTime _todayCenterDate() {
+  final now = CenterTime.now();
+  return DateTime(now.year, now.month, now.day);
 }
 
 /// Обёртка для вкладки «Главное» администратора.
@@ -144,6 +150,7 @@ class _DashboardBody extends StatelessWidget {
     required this.metrics,
     required this.schedulePage,
     required this.quickActions,
+    this.quickActionsTitle,
   });
 
   final AdminDashboardSummary summary;
@@ -152,6 +159,7 @@ class _DashboardBody extends StatelessWidget {
   final List<_MetricCard> metrics;
   final Widget schedulePage;
   final List<_QuickActionData> quickActions;
+  final String? quickActionsTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +193,7 @@ class _DashboardBody extends StatelessWidget {
                   title: lessonsTitle,
                 ),
                 const SizedBox(height: 20),
-                _QuickActions(actions: quickActions),
+                _QuickActions(actions: quickActions, title: quickActionsTitle),
                 if (role == HomeDashboardRole.admin) ...[
                   const SizedBox(height: 20),
                   _RecentAuditCard(items: summary.recentAudit),
@@ -641,7 +649,10 @@ List<_MetricCard> _adminMetricCards(
       title: 'Занятия сегодня',
       value: summary.lessons.todayCount,
       caption: 'по расписанию',
-      onTap: () => _open(context, const TrainingSlotsScreen()),
+      onTap: () => _open(
+        context,
+        SchedulePage(day: _todayCenterDate(), title: 'Занятия сегодня'),
+      ),
     ),
     _MetricCard(
       icon: Icons.credit_card_outlined,
@@ -706,7 +717,14 @@ List<_MetricCard> _managerMetricCards(
       title: 'Мои занятия',
       value: summary.lessons.todayCount,
       caption: 'по расписанию',
-      onTap: () => _open(context, SchedulePage(managerId: managerId)),
+      onTap: () => _open(
+        context,
+        SchedulePage(
+          managerId: managerId,
+          day: _todayCenterDate(),
+          title: 'Мои занятия сегодня',
+        ),
+      ),
     ),
     _MetricCard(
       icon: Icons.credit_card_outlined,
@@ -768,8 +786,14 @@ List<_MetricCard> _trainerMetricCards(
       title: 'Мои занятия',
       value: summary.lessons.todayCount,
       caption: 'сегодня',
-      onTap: () =>
-          _open(context, SchedulePage(userId: trainerId, title: 'Мои занятия')),
+      onTap: () => _open(
+        context,
+        SchedulePage(
+          userId: trainerId,
+          day: _todayCenterDate(),
+          title: 'Мои занятия сегодня',
+        ),
+      ),
     ),
     _MetricCard(
       icon: Icons.event_repeat_outlined,
@@ -869,47 +893,47 @@ List<_QuickActionData> _managerQuickActions(String? managerId) {
   ];
 }
 
-List<_QuickActionData> _trainerQuickActions(
-  String? trainerId,
-  String userName,
-) {
+List<_QuickActionData> _trainerQuickActions(String? trainerId) {
   return [
     _QuickActionData(
       icon: Icons.event_available_outlined,
-      label: 'Мои занятия',
-      page: SchedulePage(userId: trainerId, title: 'Мои занятия'),
-    ),
-    _QuickActionData(
-      icon: Icons.groups_outlined,
-      label: 'Мои группы',
-      page: TrainingGroupsScreen(userId: trainerId, userRole: 'trainer'),
-    ),
-    _QuickActionData(
-      icon: Icons.people_outline,
-      label: 'Мои клиенты',
-      page: UserListPage(
-        title: 'Мои клиенты',
-        initialFilter: 'client',
-        trainerId: trainerId,
+      label: 'Слот',
+      page: TrainingSlotsScreen(
+        initialTrainerId: trainerId,
+        openCreateOnStart: true,
       ),
     ),
     _QuickActionData(
-      icon: Icons.event_repeat_outlined,
-      label: 'Создать слот',
-      page: TrainingSlotsScreen(initialTrainerId: trainerId),
-    ),
-    _QuickActionData(
-      icon: Icons.school_outlined,
-      label: 'Компетенции',
-      page: CompetencyScreen(
-        employeeId: trainerId ?? '',
-        employeeName: userName,
+      icon: Icons.event_note_outlined,
+      label: 'Занятие',
+      page: TrainingSlotsScreen(
+        initialTrainerId: trainerId,
+        pickSlotForLessonOnStart: true,
       ),
     ),
     _QuickActionData(
-      icon: Icons.credit_card_outlined,
-      label: 'Клубные карты',
-      page: const ClubCardsScreen(),
+      icon: Icons.accessibility,
+      label: 'Упражнение',
+      page: CatalogFormScreen<ExerciseTemplate>(
+        config: exercisesCatalogConfig,
+        mode: CatalogFormMode.create,
+      ),
+    ),
+    _QuickActionData(
+      icon: Icons.assignment,
+      label: 'Набор упражнений',
+      page: CatalogFormScreen<ExerciseSet>(
+        config: exerciseSetsCatalogConfig,
+        mode: CatalogFormMode.create,
+      ),
+    ),
+    _QuickActionData(
+      icon: Icons.library_books,
+      label: 'План тренировок',
+      page: CatalogFormScreen<TrainingPlanTemplate>(
+        config: trainingPlansCatalogConfig,
+        mode: CatalogFormMode.create,
+      ),
     ),
   ];
 }
@@ -1243,13 +1267,14 @@ class _LessonRow extends StatelessWidget {
 }
 
 class _QuickActions extends StatelessWidget {
-  const _QuickActions({required this.actions});
+  const _QuickActions({required this.actions, this.title});
 
   final List<_QuickActionData> actions;
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
+    final grid = LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 860 ? 3 : 2;
         const spacing = 12.0;
@@ -1268,6 +1293,21 @@ class _QuickActions extends StatelessWidget {
           ],
         );
       },
+    );
+    if (title == null) return grid;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title!, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            grid,
+          ],
+        ),
+      ),
     );
   }
 }

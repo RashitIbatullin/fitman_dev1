@@ -46,6 +46,10 @@ class CatalogOption {
 
 typedef CatalogOptionsLoader = List<CatalogOption> Function(WidgetRef ref);
 
+/// Дополнительный блок под полями карточки каталога.
+typedef CatalogDetailsBuilder<T> =
+    Widget Function(BuildContext context, WidgetRef ref, T item);
+
 /// Описание поля формы каталога.
 class CatalogFieldSpec {
   const CatalogFieldSpec({
@@ -62,6 +66,7 @@ class CatalogFieldSpec {
     this.calculatedFrom,
     this.rateFrom,
     this.optionRate,
+    this.defaultValue,
   });
 
   final String key;
@@ -95,6 +100,9 @@ class CatalogFieldSpec {
 
   /// Ставка ккал/мин для выбранного значения поля `rateFrom`.
   final double? Function(WidgetRef ref, String? value)? optionRate;
+
+  /// Значение по умолчанию для select-поля при создании записи.
+  final String? defaultValue;
 }
 
 /// Описание экрана каталога для общего каркаса.
@@ -125,6 +133,8 @@ class CatalogScreenConfig<T> {
     this.createTitle,
     this.groupOptions,
     this.groupHint,
+    this.detailsBuilder,
+    this.viewTitleOf,
   });
 
   /// Сегмент `/api/catalog/<path>`.
@@ -183,4 +193,10 @@ class CatalogScreenConfig<T> {
 
   /// Подсказка под фильтром по разделу (значения и влияние параметра).
   final String? groupHint;
+
+  /// Например, связанные слоты в карточке плана тренировок.
+  final CatalogDetailsBuilder<T>? detailsBuilder;
+
+  /// Заголовок карточки просмотра; по умолчанию используется [titleOf].
+  final String Function(T item)? viewTitleOf;
 }

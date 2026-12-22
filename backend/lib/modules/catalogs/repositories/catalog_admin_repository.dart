@@ -518,6 +518,8 @@ class CatalogAdminRepository {
           _Column('name', 'name'),
           _Column('goalTrainingId', 'goal_training_id', 'uuid'),
           _Column('description', 'description'),
+          _Column('trainingFormat', 'training_format', 'smallint'),
+          _Column('planningHorizon', 'planning_horizon', 'smallint'),
           _Column('isPublic', 'is_public', 'boolean'),
           _Column('note', 'note'),
         ];
@@ -580,6 +582,11 @@ class CatalogAdminRepository {
                  e.name AS "equipmentTypeName",
                  t.is_public AS "isPublic",
                  t.note,
+                 NULLIF(TRIM(CONCAT_WS(' ',
+                   u.last_name,
+                   CASE WHEN COALESCE(u.first_name, '') <> ''
+                        THEN UPPER(LEFT(u.first_name, 1)) || '.' END
+                 )), '') AS "createdByName",
                  t.archived_at AS "archivedAt",
                  t.created_by AS "createdBy",
                  t.created_at AS "createdAt",
@@ -587,6 +594,7 @@ class CatalogAdminRepository {
           FROM types_exercis t
           LEFT JOIN kinds_exercis k ON k.id = t.kind_exercis_id
           LEFT JOIN equipment_types e ON e.id = t.equipment_type_id
+          LEFT JOIN users u ON u.id = t.created_by
         ''';
       case CatalogKind.exercises:
         return '''
@@ -606,6 +614,7 @@ class CatalogAdminRepository {
                  t.updated_at AS "updatedAt"
           FROM exercises_templates t
           LEFT JOIN types_exercis ty ON ty.id = t.type_exercis_id
+          LEFT JOIN users u ON u.id = t.created_by
         ''';
       case CatalogKind.exerciseSets:
         return '''
@@ -693,6 +702,8 @@ class CatalogAdminRepository {
                  t.goal_training_id AS "goalTrainingId",
                  g.name AS "goalName",
                  t.description,
+                 t.training_format AS "trainingFormat",
+                 t.planning_horizon AS "planningHorizon",
                  t.note,
                  t.is_public AS "isPublic",
                  NULLIF(TRIM(CONCAT_WS(' ',

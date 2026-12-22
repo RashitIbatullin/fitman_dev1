@@ -79,6 +79,13 @@ enum CatalogKind {
   bool get supportsClone =>
       this == CatalogKind.exerciseSets || this == CatalogKind.trainingPlans;
 
+  /// Запись, созданная не администратором, изначально не публична.
+  bool get privateForNonAdminCreate =>
+      this == CatalogKind.exercises ||
+      this == CatalogKind.exerciseTypes ||
+      this == CatalogKind.exerciseSets ||
+      this == CatalogKind.trainingPlans;
+
   static CatalogKind? byPath(String path) {
     for (final kind in CatalogKind.values) {
       if (kind.path == path) return kind;

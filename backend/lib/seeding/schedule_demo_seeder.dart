@@ -16,6 +16,8 @@ import 'package:fitman_backend/modules/schedule/services/training_slot_service.d
 import 'package:postgres/postgres.dart';
 import 'package:uuid/uuid.dart';
 
+import 'exercise_seeder.dart';
+
 /// Дополнительное демо-наполнение расписания для проверки восстановления
 /// занятий после снятия закрытий центра и помещения.
 ///
@@ -139,6 +141,18 @@ class ScheduleDemoSeeder {
     );
 
     final firstDay = await _centerTime(conn, 1, 10, 0);
+    final planStrengthId = await _planIdByName(
+      conn,
+      ExerciseSeeder.planStrengthStartName,
+    );
+    final planCardioId = await _planIdByName(
+      conn,
+      ExerciseSeeder.planCardioName,
+    );
+    final planMiniGroupId = await _planIdByName(
+      conn,
+      ExerciseSeeder.planMiniGroupName,
+    );
 
     // Слоты: индивидуальный, мини-группа и кардио — в разное время и в
     // разных помещениях, чтобы занятия не конфликтовали между собой.
@@ -157,7 +171,7 @@ class ScheduleDemoSeeder {
         capacityMax: 1,
         durationMinutes: 60,
         groupId: null,
-        planId: null,
+        planId: planStrengthId,
         equipmentTypeIds: const [],
         schedule: const [
           SlotScheduleInput(dayOfWeek: 1, startTime: '10:00', endTime: '11:00'),
@@ -181,7 +195,7 @@ class ScheduleDemoSeeder {
         capacityMax: 4,
         durationMinutes: 60,
         groupId: null,
-        planId: null,
+        planId: planMiniGroupId,
         equipmentTypeIds: const [],
         schedule: const [
           SlotScheduleInput(dayOfWeek: 2, startTime: '15:00', endTime: '16:00'),
@@ -204,7 +218,7 @@ class ScheduleDemoSeeder {
         capacityMax: 1,
         durationMinutes: 60,
         groupId: null,
-        planId: null,
+        planId: planCardioId,
         equipmentTypeIds: const [],
         schedule: const [
           SlotScheduleInput(dayOfWeek: 1, startTime: '12:00', endTime: '13:00'),
@@ -645,6 +659,18 @@ class ScheduleDemoSeeder {
       );
     }
     return result.first[0].toString();
+  }
+
+  Future<String?> _planIdByName(Connection conn, String name) async {
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT id FROM training_plan_templates
+         WHERE name = @name AND archived_at IS NULL
+         LIMIT 1
+      '''),
+      parameters: {'name': name},
+    );
+    return result.isEmpty ? null : result.first[0].toString();
   }
 
   Future<List<String>> _ids(

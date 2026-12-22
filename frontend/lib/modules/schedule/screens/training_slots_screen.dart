@@ -9,6 +9,7 @@ import '../../../modules/users/providers/auth_provider.dart';
 import '../../../services/api/services_api.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../../catalogs/providers/catalog_providers.dart';
 import '../../services/utils/purchase_ui.dart';
 import 'slot_lessons_screen.dart';
 import 'lesson_reschedules_screen.dart';
@@ -22,6 +23,8 @@ class TrainingSlotsScreen extends ConsumerStatefulWidget {
     this.initialFormat,
     this.initialRoomId,
     this.initialTrainerId,
+    this.openCreateOnStart = false,
+    this.pickSlotForLessonOnStart = false,
   });
 
   /// Начальный фильтр по формату: 1 — индивидуальные, 2 — мини-группы,
@@ -33,6 +36,12 @@ class TrainingSlotsScreen extends ConsumerStatefulWidget {
 
   /// Начальный фильтр по тренеру.
   final String? initialTrainerId;
+
+  /// Сразу открыть диалог создания слота после загрузки данных.
+  final bool openCreateOnStart;
+
+  /// Сразу предложить выбрать слот и запланировать занятие.
+  final bool pickSlotForLessonOnStart;
 
   @override
   ConsumerState<TrainingSlotsScreen> createState() =>
@@ -51,8 +60,10 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
   Map<String, int> _groupCapacities = {};
   Map<String, String> _roomNames = {};
   Map<String, String> _equipmentNames = {};
+  Map<String, String> _planNames = {};
   bool _isLoading = true;
   String? _error;
+  bool _startActionHandled = false;
 
   @override
   void initState() {
@@ -97,10 +108,20 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       final rooms = results[2];
       final equipment = results[3];
       final groups = results[4];
+      var planNames = <String, String>{};
+      try {
+        final plans = await ref.read(
+          trainingPlansCatalogProvider(false).future,
+        );
+        planNames = {for (final plan in plans) plan.id: plan.name};
+      } catch (_) {
+        planNames = <String, String>{};
+      }
       await _enrichMissingSlotData(slots);
       if (!mounted) return;
       setState(() {
         _slots = slots;
+        _planNames = planNames;
         _trainerNames = {
           for (final trainer in trainers) trainer.id: trainer.fullName,
         };
@@ -122,6 +143,17 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         };
         _isLoading = false;
       });
+      if (!_startActionHandled) {
+        _startActionHandled = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (widget.openCreateOnStart) {
+            _openSlotDialog();
+          } else if (widget.pickSlotForLessonOnStart) {
+            _startLessonCreation();
+          }
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -145,6 +177,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       return;
     }
 
+    final planNames = _planNames;
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (context) => _TrainingSlotDialog(
@@ -153,8 +186,10 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         groupNames: _groupNames,
         groupCapacities: _groupCapacities,
         equipmentNames: _equipmentNames,
+        planNames: planNames,
         initialSlot: slot,
         initialFormat: slot == null ? _formatFilter : null,
+        initialTrainerId: slot == null ? widget.initialTrainerId : null,
       ),
     );
     if (result == null || !mounted) return;
@@ -427,6 +462,68 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         ),
       ),
     );
+  }
+
+  /// Выбор слота и переход к планированию занятий из быстрых действий.
+  Future<void> _startLessonCreation() async {
+    final slots = _slots.where((slot) {
+      if (slot['archived'] == true) return false;
+      final trainerId = slot['trainer_id']?.toString();
+      if (_trainerFilter != null && trainerId != _trainerFilter) return false;
+      return true;
+    }).toList();
+    if (slots.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Нет слотов для планирования занятий')),
+      );
+      return;
+    }
+    Map<String, dynamic>? selected;
+    if (slots.length == 1) {
+      selected = slots.first;
+    } else {
+      selected = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Выберите слот для занятия'),
+          content: SizedBox(
+            width: 420,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final slot in slots)
+                  ListTile(
+                    title: Text(_slotPickerTitle(slot)),
+                    subtitle: Text(_slotPickerSubtitle(slot)),
+                    onTap: () => Navigator.of(dialogContext).pop(slot),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Отмена'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (selected == null || !mounted) return;
+    await _openScheduleDialog(selected);
+  }
+
+  String _slotPickerTitle(Map<String, dynamic> slot) {
+    final format = _formatStyle(slot['format'] as int? ?? 1);
+    final trainer = _trainerNames[slot['trainer_id']?.toString()];
+    return '${format.label} · ${trainer ?? 'Тренер не назначен'}';
+  }
+
+  String _slotPickerSubtitle(Map<String, dynamic> slot) {
+    final room = _roomNames[slot['room_id']?.toString()];
+    final duration = slot['duration_minutes'] ?? 60;
+    return '${room ?? 'Место не указано'} · $duration мин';
   }
 
   Future<void> _openLessons(Map<String, dynamic> slot) async {
@@ -728,9 +825,10 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                           if (name is String && name.isNotEmpty) name,
                       ],
                       roomName: _roomNames[filtered[index]['room_id']],
-                      zoneName: filtered[index]['room_zone_name']?.toString(),
-                      equipmentNames: _equipmentNames,
-                      canEdit: canEdit,
+                       zoneName: filtered[index]['room_zone_name']?.toString(),
+                       equipmentNames: _equipmentNames,
+                       planNames: _planNames,
+                       canEdit: canEdit,
                       canArchive: canArchive,
                       onSchedule: () => _openScheduleDialog(filtered[index]),
                       onLessons: () => _openLessons(filtered[index]),
@@ -758,6 +856,7 @@ class _SlotCard extends StatelessWidget {
     required this.roomName,
     required this.zoneName,
     required this.equipmentNames,
+    required this.planNames,
     required this.canEdit,
     required this.canArchive,
     required this.onSchedule,
@@ -777,6 +876,7 @@ class _SlotCard extends StatelessWidget {
   final String? roomName;
   final String? zoneName;
   final Map<String, String> equipmentNames;
+  final Map<String, String> planNames;
   final bool canEdit;
   final bool canArchive;
   final VoidCallback onSchedule;
@@ -797,6 +897,10 @@ class _SlotCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final format = slot['format'] as int? ?? 1;
     final isGroup = format == 3;
+    final planId = slot['plan_id']?.toString();
+    final planName = planId == null
+        ? null
+        : (slot['plan_name']?.toString() ?? planNames[planId]);
     final style = _formatStyle(format);
     final schedule = (slot['schedule'] as List? ?? const [])
         .whereType<Map>()
@@ -918,6 +1022,11 @@ class _SlotCard extends StatelessWidget {
                                 Text(
                                   '· Клиент: ${clientNames.take(2).join(', ')}'
                                   '${clientNames.length > 2 ? '…' : ''}',
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              if (planId != null && planId.isNotEmpty)
+                                Text(
+                                  '· План: ${planName ?? 'не найден'}',
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                             ],
@@ -1075,8 +1184,10 @@ class _TrainingSlotDialog extends StatefulWidget {
     required this.groupNames,
     required this.groupCapacities,
     required this.equipmentNames,
+    required this.planNames,
     this.initialSlot,
     this.initialFormat,
+    this.initialTrainerId,
   });
 
   final Map<String, String> trainerNames;
@@ -1084,8 +1195,10 @@ class _TrainingSlotDialog extends StatefulWidget {
   final Map<String, String> groupNames;
   final Map<String, int> groupCapacities;
   final Map<String, String> equipmentNames;
+  final Map<String, String> planNames;
   final Map<String, dynamic>? initialSlot;
   final int? initialFormat;
+  final String? initialTrainerId;
 
   @override
   State<_TrainingSlotDialog> createState() => _TrainingSlotDialogState();
@@ -1096,6 +1209,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
   late String _trainerId;
   late String _roomId;
   String? _groupId;
+  String? _planId;
   String? _zoneId;
   int _programMode = 1;
   int _subgroupCount = 1;
@@ -1124,9 +1238,14 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
           ? null
           : widget.groupNames.keys.first;
     }
+    final planId = slot?['plan_id']?.toString();
+    _planId = planId == null || planId.isEmpty ? null : planId;
     final trainerId = slot?['trainer_id']?.toString();
+    final preferredTrainerId = widget.initialTrainerId;
     _trainerId = widget.trainerNames.containsKey(trainerId)
         ? trainerId!
+        : widget.trainerNames.containsKey(preferredTrainerId)
+        ? preferredTrainerId!
         : widget.trainerNames.keys.first;
     final roomId = slot?['room_id']?.toString();
     _roomId = widget.roomNames.containsKey(roomId)
@@ -1450,6 +1569,7 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
       'room_id': _roomId,
       'room_zone_id': _zoneId,
       'group_id': _format == 3 ? _groupId : null,
+      'plan_id': _planId,
       'program_mode': _format == 2 ? _programMode : 1,
       'subgroup_count': _format == 2 ? _subgroupCount : 1,
       'capacity_min': _format == 2 ? 2 : 1,
@@ -1511,6 +1631,29 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                   }),
                 ),
               ],
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String?>(
+                initialValue: _planId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'План тренировок'),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('Без плана'),
+                  ),
+                  if (_planId != null && !widget.planNames.containsKey(_planId))
+                    DropdownMenuItem<String?>(
+                      value: _planId,
+                      child: const Text('Текущий план'),
+                    ),
+                  for (final entry in widget.planNames.entries)
+                    DropdownMenuItem<String?>(
+                      value: entry.key,
+                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (value) => setState(() => _planId = value),
+              ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _trainerId,

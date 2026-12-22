@@ -7,14 +7,43 @@ param(
 # Сборка релизного APK для Mobile Dev
 $EnvName = "dev.mobile"
 $Release = $true
+$projectRoot = (Get-Item $PSScriptRoot).Parent.FullName
 # Уникальный монотонно растущий versionCode, чтобы новый APK всегда был
 # обновлением предыдущего, а не установкой той же версии.
 $buildNumber = [int]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 1700000000)
 
 Write-Host "Начинаю сборку Flutter APK для окружения '$EnvName' (Release)..." -ForegroundColor Cyan
 
+# Native-команды (java, flutter) пишут служебный вывод в stderr. При
+# ErrorActionPreference = Stop PowerShell 5.1 превращает такой stderr в
+# NativeCommandError и обрывает скрипт, хотя команда завершилась успешно.
+# На время вызова native-команд переключаемся на Continue; успех сборки
+# определяем по $LASTEXITCODE. Глобальный режим ошибок не меняем.
+function Invoke-NativeCommand {
+    param([scriptblock]$Command)
+
+    $previousPreference = $ErrorActionPreference
+    $nativePreference = Get-Variable -Name PSNativeCommandUseErrorActionPreference -Scope Global -ErrorAction SilentlyContinue
+    $previousNativePreference = if ($nativePreference) { $nativePreference.Value } else { $null }
+    $ErrorActionPreference = 'Continue'
+    if ($nativePreference) {
+        Set-Variable -Name PSNativeCommandUseErrorActionPreference -Scope Global -Value $false
+    }
+    try {
+        & $Command
+    } finally {
+        $ErrorActionPreference = $previousPreference
+        if ($nativePreference) {
+            Set-Variable -Name PSNativeCommandUseErrorActionPreference -Scope Global -Value $previousNativePreference
+        }
+    }
+}
+
 function Get-JavaMajorVersion([string]$JavaExe) {
-    $output = & $JavaExe -version 2>&1 | Select-Object -First 1
+    $rawOutput = Invoke-NativeCommand {
+        & $JavaExe -version 2>&1 | Select-Object -First 1
+    }
+    $output = [string]$rawOutput
     if ($output -match 'version "1\.(\d+)') {
         return [int]$matches[1]
     }
@@ -53,37 +82,58 @@ if (-not $compatibleJdk) {
 }
 
 Write-Host "JDK для сборки: $compatibleJdk" -ForegroundColor DarkGray
-flutter config --jdk-dir="$compatibleJdk" | Out-Null
 
-# Формируем команду сборки
-$buildCommand = "flutter build apk --dart-define=env=$EnvName"
-if ($Release) {
-    $buildCommand += " --release"
-}
-$buildCommand += " --build-number=$buildNumber"
+Push-Location $projectRoot
+try {
+    Invoke-NativeCommand {
+        flutter config --jdk-dir="$compatibleJdk" | Out-Null
+    }
 
-Write-Host "Выполняемая команда: $buildCommand" -ForegroundColor DarkGray
-Invoke-Expression $buildCommand
+    # Формируем команду сборки
+    $buildCommand = "flutter build apk --dart-define=env=$EnvName"
+    if ($Release) {
+        $buildCommand += " --release"
+    }
+    $buildCommand += " --build-number=$buildNumber"
 
-if ($LASTEXITCODE -eq 0) {
-    $projectRoot = (Get-Item $PSScriptRoot).Parent.FullName
+    Write-Host "Выполняемая команда: $buildCommand" -ForegroundColor DarkGray
+    $previousPreference = $ErrorActionPreference
+    $nativePreference = Get-Variable -Name PSNativeCommandUseErrorActionPreference -Scope Global -ErrorAction SilentlyContinue
+    $previousNativePreference = if ($nativePreference) { $nativePreference.Value } else { $null }
+    $ErrorActionPreference = 'Continue'
+    if ($nativePreference) {
+        Set-Variable -Name PSNativeCommandUseErrorActionPreference -Scope Global -Value $false
+    }
+    try {
+        Invoke-Expression $buildCommand
+        $buildExitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousPreference
+        if ($nativePreference) {
+            Set-Variable -Name PSNativeCommandUseErrorActionPreference -Scope Global -Value $previousNativePreference
+        }
+    }
 
-    $sourceApkFileName = if ($Release) { "app-release.apk" } else { "app-debug.apk" }
-    $sourcePath = Join-Path $projectRoot "build\app\outputs\flutter-apk\$sourceApkFileName"
-    
-    $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
-    $baseFileName = "app_$EnvName"
-    if ($Release) { $baseFileName += "_release" } else { $baseFileName += "_debug" }
-    $newFileName = "$baseFileName" + "_$timestamp.apk"
-    $destinationPath = Join-Path $projectRoot $newFileName
-    
-    Copy-Item -Path $sourcePath -Destination $destinationPath
-    
-    Write-Host ""
-    Write-Host "УСПЕХ!" -ForegroundColor Green
-    Write-Host "Создан файл: $destinationPath" -ForegroundColor Yellow
-    Write-Host "Версия (versionCode): $buildNumber" -ForegroundColor Yellow
-    Write-Host "Размер: $([math]::Round((Get-Item $destinationPath).Length/1MB, 2)) MB" -ForegroundColor Cyan
-} else {
-    Write-Host "Ошибка при сборке! Код выхода: $LASTEXITCODE" -ForegroundColor Red
+    if ($buildExitCode -eq 0) {
+        $sourceApkFileName = if ($Release) { "app-release.apk" } else { "app-debug.apk" }
+        $sourcePath = Join-Path $projectRoot "build\app\outputs\flutter-apk\$sourceApkFileName"
+
+        $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
+        $baseFileName = "app_$EnvName"
+        if ($Release) { $baseFileName += "_release" } else { $baseFileName += "_debug" }
+        $newFileName = "$baseFileName" + "_$timestamp.apk"
+        $destinationPath = Join-Path $projectRoot $newFileName
+
+        Copy-Item -Path $sourcePath -Destination $destinationPath
+
+        Write-Host ""
+        Write-Host "УСПЕХ!" -ForegroundColor Green
+        Write-Host "Создан файл: $destinationPath" -ForegroundColor Yellow
+        Write-Host "Версия (versionCode): $buildNumber" -ForegroundColor Yellow
+        Write-Host "Размер: $([math]::Round((Get-Item $destinationPath).Length/1MB, 2)) MB" -ForegroundColor Cyan
+    } else {
+        Write-Host "Ошибка при сборке! Код выхода: $buildExitCode" -ForegroundColor Red
+    }
+} finally {
+    Pop-Location
 }

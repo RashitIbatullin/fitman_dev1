@@ -45,6 +45,19 @@ void main() {
         );
       }
     });
+
+    test('не-администратор создаёт типы, наборы и планы непубличными', () {
+      for (final kind in CatalogKind.values) {
+        expect(
+          kind.privateForNonAdminCreate,
+          kind == CatalogKind.exercises ||
+              kind == CatalogKind.exerciseTypes ||
+              kind == CatalogKind.exerciseSets ||
+              kind == CatalogKind.trainingPlans,
+          reason: kind.name,
+        );
+      }
+    });
   });
 
   group('CatalogAccess: владелец записи', () {

@@ -8,9 +8,16 @@ class ExerciseSeeder {
 
   final Connection _connection;
 
-  Future<void> seed({
+  /// Названия демо-планов; используются и при привязке слотов.
+  static const planStrengthStartName = 'Силовой старт';
+  static const planCardioName = 'Кардио-марафон';
+  static const planMiniGroupName = 'Мини-группа: тонус';
+  static const planIndividualYearName = 'Индивидуальный год';
+
+  Future<ExerciseSeedResult> seed({
     required String adminId,
     required Map<String, String> levels,
+    Map<String, String> goals = const {},
   }) async {
     final equipmentRows = await _connection.execute(
       'SELECT id, name FROM equipment_types',
@@ -20,12 +27,19 @@ class ExerciseSeeder {
     };
     final typeIds = await _seedKindsAndTypes(adminId, equipmentIds);
     final exerciseIds = await _seedExercises(adminId, typeIds);
-    await _seedSets(adminId, levels, exerciseIds);
+    final setIds = await _seedSets(adminId, levels, exerciseIds);
+    final planIds = await _seedPlans(
+      ownerId: adminId,
+      goals: goals,
+      setIds: setIds,
+    );
     appLog.info(
       '   🏋️ Создан демо-каталог упражнений: '
       '${_kinds.length} видов, ${typeIds.length} типов, '
-      '${exerciseIds.length} упражнений',
+      '${exerciseIds.length} упражнений, ${setIds.length} наборов, '
+      '${planIds.length} планов',
     );
+    return ExerciseSeedResult(setIds: setIds, planIds: planIds);
   }
 
   Future<Map<String, String>> _seedKindsAndTypes(
@@ -136,12 +150,13 @@ class ExerciseSeeder {
     return exerciseIds;
   }
 
-  Future<void> _seedSets(
+  Future<Map<String, String>> _seedSets(
     String ownerId,
     Map<String, String> levels,
     Map<String, String> exerciseIds,
   ) async {
-    await _seedSet(
+    final setIds = <String, String>{};
+    setIds['Силовая база'] = await _seedSet(
       ownerId: ownerId,
       name: 'Силовая база',
       description: 'Базовые силовые упражнения для старта.',
@@ -152,7 +167,7 @@ class ExerciseSeeder {
         exerciseIds[_exerciseKey('Изометрические / статические', 'Планка')]!,
       ],
     );
-    await _seedSet(
+    setIds['Кардио и растяжка'] = await _seedSet(
       ownerId: ownerId,
       name: 'Кардио и растяжка',
       description: 'Кардионагрузка и восстановление после тренировки.',
@@ -169,9 +184,60 @@ class ExerciseSeeder {
         )]!,
       ],
     );
+    setIds['Верх тела'] = await _seedSet(
+      ownerId: ownerId,
+      name: 'Верх тела',
+      description: 'Упражнения для груди, спины и рук.',
+      levelId: levels['Опытный'],
+      exerciseIds: [
+        exerciseIds[_exerciseKey('С собственным весом', 'Отжимания')]!,
+        exerciseIds[_exerciseKey('Со свободными весами', 'Жим гантелей')]!,
+        exerciseIds[_exerciseKey('На тренажёрах', 'Тяга верхнего блока')]!,
+      ],
+    );
+    setIds['Ноги и ягодицы'] = await _seedSet(
+      ownerId: ownerId,
+      name: 'Ноги и ягодицы',
+      description: 'Базовые упражнения для нижней части тела.',
+      levelId: levels['Новичок'],
+      exerciseIds: [
+        exerciseIds[_exerciseKey('Многосуставные (базовые)', 'Приседания')]!,
+        exerciseIds[_exerciseKey('Многосуставные (базовые)', 'Выпады')]!,
+        exerciseIds[_exerciseKey(
+          'Односуставные (изолированные)',
+          'Подъём на носки',
+        )]!,
+      ],
+    );
+    setIds['Функциональный круг'] = await _seedSet(
+      ownerId: ownerId,
+      name: 'Функциональный круг',
+      description: 'Круговая функциональная тренировка.',
+      levelId: levels['Продвинутый'],
+      exerciseIds: [
+        exerciseIds[_exerciseKey(
+          'HIIT — высокоинтенсивный интервальный',
+          'Бёрпи',
+        )]!,
+        exerciseIds[_exerciseKey('Со свободными весами', 'Махи гирей')]!,
+        exerciseIds[_exerciseKey('Изометрические / статические', 'Планка')]!,
+      ],
+    );
+    setIds['Баланс и кор'] = await _seedSet(
+      ownerId: ownerId,
+      name: 'Баланс и кор',
+      description: 'Упражнения на равновесие и мышцы корпуса.',
+      levelId: levels['Опытный'],
+      exerciseIds: [
+        exerciseIds[_exerciseKey('Статический', 'Стойка на одной ноге')]!,
+        exerciseIds[_exerciseKey('Статический', 'Ласточка')]!,
+        exerciseIds[_exerciseKey('Ротация', 'Русский твист')]!,
+      ],
+    );
+    return setIds;
   }
 
-  Future<void> _seedSet({
+  Future<String> _seedSet({
     required String ownerId,
     required String name,
     required String description,
@@ -222,7 +288,122 @@ class ExerciseSeeder {
         },
       );
     }
+    return setId;
   }
+
+  Future<Map<String, String>> _seedPlans({
+    required String ownerId,
+    required Map<String, String> goals,
+    required Map<String, String> setIds,
+  }) async {
+    final planIds = <String, String>{};
+    planIds[planStrengthStartName] = await _seedPlan(
+      ownerId: ownerId,
+      name: planStrengthStartName,
+      goalId: goals['Набор мышечной массы и силы'],
+      description: 'Базовый силовой план для старта.',
+      trainingFormat: 0,
+      planningHorizon: 2,
+      setIds: [setIds['Силовая база']!, setIds['Верх тела']!],
+    );
+    planIds[planCardioName] = await _seedPlan(
+      ownerId: ownerId,
+      name: planCardioName,
+      goalId: goals['Снижение веса и оздоровление'],
+      description: 'Кардиоплан на сезон для выносливости.',
+      trainingFormat: 0,
+      planningHorizon: 3,
+      setIds: [setIds['Кардио и растяжка']!, setIds['Функциональный круг']!],
+    );
+    planIds[planMiniGroupName] = await _seedPlan(
+      ownerId: ownerId,
+      name: planMiniGroupName,
+      goalId: goals['Поддержание формы и улучшение рельефа'],
+      description: 'Недельный план для мини-группы.',
+      trainingFormat: 2,
+      planningHorizon: 1,
+      setIds: [setIds['Ноги и ягодицы']!, setIds['Баланс и кор']!],
+    );
+    planIds[planIndividualYearName] = await _seedPlan(
+      ownerId: ownerId,
+      name: planIndividualYearName,
+      goalId: goals['Набор мышечной массы и силы'],
+      description: 'Годовой индивидуальный план.',
+      trainingFormat: 1,
+      planningHorizon: 4,
+      setIds: [
+        setIds['Силовая база']!,
+        setIds['Верх тела']!,
+        setIds['Ноги и ягодицы']!,
+      ],
+    );
+    return planIds;
+  }
+
+  Future<String> _seedPlan({
+    required String ownerId,
+    required String name,
+    required String? goalId,
+    required String description,
+    required int trainingFormat,
+    required int planningHorizon,
+    required List<String> setIds,
+  }) async {
+    final rows = await _connection.execute(
+      Sql.named('''
+        INSERT INTO training_plan_templates (
+          name, goal_training_id, description, training_format,
+          planning_horizon, is_public, created_by, updated_by, note
+        )
+        VALUES (
+          @name, CAST(@goalId AS uuid), @description, @trainingFormat,
+          @planningHorizon, TRUE, CAST(@createdBy AS uuid),
+          CAST(@createdBy AS uuid), @note
+        )
+        RETURNING id
+      '''),
+      parameters: {
+        'name': name,
+        'goalId': goalId,
+        'description': description,
+        'trainingFormat': trainingFormat,
+        'planningHorizon': planningHorizon,
+        'createdBy': ownerId,
+        'note': 'Демо-план: администратор',
+      },
+    );
+    final planId = rows.first[0].toString();
+    for (var position = 0; position < setIds.length; position++) {
+      await _connection.execute(
+        Sql.named('''
+          INSERT INTO training_plan__templates_set_exercises_templates (
+            training_plan_template_id, set_exercises_template_id,
+            position, created_by, updated_by
+          )
+          VALUES (
+            CAST(@planId AS uuid), CAST(@setId AS uuid),
+            @position, CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
+          )
+          ON CONFLICT (training_plan_template_id, set_exercises_template_id)
+          DO UPDATE SET position = EXCLUDED.position
+        '''),
+        parameters: {
+          'planId': planId,
+          'setId': setIds[position],
+          'position': position,
+          'createdBy': ownerId,
+        },
+      );
+    }
+    return planId;
+  }
+}
+
+class ExerciseSeedResult {
+  const ExerciseSeedResult({required this.setIds, required this.planIds});
+
+  final Map<String, String> setIds;
+  final Map<String, String> planIds;
 }
 
 String _exerciseKey(String typeName, String exerciseName) {

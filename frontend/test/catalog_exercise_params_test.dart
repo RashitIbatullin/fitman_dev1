@@ -151,6 +151,63 @@ void main() {
     expect(field.hint, isNotEmpty);
   });
 
+  test('доступность новых упражнений, типов, наборов и планов выключена', () {
+    for (final config in [
+      exercisesCatalogConfig,
+      exerciseTypesCatalogConfig,
+      exerciseSetsCatalogConfig,
+      trainingPlansCatalogConfig,
+    ]) {
+      final field = config.fields.firstWhere((item) => item.key == 'isPublic');
+      expect(field.defaultBool, isFalse);
+      expect(field.adminOnly, isTrue);
+    }
+  });
+
+  test('формат и горизонт планирования заданы у плана по умолчанию', () {
+    final format = trainingPlansCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'trainingFormat',
+    );
+    final horizon = trainingPlansCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'planningHorizon',
+    );
+    expect(format.defaultValue, '0');
+    expect(horizon.defaultValue, '1');
+    expect(format.required, isTrue);
+    expect(horizon.required, isTrue);
+    final setIdsField = trainingPlansCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'setIds',
+    );
+    expect(setIdsField.hint, 'Добавить набор');
+    expect(trainingPlansCatalogConfig.detailsBuilder, isNotNull);
+  });
+
+  test('карточка упражнения показывает автора и заголовок с названием', () {
+    final authorField = exercisesCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'createdByName',
+    );
+    expect(authorField.label, 'Автор');
+    expect(authorField.readOnly, isTrue);
+    final exercise = ExerciseTemplate(id: 'e1', name: 'Бег');
+    expect(
+      exercisesCatalogConfig.viewTitleOf?.call(exercise),
+      'Упражнение: Бег',
+    );
+  });
+
+  test('карточка типа показывает автора и заголовок «Тип: …»', () {
+    final authorField = exerciseTypesCatalogConfig.fields.firstWhere(
+      (item) => item.key == 'createdByName',
+    );
+    expect(authorField.label, 'Автор');
+    expect(authorField.readOnly, isTrue);
+    final type = ExerciseType(id: 't1', name: 'Циклические');
+    expect(
+      exerciseTypesCatalogConfig.viewTitleOf?.call(type),
+      'Тип: Циклические',
+    );
+  });
+
   test('ставка калорий по видам упражнений', () {
     expect(ExerciseCalories.ratePerMinute('Силовые упражнения'), 6);
     expect(ExerciseCalories.ratePerMinute('Кардиоупражнения'), 9);

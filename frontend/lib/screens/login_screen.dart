@@ -62,8 +62,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final publicPage = ref.watch(publicLoginPageProvider);
     final centerLoad = ref.watch(publicCenterLoadProvider);
     final upcomingLessons = ref.watch(publicUpcomingLessonsProvider);
-    final hasUpcomingLessons =
-        upcomingLessons.valueOrNull?.isNotEmpty ?? false;
+    final hasUpcomingLessons = upcomingLessons.valueOrNull?.isNotEmpty ?? false;
     final settings =
         publicPage.valueOrNull?.settings ?? const LoginPageSettings();
     final slides =
@@ -169,11 +168,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    _buildHeroActions(
-                      context,
-                      centerLoad,
-                      hasUpcomingLessons,
-                    ),
+                    _buildHeroActions(context, centerLoad, hasUpcomingLessons),
                     const SizedBox(height: 4),
                     LoginPageLandingSections(
                       settings: settings,
@@ -244,9 +239,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Text(
-              settings.headline.isEmpty
-                  ? 'Фитнес менеджер'
-                  : settings.headline,
+              settings.headline.isEmpty ? 'Фитнес менеджер' : settings.headline,
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
@@ -268,11 +261,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: _buildHeroActions(
-              context,
-              centerLoad,
-              hasUpcomingLessons,
-            ),
+            child: _buildHeroActions(context, centerLoad, hasUpcomingLessons),
           ),
           const SizedBox(height: 4),
           LoginPageLandingSections(
@@ -301,11 +290,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!hasUpcomingLessons) {
       return const SizedBox.shrink();
     }
-    final percent = centerLoad.valueOrNull?.percent;
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final load = centerLoad.valueOrNull;
+    final percent = load?.percent;
+    final isOpen = load?.isOpen ?? false;
+    final statusText = load?.statusText;
+    final statusLabel = statusText == null || statusText.isEmpty
+        ? (centerLoad.isLoading ? 'Загрузка данных…' : 'Нет данных')
+        : statusText;
+    final icon = load == null
+        ? Icons.hourglass_empty_rounded
+        : isOpen
+        ? Icons.lock_open_rounded
+        : Icons.lock_outline_rounded;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
       decoration: BoxDecoration(
         color: isDark ? scheme.surfaceContainerHighest : LoginPageTheme.panel,
         borderRadius: BorderRadius.circular(20),
@@ -317,64 +317,57 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withAlpha(18),
-                ),
-                child: Icon(Icons.insights, color: scheme.secondary, size: 20),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Загрузка центра',
-                      style: TextStyle(
-                        color: Colors.white.withAlpha(190),
-                        fontSize: 12,
-                      ),
-                    ),
-                    Text(
-                      percent == null ? '—' : '$percent%',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        height: 1.1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (centerLoad.isLoading)
-                SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: scheme.secondary,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Центр',
+                  style: TextStyle(
+                    color: Colors.white.withAlpha(160),
+                    fontSize: 11,
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: percent == null ? 0 : percent / 100,
-              minHeight: 5,
-              backgroundColor: Colors.white.withAlpha(30),
-              valueColor: AlwaysStoppedAnimation(scheme.secondary),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(18),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(icon, size: 16, color: Colors.white),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          statusLabel,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
+          ),
+          const SizedBox(width: 12),
+          _WelcomeLoadRing(
+            percent: percent,
+            foreground: Colors.white,
+            accent: scheme.secondary,
           ),
         ],
       ),
@@ -764,5 +757,66 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _passwordController.dispose();
     _obscurePassword.dispose();
     super.dispose();
+  }
+}
+
+class _WelcomeLoadRing extends StatelessWidget {
+  const _WelcomeLoadRing({
+    required this.percent,
+    required this.foreground,
+    required this.accent,
+  });
+
+  final int? percent;
+  final Color foreground;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = ((percent ?? 0).clamp(0, 100)) / 100;
+    return SizedBox(
+      width: 74,
+      height: 74,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: value),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        builder: (context, animated, _) {
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: animated,
+                  strokeWidth: 6,
+                  backgroundColor: foreground.withValues(alpha: 0.2),
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                ),
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    percent == null ? '—' : '${(animated * 100).round()}%',
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'загрузка',
+                    style: TextStyle(
+                      color: foreground.withValues(alpha: 0.76),
+                      fontSize: 9,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 }
