@@ -533,6 +533,11 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
           slot: slot,
           trainerName: _trainerNames[slot['trainer_id']?.toString()],
           roomName: _roomNames[slot['room_id']?.toString()],
+          groupName: _groupNames[slot['group_id']?.toString()],
+          planName:
+              slot['plan_name']?.toString() ??
+              _planNames[slot['plan_id']?.toString()],
+          equipmentNames: _equipmentNames,
         ),
       ),
     );
@@ -825,10 +830,10 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                           if (name is String && name.isNotEmpty) name,
                       ],
                       roomName: _roomNames[filtered[index]['room_id']],
-                       zoneName: filtered[index]['room_zone_name']?.toString(),
-                       equipmentNames: _equipmentNames,
-                       planNames: _planNames,
-                       canEdit: canEdit,
+                      zoneName: filtered[index]['room_zone_name']?.toString(),
+                      equipmentNames: _equipmentNames,
+                      planNames: _planNames,
+                      canEdit: canEdit,
                       canArchive: canArchive,
                       onSchedule: () => _openScheduleDialog(filtered[index]),
                       onLessons: () => _openLessons(filtered[index]),

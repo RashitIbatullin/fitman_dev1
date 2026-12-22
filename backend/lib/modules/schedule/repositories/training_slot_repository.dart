@@ -31,10 +31,12 @@ class TrainingSlotRepository {
               "AND (ts.format <> 3 OR ts.group_schedule_rule_id IS NOT NULL)";
     final result = await conn.execute(
       Sql.named(
-        'SELECT ts.*, rz.name AS room_zone_name, tp.name AS plan_name '
+        'SELECT ts.*, rz.name AS room_zone_name, tp.name AS plan_name, '
+        'g.name AS group_name '
         'FROM training_slots ts '
         'LEFT JOIN room_zones rz ON rz.id = ts.room_zone_id '
         'LEFT JOIN training_plan_templates tp ON tp.id = ts.plan_id '
+        'LEFT JOIN training_groups g ON g.id = ts.group_id '
         '$where ORDER BY ts.created_at DESC, ts.id DESC',
       ),
     );
@@ -49,10 +51,12 @@ class TrainingSlotRepository {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
-        SELECT ts.*, rz.name AS room_zone_name, tp.name AS plan_name
+        SELECT ts.*, rz.name AS room_zone_name, tp.name AS plan_name,
+               g.name AS group_name
         FROM training_slots ts
         LEFT JOIN room_zones rz ON rz.id = ts.room_zone_id
         LEFT JOIN training_plan_templates tp ON tp.id = ts.plan_id
+        LEFT JOIN training_groups g ON g.id = ts.group_id
         WHERE ts.id = CAST(@id AS uuid)
           AND (@includeArchived OR ts.archived_at IS NULL)
       '''),
