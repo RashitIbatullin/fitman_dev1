@@ -424,6 +424,7 @@ class _TrainingGroupDetailScreenState
                                         rule.step,
                                       ),
                                       title: 'Занятия группы',
+                                      initialTabIndex: 1,
                                     ),
                                   ),
                                 ),

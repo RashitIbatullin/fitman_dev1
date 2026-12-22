@@ -7,7 +7,7 @@ import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
 import '../utils/training_slot_status_ui.dart';
 
-/// Карточка слота с вкладками «Слот» и «Занятия».
+/// Карточка слота с вкладками «Слот» и «Расписание».
 class SlotLessonsScreen extends StatefulWidget {
   const SlotLessonsScreen({
     super.key,
@@ -19,6 +19,7 @@ class SlotLessonsScreen extends StatefulWidget {
     this.equipmentNames = const {},
     this.seriesLabel,
     this.title,
+    this.initialTabIndex = 0,
   });
 
   final Map<String, dynamic> slot;
@@ -29,6 +30,7 @@ class SlotLessonsScreen extends StatefulWidget {
   final Map<String, String> equipmentNames;
   final String? seriesLabel;
   final String? title;
+  final int initialTabIndex;
 
   @override
   State<SlotLessonsScreen> createState() => _SlotLessonsScreenState();
@@ -150,69 +152,68 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final format = _slot['format'] as int? ?? 1;
     return DefaultTabController(
-      length: 1,
+      length: 2,
+      initialIndex: widget.initialTabIndex,
       child: Scaffold(
         appBar: AppBar(
           title: Text(widget.title ?? 'Слот', overflow: TextOverflow.ellipsis),
           actions: [
             IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
           ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Слот'),
+              Tab(text: 'Расписание'),
+            ],
+          ),
         ),
-        body: NestedScrollView(
-          headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: _SlotSummary(
-                  slot: _slot,
-                  trainerName: widget.trainerName,
-                  roomName: widget.roomName,
-                  format: format,
-                  seriesLabel: widget.seriesLabel,
-                  groupName:
-                      widget.groupName ?? _slot['group_name']?.toString(),
-                  planName: widget.planName ?? _slot['plan_name']?.toString(),
-                  equipmentNames: widget.equipmentNames,
-                ),
-              ),
+        body: TabBarView(children: [_buildSlotTab(), _buildBody()]),
+      ),
+    );
+  }
+
+  Widget _buildSlotTab() {
+    final format = _slot['format'] as int? ?? 1;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          _SlotSummary(
+            slot: _slot,
+            trainerName: widget.trainerName,
+            roomName: widget.roomName,
+            format: format,
+            seriesLabel: widget.seriesLabel,
+            groupName: widget.groupName ?? _slot['group_name']?.toString(),
+            planName: widget.planName ?? _slot['plan_name']?.toString(),
+            equipmentNames: widget.equipmentNames,
+          ),
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: LinearProgressIndicator(),
             ),
-            if (_isLoading)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: LinearProgressIndicator(),
-                ),
-              ),
-            if (_error != null)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.error_outline,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text('Не удалось обновить данные слота'),
-                      ),
-                      TextButton(
-                        onPressed: _load,
-                        child: const Text('Повторить'),
-                      ),
-                    ],
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    color: Theme.of(context).colorScheme.error,
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text('Не удалось обновить данные слота'),
+                  ),
+                  TextButton(onPressed: _load, child: const Text('Повторить')),
+                ],
               ),
-            const SliverToBoxAdapter(
-              child: TabBar(tabs: [Tab(text: 'Занятия')]),
             ),
-          ],
-          body: _buildBody(),
-        ),
+        ],
       ),
     );
   }
