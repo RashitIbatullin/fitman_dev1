@@ -48,7 +48,7 @@ class TrainingSlotService {
         schedule = await _repository.slotLessonSchedule(id, session: conn);
       }
       final usage = await _repository.slotUsage(id, session: conn);
-      final clients = await _repository.slotClientNames(id, session: conn);
+      final clients = await _repository.slotClients(id, session: conn);
       slots.add(_slotJson(row, schedule, usage: usage, clients: clients));
     }
     return slots;
@@ -72,7 +72,7 @@ class TrainingSlotService {
       schedule = await _repository.slotLessonSchedule(id, session: conn);
     }
     final usage = await _repository.slotUsage(id, session: conn);
-    final clients = await _repository.slotClientNames(id, session: conn);
+    final clients = await _repository.slotClients(id, session: conn);
     return _slotJson(row, schedule, usage: usage, clients: clients);
   }
 
@@ -2279,11 +2279,16 @@ class TrainingSlotService {
       int maxParticipants,
     })?
     usage,
-    List<String> clients = const [],
+    List<Map<String, String>> clients = const [],
   }) {
     final result = Map<String, dynamic>.from(row);
     result['id'] = result['id'].toString();
-    result['client_names'] = clients;
+    result['client_names'] = [
+      for (final client in clients) client['name'] ?? '',
+    ];
+    result['client_ids'] = [
+      for (final client in clients) client['id'] ?? '',
+    ];
     for (final field in ['created_at', 'updated_at', 'archived_at']) {
       result[field] = _iso(result[field]);
     }

@@ -274,6 +274,52 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
     }
   }
 
+  Future<void> _openClientCard() async {
+    final names = (_slot['client_names'] as List? ?? const [])
+        .map((value) => value.toString())
+        .where((value) => value.trim().isNotEmpty)
+        .toList();
+    final ids = (_slot['client_ids'] as List? ?? const [])
+        .map((value) => value.toString())
+        .where((value) => value.isNotEmpty)
+        .toList();
+    if (ids.isEmpty) return;
+
+    String? clientId;
+    if (ids.length == 1) {
+      clientId = ids.first;
+    } else {
+      final options = <({String id, String name})>[
+        for (var i = 0; i < ids.length; i++)
+          (id: ids[i], name: i < names.length ? names[i] : ids[i]),
+      ];
+      if (!mounted) return;
+      clientId = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Выберите клиента'),
+          children: [
+            for (final option in options)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, option.id),
+                child: Text(option.name),
+              ),
+          ],
+        ),
+      );
+    }
+    if (clientId == null || !mounted) return;
+    try {
+      final client = await ApiService.getUserById(clientId);
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: client)),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку клиента: $error');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
@@ -331,6 +377,7 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
             onPlanLookup: (_slot['plan_id']?.toString().isNotEmpty ?? false)
                 ? _openPlanCard
                 : null,
+            onClientLookup: format == 1 ? _openClientCard : null,
           ),
           if (_isLoading)
             const Padding(
@@ -436,6 +483,7 @@ class _SlotSummary extends StatelessWidget {
     required this.onZoneLookup,
     required this.onGroupLookup,
     required this.onPlanLookup,
+    required this.onClientLookup,
   });
 
   final Map<String, dynamic> slot;
@@ -451,6 +499,7 @@ class _SlotSummary extends StatelessWidget {
   final VoidCallback? onZoneLookup;
   final VoidCallback? onGroupLookup;
   final VoidCallback? onPlanLookup;
+  final VoidCallback? onClientLookup;
 
   @override
   Widget build(BuildContext context) {
@@ -644,8 +693,11 @@ class _SlotSummary extends StatelessWidget {
             if (clients.isNotEmpty)
               _SlotInfoRow(
                 icon: Icons.person_search_outlined,
-                label: 'Клиенты',
+                label: format == 1 && clients.length == 1
+                    ? 'Клиент'
+                    : 'Клиенты',
                 value: clients.join(', '),
+                onLookup: format == 1 ? onClientLookup : null,
               ),
             if (isTrial)
               const _SlotInfoRow(

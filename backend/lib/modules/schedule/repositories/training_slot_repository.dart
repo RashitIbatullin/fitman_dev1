@@ -159,14 +159,14 @@ class TrainingSlotRepository {
   }
 
   /// Клиенты, которые уже были записаны в занятия этого слота.
-  Future<List<String>> slotClientNames(
+  Future<List<Map<String, String>>> slotClients(
     String slotId, {
     Session? session,
   }) async {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
-        SELECT DISTINCT u.last_name, u.first_name
+        SELECT DISTINCT u.id, u.last_name, u.first_name
         FROM lesson_participants lp
         JOIN lessons l ON l.id = lp.lesson_id
         JOIN users u ON u.id = lp.client_id
@@ -178,10 +178,13 @@ class TrainingSlotRepository {
     );
     return [
       for (final row in result)
-        [
-          row[0],
-          row[1],
-        ].whereType<String>().where((part) => part.isNotEmpty).join(' '),
+        {
+          'id': row[0].toString(),
+          'name': [
+            row[1],
+            row[2],
+          ].whereType<String>().where((part) => part.isNotEmpty).join(' '),
+        },
     ];
   }
 
