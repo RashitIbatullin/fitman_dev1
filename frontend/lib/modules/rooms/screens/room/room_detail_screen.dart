@@ -16,6 +16,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:fitman_app/extensions/equipment_ui_extensions.dart';
 import 'room_edit_screen.dart'; // Import the edit screen
 import 'room_zones_tab.dart';
+import '../building/building_detail_screen.dart';
 import '../../widgets/room_inventory_tab.dart';
 import 'package:fitman_app/providers/room_schedule_provider.dart';
 
@@ -525,7 +526,17 @@ class RoomDetailScreen extends ConsumerWidget {
           _buildInfoRow(context, 'Описание:', room.description ?? 'N/A'),
           _buildInfoRow(context, 'Вместимость:', '${room.maxCapacity} чел.'),
           if (room.buildingName?.isNotEmpty == true)
-            _buildInfoRow(context, 'Корпус:', room.buildingName!),
+            _buildInfoRow(
+              context,
+              'Корпус:',
+              room.buildingName!,
+              onLookup: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      BuildingDetailScreen(buildingId: room.buildingId),
+                ),
+              ),
+            ),
           if (room.floor != null) // Changed from isNotEmpty
             _buildInfoRow(
               context,
@@ -588,7 +599,12 @@ class RoomDetailScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildInfoRow(BuildContext context, String label, String value) {
+  Widget _buildInfoRow(
+    BuildContext context,
+    String label,
+    String value, {
+    VoidCallback? onLookup,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Row(
@@ -606,6 +622,15 @@ class RoomDetailScreen extends ConsumerWidget {
           Expanded(
             child: Text(value, style: Theme.of(context).textTheme.bodyLarge),
           ),
+          if (onLookup != null)
+            IconButton(
+              tooltip: 'Открыть карточку здания',
+              icon: const Icon(Icons.search, size: 18),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: onLookup,
+            ),
         ],
       ),
     );

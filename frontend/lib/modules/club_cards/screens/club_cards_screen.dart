@@ -8,6 +8,8 @@ import '../../services/utils/payment_source_options.dart';
 import '../providers/club_card_providers.dart';
 import '../utils/club_card_ui.dart';
 import 'club_card_detail_screen.dart';
+import 'club_card_tariff_form_screen.dart';
+import 'package:fitman_app/screens/shared/profile_screen.dart';
 
 /// Список выпущенных клубных карт для сотрудника.
 ///
@@ -834,6 +836,23 @@ class _IssueCardDialogState extends ConsumerState<_IssueCardDialog> {
                   errorText: clientsAsync.hasError
                       ? 'Не удалось загрузить клиентов'
                       : null,
+                  suffixIcon: _clientId == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Открыть карточку клиента',
+                          icon: const Icon(Icons.search),
+                          onPressed: () {
+                            final client = clients.firstWhereOrNull(
+                              (item) => item.id == _clientId,
+                            );
+                            if (client == null) return;
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => ProfileScreen(user: client),
+                              ),
+                            );
+                          },
+                        ),
                 ),
                 items: [
                   for (final client in clients)
@@ -863,9 +882,27 @@ class _IssueCardDialogState extends ConsumerState<_IssueCardDialog> {
                   key: ValueKey('club-card-issue-tariff-$_tariffId'),
                   initialValue: _tariffId,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Вид карты',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: _tariffId == null
+                        ? null
+                        : IconButton(
+                            tooltip: 'Открыть карточку вида карты',
+                            icon: const Icon(Icons.search),
+                            onPressed: () {
+                              final tariff = tariffs.firstWhereOrNull(
+                                (item) => item.id == _tariffId,
+                              );
+                              if (tariff == null) return;
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      ClubCardTariffFormScreen(tariff: tariff),
+                                ),
+                              );
+                            },
+                          ),
                   ),
                   items: [
                     for (final tariff in tariffs)

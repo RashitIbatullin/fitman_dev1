@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/modules/rooms/providers/room/building_provider.dart';
 import 'package:fitman_app/modules/rooms/providers/room/room_provider.dart';
 import 'package:fitman_common/fitman_common.dart';
+import '../building/building_detail_screen.dart';
 
 class RoomCreateScreen extends ConsumerStatefulWidget {
   const RoomCreateScreen({super.key});
@@ -138,7 +139,22 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
                   }
                   return DropdownButtonFormField<String>(
                     initialValue: _selectedBuildingId,
-                    decoration: const InputDecoration(labelText: 'Здание *'),
+                    decoration: InputDecoration(
+                      labelText: 'Здание *',
+                      suffixIcon: _selectedBuildingId == null
+                          ? null
+                          : IconButton(
+                              tooltip: 'Открыть карточку здания',
+                              icon: const Icon(Icons.search),
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => BuildingDetailScreen(
+                                    buildingId: _selectedBuildingId!,
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
                     items: activeBuildings.map((building) {
                       return DropdownMenuItem<String>(
                         value: building.id,

@@ -6,6 +6,7 @@ import '../../../modules/users/access_policy.dart';
 import '../../../modules/users/providers/auth_provider.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../../rooms/screens/room/room_detail_screen.dart';
 import '../widgets/closure_restore_dialog.dart';
 
 /// Разовые закрытия помещений: приостановка эксплуатации и техзакрытие.
@@ -46,9 +47,7 @@ class _RoomClosuresScreenState extends ConsumerState<RoomClosuresScreen> {
         _closures = [
           for (final row in results[0]) (row as Map).cast<String, dynamic>(),
         ];
-        _rooms = {
-          for (final room in results[1]) room.id: room.name,
-        };
+        _rooms = {for (final room in results[1]) room.id: room.name};
         _isLoading = false;
       });
     } catch (error) {
@@ -280,8 +279,9 @@ class _RoomClosureCard extends StatelessWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: (active ? style.color : Colors.grey)
-                              .withAlpha(30),
+                          color: (active ? style.color : Colors.grey).withAlpha(
+                            30,
+                          ),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
@@ -618,7 +618,18 @@ class _CreateRoomClosureDialogState extends State<_CreateRoomClosureDialog> {
               DropdownButtonFormField<String>(
                 initialValue: _roomId,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Помещение'),
+                decoration: InputDecoration(
+                  labelText: 'Помещение',
+                  suffixIcon: IconButton(
+                    tooltip: 'Открыть карточку помещения',
+                    icon: const Icon(Icons.search),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => RoomDetailScreen(roomId: _roomId),
+                      ),
+                    ),
+                  ),
+                ),
                 items: [
                   for (final entry in widget.rooms.entries)
                     DropdownMenuItem(
@@ -754,10 +765,7 @@ class _CreateRoomClosureDialogState extends State<_CreateRoomClosureDialog> {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     '«До конца дня» закрывает помещение до 00:00 следующего дня.',
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
                   ),
                 ),
               ],
@@ -775,10 +783,7 @@ class _CreateRoomClosureDialogState extends State<_CreateRoomClosureDialog> {
                   child: Text(
                     'Занятия из списка будут отменены автоматически с причиной '
                     'закрытия; резервы услуг и брони оборудования освободятся.',
-                    style: TextStyle(
-                      color: Colors.grey.shade700,
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
                   ),
                 ),
               if (_error != null) ...[
@@ -836,12 +841,16 @@ class _CreateRoomClosureDialogState extends State<_CreateRoomClosureDialog> {
               final time = start == null
                   ? ''
                   : '${CenterTime.format(start, 'dd.MM HH:mm')}'
-                      '${finish == null ? '' : '–${CenterTime.format(finish, 'HH:mm')}'}';
-              final who = [
-                lesson['trainer_name'],
-                if ((lesson['participants_count'] as int? ?? 0) > 0)
-                  'участников: ${lesson['participants_count']}',
-              ].whereType<String>().where((part) => part.isNotEmpty).join(' · ');
+                        '${finish == null ? '' : '–${CenterTime.format(finish, 'HH:mm')}'}';
+              final who =
+                  [
+                        lesson['trainer_name'],
+                        if ((lesson['participants_count'] as int? ?? 0) > 0)
+                          'участников: ${lesson['participants_count']}',
+                      ]
+                      .whereType<String>()
+                      .where((part) => part.isNotEmpty)
+                      .join(' · ');
               return ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
@@ -897,8 +906,8 @@ class _CancelRoomClosureDialogState extends State<_CancelRoomClosureDialog> {
           Text(
             widget.cancelledCount > 0
                 ? 'Помещение снова начнёт работать по обычному расписанию. '
-                    'После отмены можно восстановить отменённые занятия: '
-                    'доступные вернутся в расписание, конфликтующие — нет.'
+                      'После отмены можно восстановить отменённые занятия: '
+                      'доступные вернутся в расписание, конфликтующие — нет.'
                 : 'Помещение снова начнёт работать по обычному расписанию.',
           ),
           const SizedBox(height: 12),
@@ -937,14 +946,14 @@ class _RoomKindStyle {
 _RoomKindStyle _roomKindStyle(int kind) {
   return switch (kind) {
     2 => const _RoomKindStyle(
-        'Техническое закрытие',
-        Icons.build_circle_outlined,
-        Colors.orange,
-      ),
+      'Техническое закрытие',
+      Icons.build_circle_outlined,
+      Colors.orange,
+    ),
     _ => const _RoomKindStyle(
-        'Приостановка эксплуатации',
-        Icons.pause_circle_outline,
-        Colors.redAccent,
-      ),
+      'Приостановка эксплуатации',
+      Icons.pause_circle_outline,
+      Colors.redAccent,
+    ),
   };
 }

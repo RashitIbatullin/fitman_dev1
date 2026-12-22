@@ -7,6 +7,8 @@ import 'package:fitman_app/modules/clients/providers/training_catalogs_provider.
 import '../../modules/users/providers/auth_provider.dart';
 import '../../modules/users/providers/viewing_as_provider.dart';
 import '../../modules/employees/widgets/competency_view.dart';
+import '../../modules/catalogs/configs/catalog_configs.dart';
+import '../../modules/catalogs/ui/catalog_form_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final User user;
@@ -127,7 +129,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final authState = ref.watch(authProvider);
     final currentUser = authState.value?.user;
     final viewing = ref.watch(viewingAsProvider);
-    final isReadOnlyViewing = viewing != null &&
+    final isReadOnlyViewing =
+        viewing != null &&
         !viewing.isEditing &&
         viewing.user.id == widget.user.id;
     // Allow editing if the current user is not a client.
@@ -266,9 +269,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
             _buildInfoRow(
               label: 'Уровень квалификации',
-              value: (employee?.qualificationLevel ??
-                      QualificationLevel.experienced)
-                  .displayName,
+              value:
+                  (employee?.qualificationLevel ??
+                          QualificationLevel.experienced)
+                      .displayName,
             ),
             _buildInfoRow(
               label: 'Обслуживает оборудование',
@@ -277,10 +281,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             if (isInstructor || isManager)
               _buildInfoRow(
                 label: 'Дежурный',
-                value:
-                    (instructor?.isDuty ?? manager?.isDuty ?? false)
-                        ? 'Да'
-                        : 'Нет',
+                value: (instructor?.isDuty ?? manager?.isDuty ?? false)
+                    ? 'Да'
+                    : 'Нет',
               ),
             if (isInstructor) ...[
               _buildInfoRow(
@@ -293,6 +296,48 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  void _openGoalCard(List<GoalTraining> goals) {
+    GoalTraining? found;
+    for (final goal in goals) {
+      if (goal.id == _selectedGoalId) {
+        found = goal;
+        break;
+      }
+    }
+    final goal = found;
+    if (goal == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CatalogFormScreen<GoalTraining>(
+          config: goalsCatalogConfig,
+          item: goal,
+          mode: CatalogFormMode.view,
+        ),
+      ),
+    );
+  }
+
+  void _openLevelCard(List<LevelTraining> levels) {
+    LevelTraining? found;
+    for (final level in levels) {
+      if (level.id == _selectedLevelId) {
+        found = level;
+        break;
+      }
+    }
+    final level = found;
+    if (level == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CatalogFormScreen<LevelTraining>(
+          config: levelsCatalogConfig,
+          item: level,
+          mode: CatalogFormMode.view,
         ),
       ),
     );
@@ -381,9 +426,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             data: (goals) => DropdownButtonFormField<String>(
               key: ValueKey<String>('goal_$_selectedGoalId'),
               initialValue: _selectedGoalId,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Цель тренировок',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                suffixIcon: _selectedGoalId == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'Открыть карточку цели',
+                        icon: const Icon(Icons.search),
+                        onPressed: () => _openGoalCard(goals),
+                      ),
               ),
               items: goals
                   .map(
@@ -405,9 +457,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             data: (levels) => DropdownButtonFormField<String>(
               key: ValueKey<String>('level_$_selectedLevelId'),
               initialValue: _selectedLevelId,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Уровень подготовки',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                suffixIcon: _selectedLevelId == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'Открыть карточку уровня',
+                        icon: const Icon(Icons.search),
+                        onPressed: () => _openLevelCard(levels),
+                      ),
               ),
               items: levels
                   .map(

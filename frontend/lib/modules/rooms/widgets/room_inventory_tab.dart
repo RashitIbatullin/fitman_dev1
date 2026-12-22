@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../services/api_service.dart';
+import '../../equipment/screens/type/equipment_type_detail_screen.dart';
 
 /// Инвентарь зала целиком — для помещений без зон.
 class RoomInventoryTab extends StatefulWidget {
@@ -66,8 +67,21 @@ class _RoomInventoryTabState extends State<RoomInventoryTab> {
               DropdownButtonFormField<String>(
                 initialValue: typeId,
                 isExpanded: true,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Тип оборудования',
+                  suffixIcon: typeId == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Открыть карточку типа оборудования',
+                          icon: const Icon(Icons.search),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => EquipmentTypeDetailScreen(
+                                equipmentTypeId: typeId!,
+                              ),
+                            ),
+                          ),
+                        ),
                 ),
                 items: [
                   for (final type in _types)

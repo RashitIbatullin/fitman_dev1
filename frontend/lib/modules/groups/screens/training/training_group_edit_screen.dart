@@ -17,6 +17,8 @@ import '../../widgets/training/group_photos_tab.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:intl/intl.dart';
+import 'package:fitman_app/screens/shared/profile_screen.dart';
+import 'package:fitman_app/modules/rooms/screens/room/room_detail_screen.dart';
 
 import '../../../../utils/center_time.dart';
 
@@ -358,6 +360,31 @@ class _TrainingGroupEditScreenState
     }
   }
 
+  Future<void> _openUserCard(String? userId) async {
+    if (userId == null || userId.isEmpty) return;
+    try {
+      final user = await ApiService.getUserById(userId);
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: user)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось открыть карточку сотрудника: $error'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _openRoomCard(String? roomId) async {
+    if (roomId == null || roomId.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => RoomDetailScreen(roomId: roomId)),
+    );
+  }
+
   Widget _buildUserSelectionTile({
     required String title,
     required String? selectedUserId,
@@ -375,105 +402,118 @@ class _TrainingGroupEditScreenState
         selectedUser?.fullName ?? 'Не назначен',
         style: Theme.of(context).textTheme.bodySmall,
       ),
-      trailing: PopupMenuButton<String>(
-        onSelected: (value) async {
-          if (value == 'add') {
-            _showSelectUserDialog(
-              title: 'Выбрать ${title.toLowerCase()}',
-              users: availableUsers,
-              onSelected: onUserChanged,
-            );
-          } else if (value == 'move') {
-            _showReplaceStaffDialog(
-              roleTitle: title.toLowerCase(),
-              availableUsers: availableUsers
-                  .where((u) => u.id != selectedUserId)
-                  .toList(),
-              onConfirm: (userId, reason) async {
-                if (_groupId != null && selectedUserId != null) {
-                  try {
-                    String role = '';
-                    if (title.contains('тренер')) {
-                      role = 'trainer';
-                    } else if (title.contains('инструктор')) {
-                      role = 'instructor';
-                    } else if (title.contains('менеджер')) {
-                      role = 'manager';
-                    }
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (selectedUserId != null)
+            IconButton(
+              tooltip: 'Открыть карточку сотрудника',
+              icon: const Icon(Icons.search),
+              onPressed: () => _openUserCard(selectedUserId),
+            ),
+          PopupMenuButton<String>(
+            onSelected: (value) async {
+              if (value == 'add') {
+                _showSelectUserDialog(
+                  title: 'Выбрать ${title.toLowerCase()}',
+                  users: availableUsers,
+                  onSelected: onUserChanged,
+                );
+              } else if (value == 'move') {
+                _showReplaceStaffDialog(
+                  roleTitle: title.toLowerCase(),
+                  availableUsers: availableUsers
+                      .where((u) => u.id != selectedUserId)
+                      .toList(),
+                  onConfirm: (userId, reason) async {
+                    if (_groupId != null && selectedUserId != null) {
+                      try {
+                        String role = '';
+                        if (title.contains('тренер')) {
+                          role = 'trainer';
+                        } else if (title.contains('инструктор')) {
+                          role = 'instructor';
+                        } else if (title.contains('менеджер')) {
+                          role = 'manager';
+                        }
 
-                    await ApiService.replaceStaff(
-                      groupId: _groupId,
-                      oldStaffId: selectedUserId,
-                      newStaffId: userId,
-                      role: role,
-                      reason: reason,
-                    );
-                    if (!mounted) return;
-                    ref.invalidate(groupReplacementsProvider(_groupId));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Сотрудник успешно заменен'),
-                      ),
-                    );
-                    onUserChanged(userId);
-                  } catch (e) {
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Ошибка при замене сотрудника: $e'),
-                      ),
-                    );
-                  }
-                }
-              },
-            );
-          } else if (value == 'remove') {
-            _showRemoveStaffDialog(
-              roleTitle: title.toLowerCase(),
-              staffId: selectedUserId,
-              onConfirm: (reason) async {
-                if (_groupId != null && selectedUserId != null) {
-                  try {
-                    String role = '';
-                    if (title.contains('тренер')) {
-                      role = 'trainer';
-                    } else if (title.contains('инструктор')) {
-                      role = 'instructor';
-                    } else if (title.contains('менеджер')) {
-                      role = 'manager';
+                        await ApiService.replaceStaff(
+                          groupId: _groupId,
+                          oldStaffId: selectedUserId,
+                          newStaffId: userId,
+                          role: role,
+                          reason: reason,
+                        );
+                        if (!mounted) return;
+                        ref.invalidate(groupReplacementsProvider(_groupId));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Сотрудник успешно заменен'),
+                          ),
+                        );
+                        onUserChanged(userId);
+                      } catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Ошибка при замене сотрудника: $e'),
+                          ),
+                        );
+                      }
                     }
+                  },
+                );
+              } else if (value == 'remove') {
+                _showRemoveStaffDialog(
+                  roleTitle: title.toLowerCase(),
+                  staffId: selectedUserId,
+                  onConfirm: (reason) async {
+                    if (_groupId != null && selectedUserId != null) {
+                      try {
+                        String role = '';
+                        if (title.contains('тренер')) {
+                          role = 'trainer';
+                        } else if (title.contains('инструктор')) {
+                          role = 'instructor';
+                        } else if (title.contains('менеджер')) {
+                          role = 'manager';
+                        }
 
-                    await ApiService.removeStaff(
-                      groupId: _groupId,
-                      staffId: selectedUserId,
-                      role: role,
-                      reason: reason,
-                    );
-                    if (!mounted) return;
-                    ref.invalidate(groupRemovalsProvider(_groupId));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Сотрудник успешно удален')),
-                    );
-                    onUserChanged(null);
-                  } catch (e) {
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Ошибка при удалении сотрудника: $e'),
-                      ),
-                    );
-                  }
-                }
-              },
-            );
-          }
-        },
-        itemBuilder: (context) => [
-          const PopupMenuItem(value: 'add', child: Text('Добавить')),
-          if (selectedUserId != null) ...[
-            const PopupMenuItem(value: 'move', child: Text('Заменить')),
-            const PopupMenuItem(value: 'remove', child: Text('Удалить')),
-          ],
+                        await ApiService.removeStaff(
+                          groupId: _groupId,
+                          staffId: selectedUserId,
+                          role: role,
+                          reason: reason,
+                        );
+                        if (!mounted) return;
+                        ref.invalidate(groupRemovalsProvider(_groupId));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Сотрудник успешно удален'),
+                          ),
+                        );
+                        onUserChanged(null);
+                      } catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Ошибка при удалении сотрудника: $e'),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                );
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'add', child: Text('Добавить')),
+              if (selectedUserId != null) ...[
+                const PopupMenuItem(value: 'move', child: Text('Заменить')),
+                const PopupMenuItem(value: 'remove', child: Text('Удалить')),
+              ],
+            ],
+          ),
         ],
       ),
     );
@@ -1040,9 +1080,22 @@ class _TrainingGroupEditScreenState
                                       );
                                   return DropdownButtonFormField<String?>(
                                     initialValue: _selectedPrimaryRoomId,
-                                    decoration: const InputDecoration(
+                                    decoration: InputDecoration(
                                       labelText: 'Основное помещение',
-                                      labelStyle: TextStyle(fontSize: 12),
+                                      labelStyle: const TextStyle(fontSize: 12),
+                                      suffixIcon: _selectedPrimaryRoomId == null
+                                          ? null
+                                          : IconButton(
+                                              tooltip:
+                                                  'Открыть карточку помещения',
+                                              icon: const Icon(
+                                                Icons.search,
+                                                size: 18,
+                                              ),
+                                              onPressed: () => _openRoomCard(
+                                                _selectedPrimaryRoomId,
+                                              ),
+                                            ),
                                     ),
                                     items: [
                                       const DropdownMenuItem<String?>(

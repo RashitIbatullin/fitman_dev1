@@ -14,6 +14,8 @@ import 'package:flutter/foundation.dart';
 import 'equipment_maintenance_history_edit_screen.dart';
 import 'package:fitman_app/modules/equipment/widgets/maintenance_list_tile.dart';
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
+import 'package:fitman_app/modules/equipment/screens/type/equipment_type_detail_screen.dart';
+import 'package:fitman_app/modules/rooms/screens/room/room_detail_screen.dart';
 
 import '../../../../utils/center_time.dart';
 
@@ -709,9 +711,22 @@ class _EquipmentItemEditScreenState
                 );
               }
               return DropdownButtonFormField<EquipmentType>(
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Тип оборудования',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: _selectedEquipmentType == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Открыть карточку типа оборудования',
+                          icon: const Icon(Icons.search),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => EquipmentTypeDetailScreen(
+                                equipmentTypeId: _selectedEquipmentType!.id,
+                              ),
+                            ),
+                          ),
+                        ),
                 ),
                 initialValue: _selectedEquipmentType,
                 items: types
@@ -784,9 +799,21 @@ class _EquipmentItemEditScreenState
                 );
               }
               return DropdownButtonFormField<Room>(
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Помещение',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: _selectedRoom == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Открыть карточку помещения',
+                          icon: const Icon(Icons.search),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  RoomDetailScreen(roomId: _selectedRoom!.id),
+                            ),
+                          ),
+                        ),
                 ),
                 initialValue: _selectedRoom,
                 items: [

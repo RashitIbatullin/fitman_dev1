@@ -13,6 +13,7 @@ import 'package:fitman_common/custom/time_of_day_custom.dart';
 
 import 'package:fitman_app/providers/room_schedule_provider.dart';
 import '../../../users/providers/auth_provider.dart';
+import '../building/building_detail_screen.dart';
 
 class RoomEditScreen extends ConsumerStatefulWidget {
   final Room room;
@@ -263,7 +264,22 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
                   .toList();
               return DropdownButtonFormField<String>(
                 initialValue: _selectedBuildingId,
-                decoration: const InputDecoration(labelText: 'Здание *'),
+                decoration: InputDecoration(
+                  labelText: 'Здание *',
+                  suffixIcon: _selectedBuildingId == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Открыть карточку здания',
+                          icon: const Icon(Icons.search),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => BuildingDetailScreen(
+                                buildingId: _selectedBuildingId!,
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
                 items: activeBuildings.map((building) {
                   return DropdownMenuItem<String>(
                     value: building.id,
