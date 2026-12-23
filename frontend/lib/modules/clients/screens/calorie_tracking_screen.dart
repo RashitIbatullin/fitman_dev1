@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../utils/center_time.dart';
+import '../../users/providers/auth_provider.dart';
 
 final calorieTrackingProvider =
     FutureProvider.autoDispose.family<List<CalorieTrackingData>, String?>((
@@ -19,15 +20,36 @@ final calorieTrackingProvider =
           .toList();
     });
 
+/// Занятия клиента для выбора в записи калорий: прошедшие и будущие,
+/// кроме отменённых и черновиков.
+final calorieLessonsProvider =
+    FutureProvider.autoDispose.family<List<ScheduleItem>, String?>((
+      ref,
+      clientId,
+    ) async {
+      final lessons = await ApiService.getSchedule(
+        userId: clientId,
+        from: DateTime(2000),
+        to: DateTime.now().add(const Duration(days: 365)),
+      );
+      return lessons
+          .where((lesson) => !lesson.isDraft && lesson.status != 'canceled')
+          .toList()
+        ..sort((a, b) => b.startTime.compareTo(a.startTime));
+    });
+
 class CalorieTrackingScreen extends ConsumerWidget {
   final String? clientId;
 
   const CalorieTrackingScreen({super.key, this.clientId});
 
   Future<void> _openAddDialog(BuildContext context, WidgetRef ref) async {
+    final lessonUserId =
+        clientId ?? ref.read(authProvider).value?.user?.id;
     final entry = await showDialog<CalorieTrackingData>(
       context: context,
-      builder: (context) => const _AddCalorieEntryDialog(),
+      builder: (context) =>
+          _AddCalorieEntryDialog(lessonUserId: lessonUserId),
     );
     if (entry == null || !context.mounted) return;
 
@@ -114,46 +136,28 @@ class CalorieTrackingScreen extends ConsumerWidget {
 }
 
 /// Диалог добавления записи учёта калорий.
-class _AddCalorieEntryDialog extends StatefulWidget {
-  const _AddCalorieEntryDialog();
+class _AddCalorieEntryDialog extends ConsumerStatefulWidget {
+  final String? lessonUserId;
+
+  const _AddCalorieEntryDialog({required this.lessonUserId});
 
   @override
-  State<_AddCalorieEntryDialog> createState() => _AddCalorieEntryDialogState();
+  ConsumerState<_AddCalorieEntryDialog> createState() =>
+      _AddCalorieEntryDialogState();
 }
 
-class _AddCalorieEntryDialogState extends State<_AddCalorieEntryDialog> {
+class _AddCalorieEntryDialogState
+    extends ConsumerState<_AddCalorieEntryDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _trainingController = TextEditingController();
   final _consumedController = TextEditingController();
   final _burnedController = TextEditingController();
-  DateTime _date = DateTime.now();
+  ScheduleItem? _selectedLesson;
 
   @override
   void dispose() {
-    _trainingController.dispose();
     _consumedController.dispose();
     _burnedController.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: DateTime(now.year - 5),
-      lastDate: now,
-    );
-    if (picked == null) return;
-    setState(() {
-      _date = DateTime(
-        picked.year,
-        picked.month,
-        picked.day,
-        _date.hour,
-        _date.minute,
-      );
-    });
   }
 
   String? _validateCalories(String? value) {
@@ -164,14 +168,14 @@ class _AddCalorieEntryDialogState extends State<_AddCalorieEntryDialog> {
     return null;
   }
 
-  void _submit() {
+  void _submit(ScheduleItem lesson) {
     if (!_formKey.currentState!.validate()) return;
     final consumed = int.parse(_consumedController.text.trim());
     final burned = int.parse(_burnedController.text.trim());
     Navigator.of(context).pop(
       CalorieTrackingData(
-        date: _date,
-        training: _trainingController.text.trim(),
+        date: lesson.startTime,
+        training: lesson.trainingPlanName,
         consumed: consumed,
         burned: burned,
         balance: consumed - burned,
@@ -179,8 +183,23 @@ class _AddCalorieEntryDialogState extends State<_AddCalorieEntryDialog> {
     );
   }
 
+  String _lessonLabel(ScheduleItem lesson) {
+    final date = CenterTime.format(
+      lesson.startTime,
+      'd MMM y, HH:mm',
+      locale: 'ru',
+    );
+    return '$date · ${lesson.trainingPlanName}';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final lessonsAsync = ref.watch(
+      calorieLessonsProvider(widget.lessonUserId),
+    );
+    final lessons = lessonsAsync.valueOrNull ?? const <ScheduleItem>[];
+    final selectedLesson = _selectedLesson;
+
     return AlertDialog(
       title: const Text('Новая запись'),
       content: SingleChildScrollView(
@@ -189,37 +208,75 @@ class _AddCalorieEntryDialogState extends State<_AddCalorieEntryDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.event_outlined, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      CenterTime.format(
-                        _date,
-                        'd MMM y, HH:mm',
-                        locale: 'ru',
+              lessonsAsync.when(
+                data: (lessons) => lessons.isEmpty
+                    ? const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('Занятий пока нет — выбирать не из чего.'),
+                      )
+                    : DropdownButtonFormField<String>(
+                        initialValue: selectedLesson?.id,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Занятие',
+                        ),
+                        items: [
+                          for (final lesson in lessons)
+                            DropdownMenuItem<String>(
+                              value: lesson.id,
+                              child: Text(
+                                _lessonLabel(lesson),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (id) {
+                          setState(() {
+                            _selectedLesson = id == null
+                                ? null
+                                : lessons.firstWhere(
+                                    (lesson) => lesson.id == id,
+                                  );
+                          });
+                        },
+                        validator: (value) =>
+                            value == null ? 'Выберите занятие' : null,
+                      ),
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+                error: (error, stackTrace) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Не удалось загрузить занятия: $error'),
+                    TextButton(
+                      onPressed: () => ref.invalidate(
+                        calorieLessonsProvider(widget.lessonUserId),
+                      ),
+                      child: const Text('Повторить'),
+                    ),
+                  ],
+                ),
+              ),
+              if (selectedLesson != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.event_outlined, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        CenterTime.format(
+                          selectedLesson.startTime,
+                          'd MMM y, HH:mm',
+                          locale: 'ru',
+                        ),
                       ),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: _pickDate,
-                    child: const Text('Изменить'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _trainingController,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Тренировка',
-                  hintText: 'Например, силовая',
+                  ],
                 ),
-                validator: (value) => (value ?? '').trim().isEmpty
-                    ? 'Укажите название тренировки'
-                    : null,
-              ),
+              ],
               const SizedBox(height: 8),
               TextFormField(
                 controller: _consumedController,
@@ -243,7 +300,20 @@ class _AddCalorieEntryDialogState extends State<_AddCalorieEntryDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Отмена'),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Сохранить')),
+        FilledButton(
+          onPressed: lessons.isEmpty
+              ? null
+              : () {
+                  final lesson = _selectedLesson;
+                  if (lesson == null) {
+                    // Валидатор поля «Занятие» покажет ошибку.
+                    _formKey.currentState!.validate();
+                    return;
+                  }
+                  _submit(lesson);
+                },
+          child: const Text('Сохранить'),
+        ),
       ],
     );
   }
