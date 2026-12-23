@@ -1310,21 +1310,72 @@ class _ClubCardStatusCard extends ConsumerWidget {
               onTap: onOpen,
             );
           }
-          return ListTile(
-            leading: _iconBadge(context, Icons.credit_card, _kViolet),
-            title: Text(
-              'Клубная карта · ${card.tariffName}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              '№ ${card.cardNumber} · '
-              '${clubCardStatusLabel(card.status, archivedAt: card.archivedAt)}\n'
-              '${clubCardExpiryLabel(card)}',
-            ),
-            isThreeLine: true,
-            trailing: const Icon(Icons.chevron_right),
+          final theme = Theme.of(context);
+          return InkWell(
             onTap: onOpen,
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _iconBadge(context, Icons.credit_card, _kViolet),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Клубная карта',
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          card.tariffName,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _StatusBadge(
+                              label: clubCardStatusLabel(
+                                card.status,
+                                archivedAt: card.archivedAt,
+                              ),
+                              color: clubCardStatusColor(card.status),
+                            ),
+                            Text(
+                              clubCardExpiryLabel(card),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '№ ${card.cardNumber}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           );
         },
         loading: () => ListTile(
@@ -1508,6 +1559,34 @@ class _ProgressStat extends StatelessWidget {
             style: theme.textTheme.bodySmall,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Компактный бейдж статуса.
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.24 : 0.13),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
