@@ -20,6 +20,7 @@ class _AnthropometryScreenState extends ConsumerState<AnthropometryScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _showFab = false;
+  bool _initialTabChecked = false;
 
   @override
   void initState() {
@@ -43,6 +44,14 @@ class _AnthropometryScreenState extends ConsumerState<AnthropometryScreen>
   }
 
   @override
+  void didUpdateWidget(covariant AnthropometryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.clientId != widget.clientId) {
+      _initialTabChecked = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final user = authState.asData?.value.user;
@@ -63,6 +72,19 @@ class _AnthropometryScreenState extends ConsumerState<AnthropometryScreen>
         roles.contains('manager');
     
     final showArchived = ref.watch(showArchivedProvider);
+    final fixedAsync = ref.watch(fixedAnthropometryProvider(targetClientId));
+
+    // Без постоянных данных открываем вкладку «Постоянные данные».
+    if (!_initialTabChecked && fixedAsync.hasValue) {
+      _initialTabChecked = true;
+      if (fixedAsync.value == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _tabController.index != 1) {
+            _tabController.animateTo(1);
+          }
+        });
+      }
+    }
 
     final tabBar = TabBar(
       controller: _tabController,
