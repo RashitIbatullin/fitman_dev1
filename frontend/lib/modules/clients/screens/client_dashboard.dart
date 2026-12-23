@@ -455,30 +455,41 @@ class ClientDashboard extends ConsumerWidget {
         color: _tintedSurface(context, _kTeal),
         shape: _tintedCardShape(context, _kTeal),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16.0, 12.0, 8.0, 12.0),
-          child: Row(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _iconBadge(context, Icons.monitor_weight_outlined, _kTeal),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Цель: ${data.goal}',
-                      style: Theme.of(context).textTheme.titleMedium,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _iconBadge(context, Icons.monitor_weight_outlined, _kTeal),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Цель: ${data.goal}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Замеров веса пока нет',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Замеров веса пока нет',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              TextButton(
-                onPressed: onOpenMeasurements,
-                child: const Text('Добавить замер'),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: onOpenMeasurements,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Добавить замер'),
+                ),
               ),
             ],
           ),
