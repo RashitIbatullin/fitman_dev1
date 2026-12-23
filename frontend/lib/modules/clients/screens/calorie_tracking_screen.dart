@@ -20,20 +20,26 @@ final calorieTrackingProvider =
           .toList();
     });
 
-/// Занятия клиента для выбора в записи калорий: прошедшие и будущие,
-/// кроме отменённых и черновиков.
+/// Занятия клиента для выбора в записи калорий: прошедшие и текущие,
+/// кроме отменённых и черновиков. Будущие занятия не предлагаются.
 final calorieLessonsProvider =
     FutureProvider.autoDispose.family<List<ScheduleItem>, String?>((
       ref,
       clientId,
     ) async {
+      final now = DateTime.now();
       final lessons = await ApiService.getSchedule(
         userId: clientId,
         from: DateTime(2000),
-        to: DateTime.now().add(const Duration(days: 365)),
+        to: now.add(const Duration(minutes: 1)),
       );
       return lessons
-          .where((lesson) => !lesson.isDraft && lesson.status != 'canceled')
+          .where(
+            (lesson) =>
+                !lesson.isDraft &&
+                lesson.status != 'canceled' &&
+                !lesson.startTime.isAfter(now),
+          )
           .toList()
         ..sort((a, b) => b.startTime.compareTo(a.startTime));
     });
