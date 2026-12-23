@@ -1,6 +1,6 @@
 # Индекс ТЗ (разбивка по разделам)
 
-Всего файлов: **60** | суммарно **~93963** токенов (оценка).
+Всего файлов: **60** | суммарно **~94764** токенов (оценка).
 
 Читать целиком не нужно: открой индекс, найди раздел, открой только его файл.
 Исходные .docx остались в родительской папке.
@@ -9,9 +9,9 @@
 | --- | --- | --- | --- | --- |
 | 1 | [part-1/01-titul-i-oglavlenie.md](part-1/01-titul-i-oglavlenie.md) | Титул и оглавление | 11 | ~75 |
 | 2 | [part-1/02-vvedenie.md](part-1/02-vvedenie.md) | Введение | 37 | ~652 |
-| 3 | [part-1/03-osnovnoy-funktsional-sistemy.md](part-1/03-osnovnoy-funktsional-sistemy.md) | Функциональные требования / Основной функционал системы | 216 | ~3742 |
+| 3 | [part-1/03-osnovnoy-funktsional-sistemy.md](part-1/03-osnovnoy-funktsional-sistemy.md) | Функциональные требования / Основной функционал системы | 219 | ~3956 |
 | 4 | [part-1/04-arkhitektura-i-struktura-proekta.md](part-1/04-arkhitektura-i-struktura-proekta.md) | Функциональные требования / Архитектура и структура проекта | 159 | ~3548 |
-| 5 | [part-1/05-podsistema-upravleniya-polzovatelyami.md](part-1/05-podsistema-upravleniya-polzovatelyami.md) | Функциональные требования / Подсистема управления пользователями | 343 | ~4494 |
+| 5 | [part-1/05-podsistema-upravleniya-polzovatelyami.md](part-1/05-podsistema-upravleniya-polzovatelyami.md) | Функциональные требования / Подсистема управления пользователями | 349 | ~5081 |
 | 6 | [part-1/06-modul-polzovateli-users.md](part-1/06-modul-polzovateli-users.md) | Функциональные требования / Модуль "Пользователи" (Users) | 179 | ~1972 |
 | 7 | [part-1/07-modul-sotrudniki-employees.md](part-1/07-modul-sotrudniki-employees.md) | Функциональные требования / Модуль "Сотрудники" (Employees) | 171 | ~2344 |
 | 8 | [part-1/08-modul-vspomogatelnyy-personal.md](part-1/08-modul-vspomogatelnyy-personal.md) | Функциональные требования / Модуль "Вспомогательный персонал" | 184 | ~1473 |
