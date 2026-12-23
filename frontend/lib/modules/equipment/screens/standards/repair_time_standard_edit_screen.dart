@@ -1,6 +1,7 @@
 import 'package:fitman_app/extensions/repair_complexity_ui_extensions.dart';
 import 'package:fitman_app/modules/equipment/providers/equipment/equipment_provider.dart';
 import 'package:fitman_app/modules/equipment/providers/repair_time_standard_provider.dart';
+import 'package:fitman_app/modules/equipment/screens/type/equipment_type_detail_screen.dart';
 import 'package:fitman_common/modules/equipment/repair_time_standard.model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,10 +30,12 @@ class _RepairTimeStandardEditScreenState
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.standard?.name);
-    _descriptionController =
-        TextEditingController(text: widget.standard?.description);
+    _descriptionController = TextEditingController(
+      text: widget.standard?.description,
+    );
     _durationController = TextEditingController(
-        text: widget.standard?.standardDurationHours.toString());
+      text: widget.standard?.standardDurationHours.toString(),
+    );
     _selectedEquipmentTypeId = widget.standard?.equipmentTypeId;
     _selectedComplexity = widget.standard?.complexity;
   }
@@ -47,19 +50,16 @@ class _RepairTimeStandardEditScreenState
 
   @override
   Widget build(BuildContext context) {
-    final equipmentTypesAsync = ref.watch(allEquipmentTypesIncludingArchivedProvider);
+    final equipmentTypesAsync = ref.watch(
+      allEquipmentTypesIncludingArchivedProvider,
+    );
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.standard == null
-            ? 'Новый норматив'
-            : 'Редактировать норматив'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.save),
-            onPressed: _save,
-          ),
-        ],
+        title: Text(
+          widget.standard == null ? 'Новый норматив' : 'Редактировать норматив',
+        ),
+        actions: [IconButton(icon: const Icon(Icons.save), onPressed: _save)],
       ),
       body: Form(
         key: _formKey,
@@ -80,13 +80,29 @@ class _RepairTimeStandardEditScreenState
               equipmentTypesAsync.when(
                 data: (types) => DropdownButtonFormField<String>(
                   initialValue: _selectedEquipmentTypeId,
-                  decoration:
-                      const InputDecoration(labelText: 'Тип оборудования'),
+                  decoration: InputDecoration(
+                    labelText: 'Тип оборудования',
+                    suffixIcon: _selectedEquipmentTypeId == null
+                        ? null
+                        : IconButton(
+                            tooltip: 'Открыть карточку типа оборудования',
+                            icon: const Icon(Icons.search),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => EquipmentTypeDetailScreen(
+                                  equipmentTypeId: _selectedEquipmentTypeId!,
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
                   items: types
-                      .map((type) => DropdownMenuItem(
-                            value: type.id,
-                            child: Text(type.name),
-                          ))
+                      .map(
+                        (type) => DropdownMenuItem(
+                          value: type.id,
+                          child: Text(type.name),
+                        ),
+                      )
                       .toList(),
                   onChanged: (value) {
                     setState(() {
@@ -111,10 +127,11 @@ class _RepairTimeStandardEditScreenState
               TextFormField(
                 controller: _durationController,
                 decoration: const InputDecoration(
-                    labelText: 'Нормативное время (часы)'),
+                  labelText: 'Нормативное время (часы)',
+                ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}'))
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
                 ],
                 validator: (value) {
                   if (value == null || value.isEmpty) {
@@ -130,10 +147,12 @@ class _RepairTimeStandardEditScreenState
                 initialValue: _selectedComplexity,
                 decoration: const InputDecoration(labelText: 'Сложность'),
                 items: RepairComplexity.values
-                    .map((complexity) => DropdownMenuItem(
-                          value: complexity,
-                          child: Text(complexity.displayName),
-                        ))
+                    .map(
+                      (complexity) => DropdownMenuItem(
+                        value: complexity,
+                        child: Text(complexity.displayName),
+                      ),
+                    )
                     .toList(),
                 onChanged: (value) {
                   setState(() {

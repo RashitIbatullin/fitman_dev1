@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/modules/rooms/providers/room/building_provider.dart';
 import 'package:fitman_app/modules/rooms/providers/room/room_provider.dart';
 import 'package:fitman_common/fitman_common.dart';
+import '../building/building_detail_screen.dart';
 
 class RoomCreateScreen extends ConsumerStatefulWidget {
   const RoomCreateScreen({super.key});
@@ -44,6 +45,13 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Создать помещение'),
+        actions: [
+          IconButton(
+            tooltip: 'Сохранить',
+            onPressed: _createRoom,
+            icon: const Icon(Icons.save),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -95,8 +103,9 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
               // 4. Вместимость
               TextFormField(
                 controller: _maxCapacityController,
-                decoration:
-                    const InputDecoration(labelText: 'Макс. вместимость *'),
+                decoration: const InputDecoration(
+                  labelText: 'Макс. вместимость *',
+                ),
                 keyboardType: TextInputType.number,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
@@ -115,8 +124,9 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
               // 5. Корпус
               buildingsAsync.when(
                 data: (buildings) {
-                  final activeBuildings =
-                      buildings.where((b) => b.archivedAt == null).toList();
+                  final activeBuildings = buildings
+                      .where((b) => b.archivedAt == null)
+                      .toList();
                   if (activeBuildings.length == 1 && !_buildingDefaultSet) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (mounted) {
@@ -129,7 +139,22 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
                   }
                   return DropdownButtonFormField<String>(
                     initialValue: _selectedBuildingId,
-                    decoration: const InputDecoration(labelText: 'Здание *'),
+                    decoration: InputDecoration(
+                      labelText: 'Здание *',
+                      suffixIcon: _selectedBuildingId == null
+                          ? null
+                          : IconButton(
+                              tooltip: 'Открыть карточку здания',
+                              icon: const Icon(Icons.search),
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => BuildingDetailScreen(
+                                    buildingId: _selectedBuildingId!,
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
                     items: activeBuildings.map((building) {
                       return DropdownMenuItem<String>(
                         value: building.id,
@@ -172,8 +197,9 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
               TextFormField(
                 controller: _areaController,
                 decoration: const InputDecoration(labelText: 'Площадь (м²)'),
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 validator: (value) {
                   if (value != null &&
                       value.isNotEmpty &&
@@ -182,11 +208,6 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
                   }
                   return null;
                 },
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: _createRoom,
-                child: const Text('Сохранить'),
               ),
             ],
           ),
@@ -214,6 +235,9 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
         await ApiService.createRoom(newRoom);
         ref.invalidate(allRoomsProvider); // Invalidate to refetch the list
         if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Помещение успешно создано')),
+          );
           Navigator.of(context).pop();
         }
       } catch (e) {
@@ -226,4 +250,3 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
     }
   }
 }
-

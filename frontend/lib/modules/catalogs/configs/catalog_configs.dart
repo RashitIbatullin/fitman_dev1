@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../services/api_service.dart';
+import '../../equipment/screens/type/equipment_type_detail_screen.dart';
 import '../../equipment/providers/equipment/equipment_provider.dart';
 import '../providers/catalog_providers.dart';
+import '../ui/catalog_form_screen.dart';
 import '../ui/catalog_screen_config.dart';
 
 const _levelHint =
@@ -378,6 +380,7 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
       kind: CatalogFieldKind.select,
       required: true,
       options: _kindOptions,
+      lookup: _openExerciseKindCard,
     ),
     CatalogFieldSpec(
       key: 'equipmentTypeId',
@@ -385,6 +388,7 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
       kind: CatalogFieldKind.select,
       allowEmpty: true,
       options: _equipmentTypeOptions,
+      lookup: _openEquipmentTypeCard,
     ),
     CatalogFieldSpec(
       key: 'isPublic',
@@ -442,6 +446,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
       kind: CatalogFieldKind.select,
       required: true,
       options: _typeOptions,
+      lookup: _openExerciseTypeCard,
     ),
     CatalogFieldSpec(
       key: 'repeatQty',
@@ -522,6 +527,7 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       allowEmpty: true,
       hint: _levelHint,
       options: _levelOptions,
+      lookup: _openLevelCard,
     ),
     CatalogFieldSpec(
       key: 'calorieMultiplier',
@@ -594,6 +600,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
       kind: CatalogFieldKind.select,
       allowEmpty: true,
       options: _goalOptions,
+      lookup: _openGoalCard,
     ),
     CatalogFieldSpec(
       key: 'trainingFormat',
@@ -875,4 +882,137 @@ String _slotScheduleLabel(Map slot) {
         return '${day >= 1 && day <= 7 ? days[day] : '?'} $startText–$endText';
       })
       .join(', ');
+}
+
+Future<void> _openCatalogCard<T>({
+  required BuildContext context,
+  required Future<List<T>> Function() load,
+  required bool Function(T item) matches,
+  required Widget Function(T item) builder,
+}) async {
+  try {
+    final items = await load();
+    T? found;
+    for (final item in items) {
+      if (matches(item)) {
+        found = item;
+        break;
+      }
+    }
+    if (!context.mounted) return;
+    if (found == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Значение не найдено')));
+      return;
+    }
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => builder(found as T)));
+  } catch (error) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Не удалось открыть карточку: $error')),
+    );
+  }
+}
+
+Future<void> _openExerciseKindCard(
+  BuildContext context,
+  WidgetRef ref,
+  String value,
+  String _,
+) {
+  _refreshCatalogProviders(ref);
+  return _openCatalogCard<ExerciseKind>(
+    context: context,
+    load: () => ref.read(exerciseKindsCatalogProvider(false).future),
+    matches: (item) => item.id == value,
+    builder: (item) => CatalogFormScreen<ExerciseKind>(
+      config: exerciseKindsCatalogConfig,
+      item: item,
+      mode: CatalogFormMode.view,
+    ),
+  );
+}
+
+Future<void> _openExerciseTypeCard(
+  BuildContext context,
+  WidgetRef ref,
+  String value,
+  String _,
+) {
+  _refreshCatalogProviders(ref);
+  return _openCatalogCard<ExerciseType>(
+    context: context,
+    load: () => ref.read(exerciseTypesCatalogProvider(false).future),
+    matches: (item) => item.id == value,
+    builder: (item) => CatalogFormScreen<ExerciseType>(
+      config: exerciseTypesCatalogConfig,
+      item: item,
+      mode: CatalogFormMode.view,
+    ),
+  );
+}
+
+Future<void> _openLevelCard(
+  BuildContext context,
+  WidgetRef ref,
+  String value,
+  String _,
+) {
+  _refreshCatalogProviders(ref);
+  return _openCatalogCard<LevelTraining>(
+    context: context,
+    load: () => ref.read(levelsCatalogProvider(false).future),
+    matches: (item) => item.id == value,
+    builder: (item) => CatalogFormScreen<LevelTraining>(
+      config: levelsCatalogConfig,
+      item: item,
+      mode: CatalogFormMode.view,
+    ),
+  );
+}
+
+Future<void> _openGoalCard(
+  BuildContext context,
+  WidgetRef ref,
+  String value,
+  String _,
+) {
+  _refreshCatalogProviders(ref);
+  return _openCatalogCard<GoalTraining>(
+    context: context,
+    load: () => ref.read(goalsCatalogProvider(false).future),
+    matches: (item) => item.id == value,
+    builder: (item) => CatalogFormScreen<GoalTraining>(
+      config: goalsCatalogConfig,
+      item: item,
+      mode: CatalogFormMode.view,
+    ),
+  );
+}
+
+Future<void> _openEquipmentTypeCard(
+  BuildContext context,
+  WidgetRef _,
+  String value,
+  String _,
+) async {
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => EquipmentTypeDetailScreen(equipmentTypeId: value),
+    ),
+  );
+}
+
+void _refreshCatalogProviders(WidgetRef ref) {
+  ref.invalidate(goalsCatalogProvider(false));
+  ref.invalidate(levelsCatalogProvider(false));
+  ref.invalidate(exerciseKindsCatalogProvider(false));
+  ref.invalidate(exerciseTypesCatalogProvider(false));
+  ref.invalidate(exercisesCatalogProvider(false));
+  ref.invalidate(exerciseSetsCatalogProvider(false));
+  ref.invalidate(trainingPlansCatalogProvider(false));
+  ref.invalidate(catalogUsersProvider);
 }

@@ -46,6 +46,15 @@ class CatalogOption {
 
 typedef CatalogOptionsLoader = List<CatalogOption> Function(WidgetRef ref);
 
+/// Открывает карточку значения поля (аналог lookup в XAF).
+typedef CatalogLookupAction =
+    Future<void> Function(
+      BuildContext context,
+      WidgetRef ref,
+      String value,
+      String label,
+    );
+
 /// Дополнительный блок под полями карточки каталога.
 typedef CatalogDetailsBuilder<T> =
     Widget Function(BuildContext context, WidgetRef ref, T item);
@@ -67,6 +76,7 @@ class CatalogFieldSpec {
     this.rateFrom,
     this.optionRate,
     this.defaultValue,
+    this.lookup,
   });
 
   final String key;
@@ -103,6 +113,9 @@ class CatalogFieldSpec {
 
   /// Значение по умолчанию для select-поля при создании записи.
   final String? defaultValue;
+
+  /// Действие кнопки-лупы у select-поля: открыть карточку значения.
+  final CatalogLookupAction? lookup;
 }
 
 /// Описание экрана каталога для общего каркаса.

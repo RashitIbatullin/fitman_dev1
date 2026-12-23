@@ -1,34 +1,48 @@
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../screens/shared/profile_screen.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../../catalogs/configs/catalog_configs.dart';
+import '../../catalogs/providers/catalog_providers.dart';
+import '../../catalogs/ui/catalog_form_screen.dart';
+import '../../groups/screens/training/training_group_detail_screen.dart';
+import '../../rooms/screens/room/room_detail_screen.dart';
+import '../../rooms/screens/room/room_zone_detail_screen.dart';
 import '../utils/training_slot_status_ui.dart';
 
-/// Занятия одного слота: список, карточка, отмена и перенос.
-class SlotLessonsScreen extends StatefulWidget {
+/// Карточка слота с вкладками «Слот» и «Занятия».
+class SlotLessonsScreen extends ConsumerStatefulWidget {
   const SlotLessonsScreen({
     super.key,
     required this.slot,
     this.trainerName,
     this.roomName,
+    this.groupName,
+    this.planName,
+    this.equipmentNames = const {},
     this.seriesLabel,
-    this.title,
+    this.initialTabIndex = 0,
   });
 
   final Map<String, dynamic> slot;
   final String? trainerName;
   final String? roomName;
+  final String? groupName;
+  final String? planName;
+  final Map<String, String> equipmentNames;
   final String? seriesLabel;
-  final String? title;
+  final int initialTabIndex;
 
   @override
-  State<SlotLessonsScreen> createState() => _SlotLessonsScreenState();
+  ConsumerState<SlotLessonsScreen> createState() => _SlotLessonsScreenState();
 }
 
-class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
+class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
   List<Map<String, dynamic>> _lessons = [];
   late Map<String, dynamic> _slot;
   bool _isLoading = true;
@@ -142,17 +156,201 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
     await _load();
   }
 
+  void _showLookupError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openTrainerCard() async {
+    final trainerId = _slot['trainer_id']?.toString();
+    if (trainerId == null || trainerId.isEmpty) return;
+    try {
+      final users = await ApiService.getUsers(role: 'trainer');
+      User? found;
+      for (final user in users) {
+        if (user.id == trainerId) {
+          found = user;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final trainer = found;
+      if (trainer == null) {
+        _showLookupError('Тренер не найден');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: trainer)),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку тренера: $error');
+    }
+  }
+
+  Future<void> _openRoomCard() async {
+    final roomId = _slot['room_id']?.toString();
+    if (roomId == null || roomId.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => RoomDetailScreen(roomId: roomId)),
+    );
+  }
+
+  Future<void> _openZoneCard() async {
+    final roomId = _slot['room_id']?.toString();
+    final zoneId = _slot['room_zone_id']?.toString();
+    if (roomId == null || roomId.isEmpty || zoneId == null || zoneId.isEmpty) {
+      return;
+    }
+    try {
+      final zones = await ApiService.getRoomZones(roomId);
+      RoomZone? found;
+      for (final zone in zones) {
+        if (zone.id == zoneId) {
+          found = zone;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final zone = found;
+      if (zone == null) {
+        _showLookupError('Зона не найдена');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => RoomZoneDetailScreen(
+            roomId: roomId,
+            zone: zone,
+            roomName: widget.roomName ?? _slot['room_name']?.toString(),
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку зоны: $error');
+    }
+  }
+
+  Future<void> _openGroupCard() async {
+    final groupId = _slot['group_id']?.toString();
+    if (groupId == null || groupId.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TrainingGroupDetailScreen(groupId: groupId),
+      ),
+    );
+  }
+
+  Future<void> _openPlanCard() async {
+    final planId = _slot['plan_id']?.toString();
+    if (planId == null || planId.isEmpty) return;
+    try {
+      ref.invalidate(trainingPlansCatalogProvider(false));
+      final plans = await ref.read(trainingPlansCatalogProvider(false).future);
+      TrainingPlanTemplate? found;
+      for (final plan in plans) {
+        if (plan.id == planId) {
+          found = plan;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final plan = found;
+      if (plan == null) {
+        _showLookupError('План тренировок не найден');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CatalogFormScreen<TrainingPlanTemplate>(
+            config: trainingPlansCatalogConfig,
+            item: plan,
+            mode: CatalogFormMode.view,
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку плана: $error');
+    }
+  }
+
+  Future<void> _openClientCard() async {
+    final names = (_slot['client_names'] as List? ?? const [])
+        .map((value) => value.toString())
+        .where((value) => value.trim().isNotEmpty)
+        .toList();
+    final ids = (_slot['client_ids'] as List? ?? const [])
+        .map((value) => value.toString())
+        .where((value) => value.isNotEmpty)
+        .toList();
+    if (ids.isEmpty) return;
+
+    String? clientId;
+    if (ids.length == 1) {
+      clientId = ids.first;
+    } else {
+      final options = <({String id, String name})>[
+        for (var i = 0; i < ids.length; i++)
+          (id: ids[i], name: i < names.length ? names[i] : ids[i]),
+      ];
+      if (!mounted) return;
+      clientId = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Выберите клиента'),
+          children: [
+            for (final option in options)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, option.id),
+                child: Text(option.name),
+              ),
+          ],
+        ),
+      );
+    }
+    if (clientId == null || !mounted) return;
+    try {
+      final client = await ApiService.getUserById(clientId);
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: client)),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку клиента: $error');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final format = _slot['format'] as int? ?? 1;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title ?? 'Занятия по расписанию'),
-        actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
-        ],
+    return DefaultTabController(
+      length: 2,
+      initialIndex: widget.initialTabIndex,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Слот расписания', overflow: TextOverflow.ellipsis),
+          actions: [
+            IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Слот'),
+              Tab(text: 'Занятия'),
+            ],
+          ),
+        ),
+        body: TabBarView(children: [_buildSlotTab(), _buildBody()]),
       ),
-      body: Column(
+    );
+  }
+
+  Widget _buildSlotTab() {
+    final format = _slot['format'] as int? ?? 1;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           _SlotSummary(
             slot: _slot,
@@ -160,8 +358,50 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
             roomName: widget.roomName,
             format: format,
             seriesLabel: widget.seriesLabel,
+            groupName: widget.groupName ?? _slot['group_name']?.toString(),
+            planName: widget.planName ?? _slot['plan_name']?.toString(),
+            equipmentNames: widget.equipmentNames,
+            onTrainerLookup:
+                (_slot['trainer_id']?.toString().isNotEmpty ?? false)
+                ? _openTrainerCard
+                : null,
+            onRoomLookup: (_slot['room_id']?.toString().isNotEmpty ?? false)
+                ? _openRoomCard
+                : null,
+            onZoneLookup:
+                (_slot['room_zone_id']?.toString().isNotEmpty ?? false)
+                ? _openZoneCard
+                : null,
+            onGroupLookup: (_slot['group_id']?.toString().isNotEmpty ?? false)
+                ? _openGroupCard
+                : null,
+            onPlanLookup: (_slot['plan_id']?.toString().isNotEmpty ?? false)
+                ? _openPlanCard
+                : null,
+            onClientLookup: format == 1 ? _openClientCard : null,
           ),
-          Expanded(child: _buildBody()),
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: LinearProgressIndicator(),
+            ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text('Не удалось обновить данные слота'),
+                  ),
+                  TextButton(onPressed: _load, child: const Text('Повторить')),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -198,7 +438,7 @@ class _SlotLessonsScreenState extends State<SlotLessonsScreen> {
               const Text('По слоту ещё нет занятий'),
               const SizedBox(height: 4),
               Text(
-                'Вернитесь к слоту и нажмите «Запланировать»',
+                'Вернитесь к списку слотов и нажмите «Запланировать»',
                 style: const TextStyle(color: Colors.grey),
                 textAlign: TextAlign.center,
               ),
@@ -236,6 +476,15 @@ class _SlotSummary extends StatelessWidget {
     required this.roomName,
     required this.format,
     required this.seriesLabel,
+    required this.groupName,
+    required this.planName,
+    required this.equipmentNames,
+    required this.onTrainerLookup,
+    required this.onRoomLookup,
+    required this.onZoneLookup,
+    required this.onGroupLookup,
+    required this.onPlanLookup,
+    required this.onClientLookup,
   });
 
   final Map<String, dynamic> slot;
@@ -243,11 +492,27 @@ class _SlotSummary extends StatelessWidget {
   final String? roomName;
   final int format;
   final String? seriesLabel;
+  final String? groupName;
+  final String? planName;
+  final Map<String, String> equipmentNames;
+  final VoidCallback? onTrainerLookup;
+  final VoidCallback? onRoomLookup;
+  final VoidCallback? onZoneLookup;
+  final VoidCallback? onGroupLookup;
+  final VoidCallback? onPlanLookup;
+  final VoidCallback? onClientLookup;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final schedule = (slot['schedule'] as List? ?? const []).whereType<Map>();
     const days = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    String timeText(Object? value) {
+      final text = value?.toString() ?? '';
+      return text.length >= 5 ? text.substring(0, 5) : text;
+    }
+
     final weekdayText = schedule
         .map((item) => days[item['day_of_week'] as int? ?? 0])
         .where((day) => day.isNotEmpty)
@@ -257,13 +522,10 @@ class _SlotSummary extends StatelessWidget {
         .map(
           (item) =>
               '${days[item['day_of_week'] as int? ?? 0]} '
-              '${item['start_time']?.toString().substring(0, 5)}–'
-              '${item['end_time']?.toString().substring(0, 5)}',
+              '${timeText(item['start_time'])}–'
+              '${timeText(item['end_time'])}',
         )
         .join(', ');
-    final scheduleText = seriesLabel != null
-        ? [seriesLabel!, if (weekdayText.isNotEmpty) weekdayText].join(' · ')
-        : (schedule.isEmpty ? 'Разовая серия' : scheduleDetails);
     final zoneName = slot['room_zone_name']?.toString();
     final status = TrainingSlotStatus.fromValue(
       (slot['status'] as num?)?.toInt() ?? 1,
@@ -273,48 +535,189 @@ class _SlotSummary extends StatelessWidget {
       3 => 'Групповой',
       _ => 'Индивидуальный',
     };
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      color: Colors.blueGrey.shade50,
-      child: Wrap(
-        spacing: 16,
-        runSpacing: 4,
-        children: [
-          Text(
-            formatLabel,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: status.color.withAlpha(30),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+    final capacityMin = (slot['capacity_min'] as num?)?.toInt();
+    final capacityMax = (slot['capacity_max'] as num?)?.toInt();
+    final capacityText = capacityMin != null && capacityMax != null
+        ? (capacityMin == capacityMax
+              ? '$capacityMin'
+              : '$capacityMin–$capacityMax')
+        : null;
+    final programMode = (slot['program_mode'] as num?)?.toInt();
+    final subgroupCount = (slot['subgroup_count'] as num?)?.toInt();
+    final isTrial = slot['is_trial'] == true;
+    final equipment = [
+      for (final id in (slot['equipment_type_ids'] as List? ?? const []))
+        if (equipmentNames[id.toString()] != null)
+          equipmentNames[id.toString()]!,
+    ];
+    final clients = (slot['client_names'] as List? ?? const [])
+        .whereType<String>()
+        .where((name) => name.trim().isNotEmpty)
+        .toList();
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(status.icon, size: 14, color: status.color),
-                const SizedBox(width: 4),
-                Text(
-                  status.displayName,
-                  style: TextStyle(
-                    color: status.color,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                CircleAvatar(
+                  backgroundColor: scheme.primaryContainer,
+                  child: Icon(
+                    _formatIcon(format),
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    formatLabel,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: status.color.withAlpha(30),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(status.icon, size: 14, color: status.color),
+                      const SizedBox(width: 4),
+                      Text(
+                        status.displayName,
+                        style: TextStyle(
+                          color: status.color,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-          ),
-          Text('Слот создан: ${_slotDate(slot['created_at'])}'),
-          Text('Изменён: ${_slotDate(slot['updated_at'])}'),
-          Text(trainerName ?? 'Тренер не назначен'),
-          Text(roomName ?? 'Место не указано'),
-          if (zoneName != null && zoneName.isNotEmpty) Text('Зона: $zoneName'),
-          Text('Длительность: ${slot['duration_minutes'] ?? 60} мин'),
-          Text(scheduleText),
-        ],
+            const Divider(height: 24),
+            _SlotInfoRow(
+              icon: Icons.person_outline,
+              label: 'Тренер',
+              value: trainerName ?? 'Тренер не назначен',
+              onLookup: onTrainerLookup,
+            ),
+            _SlotInfoRow(
+              icon: Icons.place_outlined,
+              label: 'Помещение',
+              value: roomName ?? 'Место не указано',
+              onLookup: onRoomLookup,
+            ),
+            if (zoneName != null && zoneName.isNotEmpty)
+              _SlotInfoRow(
+                icon: Icons.crop_free,
+                label: 'Зона',
+                value: zoneName,
+                onLookup: onZoneLookup,
+              ),
+            if (groupName != null && groupName!.isNotEmpty)
+              _SlotInfoRow(
+                icon: Icons.groups_outlined,
+                label: 'Группа',
+                value: groupName!,
+                onLookup: onGroupLookup,
+              ),
+            if (planName != null && planName!.isNotEmpty)
+              _SlotInfoRow(
+                icon: Icons.library_books_outlined,
+                label: 'План тренировок',
+                value: planName!,
+                onLookup: onPlanLookup,
+              ),
+            if (seriesLabel != null && seriesLabel!.isNotEmpty)
+              _SlotInfoRow(
+                icon: Icons.repeat,
+                label: 'Серия',
+                value: seriesLabel!,
+              ),
+            if (weekdayText.isNotEmpty && seriesLabel != null)
+              _SlotInfoRow(
+                icon: Icons.calendar_today_outlined,
+                label: 'Дни недели',
+                value: weekdayText,
+              ),
+            _SlotInfoRow(
+              icon: Icons.event_repeat,
+              label: 'Расписание',
+              value: schedule.isEmpty ? 'Разовая серия' : scheduleDetails,
+            ),
+            _SlotInfoRow(
+              icon: Icons.timer_outlined,
+              label: 'Длительность',
+              value: '${slot['duration_minutes'] ?? 60} мин',
+            ),
+            if (capacityText != null)
+              _SlotInfoRow(
+                icon: Icons.people_outline,
+                label: 'Вместимость',
+                value: capacityText,
+              ),
+            if (format == 2 && programMode != null)
+              _SlotInfoRow(
+                icon: Icons.tune,
+                label: 'Программа',
+                value: programMode == 2
+                    ? 'Общая для мини-группы'
+                    : 'У каждого своя',
+              ),
+            if (format == 2 && subgroupCount != null)
+              _SlotInfoRow(
+                icon: Icons.view_module_outlined,
+                label: 'Подгруппы',
+                value: subgroupCount <= 1
+                    ? 'Без деления'
+                    : '$subgroupCount подгруппы',
+              ),
+            if (equipment.isNotEmpty)
+              _SlotInfoRow(
+                icon: Icons.fitness_center,
+                label: 'Оборудование',
+                value: equipment.join(', '),
+              ),
+            if (clients.isNotEmpty)
+              _SlotInfoRow(
+                icon: Icons.person_search_outlined,
+                label: format == 1 && clients.length == 1
+                    ? 'Клиент'
+                    : 'Клиенты',
+                value: clients.join(', '),
+                onLookup: format == 1 ? onClientLookup : null,
+              ),
+            if (isTrial)
+              const _SlotInfoRow(
+                icon: Icons.star_border,
+                label: 'Занятие',
+                value: 'Пробное',
+              ),
+            _SlotInfoRow(
+              icon: Icons.event,
+              label: 'Создан',
+              value: _slotDate(slot['created_at']),
+            ),
+            _SlotInfoRow(
+              icon: Icons.edit_outlined,
+              label: 'Изменён',
+              value: _slotDate(slot['updated_at']),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -322,6 +725,70 @@ class _SlotSummary extends StatelessWidget {
   String _slotDate(Object? value) {
     final parsed = DateTime.tryParse(value?.toString() ?? '');
     return parsed == null ? '—' : CenterTime.format(parsed, 'dd.MM.yyyy HH:mm');
+  }
+}
+
+class _SlotInfoRow extends StatelessWidget {
+  const _SlotInfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.onLookup,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback? onLookup;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: theme.colorScheme.outline),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.outline,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(value, style: theme.textTheme.bodyMedium),
+              ],
+            ),
+          ),
+          if (onLookup != null)
+            IconButton(
+              tooltip: 'Открыть карточку значения',
+              icon: const Icon(Icons.search, size: 18),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: onLookup,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+IconData _formatIcon(int format) {
+  switch (format) {
+    case 2:
+      return Icons.people_outline;
+    case 3:
+      return Icons.groups;
+    default:
+      return Icons.person_outline;
   }
 }
 

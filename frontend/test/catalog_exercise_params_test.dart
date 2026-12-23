@@ -208,6 +208,39 @@ void main() {
     );
   });
 
+  test('у полей-ссылок есть кнопка открытия карточки значения', () {
+    expect(
+      exerciseTypesCatalogConfig.fields
+          .firstWhere((item) => item.key == 'kindId')
+          .lookup,
+      isNotNull,
+    );
+    expect(
+      exerciseTypesCatalogConfig.fields
+          .firstWhere((item) => item.key == 'equipmentTypeId')
+          .lookup,
+      isNotNull,
+    );
+    expect(
+      exercisesCatalogConfig.fields
+          .firstWhere((item) => item.key == 'typeId')
+          .lookup,
+      isNotNull,
+    );
+    expect(
+      exerciseSetsCatalogConfig.fields
+          .firstWhere((item) => item.key == 'levelTrainingId')
+          .lookup,
+      isNotNull,
+    );
+    expect(
+      trainingPlansCatalogConfig.fields
+          .firstWhere((item) => item.key == 'goalTrainingId')
+          .lookup,
+      isNotNull,
+    );
+  });
+
   test('ставка калорий по видам упражнений', () {
     expect(ExerciseCalories.ratePerMinute('Силовые упражнения'), 6);
     expect(ExerciseCalories.ratePerMinute('Кардиоупражнения'), 9);

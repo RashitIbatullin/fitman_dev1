@@ -7,6 +7,9 @@ import '../../services/utils/payment_source_options.dart';
 import '../providers/club_card_providers.dart';
 import '../utils/club_card_ui.dart';
 import '../widgets/digital_club_card.dart';
+import '../../../services/api_service.dart';
+import '../../../screens/shared/profile_screen.dart';
+import 'club_card_tariff_form_screen.dart';
 
 typedef _DaysReasonRequest = ({int days, String? reason});
 typedef _UsageRequest = ({String serviceId, int quantity});
@@ -493,13 +496,70 @@ class _CardBody extends StatelessWidget {
   }
 }
 
-class _InfoCard extends StatelessWidget {
+class _InfoCard extends ConsumerWidget {
   const _InfoCard({required this.card});
 
   final ClientClubCard card;
 
+  Future<void> _openClient(BuildContext context, String clientId) async {
+    try {
+      final client = await ApiService.getUserById(clientId);
+      if (!context.mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: client)),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось открыть карточку клиента: $error')),
+      );
+    }
+  }
+
+  Future<void> _openTariff(
+    BuildContext context,
+    WidgetRef ref,
+    String tariffId,
+  ) async {
+    try {
+      ClubCardTariff? found;
+      for (final archived in [false, true]) {
+        final tariffs = await ref.read(
+          clubCardTariffsProvider(archived).future,
+        );
+        for (final tariff in tariffs) {
+          if (tariff.id == tariffId) {
+            found = tariff;
+            break;
+          }
+        }
+        if (found != null) break;
+      }
+      if (!context.mounted) return;
+      final tariff = found;
+      if (tariff == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Вид карты не найден')));
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ClubCardTariffFormScreen(tariff: tariff),
+        ),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось открыть карточку вида карты: $error'),
+        ),
+      );
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final payment = _paymentLabel(card);
     return Card(
       child: Padding(
@@ -512,8 +572,16 @@ class _InfoCard extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            _InfoRow(label: 'Владелец', value: card.clientName),
-            _InfoRow(label: 'Тариф', value: card.tariffName),
+            _InfoRow(
+              label: 'Владелец',
+              value: card.clientName,
+              onLookup: () => _openClient(context, card.clientId),
+            ),
+            _InfoRow(
+              label: 'Тариф',
+              value: card.tariffName,
+              onLookup: () => _openTariff(context, ref, card.tariffId),
+            ),
             _InfoRow(label: 'Номер', value: card.cardNumber),
             _InfoRow(label: 'Статус', value: clubCardStatusLabel(card.status)),
             _InfoRow(
@@ -557,10 +625,11 @@ class _InfoCard extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
+  const _InfoRow({required this.label, required this.value, this.onLookup});
 
   final String label;
   final String value;
+  final VoidCallback? onLookup;
 
   @override
   Widget build(BuildContext context) {
@@ -580,6 +649,15 @@ class _InfoRow extends StatelessWidget {
             ),
           ),
           Expanded(child: Text(value, style: theme.textTheme.bodyMedium)),
+          if (onLookup != null)
+            IconButton(
+              tooltip: 'Открыть карточку значения',
+              icon: const Icon(Icons.search, size: 18),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: onLookup,
+            ),
         ],
       ),
     );

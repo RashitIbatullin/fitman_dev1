@@ -6,10 +6,17 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../modules/users/access_policy.dart';
 import '../../../modules/users/providers/auth_provider.dart';
+import '../../../screens/shared/profile_screen.dart';
 import '../../../services/api/services_api.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../../catalogs/configs/catalog_configs.dart';
 import '../../catalogs/providers/catalog_providers.dart';
+import '../../catalogs/ui/catalog_form_screen.dart';
+import '../../equipment/screens/type/equipment_type_detail_screen.dart';
+import '../../groups/screens/training/training_group_detail_screen.dart';
+import '../../rooms/screens/room/room_detail_screen.dart';
+import '../../rooms/screens/room/room_zone_detail_screen.dart';
 import '../../services/utils/purchase_ui.dart';
 import 'slot_lessons_screen.dart';
 import 'lesson_reschedules_screen.dart';
@@ -533,12 +540,104 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
           slot: slot,
           trainerName: _trainerNames[slot['trainer_id']?.toString()],
           roomName: _roomNames[slot['room_id']?.toString()],
+          groupName: _groupNames[slot['group_id']?.toString()],
+          planName:
+              slot['plan_name']?.toString() ??
+              _planNames[slot['plan_id']?.toString()],
+          equipmentNames: _equipmentNames,
         ),
       ),
     );
     if (mounted) {
       await _load();
     }
+  }
+
+  Future<void> _openTrainerFilterCard() async {
+    final trainerId = _trainerFilter;
+    if (trainerId == null || trainerId.isEmpty) return;
+    await _openTrainerCardById(trainerId);
+  }
+
+  Future<void> _openTrainerCardById(String trainerId) async {
+    if (trainerId.isEmpty) return;
+    try {
+      final users = await ApiService.getUsers(role: 'trainer');
+      User? found;
+      for (final user in users) {
+        if (user.id == trainerId) {
+          found = user;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final trainer = found;
+      if (trainer == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Тренер не найден')));
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: trainer)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось открыть карточку тренера: $error')),
+      );
+    }
+  }
+
+  Future<void> _openRoomFilterCard() async {
+    final roomId = _roomFilter;
+    if (roomId == null || roomId.isEmpty) return;
+    await _openRoomCardById(roomId);
+  }
+
+  Future<void> _openRoomCardById(String roomId) async {
+    if (roomId.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => RoomDetailScreen(roomId: roomId)),
+    );
+  }
+
+  int get _activeFilterCount {
+    return [
+      _formatFilter != null,
+      _trainerFilter != null,
+      _roomFilter != null,
+      _onlyEmpty,
+      _showArchived,
+    ].where((active) => active).length;
+  }
+
+  Future<void> _showFiltersSheet() async {
+    final result = await showModalBottomSheet<_SlotFiltersSelection>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => _SlotFiltersSheet(
+        initialFormat: _formatFilter,
+        initialTrainerId: _trainerFilter,
+        initialRoomId: _roomFilter,
+        initialOnlyEmpty: _onlyEmpty,
+        initialShowArchived: _showArchived,
+        trainerNames: _trainerNames,
+        roomNames: _roomNames,
+        onOpenTrainerCard: _openTrainerCardById,
+        onOpenRoomCard: _openRoomCardById,
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _formatFilter = result.format;
+      _trainerFilter = result.trainerId;
+      _roomFilter = result.roomId;
+      _onlyEmpty = result.onlyEmpty;
+      _showArchived = result.showArchived;
+    });
   }
 
   @override
@@ -691,120 +790,179 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
               : slot['archived'] != true,
         )
         .toList();
+    final formatFilterField = DropdownButtonFormField<int?>(
+      initialValue: _formatFilter,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Формат занятий',
+        border: OutlineInputBorder(),
+        isDense: true,
+      ),
+      items: const [
+        DropdownMenuItem<int?>(value: null, child: Text('Все')),
+        DropdownMenuItem<int?>(value: 1, child: Text('Индивидуальные')),
+        DropdownMenuItem<int?>(value: 2, child: Text('Мини-группы')),
+        DropdownMenuItem<int?>(value: 3, child: Text('Групповые')),
+      ],
+      onChanged: (value) => setState(() => _formatFilter = value),
+    );
+    final filterSwitches = Wrap(
+      spacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Switch(
+              value: _onlyEmpty,
+              onChanged: (value) => setState(() => _onlyEmpty = value),
+            ),
+            const Text('Без занятий'),
+          ],
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Switch(
+              value: _showArchived,
+              onChanged: (value) => setState(() => _showArchived = value),
+            ),
+            const Text('Архив'),
+          ],
+        ),
+      ],
+    );
     return Column(
       children: [
         if (_formatFilter == 2) const _MiniGroupHint(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<int?>(
-                  initialValue: _formatFilter,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Формат занятий',
-                    border: OutlineInputBorder(),
-                    isDense: true,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 600) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _showFiltersSheet,
+                    icon: const Icon(Icons.tune),
+                    label: Text(
+                      _activeFilterCount == 0
+                          ? 'Фильтры'
+                          : 'Фильтры ($_activeFilterCount)',
+                    ),
                   ),
-                  items: const [
-                    DropdownMenuItem<int?>(value: null, child: Text('Все')),
-                    DropdownMenuItem<int?>(
-                      value: 1,
-                      child: Text('Индивидуальные'),
-                    ),
-                    DropdownMenuItem<int?>(
-                      value: 2,
-                      child: Text('Мини-группы'),
-                    ),
-                    DropdownMenuItem<int?>(value: 3, child: Text('Групповые')),
-                  ],
-                  onChanged: (value) => setState(() => _formatFilter = value),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Switch(
-                    value: _onlyEmpty,
-                    onChanged: (value) => setState(() => _onlyEmpty = value),
+              );
+            }
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < 600) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            formatFilterField,
+                            const SizedBox(height: 4),
+                            filterSwitches,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: formatFilterField),
+                          const SizedBox(width: 8),
+                          filterSwitches,
+                        ],
+                      );
+                    },
                   ),
-                  const Text('Без занятий'),
-                  const SizedBox(width: 4),
-                  Switch(
-                    value: _showArchived,
-                    onChanged: (value) => setState(() => _showArchived = value),
-                  ),
-                  const Text('Архив'),
-                ],
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<String?>(
-                  initialValue: _trainerFilter,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Тренер',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Все тренеры'),
-                    ),
-                    for (final entry
-                        in _trainerNames.entries.toList()
-                          ..sort((a, b) => a.value.compareTo(b.value)))
-                      DropdownMenuItem<String?>(
-                        value: entry.key,
-                        child: Text(
-                          entry.value,
-                          overflow: TextOverflow.ellipsis,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String?>(
+                          initialValue: _trainerFilter,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'Тренер',
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                            suffixIcon: _trainerFilter == null
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Открыть карточку тренера',
+                                    icon: const Icon(Icons.search, size: 18),
+                                    onPressed: _openTrainerFilterCard,
+                                  ),
+                          ),
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('Все тренеры'),
+                            ),
+                            for (final entry
+                                in _trainerNames.entries.toList()
+                                  ..sort((a, b) => a.value.compareTo(b.value)))
+                              DropdownMenuItem<String?>(
+                                value: entry.key,
+                                child: Text(
+                                  entry.value,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) =>
+                              setState(() => _trainerFilter = value),
                         ),
                       ),
-                  ],
-                  onChanged: (value) => setState(() => _trainerFilter = value),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: DropdownButtonFormField<String?>(
-                  initialValue: _roomFilter,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Помещение',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Все помещения'),
-                    ),
-                    for (final entry
-                        in _roomNames.entries.toList()
-                          ..sort((a, b) => a.value.compareTo(b.value)))
-                      DropdownMenuItem<String?>(
-                        value: entry.key,
-                        child: Text(
-                          entry.value,
-                          overflow: TextOverflow.ellipsis,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: DropdownButtonFormField<String?>(
+                          initialValue: _roomFilter,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'Помещение',
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                            suffixIcon: _roomFilter == null
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Открыть карточку помещения',
+                                    icon: const Icon(Icons.search, size: 18),
+                                    onPressed: _openRoomFilterCard,
+                                  ),
+                          ),
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('Все помещения'),
+                            ),
+                            for (final entry
+                                in _roomNames.entries.toList()
+                                  ..sort((a, b) => a.value.compareTo(b.value)))
+                              DropdownMenuItem<String?>(
+                                value: entry.key,
+                                child: Text(
+                                  entry.value,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) =>
+                              setState(() => _roomFilter = value),
                         ),
                       ),
-                  ],
-                  onChanged: (value) => setState(() => _roomFilter = value),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            );
+          },
         ),
         Expanded(
           child: filtered.isEmpty
@@ -817,18 +975,8 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
                     itemBuilder: (context, index) => _SlotCard(
                       slot: filtered[index],
                       trainerName: _trainerNames[filtered[index]['trainer_id']],
-                      groupName: _groupNames[filtered[index]['group_id']],
-                      clientNames: [
-                        for (final name
-                            in (filtered[index]['client_names'] as List? ??
-                                const []))
-                          if (name is String && name.isNotEmpty) name,
-                      ],
                       roomName: _roomNames[filtered[index]['room_id']],
-                       zoneName: filtered[index]['room_zone_name']?.toString(),
-                       equipmentNames: _equipmentNames,
-                       planNames: _planNames,
-                       canEdit: canEdit,
+                      canEdit: canEdit,
                       canArchive: canArchive,
                       onSchedule: () => _openScheduleDialog(filtered[index]),
                       onLessons: () => _openLessons(filtered[index]),
@@ -851,12 +999,7 @@ class _SlotCard extends StatelessWidget {
   const _SlotCard({
     required this.slot,
     required this.trainerName,
-    required this.groupName,
-    required this.clientNames,
     required this.roomName,
-    required this.zoneName,
-    required this.equipmentNames,
-    required this.planNames,
     required this.canEdit,
     required this.canArchive,
     required this.onSchedule,
@@ -871,12 +1014,7 @@ class _SlotCard extends StatelessWidget {
 
   final Map<String, dynamic> slot;
   final String? trainerName;
-  final String? groupName;
-  final List<String> clientNames;
   final String? roomName;
-  final String? zoneName;
-  final Map<String, String> equipmentNames;
-  final Map<String, String> planNames;
   final bool canEdit;
   final bool canArchive;
   final VoidCallback onSchedule;
@@ -888,19 +1026,10 @@ class _SlotCard extends StatelessWidget {
   final VoidCallback onUnpublish;
   final VoidCallback onCancelAll;
 
-  String _slotDate(Object? value) {
-    final parsed = DateTime.tryParse(value?.toString() ?? '');
-    return parsed == null ? '—' : CenterTime.format(parsed, 'dd.MM.yyyy HH:mm');
-  }
-
   @override
   Widget build(BuildContext context) {
     final format = slot['format'] as int? ?? 1;
     final isGroup = format == 3;
-    final planId = slot['plan_id']?.toString();
-    final planName = planId == null
-        ? null
-        : (slot['plan_name']?.toString() ?? planNames[planId]);
     final style = _formatStyle(format);
     final schedule = (slot['schedule'] as List? ?? const [])
         .whereType<Map>()
@@ -909,28 +1038,8 @@ class _SlotCard extends StatelessWidget {
     final slotStatus = TrainingSlotStatus.fromValue(
       (slot['status'] as num?)?.toInt() ?? 1,
     );
-    final intervalByType = <String, Map>{};
-    for (final item in (slot['equipment_intervals'] as List? ?? const [])) {
-      if (item is Map && item['equipment_type_id'] != null) {
-        intervalByType[item['equipment_type_id'].toString()] = item;
-      }
-    }
-    final equipment = (slot['equipment_type_ids'] as List? ?? const [])
-        .map((id) {
-          final name = equipmentNames[id.toString()];
-          if (name == null) return null;
-          final interval = intervalByType[id.toString()];
-          if (interval == null) return name;
-          final offset = (interval['offset_minutes'] as num?)?.toInt() ?? 0;
-          final duration = (interval['duration_minutes'] as num?)?.toInt();
-          if (duration == null) return name;
-          return '$name ($offset–${offset + duration} мин)';
-        })
-        .whereType<String>()
-        .toList();
-    final lessonsTotal = slot['lessons_total'] as int? ?? 0;
-    final lessonsActive = slot['lessons_active'] as int? ?? lessonsTotal;
-    final lessonsCancelled = slot['lessons_cancelled'] as int? ?? 0;
+    final lessonsActive =
+        slot['lessons_active'] as int? ?? slot['lessons_total'] as int? ?? 0;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -938,229 +1047,196 @@ class _SlotCard extends StatelessWidget {
         onTap: onLessons,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
           child: Opacity(
             opacity: archived ? 0.65 : 1,
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: style.color.withAlpha(30),
-                      child: Icon(style.icon, color: style.color),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                CircleAvatar(
+                  backgroundColor: style.color.withAlpha(30),
+                  child: Icon(style.icon, color: style.color),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Row(
-                            children: [
-                              Text(
-                                style.label,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              if (slot['is_trial'] == true) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.orange.shade100,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: const Text(
-                                    'Пробное',
-                                    style: TextStyle(fontSize: 11),
-                                  ),
-                                ),
-                              ],
-                              if (archived) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade300,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: const Text(
-                                    'Архив',
-                                    style: TextStyle(fontSize: 11),
-                                  ),
-                                ),
-                              ],
-                            ],
+                          Text(
+                            style.label,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
                           ),
-                          Wrap(
-                            spacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                'Изменён: ${_slotDate(slot['updated_at'])}',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              const Text('·'),
-                              Text(
-                                'Тренер: ${trainerName ?? 'не назначен'}',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              if (isGroup)
-                                Text(
-                                  '· Группа: ${groupName ?? 'Не указана'}',
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                )
-                              else if (clientNames.isNotEmpty)
-                                Text(
-                                  '· Клиент: ${clientNames.take(2).join(', ')}'
-                                  '${clientNames.length > 2 ? '…' : ''}',
-                                  style: Theme.of(context).textTheme.bodyMedium,
+                          if (slot['is_trial'] == true)
+                            _tag('Пробное', Colors.orange.shade100),
+                          if (archived) _tag('Архив', Colors.grey.shade300),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: slotStatus.color.withAlpha(28),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  slotStatus.icon,
+                                  size: 13,
+                                  color: slotStatus.color,
                                 ),
-                              if (planId != null && planId.isNotEmpty)
+                                const SizedBox(width: 3),
                                 Text(
-                                  '· План: ${planName ?? 'не найден'}',
-                                  style: Theme.of(context).textTheme.bodyMedium,
+                                  slotStatus.displayName,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: slotStatus.color,
+                                  ),
                                 ),
-                            ],
+                              ],
+                            ),
+                          ),
+                          _Meta(
+                            icon: Icons.event_note_outlined,
+                            text: _lessonsCountText(lessonsActive),
                           ),
                         ],
                       ),
-                    ),
-                    if (archived ? canArchive : (canEdit || canArchive))
-                      PopupMenuButton<String>(
-                        tooltip: 'Действия',
-                        onSelected: (value) {
-                          switch (value) {
-                            case 'schedule':
-                              onSchedule();
-                            case 'lessons':
-                              onLessons();
-                            case 'edit':
-                              onEdit();
-                            case 'archive':
-                              onArchive();
-                            case 'restore':
-                              onRestore();
-                            case 'cancel_all':
-                              onCancelAll();
-                            case 'publish':
-                              onPublish();
-                            case 'unpublish':
-                              onUnpublish();
-                          }
-                        },
-                        itemBuilder: (context) => archived
-                            ? [
-                                const PopupMenuItem(
-                                  value: 'restore',
-                                  child: Text('Вернуть из архива'),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Тренер: ${trainerName ?? 'не назначен'} · '
+                        '${roomName ?? 'Место не указано'}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      if (schedule.isNotEmpty || isGroup) ...[
+                        const SizedBox(height: 2),
+                        _Meta(
+                          icon: Icons.event_repeat,
+                          text: schedule.isNotEmpty
+                              ? _scheduleText(schedule)
+                              : 'Серия группы',
+                          maxLines: 2,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (archived ? canArchive : (canEdit || canArchive))
+                  PopupMenuButton<String>(
+                    tooltip: 'Действия',
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'schedule':
+                          onSchedule();
+                        case 'lessons':
+                          onLessons();
+                        case 'edit':
+                          onEdit();
+                        case 'archive':
+                          onArchive();
+                        case 'restore':
+                          onRestore();
+                        case 'cancel_all':
+                          onCancelAll();
+                        case 'publish':
+                          onPublish();
+                        case 'unpublish':
+                          onUnpublish();
+                      }
+                    },
+                    itemBuilder: (context) => archived
+                        ? [
+                            const PopupMenuItem(
+                              value: 'restore',
+                              child: Text('Вернуть из архива'),
+                            ),
+                          ]
+                        : [
+                            if (canEdit)
+                              const PopupMenuItem(
+                                value: 'schedule',
+                                child: Text('Запланировать'),
+                              ),
+                            const PopupMenuItem(
+                              value: 'lessons',
+                              child: Text('Занятия'),
+                            ),
+                            if (canEdit && !isGroup)
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Изменить'),
+                              ),
+                            if (canEdit)
+                              PopupMenuItem(
+                                value: slotStatus == TrainingSlotStatus.draft
+                                    ? 'publish'
+                                    : 'unpublish',
+                                child: Text(
+                                  slotStatus == TrainingSlotStatus.draft
+                                      ? 'Опубликовать'
+                                      : 'Снять с публикации',
                                 ),
-                              ]
-                            : [
-                                if (canEdit)
-                                  const PopupMenuItem(
-                                    value: 'schedule',
-                                    child: Text('Запланировать'),
-                                  ),
-                                const PopupMenuItem(
-                                  value: 'lessons',
-                                  child: Text('Занятия'),
-                                ),
-                                if (canEdit && !isGroup)
-                                  const PopupMenuItem(
-                                    value: 'edit',
-                                    child: Text('Изменить'),
-                                  ),
-                                if (canEdit)
-                                  PopupMenuItem(
-                                    value:
-                                        slotStatus == TrainingSlotStatus.draft
-                                        ? 'publish'
-                                        : 'unpublish',
-                                    child: Text(
-                                      slotStatus == TrainingSlotStatus.draft
-                                          ? 'Опубликовать'
-                                          : 'Снять с публикации',
-                                    ),
-                                  ),
-                                if (canEdit && lessonsActive > 0)
-                                  PopupMenuItem(
-                                    value: 'cancel_all',
-                                    enabled:
-                                        slotStatus == TrainingSlotStatus.draft,
-                                    child: const Text('Удалить все занятия'),
-                                  ),
-                                if (canArchive && !isGroup)
-                                  const PopupMenuItem(
-                                    value: 'archive',
-                                    child: Text('Архивировать'),
-                                  ),
-                              ],
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 6,
-                  children: [
-                    _Meta(icon: slotStatus.icon, text: slotStatus.displayName),
-                    _Meta(
-                      icon: Icons.place_outlined,
-                      text: roomName ?? 'Место не указано',
-                    ),
-                    if (zoneName != null && zoneName!.isNotEmpty)
-                      _Meta(icon: Icons.crop_free, text: zoneName!),
-                    if (equipment.isNotEmpty)
-                      _Meta(
-                        icon: Icons.fitness_center,
-                        text: equipment.join(', '),
-                      ),
-                    _Meta(
-                      icon: Icons.event_note_outlined,
-                      text:
-                          'Активных занятий: $lessonsActive · '
-                          'Отменено: $lessonsCancelled',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 4,
-                  children: [
-                    _Meta(
-                      icon: Icons.timer_outlined,
-                      text:
-                          'Длительность: ${slot['duration_minutes'] ?? 60} мин',
-                    ),
-                    if (schedule.isNotEmpty)
-                      _Meta(
-                        icon: Icons.event_repeat,
-                        text: _scheduleText(schedule),
-                      )
-                    else if (isGroup)
-                      const _Meta(
-                        icon: Icons.event_repeat_outlined,
-                        text: 'Серия группы',
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
+                              ),
+                            if (canEdit && lessonsActive > 0)
+                              PopupMenuItem(
+                                value: 'cancel_all',
+                                enabled: slotStatus == TrainingSlotStatus.draft,
+                                child: const Text('Удалить все занятия'),
+                              ),
+                            if (canArchive && !isGroup)
+                              const PopupMenuItem(
+                                value: 'archive',
+                                child: Text('Архивировать'),
+                              ),
+                          ],
+                  ),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _tag(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 11)),
+    );
+  }
+
+  String _lessonsCountText(int count) {
+    final mod10 = count % 10;
+    final mod100 = count % 100;
+    if (mod10 == 1 && mod100 != 11) return '$count занятие';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return '$count занятия';
+    }
+    return '$count занятий';
   }
 
   String _scheduleText(List<Map> schedule) {
@@ -1177,7 +1253,7 @@ class _SlotCard extends StatelessWidget {
 }
 
 /// Создание и редактирование слота.
-class _TrainingSlotDialog extends StatefulWidget {
+class _TrainingSlotDialog extends ConsumerStatefulWidget {
   const _TrainingSlotDialog({
     required this.trainerNames,
     required this.roomNames,
@@ -1201,10 +1277,11 @@ class _TrainingSlotDialog extends StatefulWidget {
   final String? initialTrainerId;
 
   @override
-  State<_TrainingSlotDialog> createState() => _TrainingSlotDialogState();
+  ConsumerState<_TrainingSlotDialog> createState() =>
+      _TrainingSlotDialogState();
 }
 
-class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
+class _TrainingSlotDialogState extends ConsumerState<_TrainingSlotDialog> {
   late int _format;
   late String _trainerId;
   late String _roomId;
@@ -1420,10 +1497,27 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                 Expanded(
                   flex: 3,
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 14),
-                    child: Text(
-                      widget.equipmentNames[id] ?? 'Оборудование',
-                      overflow: TextOverflow.ellipsis,
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.equipmentNames[id] ?? 'Оборудование',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Открыть карточку типа оборудования',
+                          icon: const Icon(Icons.search, size: 18),
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
+                          onPressed: () => _openEquipmentTypeCard(id),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -1459,6 +1553,141 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _withLookup(Widget field, VoidCallback? onLookup) {
+    if (onLookup == null) return field;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: field),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, top: 4),
+          child: IconButton(
+            tooltip: 'Открыть карточку значения',
+            icon: const Icon(Icons.search),
+            onPressed: onLookup,
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showLookupError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openTrainerCard() async {
+    try {
+      final users = await ApiService.getUsers(role: 'trainer');
+      User? found;
+      for (final user in users) {
+        if (user.id == _trainerId) {
+          found = user;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final trainer = found;
+      if (trainer == null) {
+        _showLookupError('Тренер не найден');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: trainer)),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку тренера: $error');
+    }
+  }
+
+  Future<void> _openRoomCard() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoomDetailScreen(roomId: _roomId),
+      ),
+    );
+  }
+
+  Future<void> _openZoneCard() async {
+    final zoneId = _zoneId;
+    if (zoneId == null) return;
+    RoomZone? found;
+    for (final zone in _zones) {
+      if (zone.id == zoneId) {
+        found = zone;
+        break;
+      }
+    }
+    if (!mounted) return;
+    final zone = found;
+    if (zone == null) {
+      _showLookupError('Зона не найдена');
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoomZoneDetailScreen(
+          roomId: _roomId,
+          zone: zone,
+          roomName: widget.roomNames[_roomId],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openGroupCard() async {
+    final groupId = _groupId;
+    if (groupId == null || groupId.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TrainingGroupDetailScreen(groupId: groupId),
+      ),
+    );
+  }
+
+  Future<void> _openPlanCard() async {
+    final planId = _planId;
+    if (planId == null || planId.isEmpty) return;
+    try {
+      ref.invalidate(trainingPlansCatalogProvider(false));
+      final plans = await ref.read(trainingPlansCatalogProvider(false).future);
+      TrainingPlanTemplate? found;
+      for (final plan in plans) {
+        if (plan.id == planId) {
+          found = plan;
+          break;
+        }
+      }
+      if (!mounted) return;
+      final plan = found;
+      if (plan == null) {
+        _showLookupError('План тренировок не найден');
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CatalogFormScreen<TrainingPlanTemplate>(
+            config: trainingPlansCatalogConfig,
+            item: plan,
+            mode: CatalogFormMode.view,
+          ),
+        ),
+      );
+    } catch (error) {
+      _showLookupError('Не удалось открыть карточку плана: $error');
+    }
+  }
+
+  Future<void> _openEquipmentTypeCard(String id) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EquipmentTypeDetailScreen(equipmentTypeId: id),
+      ),
     );
   }
 
@@ -1608,12 +1837,72 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
               ),
               if (_format == 3) ...[
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _groupId,
+                _withLookup(
+                  DropdownButtonFormField<String>(
+                    initialValue: _groupId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Группа'),
+                    items: [
+                      for (final entry in widget.groupNames.entries)
+                        DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(
+                            entry.value,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      _groupId = value;
+                      if (value != null) {
+                        _capacityController.text =
+                            '${widget.groupCapacities[value] ?? 1}';
+                      }
+                    }),
+                  ),
+                  _groupId == null ? null : _openGroupCard,
+                ),
+              ],
+              const SizedBox(height: 12),
+              _withLookup(
+                DropdownButtonFormField<String?>(
+                  initialValue: _planId,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Группа'),
+                  decoration: const InputDecoration(
+                    labelText: 'План тренировок',
+                  ),
                   items: [
-                    for (final entry in widget.groupNames.entries)
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Без плана'),
+                    ),
+                    if (_planId != null &&
+                        !widget.planNames.containsKey(_planId))
+                      DropdownMenuItem<String?>(
+                        value: _planId,
+                        child: const Text('Текущий план'),
+                      ),
+                    for (final entry in widget.planNames.entries)
+                      DropdownMenuItem<String?>(
+                        value: entry.key,
+                        child: Text(
+                          entry.value,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _planId = value),
+                ),
+                _planId == null ? null : _openPlanCard,
+              ),
+              const SizedBox(height: 12),
+              _withLookup(
+                DropdownButtonFormField<String>(
+                  initialValue: _trainerId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Тренер'),
+                  items: [
+                    for (final entry in widget.trainerNames.entries)
                       DropdownMenuItem(
                         value: entry.key,
                         child: Text(
@@ -1622,73 +1911,37 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                         ),
                       ),
                   ],
-                  onChanged: (value) => setState(() {
-                    _groupId = value;
-                    if (value != null) {
-                      _capacityController.text =
-                          '${widget.groupCapacities[value] ?? 1}';
-                    }
-                  }),
+                  onChanged: (value) =>
+                      setState(() => _trainerId = value ?? _trainerId),
                 ),
-              ],
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String?>(
-                initialValue: _planId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'План тренировок'),
-                items: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('Без плана'),
-                  ),
-                  if (_planId != null && !widget.planNames.containsKey(_planId))
-                    DropdownMenuItem<String?>(
-                      value: _planId,
-                      child: const Text('Текущий план'),
-                    ),
-                  for (final entry in widget.planNames.entries)
-                    DropdownMenuItem<String?>(
-                      value: entry.key,
-                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (value) => setState(() => _planId = value),
+                _openTrainerCard,
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _trainerId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Тренер'),
-                items: [
-                  for (final entry in widget.trainerNames.entries)
-                    DropdownMenuItem(
-                      value: entry.key,
-                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (value) =>
-                    setState(() => _trainerId = value ?? _trainerId),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _roomId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Помещение'),
-                items: [
-                  for (final entry in widget.roomNames.entries)
-                    DropdownMenuItem(
-                      value: entry.key,
-                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value == null || value == _roomId) return;
-                  setState(() {
-                    _roomId = value;
-                    _zoneId = null;
-                  });
-                  _loadZones();
-                },
+              _withLookup(
+                DropdownButtonFormField<String>(
+                  initialValue: _roomId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Помещение'),
+                  items: [
+                    for (final entry in widget.roomNames.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(
+                          entry.value,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value == null || value == _roomId) return;
+                    setState(() {
+                      _roomId = value;
+                      _zoneId = null;
+                    });
+                    _loadZones();
+                  },
+                ),
+                _openRoomCard,
               ),
               if (_zonesLoading)
                 const Padding(
@@ -1697,28 +1950,34 @@ class _TrainingSlotDialogState extends State<_TrainingSlotDialog> {
                 )
               else if (_zones.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _zoneId ?? '',
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Зона',
-                    helperText:
-                        '«Весь зал» — занятие занимает помещение целиком',
-                  ),
-                  items: [
-                    const DropdownMenuItem<String>(
-                      value: '',
-                      child: Text('Весь зал'),
+                _withLookup(
+                  DropdownButtonFormField<String>(
+                    initialValue: _zoneId ?? '',
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Зона',
+                      helperText:
+                          '«Весь зал» — занятие занимает помещение целиком',
                     ),
-                    for (final zone in _zones)
-                      DropdownMenuItem<String>(
-                        value: zone.id,
-                        child: Text(zone.name, overflow: TextOverflow.ellipsis),
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: '',
+                        child: Text('Весь зал'),
                       ),
-                  ],
-                  onChanged: (value) => setState(() {
-                    _zoneId = (value == null || value.isEmpty) ? null : value;
-                  }),
+                      for (final zone in _zones)
+                        DropdownMenuItem<String>(
+                          value: zone.id,
+                          child: Text(
+                            zone.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      _zoneId = (value == null || value.isEmpty) ? null : value;
+                    }),
+                  ),
+                  _zoneId == null ? null : _openZoneCard,
                 ),
               ],
               const SizedBox(height: 12),
@@ -3034,10 +3293,11 @@ class _ClientPickerDialogState extends State<_ClientPickerDialog> {
 }
 
 class _Meta extends StatelessWidget {
-  const _Meta({required this.icon, required this.text});
+  const _Meta({required this.icon, required this.text, this.maxLines = 1});
 
   final IconData icon;
   final String text;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -3050,7 +3310,7 @@ class _Meta extends StatelessWidget {
         Flexible(
           child: Text(
             text,
-            maxLines: 1,
+            maxLines: maxLines,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurface,
@@ -3252,5 +3512,211 @@ _FormatStyle _formatStyle(int format) {
         Icons.person_outline,
         Colors.teal,
       );
+  }
+}
+
+class _SlotFiltersSelection {
+  const _SlotFiltersSelection({
+    required this.format,
+    required this.trainerId,
+    required this.roomId,
+    required this.onlyEmpty,
+    required this.showArchived,
+  });
+
+  final int? format;
+  final String? trainerId;
+  final String? roomId;
+  final bool onlyEmpty;
+  final bool showArchived;
+}
+
+class _SlotFiltersSheet extends StatefulWidget {
+  const _SlotFiltersSheet({
+    required this.initialFormat,
+    required this.initialTrainerId,
+    required this.initialRoomId,
+    required this.initialOnlyEmpty,
+    required this.initialShowArchived,
+    required this.trainerNames,
+    required this.roomNames,
+    required this.onOpenTrainerCard,
+    required this.onOpenRoomCard,
+  });
+
+  final int? initialFormat;
+  final String? initialTrainerId;
+  final String? initialRoomId;
+  final bool initialOnlyEmpty;
+  final bool initialShowArchived;
+  final Map<String, String> trainerNames;
+  final Map<String, String> roomNames;
+  final Future<void> Function(String id) onOpenTrainerCard;
+  final Future<void> Function(String id) onOpenRoomCard;
+
+  @override
+  State<_SlotFiltersSheet> createState() => _SlotFiltersSheetState();
+}
+
+class _SlotFiltersSheetState extends State<_SlotFiltersSheet> {
+  late int? _format;
+  late String? _trainerId;
+  late String? _roomId;
+  late bool _onlyEmpty;
+  late bool _showArchived;
+
+  @override
+  void initState() {
+    super.initState();
+    _format = widget.initialFormat;
+    _trainerId = widget.initialTrainerId;
+    _roomId = widget.initialRoomId;
+    _onlyEmpty = widget.initialOnlyEmpty;
+    _showArchived = widget.initialShowArchived;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text('Фильтры', style: Theme.of(context).textTheme.titleLarge),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _format = null;
+                    _trainerId = null;
+                    _roomId = null;
+                    _onlyEmpty = false;
+                    _showArchived = false;
+                  }),
+                  child: const Text('Сбросить'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<int?>(
+              key: ValueKey('slot-filter-format-$_format'),
+              initialValue: _format,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Формат занятий',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              items: const [
+                DropdownMenuItem<int?>(value: null, child: Text('Все')),
+                DropdownMenuItem<int?>(value: 1, child: Text('Индивидуальные')),
+                DropdownMenuItem<int?>(value: 2, child: Text('Мини-группы')),
+                DropdownMenuItem<int?>(value: 3, child: Text('Групповые')),
+              ],
+              onChanged: (value) => setState(() => _format = value),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Без занятий'),
+              value: _onlyEmpty,
+              onChanged: (value) => setState(() => _onlyEmpty = value),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Архив'),
+              value: _showArchived,
+              onChanged: (value) => setState(() => _showArchived = value),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String?>(
+              key: ValueKey('slot-filter-trainer-$_trainerId'),
+              initialValue: _trainerId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Тренер',
+                border: const OutlineInputBorder(),
+                isDense: true,
+                suffixIcon: _trainerId == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'Открыть карточку тренера',
+                        icon: const Icon(Icons.search, size: 18),
+                        onPressed: () => widget.onOpenTrainerCard(_trainerId!),
+                      ),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Все тренеры'),
+                ),
+                for (final entry
+                    in widget.trainerNames.entries.toList()
+                      ..sort((a, b) => a.value.compareTo(b.value)))
+                  DropdownMenuItem<String?>(
+                    value: entry.key,
+                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _trainerId = value),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String?>(
+              key: ValueKey('slot-filter-room-$_roomId'),
+              initialValue: _roomId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Помещение',
+                border: const OutlineInputBorder(),
+                isDense: true,
+                suffixIcon: _roomId == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'Открыть карточку помещения',
+                        icon: const Icon(Icons.search, size: 18),
+                        onPressed: () => widget.onOpenRoomCard(_roomId!),
+                      ),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Все помещения'),
+                ),
+                for (final entry
+                    in widget.roomNames.entries.toList()
+                      ..sort((a, b) => a.value.compareTo(b.value)))
+                  DropdownMenuItem<String?>(
+                    value: entry.key,
+                    child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _roomId = value),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).pop(
+                _SlotFiltersSelection(
+                  format: _format,
+                  trainerId: _trainerId,
+                  roomId: _roomId,
+                  onlyEmpty: _onlyEmpty,
+                  showArchived: _showArchived,
+                ),
+              ),
+              icon: const Icon(Icons.check),
+              label: const Text('Применить'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

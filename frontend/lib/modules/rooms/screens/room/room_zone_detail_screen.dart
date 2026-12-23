@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'room_zone_edit_dialog.dart';
+import '../../../equipment/screens/type/equipment_type_detail_screen.dart';
 
 /// Карточка просмотра зоны зала.
 class RoomZoneDetailScreen extends StatefulWidget {
@@ -149,8 +150,21 @@ class _RoomZoneDetailScreenState extends State<RoomZoneDetailScreen> {
                 DropdownButtonFormField<String>(
                   initialValue: selectedTypeId,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Тип оборудования',
+                    suffixIcon: selectedTypeId == null
+                        ? null
+                        : IconButton(
+                            tooltip: 'Открыть карточку типа оборудования',
+                            icon: const Icon(Icons.search),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => EquipmentTypeDetailScreen(
+                                  equipmentTypeId: selectedTypeId!,
+                                ),
+                              ),
+                            ),
+                          ),
                   ),
                   items: [
                     for (final type in _equipmentTypes)

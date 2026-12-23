@@ -10,6 +10,8 @@ import '../../../users/providers/users_provider.dart';
 import '../../../users/providers/auth_provider.dart';
 import '../../../users/access_policy.dart';
 import '../../../rooms/providers/room/room_provider.dart';
+import '../../../rooms/screens/room/room_detail_screen.dart';
+import '../../../../screens/shared/profile_screen.dart';
 import '../../providers/group_providers.dart';
 import '../../../schedule/screens/slot_lessons_screen.dart';
 import '../../../../utils/center_time.dart';
@@ -64,10 +66,19 @@ class _TrainingGroupDetailScreenState
         ApiService.getTrainingGroupById(widget.groupId),
         ApiService.getTrainingGroupMembers(widget.groupId),
       ]);
+      final members = (results[1] as List).cast<String>();
+      final knownUserIds = ref
+          .read(usersProvider)
+          .users
+          .map((user) => user.id)
+          .toSet();
+      if (members.any((id) => !knownUserIds.contains(id))) {
+        await ref.read(usersProvider.notifier).fetchUsers();
+      }
       if (!mounted) return;
       setState(() {
         _group = results[0] as TrainingGroup;
-        _members = (results[1] as List).cast<String>();
+        _members = members;
         _loading = false;
       });
     } catch (error) {
@@ -87,6 +98,31 @@ class _TrainingGroupDetailScreenState
       ),
     );
     if (mounted) await _load();
+  }
+
+  Future<void> _openUserCard(String? userId) async {
+    if (userId == null || userId.isEmpty) return;
+    try {
+      final user = await ApiService.getUserById(userId);
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: user)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось открыть карточку сотрудника: $error'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _openRoomCard(String? roomId) async {
+    if (roomId == null || roomId.isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => RoomDetailScreen(roomId: roomId)),
+    );
   }
 
   bool _canManageGroup(User? user, TrainingGroup? group) {
@@ -236,7 +272,13 @@ class _TrainingGroupDetailScreenState
                 Text(group.description!),
               const SizedBox(height: 8),
               _InfoRow(label: 'Тип', value: typeTitle ?? '—'),
-              _InfoRow(label: 'Помещение', value: roomTitle ?? 'Не указано'),
+              _InfoRow(
+                label: 'Помещение',
+                value: roomTitle ?? 'Не указано',
+                onLookup: group.primaryRoomId == null
+                    ? null
+                    : () => _openRoomCard(group.primaryRoomId),
+              ),
               _InfoRow(
                 label: 'Участников',
                 value: '${_members.length} из ${group.maxParticipants}',
@@ -262,14 +304,23 @@ class _TrainingGroupDetailScreenState
               _InfoRow(
                 label: 'Тренер',
                 value: userById(group.primaryTrainerId)?.fullName ?? '—',
+                onLookup: group.primaryTrainerId == null
+                    ? null
+                    : () => _openUserCard(group.primaryTrainerId),
               ),
               _InfoRow(
                 label: 'Инструктор',
                 value: userById(group.primaryInstructorId)?.fullName ?? '—',
+                onLookup: group.primaryInstructorId == null
+                    ? null
+                    : () => _openUserCard(group.primaryInstructorId),
               ),
               _InfoRow(
                 label: 'Менеджер',
                 value: userById(group.responsibleManagerId)?.fullName ?? '—',
+                onLookup: group.responsibleManagerId == null
+                    ? null
+                    : () => _openUserCard(group.responsibleManagerId),
               ),
             ],
           ),
@@ -423,7 +474,7 @@ class _TrainingGroupDetailScreenState
                                       seriesLabel: GroupScheduleStep.label(
                                         rule.step,
                                       ),
-                                      title: 'Занятия группы',
+                                      initialTabIndex: 1,
                                     ),
                                   ),
                                 ),
@@ -476,10 +527,11 @@ class _DetailCard extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
+  const _InfoRow({required this.label, required this.value, this.onLookup});
 
   final String label;
   final String value;
+  final VoidCallback? onLookup;
 
   @override
   Widget build(BuildContext context) {
@@ -493,6 +545,15 @@ class _InfoRow extends StatelessWidget {
             child: Text(label, style: TextStyle(color: Colors.grey.shade600)),
           ),
           Expanded(child: Text(value)),
+          if (onLookup != null)
+            IconButton(
+              tooltip: 'Открыть карточку значения',
+              icon: const Icon(Icons.search, size: 18),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: onLookup,
+            ),
         ],
       ),
     );

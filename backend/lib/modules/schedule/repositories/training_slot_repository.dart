@@ -31,10 +31,12 @@ class TrainingSlotRepository {
               "AND (ts.format <> 3 OR ts.group_schedule_rule_id IS NOT NULL)";
     final result = await conn.execute(
       Sql.named(
-        'SELECT ts.*, rz.name AS room_zone_name, tp.name AS plan_name '
+        'SELECT ts.*, rz.name AS room_zone_name, tp.name AS plan_name, '
+        'g.name AS group_name '
         'FROM training_slots ts '
         'LEFT JOIN room_zones rz ON rz.id = ts.room_zone_id '
         'LEFT JOIN training_plan_templates tp ON tp.id = ts.plan_id '
+        'LEFT JOIN training_groups g ON g.id = ts.group_id '
         '$where ORDER BY ts.created_at DESC, ts.id DESC',
       ),
     );
@@ -49,10 +51,12 @@ class TrainingSlotRepository {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
-        SELECT ts.*, rz.name AS room_zone_name, tp.name AS plan_name
+        SELECT ts.*, rz.name AS room_zone_name, tp.name AS plan_name,
+               g.name AS group_name
         FROM training_slots ts
         LEFT JOIN room_zones rz ON rz.id = ts.room_zone_id
         LEFT JOIN training_plan_templates tp ON tp.id = ts.plan_id
+        LEFT JOIN training_groups g ON g.id = ts.group_id
         WHERE ts.id = CAST(@id AS uuid)
           AND (@includeArchived OR ts.archived_at IS NULL)
       '''),
@@ -155,14 +159,14 @@ class TrainingSlotRepository {
   }
 
   /// Клиенты, которые уже были записаны в занятия этого слота.
-  Future<List<String>> slotClientNames(
+  Future<List<Map<String, String>>> slotClients(
     String slotId, {
     Session? session,
   }) async {
     final conn = session ?? await _db.connection;
     final result = await conn.execute(
       Sql.named('''
-        SELECT DISTINCT u.last_name, u.first_name
+        SELECT DISTINCT u.id, u.last_name, u.first_name
         FROM lesson_participants lp
         JOIN lessons l ON l.id = lp.lesson_id
         JOIN users u ON u.id = lp.client_id
@@ -174,10 +178,13 @@ class TrainingSlotRepository {
     );
     return [
       for (final row in result)
-        [
-          row[0],
-          row[1],
-        ].whereType<String>().where((part) => part.isNotEmpty).join(' '),
+        {
+          'id': row[0].toString(),
+          'name': [
+            row[1],
+            row[2],
+          ].whereType<String>().where((part) => part.isNotEmpty).join(' '),
+        },
     ];
   }
 

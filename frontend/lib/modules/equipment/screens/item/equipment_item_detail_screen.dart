@@ -10,6 +10,8 @@ import 'package:fitman_app/modules/equipment/providers/maintenance_provider.dart
 import 'package:fitman_app/modules/rooms/providers/room/room_provider.dart';
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
 import 'maintenance_details_screen.dart';
+import 'package:fitman_app/modules/equipment/screens/type/equipment_type_detail_screen.dart';
+import 'package:fitman_app/modules/rooms/screens/room/room_detail_screen.dart';
 
 import '../../../../utils/center_time.dart';
 
@@ -123,7 +125,16 @@ class _EquipmentItemDetailScreenState
             ),
           _buildDetailRow(label: 'Инв. номер:', value: item.inventoryNumber),
           typeAsync.when(
-            data: (type) => _buildDetailRow(label: 'Тип:', value: type.name),
+            data: (type) => _buildDetailRow(
+              label: 'Тип:',
+              value: type.name,
+              onLookup: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      EquipmentTypeDetailScreen(equipmentTypeId: type.id),
+                ),
+              ),
+            ),
             loading: () => _buildDetailRow(label: 'Тип:', value: 'Загрузка...'),
             error: (err, stack) =>
                 _buildDetailRow(label: 'Тип:', value: 'Ошибка'),
@@ -142,8 +153,15 @@ class _EquipmentItemDetailScreenState
             _buildDetailRow(label: 'Производитель:', value: item.manufacturer!),
           roomAsync != null
               ? roomAsync.when(
-                  data: (room) =>
-                      _buildDetailRow(label: 'Помещение:', value: room.name),
+                  data: (room) => _buildDetailRow(
+                    label: 'Помещение:',
+                    value: room.name,
+                    onLookup: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => RoomDetailScreen(roomId: room.id),
+                      ),
+                    ),
+                  ),
                   loading: () => _buildDetailRow(
                     label: 'Помещение:',
                     value: 'Загрузка...',
@@ -397,6 +415,7 @@ Widget _buildDetailRow({
   required String label,
   required String value,
   Color? valueColor,
+  VoidCallback? onLookup,
 }) {
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -413,6 +432,15 @@ Widget _buildDetailRow({
         Expanded(
           child: Text(value, style: TextStyle(fontSize: 16, color: valueColor)),
         ),
+        if (onLookup != null)
+          IconButton(
+            tooltip: 'Открыть карточку значения',
+            icon: const Icon(Icons.search, size: 18),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            onPressed: onLookup,
+          ),
       ],
     ),
   );

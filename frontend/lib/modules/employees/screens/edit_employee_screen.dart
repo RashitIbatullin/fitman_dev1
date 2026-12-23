@@ -11,6 +11,8 @@ import '../../clients/screens/full_screen_photo_editor.dart';
 import '../../users/providers/auth_provider.dart';
 import '../../users/screens/user_list_screen.dart';
 import '../widgets/competency_tab.dart';
+import '../../catalogs/configs/catalog_configs.dart';
+import '../../catalogs/ui/catalog_form_screen.dart';
 
 class EditEmployeeScreen extends ConsumerStatefulWidget {
   final User user;
@@ -269,7 +271,9 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   Future<void> _updateUser() async {
     final formState = _formKey.currentState;
     if (formState != null && !formState.validate()) return;
-    final isClientTarget = widget.user.roles.any((role) => role.name == 'client');
+    final isClientTarget = widget.user.roles.any(
+      (role) => role.name == 'client',
+    );
     if (!isClientTarget && _selectedRoleNames.isEmpty) {
       setState(() => _error = 'У пользователя должна быть хотя бы одна роль.');
       return;
@@ -343,8 +347,10 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
       await ApiService.updateUser(request);
 
       final isClient = widget.user.roles.any((role) => role.name == 'client');
-      final rolesChanged =
-          !_sameRoleSets(_selectedRoleNames, _initialRoleNames);
+      final rolesChanged = !_sameRoleSets(
+        _selectedRoleNames,
+        _initialRoleNames,
+      );
       if (!isClient && rolesChanged) {
         await ApiService.updateUserRoles(widget.user.id, _selectedRoleNames);
       }
@@ -367,9 +373,9 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
       setState(() {
         _error = e.toString().replaceFirst('Exception: ', '');
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось сохранить: $_error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Не удалось сохранить: $_error')));
     } finally {
       if (mounted) {
         setState(() {
@@ -430,10 +436,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
         ),
         body: TabBarView(
           controller: _tabController,
-          children: [
-            _buildInfoForm(),
-            _buildRolesTab(),
-          ],
+          children: [_buildInfoForm(), _buildRolesTab()],
         ),
       );
     } else {
@@ -689,6 +692,48 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     );
   }
 
+  void _openGoalCard(List<GoalTraining> goals) {
+    GoalTraining? found;
+    for (final goal in goals) {
+      if (goal.id == _selectedGoalId) {
+        found = goal;
+        break;
+      }
+    }
+    final goal = found;
+    if (goal == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CatalogFormScreen<GoalTraining>(
+          config: goalsCatalogConfig,
+          item: goal,
+          mode: CatalogFormMode.view,
+        ),
+      ),
+    );
+  }
+
+  void _openLevelCard(List<LevelTraining> levels) {
+    LevelTraining? found;
+    for (final level in levels) {
+      if (level.id == _selectedLevelId) {
+        found = level;
+        break;
+      }
+    }
+    final level = found;
+    if (level == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CatalogFormScreen<LevelTraining>(
+          config: levelsCatalogConfig,
+          item: level,
+          mode: CatalogFormMode.view,
+        ),
+      ),
+    );
+  }
+
   Widget _buildClientSpecificSection() {
     final goalsAsync = ref.watch(trainingGoalsProvider);
     final levelsAsync = ref.watch(trainingLevelsProvider);
@@ -767,13 +812,19 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
                   key: ValueKey<String>('edit-goal-$_selectedGoalId'),
                   initialValue: _selectedGoalId,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Цель тренировок',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: _selectedGoalId == null
+                        ? null
+                        : IconButton(
+                            tooltip: 'Открыть карточку цели',
+                            icon: const Icon(Icons.search),
+                            onPressed: () => _openGoalCard(goals),
+                          ),
                   ),
                   items: items,
-                  onChanged: (value) =>
-                      setState(() => _selectedGoalId = value),
+                  onChanged: (value) => setState(() => _selectedGoalId = value),
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -802,9 +853,16 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
                   key: ValueKey<String>('edit-level-$_selectedLevelId'),
                   initialValue: _selectedLevelId,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Уровень подготовки',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: _selectedLevelId == null
+                        ? null
+                        : IconButton(
+                            tooltip: 'Открыть карточку уровня',
+                            icon: const Icon(Icons.search),
+                            onPressed: () => _openLevelCard(levels),
+                          ),
                   ),
                   items: items,
                   onChanged: (value) =>
@@ -1004,10 +1062,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             ],
             if (_rolesError != null) ...[
               const SizedBox(height: 8),
-              Text(
-                _rolesError!,
-                style: const TextStyle(color: Colors.red),
-              ),
+              Text(_rolesError!, style: const TextStyle(color: Colors.red)),
             ],
           ],
         ),

@@ -13,6 +13,7 @@ import 'package:fitman_common/custom/time_of_day_custom.dart';
 
 import 'package:fitman_app/providers/room_schedule_provider.dart';
 import '../../../users/providers/auth_provider.dart';
+import '../building/building_detail_screen.dart';
 
 class RoomEditScreen extends ConsumerStatefulWidget {
   final Room room;
@@ -46,10 +47,16 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.room.name);
-    _descriptionController = TextEditingController(text: widget.room.description);
+    _descriptionController = TextEditingController(
+      text: widget.room.description,
+    );
     _roomNumberController = TextEditingController(text: widget.room.roomNumber);
-    _floorController = TextEditingController(text: widget.room.floor?.toString());
-    _maxCapacityController = TextEditingController(text: widget.room.maxCapacity.toString());
+    _floorController = TextEditingController(
+      text: widget.room.floor?.toString(),
+    );
+    _maxCapacityController = TextEditingController(
+      text: widget.room.maxCapacity.toString(),
+    );
     _areaController = TextEditingController(text: widget.room.area?.toString());
     _maxParallelController = TextEditingController(
       text: widget.room.maxParallelLessons.toString(),
@@ -60,7 +67,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
     _areaPerPersonController = TextEditingController(
       text: widget.room.areaPerPerson?.toString() ?? '',
     );
-    _deactivationReasonController = TextEditingController(text: widget.room.deactivateReason);
+    _deactivationReasonController = TextEditingController(
+      text: widget.room.deactivateReason,
+    );
 
     _selectedBuildingId = widget.room.buildingId;
     _selectedRoomType = widget.room.type;
@@ -98,7 +107,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
         roomId: roomId,
         dayOfWeek: day,
         isWorkingDay: isWorking,
-        openTime: isWorking ? TimeOfDayCustom.parse('09:00:00') : null, // Default working hours
+        openTime: isWorking
+            ? TimeOfDayCustom.parse('09:00:00')
+            : null, // Default working hours
         closeTime: isWorking ? TimeOfDayCustom.parse('21:00:00') : null,
       );
     });
@@ -149,6 +160,13 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text('Редактировать: ${widget.room.name}'),
+          actions: [
+            IconButton(
+              tooltip: _schedulesLoading ? 'Загрузка…' : 'Сохранить',
+              onPressed: _schedulesLoading ? null : _updateRoom,
+              icon: const Icon(Icons.save),
+            ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Основное'),
@@ -166,11 +184,6 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
               _buildScheduleEditor(),
             ],
           ),
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _schedulesLoading ? null : _updateRoom,
-          label: Text(_schedulesLoading ? 'Загрузка…' : 'Сохранить'),
-          icon: const Icon(Icons.save),
         ),
       ),
     );
@@ -227,8 +240,7 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
           // 4. Вместимость
           TextFormField(
             controller: _maxCapacityController,
-            decoration:
-                const InputDecoration(labelText: 'Макс. вместимость *'),
+            decoration: const InputDecoration(labelText: 'Макс. вместимость *'),
             keyboardType: TextInputType.number,
             validator: (value) {
               if (value == null || value.isEmpty) {
@@ -247,10 +259,27 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
           // 5. Корпус
           buildingsAsync.when(
             data: (buildings) {
-              final activeBuildings = buildings.where((b) => b.archivedAt == null).toList();
+              final activeBuildings = buildings
+                  .where((b) => b.archivedAt == null)
+                  .toList();
               return DropdownButtonFormField<String>(
                 initialValue: _selectedBuildingId,
-                decoration: const InputDecoration(labelText: 'Здание *'),
+                decoration: InputDecoration(
+                  labelText: 'Здание *',
+                  suffixIcon: _selectedBuildingId == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Открыть карточку здания',
+                          icon: const Icon(Icons.search),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => BuildingDetailScreen(
+                                buildingId: _selectedBuildingId!,
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
                 items: activeBuildings.map((building) {
                   return DropdownMenuItem<String>(
                     value: building.id,
@@ -267,8 +296,7 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, stack) =>
-                Text('Не удалось загрузить здания: $err'),
+            error: (err, stack) => Text('Не удалось загрузить здания: $err'),
           ),
           // 6. Этаж
           TextFormField(
@@ -276,7 +304,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
             decoration: const InputDecoration(labelText: 'Этаж'),
             keyboardType: TextInputType.number,
             validator: (value) {
-              if (value != null && value.isNotEmpty && int.tryParse(value) == null) {
+              if (value != null &&
+                  value.isNotEmpty &&
+                  int.tryParse(value) == null) {
                 return 'Введите корректное число';
               }
               return null;
@@ -291,8 +321,7 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
           TextFormField(
             controller: _areaController,
             decoration: const InputDecoration(labelText: 'Площадь (м²)'),
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: (value) {
               if (value != null &&
                   value.isNotEmpty &&
@@ -394,8 +423,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 4.0),
               child: TextFormField(
                 controller: _deactivationReasonController,
-                decoration:
-                    const InputDecoration(labelText: 'Причина деактивации'),
+                decoration: const InputDecoration(
+                  labelText: 'Причина деактивации',
+                ),
                 enabled: false,
               ),
             ),
@@ -427,7 +457,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
                     value: isWorkingDay,
                     onChanged: (value) {
                       setState(() {
-                        _editedSchedules[index] = schedule.copyWith(isWorkingDay: value);
+                        _editedSchedules[index] = schedule.copyWith(
+                          isWorkingDay: value,
+                        );
                       });
                     },
                   ),
@@ -489,7 +521,10 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
     if (pickedTime != null) {
       setState(() {
         _editedSchedules[index] = _editedSchedules[index].copyWith(
-          openTime: TimeOfDayCustom(hour: pickedTime.hour, minute: pickedTime.minute),
+          openTime: TimeOfDayCustom(
+            hour: pickedTime.hour,
+            minute: pickedTime.minute,
+          ),
         );
       });
     }
@@ -508,7 +543,10 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
     if (pickedTime != null) {
       setState(() {
         _editedSchedules[index] = _editedSchedules[index].copyWith(
-          closeTime: TimeOfDayCustom(hour: pickedTime.hour, minute: pickedTime.minute),
+          closeTime: TimeOfDayCustom(
+            hour: pickedTime.hour,
+            minute: pickedTime.minute,
+          ),
         );
       });
     }
@@ -544,8 +582,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
             key: formKey,
             child: TextFormField(
               controller: reasonController,
-              decoration:
-                  const InputDecoration(labelText: 'Причина деактивации'),
+              decoration: const InputDecoration(
+                labelText: 'Причина деактивации',
+              ),
               validator: (value) {
                 if (value == null || value.trim().length < 5) {
                   return 'Причина должна содержать не менее 5 символов.';
@@ -567,7 +606,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
                   onPressed: value.text.trim().length >= 5
                       ? () {
                           if (formKey.currentState!.validate()) {
-                            Navigator.of(context).pop(reasonController.text.trim());
+                            Navigator.of(
+                              context,
+                            ).pop(reasonController.text.trim());
                           }
                         }
                       : null,
@@ -601,7 +642,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
         areaPerPerson: double.tryParse(_areaPerPersonController.text),
         isLoadTracked: _isLoadTracked,
         isActive: _isActive,
-        deactivateReason: !_isActive ? _deactivationReasonController.text : null,
+        deactivateReason: !_isActive
+            ? _deactivationReasonController.text
+            : null,
         deactivateAt: !_isActive ? DateTime.now() : null,
         deactivateBy: !_isActive ? userId?.toString() : null,
       );
@@ -609,7 +652,9 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
       try {
         await ApiService.updateRoom(updatedRoom.id, updatedRoom);
         await ApiService.updateRoomSchedules(widget.room.id, _editedSchedules);
-        ref.invalidate(allRoomsProvider); // Invalidate provider to refetch updated rooms
+        ref.invalidate(
+          allRoomsProvider,
+        ); // Invalidate provider to refetch updated rooms
         ref.invalidate(roomByIdProvider(widget.room.id));
         ref.invalidate(roomScheduleProvider(widget.room.id));
         if (mounted) {
