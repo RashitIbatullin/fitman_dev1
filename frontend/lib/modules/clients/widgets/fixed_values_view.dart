@@ -179,6 +179,32 @@ class _FixedValuesViewState extends ConsumerState<FixedValuesView> {
             key: _formKey,
             child: Column(
               children: [
+                Card(
+                  margin: EdgeInsets.zero,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primary.withValues(alpha: 0.08),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12.0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            'Для расчёта типа фигуры и рекомендаций '
+                            'необходимо заполнить обхват запястья и лодыжки.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 TextFormField(
                   controller: _heightController,
                   readOnly: !canEdit,
