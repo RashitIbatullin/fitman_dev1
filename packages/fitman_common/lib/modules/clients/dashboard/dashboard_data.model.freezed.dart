@@ -738,9 +738,10 @@ GoalProgress _$GoalProgressFromJson(Map<String, dynamic> json) {
 /// @nodoc
 mixin _$GoalProgress {
   String get goal => throw _privateConstructorUsedError;
-  double get currentWeight => throw _privateConstructorUsedError;
-  double get targetWeight => throw _privateConstructorUsedError;
-  int get avgDeficit => throw _privateConstructorUsedError;
+  double? get currentWeight => throw _privateConstructorUsedError;
+  double? get startWeight => throw _privateConstructorUsedError;
+  double? get targetWeight => throw _privateConstructorUsedError;
+  int? get avgDeficit => throw _privateConstructorUsedError;
 
   /// Serializes this GoalProgress to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -761,9 +762,10 @@ abstract class $GoalProgressCopyWith<$Res> {
   @useResult
   $Res call({
     String goal,
-    double currentWeight,
-    double targetWeight,
-    int avgDeficit,
+    double? currentWeight,
+    double? startWeight,
+    double? targetWeight,
+    int? avgDeficit,
   });
 }
 
@@ -783,9 +785,10 @@ class _$GoalProgressCopyWithImpl<$Res, $Val extends GoalProgress>
   @override
   $Res call({
     Object? goal = null,
-    Object? currentWeight = null,
-    Object? targetWeight = null,
-    Object? avgDeficit = null,
+    Object? currentWeight = freezed,
+    Object? startWeight = freezed,
+    Object? targetWeight = freezed,
+    Object? avgDeficit = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -793,18 +796,22 @@ class _$GoalProgressCopyWithImpl<$Res, $Val extends GoalProgress>
                 ? _value.goal
                 : goal // ignore: cast_nullable_to_non_nullable
                       as String,
-            currentWeight: null == currentWeight
+            currentWeight: freezed == currentWeight
                 ? _value.currentWeight
                 : currentWeight // ignore: cast_nullable_to_non_nullable
-                      as double,
-            targetWeight: null == targetWeight
+                      as double?,
+            startWeight: freezed == startWeight
+                ? _value.startWeight
+                : startWeight // ignore: cast_nullable_to_non_nullable
+                      as double?,
+            targetWeight: freezed == targetWeight
                 ? _value.targetWeight
                 : targetWeight // ignore: cast_nullable_to_non_nullable
-                      as double,
-            avgDeficit: null == avgDeficit
+                      as double?,
+            avgDeficit: freezed == avgDeficit
                 ? _value.avgDeficit
                 : avgDeficit // ignore: cast_nullable_to_non_nullable
-                      as int,
+                      as int?,
           )
           as $Val,
     );
@@ -822,9 +829,10 @@ abstract class _$$GoalProgressImplCopyWith<$Res>
   @useResult
   $Res call({
     String goal,
-    double currentWeight,
-    double targetWeight,
-    int avgDeficit,
+    double? currentWeight,
+    double? startWeight,
+    double? targetWeight,
+    int? avgDeficit,
   });
 }
 
@@ -843,9 +851,10 @@ class __$$GoalProgressImplCopyWithImpl<$Res>
   @override
   $Res call({
     Object? goal = null,
-    Object? currentWeight = null,
-    Object? targetWeight = null,
-    Object? avgDeficit = null,
+    Object? currentWeight = freezed,
+    Object? startWeight = freezed,
+    Object? targetWeight = freezed,
+    Object? avgDeficit = freezed,
   }) {
     return _then(
       _$GoalProgressImpl(
@@ -853,18 +862,22 @@ class __$$GoalProgressImplCopyWithImpl<$Res>
             ? _value.goal
             : goal // ignore: cast_nullable_to_non_nullable
                   as String,
-        currentWeight: null == currentWeight
+        currentWeight: freezed == currentWeight
             ? _value.currentWeight
             : currentWeight // ignore: cast_nullable_to_non_nullable
-                  as double,
-        targetWeight: null == targetWeight
+                  as double?,
+        startWeight: freezed == startWeight
+            ? _value.startWeight
+            : startWeight // ignore: cast_nullable_to_non_nullable
+                  as double?,
+        targetWeight: freezed == targetWeight
             ? _value.targetWeight
             : targetWeight // ignore: cast_nullable_to_non_nullable
-                  as double,
-        avgDeficit: null == avgDeficit
+                  as double?,
+        avgDeficit: freezed == avgDeficit
             ? _value.avgDeficit
             : avgDeficit // ignore: cast_nullable_to_non_nullable
-                  as int,
+                  as int?,
       ),
     );
   }
@@ -875,9 +888,10 @@ class __$$GoalProgressImplCopyWithImpl<$Res>
 class _$GoalProgressImpl implements _GoalProgress {
   const _$GoalProgressImpl({
     required this.goal,
-    required this.currentWeight,
-    required this.targetWeight,
-    required this.avgDeficit,
+    this.currentWeight,
+    this.startWeight,
+    this.targetWeight,
+    this.avgDeficit,
   });
 
   factory _$GoalProgressImpl.fromJson(Map<String, dynamic> json) =>
@@ -886,15 +900,17 @@ class _$GoalProgressImpl implements _GoalProgress {
   @override
   final String goal;
   @override
-  final double currentWeight;
+  final double? currentWeight;
   @override
-  final double targetWeight;
+  final double? startWeight;
   @override
-  final int avgDeficit;
+  final double? targetWeight;
+  @override
+  final int? avgDeficit;
 
   @override
   String toString() {
-    return 'GoalProgress(goal: $goal, currentWeight: $currentWeight, targetWeight: $targetWeight, avgDeficit: $avgDeficit)';
+    return 'GoalProgress(goal: $goal, currentWeight: $currentWeight, startWeight: $startWeight, targetWeight: $targetWeight, avgDeficit: $avgDeficit)';
   }
 
   @override
@@ -905,6 +921,8 @@ class _$GoalProgressImpl implements _GoalProgress {
             (identical(other.goal, goal) || other.goal == goal) &&
             (identical(other.currentWeight, currentWeight) ||
                 other.currentWeight == currentWeight) &&
+            (identical(other.startWeight, startWeight) ||
+                other.startWeight == startWeight) &&
             (identical(other.targetWeight, targetWeight) ||
                 other.targetWeight == targetWeight) &&
             (identical(other.avgDeficit, avgDeficit) ||
@@ -913,8 +931,14 @@ class _$GoalProgressImpl implements _GoalProgress {
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, goal, currentWeight, targetWeight, avgDeficit);
+  int get hashCode => Object.hash(
+    runtimeType,
+    goal,
+    currentWeight,
+    startWeight,
+    targetWeight,
+    avgDeficit,
+  );
 
   /// Create a copy of GoalProgress
   /// with the given fields replaced by the non-null parameter values.
@@ -933,9 +957,10 @@ class _$GoalProgressImpl implements _GoalProgress {
 abstract class _GoalProgress implements GoalProgress {
   const factory _GoalProgress({
     required final String goal,
-    required final double currentWeight,
-    required final double targetWeight,
-    required final int avgDeficit,
+    final double? currentWeight,
+    final double? startWeight,
+    final double? targetWeight,
+    final int? avgDeficit,
   }) = _$GoalProgressImpl;
 
   factory _GoalProgress.fromJson(Map<String, dynamic> json) =
@@ -944,11 +969,13 @@ abstract class _GoalProgress implements GoalProgress {
   @override
   String get goal;
   @override
-  double get currentWeight;
+  double? get currentWeight;
   @override
-  double get targetWeight;
+  double? get startWeight;
   @override
-  int get avgDeficit;
+  double? get targetWeight;
+  @override
+  int? get avgDeficit;
 
   /// Create a copy of GoalProgress
   /// with the given fields replaced by the non-null parameter values.
@@ -966,6 +993,7 @@ Achievement _$AchievementFromJson(Map<String, dynamic> json) {
 mixin _$Achievement {
   String get icon => throw _privateConstructorUsedError;
   String get color => throw _privateConstructorUsedError;
+  String get title => throw _privateConstructorUsedError;
 
   /// Serializes this Achievement to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -984,7 +1012,7 @@ abstract class $AchievementCopyWith<$Res> {
     $Res Function(Achievement) then,
   ) = _$AchievementCopyWithImpl<$Res, Achievement>;
   @useResult
-  $Res call({String icon, String color});
+  $Res call({String icon, String color, String title});
 }
 
 /// @nodoc
@@ -1001,7 +1029,7 @@ class _$AchievementCopyWithImpl<$Res, $Val extends Achievement>
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
-  $Res call({Object? icon = null, Object? color = null}) {
+  $Res call({Object? icon = null, Object? color = null, Object? title = null}) {
     return _then(
       _value.copyWith(
             icon: null == icon
@@ -1011,6 +1039,10 @@ class _$AchievementCopyWithImpl<$Res, $Val extends Achievement>
             color: null == color
                 ? _value.color
                 : color // ignore: cast_nullable_to_non_nullable
+                      as String,
+            title: null == title
+                ? _value.title
+                : title // ignore: cast_nullable_to_non_nullable
                       as String,
           )
           as $Val,
@@ -1027,7 +1059,7 @@ abstract class _$$AchievementImplCopyWith<$Res>
   ) = __$$AchievementImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({String icon, String color});
+  $Res call({String icon, String color, String title});
 }
 
 /// @nodoc
@@ -1043,7 +1075,7 @@ class __$$AchievementImplCopyWithImpl<$Res>
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
-  $Res call({Object? icon = null, Object? color = null}) {
+  $Res call({Object? icon = null, Object? color = null, Object? title = null}) {
     return _then(
       _$AchievementImpl(
         icon: null == icon
@@ -1054,6 +1086,10 @@ class __$$AchievementImplCopyWithImpl<$Res>
             ? _value.color
             : color // ignore: cast_nullable_to_non_nullable
                   as String,
+        title: null == title
+            ? _value.title
+            : title // ignore: cast_nullable_to_non_nullable
+                  as String,
       ),
     );
   }
@@ -1062,7 +1098,11 @@ class __$$AchievementImplCopyWithImpl<$Res>
 /// @nodoc
 @JsonSerializable()
 class _$AchievementImpl implements _Achievement {
-  const _$AchievementImpl({required this.icon, required this.color});
+  const _$AchievementImpl({
+    required this.icon,
+    required this.color,
+    this.title = '',
+  });
 
   factory _$AchievementImpl.fromJson(Map<String, dynamic> json) =>
       _$$AchievementImplFromJson(json);
@@ -1071,10 +1111,13 @@ class _$AchievementImpl implements _Achievement {
   final String icon;
   @override
   final String color;
+  @override
+  @JsonKey()
+  final String title;
 
   @override
   String toString() {
-    return 'Achievement(icon: $icon, color: $color)';
+    return 'Achievement(icon: $icon, color: $color, title: $title)';
   }
 
   @override
@@ -1083,12 +1126,13 @@ class _$AchievementImpl implements _Achievement {
         (other.runtimeType == runtimeType &&
             other is _$AchievementImpl &&
             (identical(other.icon, icon) || other.icon == icon) &&
-            (identical(other.color, color) || other.color == color));
+            (identical(other.color, color) || other.color == color) &&
+            (identical(other.title, title) || other.title == title));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(runtimeType, icon, color);
+  int get hashCode => Object.hash(runtimeType, icon, color, title);
 
   /// Create a copy of Achievement
   /// with the given fields replaced by the non-null parameter values.
@@ -1108,6 +1152,7 @@ abstract class _Achievement implements Achievement {
   const factory _Achievement({
     required final String icon,
     required final String color,
+    final String title,
   }) = _$AchievementImpl;
 
   factory _Achievement.fromJson(Map<String, dynamic> json) =
@@ -1117,6 +1162,8 @@ abstract class _Achievement implements Achievement {
   String get icon;
   @override
   String get color;
+  @override
+  String get title;
 
   /// Create a copy of Achievement
   /// with the given fields replaced by the non-null parameter values.
