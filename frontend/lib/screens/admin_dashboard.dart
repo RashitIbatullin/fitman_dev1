@@ -389,10 +389,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               icon: Icon(Icons.people),
               label: 'Пользователи',
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.group),
-              label: 'Группы тренинга', // Label updated
-            ),
+            BottomNavigationBarItem(icon: Icon(Icons.group), label: 'Группы'),
           ],
           currentIndex: _selectedIndex,
           selectedItemColor: Theme.of(context).colorScheme.primary,

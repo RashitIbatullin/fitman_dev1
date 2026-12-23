@@ -492,357 +492,379 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
       }
     });
 
-    return Column(
+    return Stack(
       children: [
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 200),
-            opacity: widget.showToolbar ? 1.0 : 0.0,
-            child: SizedBox(
-              height: widget.showToolbar ? null : 0.0,
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        if (canCreateUsers) ...[
-                          ElevatedButton.icon(
-                            onPressed: () => _selectRoleForNewUser(context),
-                            icon: const Icon(Icons.add),
-                            label: const Text('Создать'),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        SizedBox(
-                          width: 250,
-                          child: TextField(
+        Positioned.fill(
+          child: Column(
+            children: [
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 200),
+                  opacity: widget.showToolbar ? 1.0 : 0.0,
+                  child: SizedBox(
+                    height: widget.showToolbar ? null : 0.0,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextField(
                             controller: _searchController,
+                            textInputAction: TextInputAction.search,
                             decoration: InputDecoration(
-                              hintText: 'Поиск по ФИО/телефону/почте',
+                              hintText: 'Поиск по ФИО, телефону или почте',
                               prefixIcon: const Icon(Icons.search),
                               border: const OutlineInputBorder(),
                               suffixIcon: _searchController.text.isNotEmpty
                                   ? IconButton(
                                       icon: const Icon(Icons.clear),
-                                      onPressed: () =>
-                                          _searchController.clear(),
+                                      tooltip: 'Очистить поиск',
+                                      onPressed: _searchController.clear,
                                     )
                                   : null,
                             ),
                           ),
-                        ),
-                        const Spacer(),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          FilterPopupMenuButton<String>(
-                            tooltip: 'Фильтр по роли',
-                            initialValue: ref.watch(userRoleFilterProvider),
-                            onSelected: (value) =>
-                                ref
-                                        .read(userRoleFilterProvider.notifier)
-                                        .state =
-                                    value,
-                            allOptionText: 'Все роли',
-                            options: const [
-                              FilterOption(label: 'Сотрудники', value: 'staff'),
-                              FilterOption(
-                                label: 'Администраторы',
-                                value: 'admin',
-                              ),
-                              FilterOption(
-                                label: 'Менеджеры',
-                                value: 'manager',
-                              ),
-                              FilterOption(label: 'Тренеры', value: 'trainer'),
-                              FilterOption(
-                                label: 'Инструкторы',
-                                value: 'instructor',
-                              ),
-                              FilterOption(label: 'Клиенты', value: 'client'),
-                            ],
-                            avatar: const Icon(Icons.person_search_outlined),
-                          ),
-                          const SizedBox(width: 8),
-                          Row(
-                            children: [
-                              const Text('Архив'),
-                              Switch(
-                                value: ref.watch(userIsArchivedFilterProvider),
-                                onChanged: (value) {
-                                  ref
-                                          .read(
-                                            userIsArchivedFilterProvider
-                                                .notifier,
-                                          )
-                                          .state =
-                                      value;
-                                },
-                              ),
-                            ],
+                          const SizedBox(height: 8),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                FilterPopupMenuButton<String>(
+                                  tooltip: 'Фильтр по роли',
+                                  initialValue: ref.watch(
+                                    userRoleFilterProvider,
+                                  ),
+                                  onSelected: (value) =>
+                                      ref
+                                              .read(
+                                                userRoleFilterProvider.notifier,
+                                              )
+                                              .state =
+                                          value,
+                                  allOptionText: 'Все роли',
+                                  options: const [
+                                    FilterOption(
+                                      label: 'Сотрудники',
+                                      value: 'staff',
+                                    ),
+                                    FilterOption(
+                                      label: 'Администраторы',
+                                      value: 'admin',
+                                    ),
+                                    FilterOption(
+                                      label: 'Менеджеры',
+                                      value: 'manager',
+                                    ),
+                                    FilterOption(
+                                      label: 'Тренеры',
+                                      value: 'trainer',
+                                    ),
+                                    FilterOption(
+                                      label: 'Инструкторы',
+                                      value: 'instructor',
+                                    ),
+                                    FilterOption(
+                                      label: 'Клиенты',
+                                      value: 'client',
+                                    ),
+                                  ],
+                                  avatar: const Icon(
+                                    Icons.person_search_outlined,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Row(
+                                  children: [
+                                    const Text('Архив'),
+                                    Switch(
+                                      value: ref.watch(
+                                        userIsArchivedFilterProvider,
+                                      ),
+                                      onChanged: (value) {
+                                        ref
+                                                .read(
+                                                  userIsArchivedFilterProvider
+                                                      .notifier,
+                                                )
+                                                .state =
+                                            value;
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: ref
-              .watch(employeesProvider)
-              .when(
-                data: (allUsers) {
-                  final filteredUsers = _filterUsers(allUsers);
-                  final employeesNotifier = ref.read(
-                    employeesProvider.notifier,
-                  );
-
-                  if (filteredUsers.isEmpty &&
-                      !employeesNotifier.isLoadingMore) {
-                    return const Center(child: Text('Пользователи не найдены'));
-                  }
-                  return ListView.builder(
-                    controller: _scrollController,
-                    itemCount:
-                        filteredUsers.length +
-                        (employeesNotifier.isLoadingMore ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (index == filteredUsers.length) {
-                        return const Padding(
-                          padding: EdgeInsets.all(8.0),
-                          child: Center(child: CircularProgressIndicator()),
+              Expanded(
+                child: ref
+                    .watch(employeesProvider)
+                    .when(
+                      data: (allUsers) {
+                        final filteredUsers = _filterUsers(allUsers);
+                        final employeesNotifier = ref.read(
+                          employeesProvider.notifier,
                         );
-                      }
 
-                      final user = filteredUsers[index];
-
-                      return Card(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 4,
-                        ),
-                        color: user.archivedAt != null
-                            ? Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHighest
-                            : null,
-                        child: ListTile(
-                          dense: true,
-                          leading: CircleAvatar(
-                            radius: 20,
-                            backgroundImage: user.photoUrl != null
-                                ? NetworkImage(
-                                    Uri.parse(
-                                      ApiService.baseUrl,
-                                    ).replace(path: user.photoUrl!).toString(),
-                                  )
-                                : null,
-                            child: user.photoUrl == null
-                                ? Text(
-                                    user.firstName.isNotEmpty
-                                        ? user.firstName[0]
-                                        : '?',
-                                  )
-                                : null,
+                        if (filteredUsers.isEmpty &&
+                            !employeesNotifier.isLoadingMore) {
+                          return const Center(
+                            child: Text('Пользователи не найдены'),
+                          );
+                        }
+                        return ListView.builder(
+                          controller: _scrollController,
+                          padding: EdgeInsets.only(
+                            bottom: canCreateUsers ? 88 : 0,
                           ),
-                          title: Row(
-                            children: [
-                              Text(
-                                user.fullName,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(width: 8),
-                              if (user.roles.isNotEmpty)
-                                Wrap(
-                                  spacing: 4.0,
-                                  runSpacing: 2.0,
-                                  children: user.roles
-                                      .map(
-                                        (role) => Chip(
-                                          label: Text(
-                                            _getRoleDisplayName(role),
-                                            style: const TextStyle(
-                                              fontSize: 10,
-                                            ),
-                                          ),
-                                          backgroundColor: _getRoleColor(
-                                            role.name,
-                                          ),
-                                          labelStyle: const TextStyle(
-                                            color: Colors.white,
-                                          ),
-                                          materialTapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                          padding: EdgeInsets.zero,
-                                        ),
-                                      )
-                                      .toList(),
+                          itemCount:
+                              filteredUsers.length +
+                              (employeesNotifier.isLoadingMore ? 1 : 0),
+                          itemBuilder: (context, index) {
+                            if (index == filteredUsers.length) {
+                              return const Padding(
+                                padding: EdgeInsets.all(8.0),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
                                 ),
-                            ],
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 4.0),
-                            child: Wrap(
-                              spacing: 8.0,
-                              runSpacing: 4.0,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.email_outlined,
-                                  size: 14,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.secondary,
-                                ),
-                                Text(
-                                  user.email ?? 'Нет почты',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                                const Text('•'),
-                                Icon(
-                                  Icons.phone_outlined,
-                                  size: 14,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.secondary,
-                                ),
-                                Text(
-                                  user.phone ?? 'Нет телефона',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                                if (user.roles.any(
-                                  (role) => role.name == 'client',
-                                )) ...[
-                                  const Text('•'),
-                                  Icon(
-                                    Icons.person_outline,
-                                    size: 14,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.secondary,
-                                  ),
-                                  Text(
-                                    user.gender ?? 'Пол Н/Д',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
-                                  ),
-                                  const Text('•'),
-                                  Icon(
-                                    Icons.numbers,
-                                    size: 14,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.secondary,
-                                  ),
-                                  Text(
-                                    'Возраст: ${user.age?.toString() ?? 'Н/Д'}',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
-                                  ),
-                                ],
-                                if (user.archivedAt != null) ...[
-                                  const Text('•'),
-                                  Icon(
-                                    Icons.archive_outlined,
-                                    size: 14,
-                                    color: Colors.blueGrey,
-                                  ),
-                                  Text(
-                                    'В архиве ${user.archivedReason != null && user.archivedReason!.isNotEmpty ? '(${user.archivedReason})' : ''}',
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(color: Colors.blueGrey),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          trailing: PopupMenuButton<String>(
-                            onSelected: (value) {
-                              switch (value) {
-                                case 'edit':
-                                  _navigateToEditScreen(context, user);
-                                  break;
-                                case 'reset_password':
-                                  _showResetPasswordDialog(context, user);
-                                  break;
-                                case 'archive':
-                                  _showArchiveUserDialog(context, user);
-                                  break;
-                                case 'deactivate':
-                                  _showDeArchiveUserDialog(context, user);
-                                  break;
-                              }
-                            },
-                            itemBuilder: (BuildContext context) =>
-                                <PopupMenuEntry<String>>[
-                                  if (user.archivedAt == null) ...[
-                                    const PopupMenuItem<String>(
-                                      value: 'edit',
-                                      child: Text('Изменить'),
-                                    ),
-                                    const PopupMenuItem<String>(
-                                      value: 'reset_password',
-                                      child: Text('Сбросить пароль'),
-                                    ),
-                                    const PopupMenuItem<String>(
-                                      value: 'archive',
-                                      child: Text('Архивировать'),
-                                    ),
-                                  ] else ...[
-                                    const PopupMenuItem<String>(
-                                      value: 'deactivate',
-                                      child: Text('Деархивировать'),
-                                    ),
-                                  ],
-                                ],
-                          ),
-                          onTap: () async {
-                            if (user.roles.length > 1) {
-                              final selectedRole = await RoleDialogManager.show(
-                                context,
-                                user.roles,
-                              );
-                              if (selectedRole != null) {
-                                await _navigateToDashboard(
-                                  context,
-                                  user,
-                                  selectedRole,
-                                );
-                              }
-                            } else if (user.roles.isNotEmpty) {
-                              await _navigateToDashboard(
-                                context,
-                                user,
-                                user.roles.first,
-                              );
-                            } else {
-                              await _navigateToDashboard(
-                                context,
-                                user,
-                                Role(id: '', name: '', title: 'Пользователь'),
                               );
                             }
+
+                            final user = filteredUsers[index];
+
+                            return Card(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 4,
+                              ),
+                              color: user.archivedAt != null
+                                  ? Theme.of(
+                                      context,
+                                    ).colorScheme.surfaceContainerHighest
+                                  : null,
+                              child: ListTile(
+                                dense: true,
+                                leading: CircleAvatar(
+                                  radius: 20,
+                                  backgroundImage: user.photoUrl != null
+                                      ? NetworkImage(
+                                          Uri.parse(ApiService.baseUrl)
+                                              .replace(path: user.photoUrl!)
+                                              .toString(),
+                                        )
+                                      : null,
+                                  child: user.photoUrl == null
+                                      ? Text(
+                                          user.firstName.isNotEmpty
+                                              ? user.firstName[0]
+                                              : '?',
+                                        )
+                                      : null,
+                                ),
+                                title: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      user.fullName,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleMedium,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    for (final role in user.roles)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _getRoleColor(role.name),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          _getRoleDisplayName(role),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 4.0),
+                                  child: Wrap(
+                                    spacing: 12.0,
+                                    runSpacing: 4.0,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      _UserMetaItem(
+                                        icon: Icons.email_outlined,
+                                        text: user.email ?? 'Нет почты',
+                                      ),
+                                      _UserMetaItem(
+                                        icon: Icons.phone_outlined,
+                                        text: user.phone ?? 'Нет телефона',
+                                      ),
+                                      if (user.roles.any(
+                                        (role) => role.name == 'client',
+                                      )) ...[
+                                        _UserMetaItem(
+                                          icon: Icons.person_outline,
+                                          text: user.gender ?? 'Пол Н/Д',
+                                        ),
+                                        _UserMetaItem(
+                                          icon: Icons.cake_outlined,
+                                          text:
+                                              'Возраст: ${user.age?.toString() ?? 'Н/Д'}',
+                                        ),
+                                      ],
+                                      if (user.archivedAt != null)
+                                        _UserMetaItem(
+                                          icon: Icons.archive_outlined,
+                                          text:
+                                              'В архиве '
+                                              '${user.archivedReason != null && user.archivedReason!.isNotEmpty ? '(${user.archivedReason})' : ''}',
+                                          color: Colors.blueGrey,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                trailing: PopupMenuButton<String>(
+                                  onSelected: (value) {
+                                    switch (value) {
+                                      case 'edit':
+                                        _navigateToEditScreen(context, user);
+                                        break;
+                                      case 'reset_password':
+                                        _showResetPasswordDialog(context, user);
+                                        break;
+                                      case 'archive':
+                                        _showArchiveUserDialog(context, user);
+                                        break;
+                                      case 'deactivate':
+                                        _showDeArchiveUserDialog(context, user);
+                                        break;
+                                    }
+                                  },
+                                  itemBuilder: (BuildContext context) =>
+                                      <PopupMenuEntry<String>>[
+                                        if (user.archivedAt == null) ...[
+                                          const PopupMenuItem<String>(
+                                            value: 'edit',
+                                            child: Text('Изменить'),
+                                          ),
+                                          const PopupMenuItem<String>(
+                                            value: 'reset_password',
+                                            child: Text('Сбросить пароль'),
+                                          ),
+                                          const PopupMenuItem<String>(
+                                            value: 'archive',
+                                            child: Text('Архивировать'),
+                                          ),
+                                        ] else ...[
+                                          const PopupMenuItem<String>(
+                                            value: 'deactivate',
+                                            child: Text('Деархивировать'),
+                                          ),
+                                        ],
+                                      ],
+                                ),
+                                onTap: () async {
+                                  if (user.roles.length > 1) {
+                                    final selectedRole =
+                                        await RoleDialogManager.show(
+                                          context,
+                                          user.roles,
+                                        );
+                                    if (selectedRole != null) {
+                                      await _navigateToDashboard(
+                                        context,
+                                        user,
+                                        selectedRole,
+                                      );
+                                    }
+                                  } else if (user.roles.isNotEmpty) {
+                                    await _navigateToDashboard(
+                                      context,
+                                      user,
+                                      user.roles.first,
+                                    );
+                                  } else {
+                                    await _navigateToDashboard(
+                                      context,
+                                      user,
+                                      Role(
+                                        id: '',
+                                        name: '',
+                                        title: 'Пользователь',
+                                      ),
+                                    );
+                                  }
+                                },
+                              ),
+                            );
                           },
-                        ),
-                      );
-                    },
-                  );
-                },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, stack) => Center(child: Text('Ошибка: $error')),
+                        );
+                      },
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (error, stack) =>
+                          Center(child: Text('Ошибка: $error')),
+                    ),
               ),
+            ],
+          ),
+        ),
+        if (canCreateUsers)
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton(
+              tooltip: 'Создать пользователя',
+              onPressed: () => _selectRoleForNewUser(context),
+              child: const Icon(Icons.add),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _UserMetaItem extends StatelessWidget {
+  const _UserMetaItem({required this.icon, required this.text, this.color});
+
+  final IconData icon;
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final iconColor = color ?? theme.colorScheme.secondary;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: iconColor),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(color: color),
+          ),
         ),
       ],
     );
