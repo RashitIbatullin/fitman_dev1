@@ -43,6 +43,13 @@ abstract class ClientRepository {
   Future<void> unarchiveAnthropometryMeasurement(String measurementId);
 
   Future<List<Map<String, dynamic>>> getCalorieTrackingData(String clientId);
+  Future<void> addCalorieTrackingEntry({
+    required String clientId,
+    required DateTime date,
+    required String training,
+    required int consumed,
+    required int burned,
+  });
   Future<Map<String, dynamic>> getProgressData(String clientId);
   Future<Map<String, dynamic>> getBioimpedanceData(String clientId);
 
@@ -273,18 +280,67 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
   @override
   Future<List<Map<String, dynamic>>> getCalorieTrackingData(
       String clientId) async {
-    // TODO: Implement actual database query
-    appLog.debug('Загрузка данных калорий', fields: {'user_id': clientId});
-    // Placeholder implementation
-    return [
-      {
-        'date': '2025-10-27T18:00:00',
-        'training': 'Тренировка 1',
-        'consumed': 2200,
-        'burned': 2500,
-        'balance': -300,
-      },
-    ];
+    try {
+      final conn = await _connection;
+      final result = await conn.execute(
+        Sql.named('''
+          SELECT date, training, consumed, burned,
+                 consumed - burned AS balance
+            FROM calorie_tracking_entries
+           WHERE user_id = CAST(@clientId AS uuid)
+             AND archived_at IS NULL
+           ORDER BY date DESC, created_at DESC
+        '''),
+        parameters: {'clientId': clientId},
+      );
+
+      return result.map((row) {
+        final map = row.toColumnMap();
+        return <String, dynamic>{
+          'date': (map['date'] as DateTime).toIso8601String(),
+          'training': map['training'] as String? ?? '',
+          'consumed': (map['consumed'] as num?)?.toInt() ?? 0,
+          'burned': (map['burned'] as num?)?.toInt() ?? 0,
+          'balance': (map['balance'] as num?)?.toInt() ?? 0,
+        };
+      }).toList();
+    } catch (e) {
+      appLog.error('❌ getCalorieTrackingData error: $e');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> addCalorieTrackingEntry({
+    required String clientId,
+    required DateTime date,
+    required String training,
+    required int consumed,
+    required int burned,
+  }) async {
+    try {
+      final conn = await _connection;
+      await conn.execute(
+        Sql.named('''
+          INSERT INTO calorie_tracking_entries (
+            user_id, date, training, consumed, burned, created_by, updated_by
+          ) VALUES (
+            CAST(@clientId AS uuid), CAST(@date AS timestamptz), @training,
+            @consumed, @burned, CAST(@clientId AS uuid), CAST(@clientId AS uuid)
+          )
+        '''),
+        parameters: {
+          'clientId': clientId,
+          'date': date,
+          'training': training,
+          'consumed': consumed,
+          'burned': burned,
+        },
+      );
+    } catch (e) {
+      appLog.error('❌ addCalorieTrackingEntry error: $e');
+      rethrow;
+    }
   }
 
   @override

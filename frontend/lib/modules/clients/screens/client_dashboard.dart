@@ -180,7 +180,9 @@ class ClientDashboard extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.track_changes),
               title: const Text('Калории'),
-              onTap: () => handleDrawerTap(const CalorieTrackingPage()),
+              onTap: () => handleDrawerTap(
+                CalorieTrackingPage(clientId: client?.id),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.show_chart),
@@ -250,9 +252,7 @@ class ClientDashboard extends ConsumerWidget {
 
   Widget _buildNextTrainingWidget(BuildContext context, NextTraining data) {
     final duration = data.time.difference(DateTime.now());
-    final formattedDuration = duration.isNegative
-        ? 'Прошло'
-        : '${duration.inHours} ч ${duration.inMinutes.remainder(60)} мин';
+    final formattedDuration = _formatTimeUntil(duration);
 
     return Card(
       child: ListTile(
@@ -269,8 +269,6 @@ class ClientDashboard extends ConsumerWidget {
             Text('До начала: $formattedDuration'),
           ],
         ),
-        trailing: const Icon(Icons.arrow_forward_ios),
-        onTap: () {},
       ),
     );
   }
@@ -478,7 +476,9 @@ class ClientDashboard extends ConsumerWidget {
         Expanded(
           child: Card(
             child: InkWell(
-              onTap: () => navigateTo(const CalorieTrackingPage()),
+              onTap: () => navigateTo(
+                CalorieTrackingPage(clientId: client?.id),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
@@ -741,4 +741,16 @@ class _ClientPhotoPlaceholder extends StatelessWidget {
 String _resolvePhotoUrl(String photoUrl) {
   if (photoUrl.startsWith('http')) return photoUrl;
   return Uri.parse(ApiService.baseUrl).replace(path: photoUrl).toString();
+}
+
+/// Время до занятия: дни вместо десятков часов, для коротких сроков — часы и минуты.
+String _formatTimeUntil(Duration duration) {
+  if (duration.isNegative) return 'Прошло';
+  final days = duration.inDays;
+  final hours = duration.inHours.remainder(24);
+  final minutes = duration.inMinutes.remainder(60);
+  if (days > 0) return '$days д $hours ч';
+  if (hours > 0) return '$hours ч $minutes мин';
+  if (minutes > 0) return '$minutes мин';
+  return 'меньше минуты';
 }
