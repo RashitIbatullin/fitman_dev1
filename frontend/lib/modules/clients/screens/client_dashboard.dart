@@ -3,6 +3,7 @@ import 'package:fitman_app/modules/clients/screens/my_manager_page.dart';
 import 'package:fitman_app/modules/clients/screens/progress_page.dart';
 import 'package:fitman_app/modules/clients/screens/sessions_page.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/services.dart';
 
 import '../../../screens/shared/profile_screen.dart';
 import '../../../services/api_service.dart';
@@ -21,10 +22,15 @@ import 'client_preference_schedule.dart';
 import '../../groups/screens/client/client_groups_screen.dart';
 import '../../groups/screens/client/client_trainer_booking_screen.dart';
 import '../../chat/screens/chat_list_screen.dart';
+import '../../club_cards/providers/club_card_providers.dart';
 import '../../club_cards/screens/club_cards_screen.dart';
+import '../../club_cards/utils/club_card_ui.dart';
+import '../../schedule/screens/training_slots_screen.dart';
 import '../../services/providers/services_provider.dart';
 import '../../services/screens/my_services_screen.dart';
+import '../../services/utils/purchase_ui.dart';
 import '../../services/widgets/service_sale_dialog.dart';
+import 'calorie_tracking_screen.dart';
 
 Future<void> _showLogoutDialog(BuildContext context, WidgetRef ref) async {
   final confirmed = await showDialog<bool>(
@@ -67,6 +73,16 @@ class ClientDashboard extends ConsumerWidget {
 
     void navigateTo(Widget page) {
       Navigator.push(context, MaterialPageRoute(builder: (context) => page));
+    }
+
+    void openClubCards() {
+      if (client == null) {
+        navigateTo(const MyClubCardsScreen());
+      } else {
+        navigateTo(
+          ClubCardsScreen(clientId: user.id, clientName: user.fullName),
+        );
+      }
     }
 
     Future<void> openServiceSale() async {
@@ -210,25 +226,53 @@ class ClientDashboard extends ConsumerWidget {
       ),
       body: dashboardData.when(
         data: (data) => RefreshIndicator(
-          onRefresh: () => ref.refresh(dashboardDataProvider(user.id).future),
+          onRefresh: () async {
+            ref.invalidate(clientServicesProvider(user.id));
+            ref.invalidate(calorieTrackingProvider(user.id));
+            if (client == null) {
+              ref.invalidate(myClubCardsProvider);
+            } else {
+              ref.invalidate(
+                clubCardsProvider(ClubCardListFilter(clientId: user.id)),
+              );
+            }
+            await ref
+                .refresh(dashboardDataProvider(user.id).future)
+                .then<void>((_) {});
+          },
           child: ListView(
             padding: const EdgeInsets.all(16.0),
             children: [
               _ClientHeader(
                 user: user,
+                compact: client != null,
                 onOpenServices: canSell ? openServiceSale : null,
-                onOpenClubCard: client == null
-                    ? null
-                    : () => navigateTo(
-                        ClubCardsScreen(
-                          clientId: user.id,
-                          clientName: user.fullName,
-                        ),
-                      ),
+                onOpenClubCard: client == null ? null : openClubCards,
               ),
               const SizedBox(height: 16),
               if (data.nextTraining != null)
-                _buildNextTrainingWidget(context, data.nextTraining!),
+                _buildNextTrainingWidget(
+                  context,
+                  data.nextTraining!,
+                  onTap: () => navigateTo(SessionsPage(userId: user.id)),
+                ),
+              const SizedBox(height: 16),
+              _ClientServicesCard(
+                clientId: user.id,
+                onOpen: () => navigateTo(MyServicesScreen(clientId: user.id)),
+              ),
+              const SizedBox(height: 16),
+              _ClubCardStatusCard(
+                clientId: user.id,
+                isStaffView: client != null,
+                onOpen: openClubCards,
+              ),
+              const SizedBox(height: 16),
+              _CaloriesTodayCard(
+                clientId: user.id,
+                onOpen: () =>
+                    navigateTo(CalorieTrackingPage(clientId: user.id)),
+              ),
               const SizedBox(height: 16),
               _ProgressChart(measurements: data.recentMeasurements ?? []),
               const SizedBox(height: 16),
@@ -236,11 +280,27 @@ class ClientDashboard extends ConsumerWidget {
                 _buildTrainingProgressWidget(context, data.trainingProgress!),
               const SizedBox(height: 16),
               if (data.goalProgress != null)
-                _buildGoalProgressWidget(context, data.goalProgress!),
+                _buildGoalProgressWidget(
+                  context,
+                  data.goalProgress!,
+                  onOpenMeasurements: () => navigateTo(
+                    AnthropometryScreen(clientId: user.id),
+                  ),
+                ),
+              if (data.achievements.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _buildAchievementsWidget(context, data.achievements),
+              ],
               const SizedBox(height: 16),
-              _buildAchievementsWidget(context, data.achievements),
+              _ClientContactsCard(user: user),
               const SizedBox(height: 16),
-              _buildQuickMenu(context, navigateTo),
+              _buildQuickMenu(
+                context,
+                navigateTo,
+                user: user,
+                isStaffView: client != null,
+                canSell: canSell,
+              ),
             ],
           ),
         ),
@@ -250,7 +310,11 @@ class ClientDashboard extends ConsumerWidget {
     );
   }
 
-  Widget _buildNextTrainingWidget(BuildContext context, NextTraining data) {
+  Widget _buildNextTrainingWidget(
+    BuildContext context,
+    NextTraining data, {
+    required VoidCallback onTap,
+  }) {
     final duration = data.time.difference(DateTime.now());
     final formattedDuration = _formatTimeUntil(duration);
 
@@ -269,6 +333,7 @@ class ClientDashboard extends ConsumerWidget {
             Text('До начала: $formattedDuration'),
           ],
         ),
+        onTap: onTap,
       ),
     );
   }
@@ -314,7 +379,11 @@ class ClientDashboard extends ConsumerWidget {
     );
   }
 
-  Widget _buildGoalProgressWidget(BuildContext context, GoalProgress data) {
+  Widget _buildGoalProgressWidget(
+    BuildContext context,
+    GoalProgress data, {
+    required VoidCallback onOpenMeasurements,
+  }) {
     final currentWeight = data.currentWeight;
     final startWeight = data.startWeight;
     final targetWeight = data.targetWeight;
@@ -322,10 +391,44 @@ class ClientDashboard extends ConsumerWidget {
         ? currentWeight - startWeight
         : null;
 
+    // Без замеров веса показываем компактную подсказку вместо пустой карточки.
+    if (currentWeight == null) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16.0, 12.0, 8.0, 12.0),
+          child: Row(
+            children: [
+              const Icon(Icons.monitor_weight_outlined),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Цель: ${data.goal}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Замеров веса пока нет',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: onOpenMeasurements,
+                child: const Text('Добавить замер'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     // Доля пути от стартового веса к целевому, если цель по весу задана.
     double? progress;
-    if (currentWeight != null &&
-        startWeight != null &&
+    if (startWeight != null &&
         targetWeight != null &&
         (targetWeight - startWeight).abs() > 0.0001) {
       progress = ((currentWeight - startWeight) / (targetWeight - startWeight))
@@ -343,44 +446,37 @@ class ClientDashboard extends ConsumerWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
-            if (currentWeight == null)
-              const Text(
-                'Нет замеров веса. Добавьте замер антропометрии, '
-                'чтобы видеть прогресс.',
-              )
-            else ...[
-              if (progress != null) ...[
-                LinearProgressIndicator(value: progress, minHeight: 10),
-                const SizedBox(height: 16),
-              ],
-              Wrap(
-                spacing: 24,
-                runSpacing: 12,
-                children: [
+            if (progress != null) ...[
+              LinearProgressIndicator(value: progress, minHeight: 10),
+              const SizedBox(height: 16),
+            ],
+            Wrap(
+              spacing: 24,
+              runSpacing: 12,
+              children: [
+                _buildProgressItem(
+                  context,
+                  'Текущий вес',
+                  '${currentWeight.toStringAsFixed(1)} кг',
+                ),
+                if (weightChange != null)
                   _buildProgressItem(
                     context,
-                    'Текущий вес',
-                    '${currentWeight.toStringAsFixed(1)} кг',
+                    'Изменение',
+                    '${weightChange > 0 ? '+' : ''}'
+                        '${weightChange.toStringAsFixed(1)} кг',
                   ),
-                  if (weightChange != null)
-                    _buildProgressItem(
-                      context,
-                      'Изменение',
-                      '${weightChange > 0 ? '+' : ''}'
-                          '${weightChange.toStringAsFixed(1)} кг',
-                    ),
-                  if (targetWeight != null)
-                    _buildProgressItem(
-                      context,
-                      'Цель',
-                      '${targetWeight.toStringAsFixed(1)} кг',
-                    ),
-                ],
-              ),
-              if (data.avgDeficit != null) ...[
-                const SizedBox(height: 12),
-                Text('Средний дефицит: ${data.avgDeficit} ккал'),
+                if (targetWeight != null)
+                  _buildProgressItem(
+                    context,
+                    'Цель',
+                    '${targetWeight.toStringAsFixed(1)} кг',
+                  ),
               ],
+            ),
+            if (data.avgDeficit != null) ...[
+              const SizedBox(height: 12),
+              Text('Средний дефицит: ${data.avgDeficit} ккал'),
             ],
           ],
         ),
@@ -448,55 +544,57 @@ class ClientDashboard extends ConsumerWidget {
 
   Widget _buildQuickMenu(
     BuildContext context,
-    void Function(Widget) navigateTo,
-  ) {
-    return Row(
-      children: [
-        Expanded(
-          child: Card(
-            child: InkWell(
-              onTap: () => navigateTo(SessionsPage(userId: client?.id)),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.fitness_center,
-                      size: 40,
-                      color: Theme.of(context).primaryColor,
-                    ),
-                    const SizedBox(height: 8),
-                    const Text('Занятия'),
-                  ],
-                ),
-              ),
-            ),
-          ),
+    void Function(Widget) navigateTo, {
+    required User user,
+    required bool isStaffView,
+    required bool canSell,
+  }) {
+    final tiles = <Widget>[
+      _QuickTile(
+        icon: Icons.fitness_center,
+        label: 'Занятия',
+        onTap: () => navigateTo(SessionsPage(userId: user.id)),
+      ),
+      _QuickTile(
+        icon: Icons.track_changes,
+        label: 'Учет калорий',
+        onTap: () => navigateTo(CalorieTrackingPage(clientId: user.id)),
+      ),
+      if (!isStaffView) ...[
+        _QuickTile(
+          icon: Icons.event_available,
+          label: 'Записаться к тренеру',
+          onTap: () => navigateTo(const ClientTrainerBookingScreen()),
         ),
-        Expanded(
-          child: Card(
-            child: InkWell(
-              onTap: () => navigateTo(
-                CalorieTrackingPage(clientId: client?.id),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.track_changes,
-                      size: 40,
-                      color: Theme.of(context).primaryColor,
-                    ),
-                    const SizedBox(height: 8),
-                    const Text('Учет калорий'),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        _QuickTile(
+          icon: Icons.business_center,
+          label: 'Мой менеджер',
+          onTap: () => navigateTo(const MyManagerPage()),
         ),
       ],
+      if (isStaffView && canSell)
+        _QuickTile(
+          icon: Icons.add_task,
+          label: 'Записать на занятие',
+          onTap: () => navigateTo(
+            const TrainingSlotsScreen(pickSlotForLessonOnStart: true),
+          ),
+        ),
+    ];
+
+    // Плитки быстрых действий в два столбца.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tileWidth = (constraints.maxWidth - 8) / 2;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final tile in tiles)
+              SizedBox(width: tileWidth, child: tile),
+          ],
+        );
+      },
     );
   }
 
@@ -651,11 +749,13 @@ class _ProgressChart extends StatelessWidget {
 class _ClientHeader extends StatelessWidget {
   const _ClientHeader({
     required this.user,
+    required this.compact,
     required this.onOpenServices,
     required this.onOpenClubCard,
   });
 
   final User user;
+  final bool compact;
   final VoidCallback? onOpenServices;
   final VoidCallback? onOpenClubCard;
 
@@ -665,33 +765,55 @@ class _ClientHeader extends StatelessWidget {
     final photoUrl = user.photoUrl;
     final hasActions = onOpenServices != null || onOpenClubCard != null;
 
+    // Фото с заглушкой, если оно не загружено.
+    Widget buildPhoto(double size) {
+      return ClipOval(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: photoUrl == null || photoUrl.isEmpty
+              ? _ClientPhotoPlaceholder(iconSize: size * 0.58)
+              : Image.network(
+                  _resolvePhotoUrl(photoUrl),
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) =>
+                      _ClientPhotoPlaceholder(iconSize: size * 0.58),
+                ),
+        ),
+      );
+    }
+
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.all(compact ? 12.0 : 16.0),
         child: Column(
           children: [
-            ClipOval(
-              child: SizedBox(
-                width: 96,
-                height: 96,
-                child: photoUrl == null || photoUrl.isEmpty
-                    ? const _ClientPhotoPlaceholder()
-                    : Image.network(
-                        _resolvePhotoUrl(photoUrl),
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const _ClientPhotoPlaceholder(),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              user.fullName,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
-            ),
-            if (hasActions) ...[
+            if (compact)
+              Row(
+                children: [
+                  buildPhoto(48),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      user.fullName,
+                      style: theme.textTheme.titleMedium,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              )
+            else ...[
+              buildPhoto(96),
               const SizedBox(height: 12),
+              Text(
+                user.fullName,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+            ],
+            if (hasActions) ...[
+              SizedBox(height: compact ? 8 : 12),
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 8,
@@ -721,7 +843,9 @@ class _ClientHeader extends StatelessWidget {
 
 /// Заглушка фото клиента, если оно не загружено.
 class _ClientPhotoPlaceholder extends StatelessWidget {
-  const _ClientPhotoPlaceholder();
+  const _ClientPhotoPlaceholder({this.iconSize = 56});
+
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -730,7 +854,7 @@ class _ClientPhotoPlaceholder extends StatelessWidget {
       color: colorScheme.surfaceContainerHighest,
       child: Icon(
         Icons.person,
-        size: 56,
+        size: iconSize,
         color: colorScheme.onSurfaceVariant,
       ),
     );
@@ -753,4 +877,408 @@ String _formatTimeUntil(Duration duration) {
   if (hours > 0) return '$hours ч $minutes мин';
   if (minutes > 0) return '$minutes мин';
   return 'меньше минуты';
+}
+
+/// Активные услуги и абонементы клиента с переходом в полный список.
+class _ClientServicesCard extends ConsumerWidget {
+  const _ClientServicesCard({required this.clientId, required this.onOpen});
+
+  final String clientId;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final servicesAsync = ref.watch(clientServicesProvider(clientId));
+    final theme = Theme.of(context);
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.card_membership_outlined),
+            title: Text(
+              'Услуги и абонементы',
+              style: theme.textTheme.titleMedium,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: onOpen,
+          ),
+          servicesAsync.when(
+            data: (purchases) {
+              final active = purchases
+                  .where(
+                    (purchase) =>
+                        purchase.archivedAt == null &&
+                        (purchase.status == ServicePurchaseStatus.active ||
+                            purchase.status == ServicePurchaseStatus.frozen),
+                  )
+                  .toList()
+                ..sort((a, b) {
+                  final aDate = a.actualExpiryDate ?? a.expiryDate;
+                  final bDate = b.actualExpiryDate ?? b.expiryDate;
+                  if (aDate == null && bDate == null) return 0;
+                  if (aDate == null) return 1;
+                  if (bDate == null) return -1;
+                  return aDate.compareTo(bDate);
+                });
+
+              if (active.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 16.0),
+                  child: Text(
+                    'Активных услуг нет',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                );
+              }
+
+              return Column(
+                children: [
+                  for (final purchase in active.take(3))
+                    ListTile(
+                      dense: true,
+                      title: Text(
+                        purchase.serviceName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(_purchaseSubtitle(purchase)),
+                      trailing: Text(
+                        purchaseStatusLabel(purchase.status),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: purchaseStatusColor(purchase.status),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onTap: onOpen,
+                    ),
+                  if (active.length > 3)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 8.0),
+                      child: Text(
+                        'Ещё ${active.length - 3}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                ],
+              );
+            },
+            loading: () => const Padding(
+              padding: EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 16.0),
+              child: LinearProgressIndicator(),
+            ),
+            error: (error, stackTrace) => Padding(
+              padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 16.0),
+              child: Text(
+                'Не удалось загрузить услуги',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _purchaseSubtitle(ServicePurchase purchase) {
+    final expiry = purchase.actualExpiryDate ?? purchase.expiryDate;
+    final parts = <String>[purchaseRemainingLabel(purchase)];
+    if (purchase.usageLimitMode != ServiceUsageLimitMode.unlimited &&
+        expiry != null) {
+      parts.add('до ${formatPurchaseDate(expiry)}');
+    }
+    return parts.join(' · ');
+  }
+}
+
+/// Статус клубной карты клиента: тариф, номер, статус и срок действия.
+class _ClubCardStatusCard extends ConsumerWidget {
+  const _ClubCardStatusCard({
+    required this.clientId,
+    required this.isStaffView,
+    required this.onOpen,
+  });
+
+  final String clientId;
+  final bool isStaffView;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cardsAsync = isStaffView
+        ? ref.watch(clubCardsProvider(ClubCardListFilter(clientId: clientId)))
+        : ref.watch(myClubCardsProvider);
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: cardsAsync.when(
+        data: (cards) {
+          final card = _primaryCard(cards);
+          if (card == null) {
+            return ListTile(
+              leading: const Icon(Icons.credit_card),
+              title: const Text('Клубная карта'),
+              subtitle: const Text('Нет активной карты'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onOpen,
+            );
+          }
+          return ListTile(
+            leading: const Icon(Icons.credit_card),
+            title: Text(
+              'Клубная карта · ${card.tariffName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              '№ ${card.cardNumber} · '
+              '${clubCardStatusLabel(card.status, archivedAt: card.archivedAt)}\n'
+              '${clubCardExpiryLabel(card)}',
+            ),
+            isThreeLine: true,
+            trailing: const Icon(Icons.chevron_right),
+            onTap: onOpen,
+          );
+        },
+        loading: () => const ListTile(
+          leading: Icon(Icons.credit_card),
+          title: Text('Клубная карта'),
+          trailing: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+        error: (error, stackTrace) => ListTile(
+          leading: const Icon(Icons.credit_card),
+          title: const Text('Клубная карта'),
+          subtitle: const Text('Не удалось загрузить данные карты'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onOpen,
+        ),
+      ),
+    );
+  }
+
+  /// Самая актуальная неархивная карта: активная, замороженная или проданная.
+  ClientClubCard? _primaryCard(List<ClientClubCard> cards) {
+    int rank(int status) {
+      return switch (status) {
+        ClubCardStatus.active => 0,
+        ClubCardStatus.frozen => 1,
+        ClubCardStatus.sold => 2,
+        _ => 3,
+      };
+    }
+
+    ClientClubCard? result;
+    for (final card in cards) {
+      if (card.archivedAt != null) continue;
+      if (rank(card.status) >= 3) continue;
+      if (result == null || rank(card.status) < rank(result.status)) {
+        result = card;
+      }
+    }
+    return result;
+  }
+}
+
+/// Показатели калорий за сегодня по данным учёта калорий.
+class _CaloriesTodayCard extends ConsumerWidget {
+  const _CaloriesTodayCard({required this.clientId, required this.onOpen});
+
+  final String clientId;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dataAsync = ref.watch(calorieTrackingProvider(clientId));
+    final theme = Theme.of(context);
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.local_fire_department_outlined),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Калории сегодня',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+              const SizedBox(height: 12),
+              dataAsync.when(
+                data: (items) {
+                  final now = CenterTime.now();
+                  final today = items.where((item) {
+                    final local = CenterTime.from(item.date);
+                    return local.year == now.year &&
+                        local.month == now.month &&
+                        local.day == now.day;
+                  }).toList();
+                  if (today.isEmpty) {
+                    return Text(
+                      'Записей за сегодня нет',
+                      style: theme.textTheme.bodyMedium,
+                    );
+                  }
+                  final consumed = today.fold<int>(
+                    0,
+                    (sum, item) => sum + item.consumed,
+                  );
+                  final burned = today.fold<int>(
+                    0,
+                    (sum, item) => sum + item.burned,
+                  );
+                  final balance = consumed - burned;
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _MetricValue(title: 'Потреблено', value: '$consumed ккал'),
+                      _MetricValue(title: 'Затрачено', value: '$burned ккал'),
+                      _MetricValue(
+                        title: 'Баланс',
+                        value: '${balance > 0 ? '+' : ''}$balance ккал',
+                      ),
+                    ],
+                  );
+                },
+                loading: () => const LinearProgressIndicator(),
+                error: (error, stackTrace) => Text(
+                  'Не удалось загрузить калории',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Небольшой показатель с подписью.
+class _MetricValue extends StatelessWidget {
+  const _MetricValue({required this.title, required this.value});
+
+  final String title;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(title, style: theme.textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
+/// Контактные данные клиента с копированием по нажатию.
+class _ClientContactsCard extends StatelessWidget {
+  const _ClientContactsCard({required this.user});
+
+  final User user;
+
+  Future<void> _copy(
+    BuildContext context,
+    String label,
+    String value,
+  ) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$label скопирован')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = user.phone?.trim();
+    final email = user.email?.trim();
+    if ((phone == null || phone.isEmpty) &&
+        (email == null || email.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          if (phone != null && phone.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.phone_outlined),
+              title: Text(phone),
+              trailing: const Icon(Icons.copy, size: 20),
+              onTap: () => _copy(context, 'Телефон', phone),
+            ),
+          if (email != null && email.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.email_outlined),
+              title: Text(email),
+              trailing: const Icon(Icons.copy, size: 20),
+              onTap: () => _copy(context, 'E-mail', email),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Плитка быстрого действия дашборда.
+class _QuickTile extends StatelessWidget {
+  const _QuickTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            children: [
+              Icon(icon, size: 40, color: theme.colorScheme.primary),
+              const SizedBox(height: 8),
+              Text(label, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
