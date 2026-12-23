@@ -337,8 +337,6 @@ class ClientDashboard extends ConsumerWidget {
                 _buildAchievementsWidget(context, data.achievements),
               ],
               const SizedBox(height: 16),
-              _ClientContactsCard(user: user),
-              const SizedBox(height: 16),
               _buildQuickMenu(
                 context,
                 navigateTo,
@@ -871,6 +869,52 @@ class _ClientHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final photoUrl = user.photoUrl;
     final hasActions = onOpenServices != null || onOpenClubCard != null;
+    final phone = user.phone?.trim();
+    final email = user.email?.trim();
+
+    // Копирование контакта по нажатию.
+    Future<void> copyContact(String label, String value) async {
+      await Clipboard.setData(ClipboardData(text: value));
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$label скопирован')),
+      );
+    }
+
+    // Контактная строка шапки.
+    Widget buildContact(IconData icon, String value, String label) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => copyContact(label, value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 3.0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: Colors.white70),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.copy, size: 13, color: Colors.white54),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final contactWidgets = <Widget>[
+      if (phone != null && phone.isNotEmpty)
+        buildContact(Icons.phone_outlined, phone, 'Телефон'),
+      if (email != null && email.isNotEmpty)
+        buildContact(Icons.email_outlined, email, 'E-mail'),
+    ];
 
     // Фото с заглушкой, если оно не загружено.
     Widget buildPhoto(double size) {
@@ -949,14 +993,27 @@ class _ClientHeader extends StatelessWidget {
                       buildPhoto(48),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          user.fullName,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              user.fullName,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (contactWidgets.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Wrap(
+                                spacing: 2,
+                                runSpacing: 2,
+                                children: contactWidgets,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ],
@@ -972,6 +1029,15 @@ class _ClientHeader extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                  if (contactWidgets.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 2,
+                      runSpacing: 2,
+                      children: contactWidgets,
+                    ),
+                  ],
                 ],
                 if (hasActions) ...[
                   SizedBox(height: compact ? 8 : 12),
@@ -1464,69 +1530,6 @@ class _MetricValue extends StatelessWidget {
         const SizedBox(height: 2),
         Text(title, style: theme.textTheme.bodySmall),
       ],
-    );
-  }
-}
-
-/// Контактные данные клиента с копированием по нажатию.
-class _ClientContactsCard extends StatelessWidget {
-  const _ClientContactsCard({required this.user});
-
-  final User user;
-
-  Future<void> _copy(
-    BuildContext context,
-    String label,
-    String value,
-  ) async {
-    await Clipboard.setData(ClipboardData(text: value));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label скопирован')),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final phone = user.phone?.trim();
-    final email = user.email?.trim();
-    if ((phone == null || phone.isEmpty) &&
-        (email == null || email.isEmpty)) {
-      return const SizedBox.shrink();
-    }
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      color: _tintedSurface(context, _kTeal),
-      shape: _tintedCardShape(context, _kTeal),
-      child: Column(
-        children: [
-          if (phone != null && phone.isNotEmpty)
-            ListTile(
-              leading: _iconBadge(
-                context,
-                Icons.phone_outlined,
-                _kGreen,
-                size: 36,
-              ),
-              title: Text(phone),
-              trailing: const Icon(Icons.copy, size: 20),
-              onTap: () => _copy(context, 'Телефон', phone),
-            ),
-          if (email != null && email.isNotEmpty)
-            ListTile(
-              leading: _iconBadge(
-                context,
-                Icons.email_outlined,
-                _kBlue,
-                size: 36,
-              ),
-              title: Text(email),
-              trailing: const Icon(Icons.copy, size: 20),
-              onTap: () => _copy(context, 'E-mail', email),
-            ),
-        ],
-      ),
     );
   }
 }
