@@ -29,12 +29,12 @@ class _AnthropometryScreenState extends ConsumerState<AnthropometryScreen>
     _tabController.addListener(() {
       if (mounted) {
         setState(() {
-          _showFab = _tabController.index == 0;
+          _showFab = _tabController.index == 1;
         });
       }
     });
     // Set initial state
-    _showFab = _tabController.index == 0;
+    _showFab = _tabController.index == 1;
   }
 
   @override
@@ -74,23 +74,23 @@ class _AnthropometryScreenState extends ConsumerState<AnthropometryScreen>
     final showArchived = ref.watch(showArchivedProvider);
     final fixedAsync = ref.watch(fixedAnthropometryProvider(targetClientId));
 
-    // Без постоянных данных открываем вкладку «Постоянные данные».
+    // Без постоянных данных открываем вкладку «Постоянные данные»,
+    // с заполненными данными — вкладку «Замеры».
     if (!_initialTabChecked && fixedAsync.hasValue) {
       _initialTabChecked = true;
-      if (fixedAsync.value == null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _tabController.index != 1) {
-            _tabController.animateTo(1);
-          }
-        });
-      }
+      final targetTab = fixedAsync.value == null ? 0 : 1;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _tabController.index != targetTab) {
+          _tabController.animateTo(targetTab);
+        }
+      });
     }
 
     final tabBar = TabBar(
       controller: _tabController,
       tabs: const [
-        Tab(text: 'Замеры'),
         Tab(text: 'Постоянные данные'),
+        Tab(text: 'Замеры'),
       ],
     );
 
@@ -123,8 +123,8 @@ class _AnthropometryScreenState extends ConsumerState<AnthropometryScreen>
       body: TabBarView(
         controller: _tabController,
         children: [
-          AnthropometryListScreen(clientId: targetClientId),
           FixedValuesView(clientId: targetClientId),
+          AnthropometryListScreen(clientId: targetClientId),
         ],
       ),
       floatingActionButton: _showFab && canEdit
