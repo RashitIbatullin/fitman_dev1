@@ -177,6 +177,7 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen> {
               onPressed: _openSale,
               icon: const Icon(Icons.add_shopping_cart),
               label: const Text('Оформить услугу'),
+              shape: const StadiumBorder(),
             )
           : null,
       body: purchasesAsync.when(

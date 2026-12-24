@@ -668,6 +668,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
               onPressed: () => _openSlotDialog(),
               icon: const Icon(Icons.add),
               label: const Text('Слот'),
+              shape: const StadiumBorder(),
             )
           : null,
       body: _buildBody(canEdit: canEdit, canArchive: canArchive),
