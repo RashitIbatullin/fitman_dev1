@@ -313,6 +313,14 @@ class ClientDashboard extends ConsumerWidget {
                 onOpen: openClubCards,
               ),
               const SizedBox(height: 16),
+              _buildQuickMenu(
+                context,
+                navigateTo,
+                user: user,
+                isStaffView: client != null,
+                canSell: canSell,
+              ),
+              const SizedBox(height: 16),
               _CaloriesTodayCard(
                 clientId: user.id,
                 onOpen: () =>
@@ -336,14 +344,6 @@ class ClientDashboard extends ConsumerWidget {
                 const SizedBox(height: 16),
                 _buildAchievementsWidget(context, data.achievements),
               ],
-              const SizedBox(height: 16),
-              _buildQuickMenu(
-                context,
-                navigateTo,
-                user: user,
-                isStaffView: client != null,
-                canSell: canSell,
-              ),
             ],
           ),
         ),
