@@ -428,7 +428,8 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
                    COALESCE(
                      lp_ctp.training_plan_template_id,
                      l_ctp.training_plan_template_id,
-                     ts.plan_id
+                     ts.plan_id,
+                     g.program_id
                    ) AS template_id
               FROM lessons l
               LEFT JOIN lesson_participants lp
@@ -440,6 +441,7 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
                 ON l_ctp.id = l.client_training_plan_id
               LEFT JOIN training_slots ts
                 ON ts.id = l.training_slot_id
+              LEFT JOIN training_groups g ON g.id = l.group_id
              WHERE l.archived_at IS NULL
                AND l.published_at IS NOT NULL
                AND (l.client_id = CAST(@clientId AS uuid)

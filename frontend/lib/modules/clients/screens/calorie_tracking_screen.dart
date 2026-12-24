@@ -174,7 +174,9 @@ class _AddCalorieEntryDialogState
   void _submit(ScheduleItem lesson) {
     if (!_formKey.currentState!.validate()) return;
     final consumed = int.parse(_consumedController.text.trim());
-    final burned = lesson.caloriesOut;
+    final burned = lesson.caloriesOut > 0
+        ? lesson.caloriesOut
+        : int.parse(_burnedController.text.trim());
     Navigator.of(context).pop(
       CalorieTrackingData(
         date: lesson.startTime,
@@ -292,11 +294,24 @@ class _AddCalorieEntryDialogState
               const SizedBox(height: 8),
               TextFormField(
                 controller: _burnedController,
-                readOnly: true,
-                decoration: const InputDecoration(
+                readOnly: selectedLesson == null ||
+                    selectedLesson.caloriesOut > 0,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
                   labelText: 'Затрачено, ккал',
-                  helperText: 'Калории выбранного занятия',
+                  helperText: selectedLesson == null
+                      ? 'Калории появятся после выбора занятия'
+                      : selectedLesson.caloriesOut > 0
+                      ? 'Калории выбранного занятия'
+                      : 'У занятия нет плана — укажите калории вручную',
                 ),
+                validator: (value) {
+                  if (selectedLesson == null ||
+                      selectedLesson.caloriesOut > 0) {
+                    return null;
+                  }
+                  return _validateCalories(value);
+                },
               ),
             ],
           ),

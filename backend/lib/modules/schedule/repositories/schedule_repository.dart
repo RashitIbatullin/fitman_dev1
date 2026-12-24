@@ -192,9 +192,13 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
             ON tpt.id = ctp.training_plan_template_id
           LEFT JOIN training_plan_templates tspt
             ON tspt.id = ts.plan_id
-          LEFT JOIN template_calories tc
-            ON tc.template_id = COALESCE(ctp.training_plan_template_id, ts.plan_id)
           LEFT JOIN training_groups g ON g.id = l.group_id
+          LEFT JOIN template_calories tc
+            ON tc.template_id = COALESCE(
+              ctp.training_plan_template_id,
+              ts.plan_id,
+              g.program_id
+            )
           LEFT JOIN rooms r ON r.id = l.room_id
           LEFT JOIN room_zones rz ON rz.id = l.room_zone_id
           LEFT JOIN users tr ON tr.id = l.trainer_id
