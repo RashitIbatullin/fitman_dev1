@@ -649,6 +649,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _selectedGender,
               decoration: const InputDecoration(
                 labelText: 'Пол',
@@ -765,6 +766,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<double>(
+              isExpanded: true,
               key: ValueKey<String>('client-coeff-$currentCoeff'),
               initialValue: currentCoeff,
               decoration: InputDecoration(
@@ -946,6 +948,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<QualificationLevel>(
+              isExpanded: true,
               initialValue: _qualificationLevel,
               decoration: const InputDecoration(
                 labelText: 'Уровень квалификации',

@@ -645,6 +645,7 @@ class _CreateRoomClosureDialogState extends State<_CreateRoomClosureDialog> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
+                isExpanded: true,
                 initialValue: _kind,
                 decoration: const InputDecoration(labelText: 'Вид закрытия'),
                 items: const [

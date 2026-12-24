@@ -1107,6 +1107,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<int>(
+              isExpanded: true,
               key: ValueKey('club-card-payment-source-$_source'),
               initialValue: _source,
               decoration: const InputDecoration(

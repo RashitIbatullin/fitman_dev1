@@ -126,6 +126,7 @@ class _RoomZoneEditDialogState extends State<RoomZoneEditDialog> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<int>(
+                  isExpanded: true,
                   initialValue: _noise,
                   decoration: const InputDecoration(labelText: 'Уровень шума'),
                   items: const [

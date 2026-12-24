@@ -159,6 +159,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _selectedGender,
                 decoration: const InputDecoration(
                   labelText: 'Пол (необязательно)',

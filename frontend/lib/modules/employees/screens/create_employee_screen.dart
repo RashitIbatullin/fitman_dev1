@@ -328,6 +328,7 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _selectedGender,
               decoration: const InputDecoration(
                 labelText: 'Пол *',
@@ -414,6 +415,7 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<QualificationLevel>(
+              isExpanded: true,
               initialValue: _qualificationLevel,
               decoration: const InputDecoration(
                 labelText: 'Уровень квалификации',

@@ -2076,6 +2076,7 @@ class _TrainingSlotDialogState extends ConsumerState<_TrainingSlotDialog> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<int>(
+                  isExpanded: true,
                   initialValue: _subgroupCount,
                   decoration: const InputDecoration(
                     labelText: 'Подгруппы (станции)',

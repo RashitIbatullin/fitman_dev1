@@ -238,6 +238,7 @@ class _EquipmentTypeEditScreenState
                       maxLines: 3,
                     ),
                     DropdownButtonFormField<EquipmentCategory>(
+                      isExpanded: true,
                       initialValue: _selectedCategory,
                       decoration: const InputDecoration(labelText: 'Категория'),
                       items: [
@@ -289,6 +290,7 @@ class _EquipmentTypeEditScreenState
                     ),
 
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Схематичная иконка',
                       ),

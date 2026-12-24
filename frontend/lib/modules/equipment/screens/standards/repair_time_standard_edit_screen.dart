@@ -79,6 +79,7 @@ class _RepairTimeStandardEditScreenState
               ),
               equipmentTypesAsync.when(
                 data: (types) => DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: _selectedEquipmentTypeId,
                   decoration: InputDecoration(
                     labelText: 'Тип оборудования',
@@ -100,7 +101,11 @@ class _RepairTimeStandardEditScreenState
                       .map(
                         (type) => DropdownMenuItem(
                           value: type.id,
-                          child: Text(type.name),
+                          child: Text(
+                            type.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       )
                       .toList(),
@@ -144,13 +149,18 @@ class _RepairTimeStandardEditScreenState
                 },
               ),
               DropdownButtonFormField<RepairComplexity>(
+                isExpanded: true,
                 initialValue: _selectedComplexity,
                 decoration: const InputDecoration(labelText: 'Сложность'),
                 items: RepairComplexity.values
                     .map(
                       (complexity) => DropdownMenuItem(
                         value: complexity,
-                        child: Text(complexity.displayName),
+                        child: Text(
+                          complexity.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     )
                     .toList(),

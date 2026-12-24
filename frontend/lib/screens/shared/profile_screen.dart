@@ -426,6 +426,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             data: (goals) => DropdownButtonFormField<String>(
               key: ValueKey<String>('goal_$_selectedGoalId'),
               initialValue: _selectedGoalId,
+              isExpanded: true,
               decoration: InputDecoration(
                 labelText: 'Цель тренировок',
                 border: const OutlineInputBorder(),
@@ -441,7 +442,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   .map(
                     (goal) => DropdownMenuItem<String>(
                       value: goal.id,
-                      child: Text(goal.name),
+                      child: Text(
+                        goal.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   )
                   .toList(),
@@ -457,6 +462,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             data: (levels) => DropdownButtonFormField<String>(
               key: ValueKey<String>('level_$_selectedLevelId'),
               initialValue: _selectedLevelId,
+              isExpanded: true,
               decoration: InputDecoration(
                 labelText: 'Уровень подготовки',
                 border: const OutlineInputBorder(),
@@ -472,7 +478,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   .map(
                     (level) => DropdownMenuItem<String>(
                       value: level.id,
-                      child: Text(level.name),
+                      child: Text(
+                        level.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   )
                   .toList(),

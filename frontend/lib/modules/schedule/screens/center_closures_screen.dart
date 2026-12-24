@@ -591,6 +591,7 @@ class _CreateClosureDialogState extends State<_CreateClosureDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               DropdownButtonFormField<int>(
+                isExpanded: true,
                 initialValue: _kind,
                 decoration: const InputDecoration(labelText: 'Вид закрытия'),
                 items: const [

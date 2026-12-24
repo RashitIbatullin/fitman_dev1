@@ -335,6 +335,7 @@ class _ServiceEditScreenState extends ConsumerState<ServiceEditScreen> {
               title: 'Ограничение доступа',
               children: [
                 DropdownButtonFormField<int>(
+                  isExpanded: true,
                   initialValue: _usageLimitMode,
                   decoration: const InputDecoration(
                     labelText: 'Режим ограничения',
@@ -382,6 +383,7 @@ class _ServiceEditScreenState extends ConsumerState<ServiceEditScreen> {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<int>(
+                          isExpanded: true,
                           initialValue: _quotaPeriod,
                           decoration: const InputDecoration(
                             labelText: 'Период квоты',

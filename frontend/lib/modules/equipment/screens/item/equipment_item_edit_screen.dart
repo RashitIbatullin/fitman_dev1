@@ -711,6 +711,7 @@ class _EquipmentItemEditScreenState
                 );
               }
               return DropdownButtonFormField<EquipmentType>(
+                isExpanded: true,
                 decoration: InputDecoration(
                   labelText: 'Тип оборудования',
                   border: const OutlineInputBorder(),
@@ -730,9 +731,15 @@ class _EquipmentItemEditScreenState
                 ),
                 initialValue: _selectedEquipmentType,
                 items: types
-                    .map(
-                      (type) =>
-                          DropdownMenuItem(value: type, child: Text(type.name)),
+                  .map(
+                      (type) => DropdownMenuItem(
+                        value: type,
+                        child: Text(
+                          type.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     )
                     .toList(),
                 onChanged: (value) => setState(() {
@@ -799,6 +806,7 @@ class _EquipmentItemEditScreenState
                 );
               }
               return DropdownButtonFormField<Room>(
+                isExpanded: true,
                 decoration: InputDecoration(
                   labelText: 'Помещение',
                   border: const OutlineInputBorder(),
@@ -822,8 +830,14 @@ class _EquipmentItemEditScreenState
                     child: Text('Не назначено'),
                   ),
                   ...rooms.map(
-                    (room) =>
-                        DropdownMenuItem(value: room, child: Text(room.name)),
+                    (room) => DropdownMenuItem(
+                      value: room,
+                      child: Text(
+                        room.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
                 ],
                 onChanged: (value) => setState(() => _selectedRoom = value),
@@ -1260,6 +1274,7 @@ class _EquipmentConditionSection extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         DropdownButtonFormField<EquipmentStatus>(
+          isExpanded: true,
           decoration: const InputDecoration(
             labelText: 'Статус',
             border: OutlineInputBorder(),
@@ -1275,6 +1290,7 @@ class _EquipmentConditionSection extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         DropdownButtonFormField<int>(
+          isExpanded: true,
           decoration: const InputDecoration(
             labelText: 'Оценка состояния (1-5)',
             border: OutlineInputBorder(),
