@@ -20,8 +20,7 @@ final calorieTrackingProvider =
           .toList();
     });
 
-/// Занятия клиента для выбора в записи калорий: прошедшие и текущие,
-/// кроме отменённых и черновиков. Будущие занятия не предлагаются.
+/// Занятия клиента для выбора в записи калорий: только завершённые.
 final calorieLessonsProvider =
     FutureProvider.autoDispose.family<List<ScheduleItem>, String?>((
       ref,
@@ -36,9 +35,7 @@ final calorieLessonsProvider =
       return lessons
           .where(
             (lesson) =>
-                !lesson.isDraft &&
-                lesson.status != 'canceled' &&
-                !lesson.startTime.isAfter(now),
+                !lesson.isDraft && lesson.status == 'completed',
           )
           .toList()
         ..sort((a, b) => b.startTime.compareTo(a.startTime));
@@ -177,7 +174,7 @@ class _AddCalorieEntryDialogState
   void _submit(ScheduleItem lesson) {
     if (!_formKey.currentState!.validate()) return;
     final consumed = int.parse(_consumedController.text.trim());
-    final burned = int.parse(_burnedController.text.trim());
+    final burned = lesson.caloriesOut;
     Navigator.of(context).pop(
       CalorieTrackingData(
         date: lesson.startTime,
@@ -243,6 +240,8 @@ class _AddCalorieEntryDialogState
                                 : lessons.firstWhere(
                                     (lesson) => lesson.id == id,
                                   );
+                            _burnedController.text =
+                                _selectedLesson?.caloriesOut.toString() ?? '';
                           });
                         },
                         validator: (value) =>
@@ -293,9 +292,11 @@ class _AddCalorieEntryDialogState
               const SizedBox(height: 8),
               TextFormField(
                 controller: _burnedController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Затрачено, ккал'),
-                validator: _validateCalories,
+                readOnly: true,
+                decoration: const InputDecoration(
+                  labelText: 'Затрачено, ккал',
+                  helperText: 'Калории выбранного занятия',
+                ),
               ),
             ],
           ),
