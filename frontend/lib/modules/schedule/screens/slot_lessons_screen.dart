@@ -49,6 +49,10 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
   String? _error;
 
   String get _slotId => widget.slot['id'].toString();
+  String? get _trainerName =>
+      widget.trainerName ?? _slot['trainer_name']?.toString();
+  String? get _roomName =>
+      widget.roomName ?? _slot['room_name']?.toString();
 
   @override
   void initState() {
@@ -68,7 +72,33 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
       // догружаем даты создания, расписание и зону отдельным запросом.
       try {
         final details = await ApiService.getTrainingSlot(_slotId);
-        _slot = {..._slot, ...details};
+        final merged = {..._slot, ...details};
+        // В карточке слота нет имён тренера и помещения — догружаем их по id.
+        if ((merged['trainer_name'] == null ||
+                merged['trainer_name'].toString().isEmpty) &&
+            merged['trainer_id'] != null) {
+          try {
+            final trainer = await ApiService.getUserById(
+              merged['trainer_id'].toString(),
+            );
+            merged['trainer_name'] = trainer.fullName;
+          } catch (_) {
+            // Имя не критично: карточка слота откроется без него.
+          }
+        }
+        if ((merged['room_name'] == null ||
+                merged['room_name'].toString().isEmpty) &&
+            merged['room_id'] != null) {
+          try {
+            final room = await ApiService.getRoomById(
+              merged['room_id'].toString(),
+            );
+            merged['room_name'] = room.name;
+          } catch (_) {
+            // Имя помещения не критично: карточка слота откроется без него.
+          }
+        }
+        _slot = merged;
       } catch (_) {
         // Слот мог быть архивирован — показываем то, что передали.
       }
@@ -96,8 +126,8 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
         context: context,
         builder: (context) => _LessonDetailsDialog(
           lesson: full,
-          trainerName: widget.trainerName,
-          roomName: widget.roomName,
+          trainerName: _trainerName,
+          roomName: _roomName,
           showParticipants: (widget.slot['format'] as int? ?? 1) != 3,
         ),
       );
@@ -264,7 +294,7 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
           builder: (_) => RoomZoneDetailScreen(
             roomId: roomId,
             zone: zone,
-            roomName: widget.roomName ?? _slot['room_name']?.toString(),
+            roomName: _roomName,
           ),
         ),
       );
@@ -395,8 +425,8 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
         children: [
           _SlotSummary(
             slot: _slot,
-            trainerName: widget.trainerName,
-            roomName: widget.roomName,
+            trainerName: _trainerName,
+            roomName: _roomName,
             format: format,
             seriesLabel: widget.seriesLabel,
             groupName: widget.groupName ?? _slot['group_name']?.toString(),
@@ -497,8 +527,8 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
           final lesson = _lessons[index];
           return _LessonCard(
             lesson: lesson,
-            trainerName: widget.trainerName,
-            roomName: widget.roomName,
+            trainerName: _trainerName,
+            roomName: _roomName,
             showParticipants: (widget.slot['format'] as int? ?? 1) != 3,
             onOpen: () => _openDetails(lesson),
             onComplete: lesson['status'] == 'scheduled' &&
