@@ -91,8 +91,30 @@ class ClientApiService extends BaseApiService {
     return User.fromJson(data);
   }
 
-  Future<List<dynamic>> getCalorieTrackingData() async {
-    return await get('/api/client/calorie-tracking');
+  Future<List<dynamic>> getCalorieTrackingData({String? clientId}) async {
+    final endpoint = clientId == null
+        ? '/api/client/calorie-tracking'
+        : '/api/client/calorie-tracking?clientId=$clientId';
+    return await get(endpoint);
+  }
+
+  Future<void> addCalorieTrackingEntry({
+    required DateTime date,
+    required String training,
+    required int consumed,
+    required int burned,
+    String? clientId,
+  }) async {
+    await post(
+      '/api/client/calorie-tracking',
+      body: {
+        'date': date.toUtc().toIso8601String(),
+        'training': training,
+        'consumed': consumed,
+        'burned': burned,
+        'clientId': ?clientId,
+      },
+    );
   }
 
   /// Предпочтения по времени.

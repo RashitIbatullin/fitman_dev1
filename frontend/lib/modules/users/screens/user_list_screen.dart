@@ -650,23 +650,6 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
                                   : null,
                               child: ListTile(
                                 dense: true,
-                                leading: CircleAvatar(
-                                  radius: 20,
-                                  backgroundImage: user.photoUrl != null
-                                      ? NetworkImage(
-                                          Uri.parse(ApiService.baseUrl)
-                                              .replace(path: user.photoUrl!)
-                                              .toString(),
-                                        )
-                                      : null,
-                                  child: user.photoUrl == null
-                                      ? Text(
-                                          user.firstName.isNotEmpty
-                                              ? user.firstName[0]
-                                              : '?',
-                                        )
-                                      : null,
-                                ),
                                 title: Wrap(
                                   spacing: 8,
                                   runSpacing: 4,

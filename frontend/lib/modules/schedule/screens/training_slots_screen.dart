@@ -668,6 +668,7 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
               onPressed: () => _openSlotDialog(),
               icon: const Icon(Icons.add),
               label: const Text('Слот'),
+              shape: const StadiumBorder(),
             )
           : null,
       body: _buildBody(canEdit: canEdit, canArchive: canArchive),
@@ -2076,6 +2077,7 @@ class _TrainingSlotDialogState extends ConsumerState<_TrainingSlotDialog> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<int>(
+                  isExpanded: true,
                   initialValue: _subgroupCount,
                   decoration: const InputDecoration(
                     labelText: 'Подгруппы (станции)',

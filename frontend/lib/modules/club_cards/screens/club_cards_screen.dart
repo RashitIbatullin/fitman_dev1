@@ -201,6 +201,7 @@ class _ClubCardsScreenState extends ConsumerState<ClubCardsScreen> {
               onPressed: _openIssue,
               icon: const Icon(Icons.add_card),
               label: const Text('Выпустить карту'),
+              shape: const StadiumBorder(),
             )
           : null,
       body: LayoutBuilder(
@@ -253,6 +254,7 @@ class _ClubCardsScreenState extends ConsumerState<ClubCardsScreen> {
                             final archivedCard = card.archivedAt != null;
                             return _CardRow(
                               card: card,
+                              hideClientName: hasClient,
                               onTap: () => _openDetail(card),
                               canArchive: canArchive,
                               onArchive: archivedCard
@@ -368,6 +370,7 @@ class _ClubCardsScreenState extends ConsumerState<ClubCardsScreen> {
 class _CardRow extends StatelessWidget {
   const _CardRow({
     required this.card,
+    required this.hideClientName,
     required this.onTap,
     required this.canArchive,
     required this.onArchive,
@@ -375,6 +378,7 @@ class _CardRow extends StatelessWidget {
   });
 
   final ClientClubCard card;
+  final bool hideClientName;
   final VoidCallback onTap;
   final bool canArchive;
   final VoidCallback? onArchive;
@@ -386,82 +390,89 @@ class _CardRow extends StatelessWidget {
     final archived = card.archivedAt != null;
     final statusColor = clubCardStatusColor(card.status);
     final hasActions = canArchive && (onArchive != null || onUnarchive != null);
+    final title = hideClientName ? card.tariffName : card.clientName;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       color: archived ? theme.colorScheme.surfaceContainerHighest : null,
       clipBehavior: Clip.antiAlias,
-      child: ListTile(
+      child: InkWell(
         onTap: onTap,
-        leading: CircleAvatar(
-          backgroundColor: theme.colorScheme.primaryContainer,
-          child: Icon(
-            Icons.card_membership,
-            color: theme.colorScheme.onPrimaryContainer,
-          ),
-        ),
-        title: Text(
-          card.clientName,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 2),
-            Text(
-              card.tariffName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
-            ),
-            Text(
-              '№ ${card.cardNumber} · ${clubCardExpiryLabel(card)}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(14, 12, hasActions ? 4 : 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _StatusChip(
+                    label: clubCardStatusLabel(card.status),
+                    color: statusColor,
+                  ),
+                  if (archived) ...[
+                    const SizedBox(width: 6),
+                    const _StatusChip(label: 'Архив', color: Colors.brown),
+                  ],
+                  if (hasActions)
+                    PopupMenuButton<String>(
+                      tooltip: 'Действия',
+                      padding: EdgeInsets.zero,
+                      onSelected: (action) {
+                        if (action == 'archive') onArchive?.call();
+                        if (action == 'unarchive') onUnarchive?.call();
+                      },
+                      itemBuilder: (context) => [
+                        if (onUnarchive != null)
+                          const PopupMenuItem(
+                            value: 'unarchive',
+                            child: Text('Восстановить'),
+                          ),
+                        if (onArchive != null)
+                          const PopupMenuItem(
+                            value: 'archive',
+                            child: Text('Архивировать'),
+                          ),
+                      ],
+                    ),
+                ],
               ),
-            ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _StatusChip(
-                  label: clubCardStatusLabel(card.status),
-                  color: statusColor,
+              if (!hideClientName) ...[
+                const SizedBox(height: 4),
+                Padding(
+                  padding: EdgeInsets.only(right: hasActions ? 10 : 0),
+                  child: Text(
+                    card.tariffName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
                 ),
-                if (archived) ...[
-                  const SizedBox(height: 4),
-                  const _StatusChip(label: 'Архив', color: Colors.brown),
-                ],
               ],
-            ),
-            if (hasActions)
-              PopupMenuButton<String>(
-                tooltip: 'Действия',
-                onSelected: (action) {
-                  if (action == 'archive') onArchive?.call();
-                  if (action == 'unarchive') onUnarchive?.call();
-                },
-                itemBuilder: (context) => [
-                  if (onUnarchive != null)
-                    const PopupMenuItem(
-                      value: 'unarchive',
-                      child: Text('Восстановить'),
-                    ),
-                  if (onArchive != null)
-                    const PopupMenuItem(
-                      value: 'archive',
-                      child: Text('Архивировать'),
-                    ),
-                ],
+              const SizedBox(height: 4),
+              Padding(
+                padding: EdgeInsets.only(right: hasActions ? 10 : 0),
+                child: Text(
+                  '№ ${card.cardNumber} · ${clubCardExpiryLabel(card)}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );

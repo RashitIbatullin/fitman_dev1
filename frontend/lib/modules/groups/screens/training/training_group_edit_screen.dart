@@ -230,6 +230,7 @@ class _TrainingGroupEditScreenState
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Новый сотрудник',
                   ),
@@ -691,6 +692,7 @@ class _TrainingGroupEditScreenState
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'В группу'),
                   items: otherGroups.map((group) {
                     return DropdownMenuItem(
@@ -997,6 +999,7 @@ class _TrainingGroupEditScreenState
                                     );
                                   }
                                   return DropdownButtonFormField<String>(
+                                    isExpanded: true,
                                     initialValue: _selectedGroupTypeId,
                                     style: Theme.of(
                                       context,
@@ -1079,6 +1082,7 @@ class _TrainingGroupEditScreenState
                                             room.id == _selectedPrimaryRoomId,
                                       );
                                   return DropdownButtonFormField<String?>(
+                                    isExpanded: true,
                                     initialValue: _selectedPrimaryRoomId,
                                     decoration: InputDecoration(
                                       labelText: 'Основное помещение',
@@ -1107,6 +1111,7 @@ class _TrainingGroupEditScreenState
                                           value: _selectedPrimaryRoomId,
                                           child: const Text(
                                             'Текущее помещение',
+                                            maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
@@ -1115,6 +1120,7 @@ class _TrainingGroupEditScreenState
                                           value: room.id,
                                           child: Text(
                                             room.name,
+                                            maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
@@ -1747,6 +1753,7 @@ class _GroupScheduleRuleDialogState extends State<_GroupScheduleRuleDialog> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: DropdownButtonFormField<int>(
+                      isExpanded: true,
                       initialValue: _duration,
                       decoration: const InputDecoration(
                         labelText: 'Длительность',

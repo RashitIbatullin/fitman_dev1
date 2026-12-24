@@ -149,6 +149,7 @@ class _CenterClosuresScreenState extends ConsumerState<CenterClosuresScreen> {
               onPressed: _openCreate,
               icon: const Icon(Icons.event_busy),
               label: const Text('Закрыть центр'),
+              shape: const StadiumBorder(),
             )
           : null,
       body: _buildBody(canEdit: canEdit),
@@ -591,6 +592,7 @@ class _CreateClosureDialogState extends State<_CreateClosureDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               DropdownButtonFormField<int>(
+                isExpanded: true,
                 initialValue: _kind,
                 decoration: const InputDecoration(labelText: 'Вид закрытия'),
                 items: const [

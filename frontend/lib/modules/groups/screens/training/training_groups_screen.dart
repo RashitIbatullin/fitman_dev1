@@ -156,6 +156,7 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
         children: [
           Expanded(
             child: DropdownButtonFormField<String?>(
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Тип группы',
                 border: OutlineInputBorder(),
@@ -198,6 +199,7 @@ class _TrainingGroupsScreenState extends ConsumerState<TrainingGroupsScreen> {
           const SizedBox(width: 8.0),
           Expanded(
             child: DropdownButtonFormField<GroupStatusFilter>(
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Статус',
                 border: OutlineInputBorder(),

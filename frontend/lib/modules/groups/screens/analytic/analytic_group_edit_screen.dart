@@ -172,6 +172,7 @@ class _AnalyticGroupEditScreenState extends ConsumerState<AnalyticGroupEditScree
                 maxLines: 3,
               ),
               DropdownButtonFormField<AnalyticGroupType>(
+                isExpanded: true,
                 initialValue: _selectedType,
                 decoration: const InputDecoration(labelText: 'Тип группы'),
                 items: AnalyticGroupType.values.map((type) {
@@ -274,6 +275,7 @@ class _AnalyticGroupEditScreenState extends ConsumerState<AnalyticGroupEditScree
           Expanded(
             flex: 2,
             child: DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: condition.field.isEmpty ? null : condition.field,
               decoration: const InputDecoration(labelText: 'Поле'),
               items: const [
@@ -298,6 +300,7 @@ class _AnalyticGroupEditScreenState extends ConsumerState<AnalyticGroupEditScree
           Expanded(
             flex: 2,
             child: DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: condition.operator,
               decoration: const InputDecoration(labelText: 'Оператор'),
               items: operatorItems,
@@ -328,6 +331,7 @@ class _AnalyticGroupEditScreenState extends ConsumerState<AnalyticGroupEditScree
     switch (condition.field) {
       case 'gender':
         return DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: condition.value.isEmpty ? null : condition.value,
           decoration: const InputDecoration(labelText: 'Значение'),
           items: const [
@@ -343,6 +347,7 @@ class _AnalyticGroupEditScreenState extends ConsumerState<AnalyticGroupEditScree
       case 'subscription_type':
         // TODO: Fetch subscription types from a catalog
         return DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: condition.value.isEmpty ? null : condition.value,
           decoration: const InputDecoration(labelText: 'Значение'),
           items: const [

@@ -46,9 +46,10 @@ class TrainingProgress with _$TrainingProgress {
 class GoalProgress with _$GoalProgress {
   const factory GoalProgress({
     required String goal,
-    required double currentWeight,
-    required double targetWeight,
-    required int avgDeficit,
+    double? currentWeight,
+    double? startWeight,
+    double? targetWeight,
+    int? avgDeficit,
   }) = _GoalProgress;
 
   factory GoalProgress.fromJson(Map<String, dynamic> json) =>
@@ -60,6 +61,7 @@ class Achievement with _$Achievement {
   const factory Achievement({
     required String icon,
     required String color,
+    @Default('') String title,
   }) = _Achievement;
 
   factory Achievement.fromJson(Map<String, dynamic> json) =>

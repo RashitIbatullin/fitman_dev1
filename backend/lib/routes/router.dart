@@ -1183,6 +1183,12 @@ final Router router = Router()
       CalorieTrackingController.getCalorieTrackingDataForClient,
     )(request),
   )
+  ..post(
+    '/api/client/calorie-tracking',
+    (Request request) => _protectedHandler(
+      CalorieTrackingController.addCalorieTrackingEntry,
+    )(request),
+  )
   ..get(
     '/api/client/progress',
     (Request request) =>

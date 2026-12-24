@@ -151,6 +151,7 @@ class _WorkScheduleScreenState extends ConsumerState<WorkScheduleScreen> {
               const Text('Выберите день недели и отметьте его выходным.'),
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
+                isExpanded: true,
                 value: selectedDay,
                 decoration: const InputDecoration(
                   labelText: 'День недели',

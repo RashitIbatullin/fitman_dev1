@@ -29,42 +29,88 @@ class DashboardController {
 
       final clientRepository = Database().clients;
 
-      // Fetch last 7 measurements for the chart, for the user specified in the URL.
-      final recentMeasurements =
-          await clientRepository.getAnthropometryMeasurements(
-        userId,
-        limit: 7,
-      );
+      // Замеры антропометрии: все нужны для прогресса по весу,
+      // последние семь — для графика.
+      final measurements =
+          await clientRepository.getAnthropometryMeasurements(userId);
+      final stats = await clientRepository.getDashboardStats(userId);
 
-      // TODO: Implement other data fetching from database
+      // Посещаемость считаем по состоявшимся занятиям: пришёл или не пришёл.
+      final heldTrainings = stats.completedTrainings + stats.missedTrainings;
+      final attendance = heldTrainings == 0
+          ? 0
+          : (stats.completedTrainings * 100 / heldTrainings).round();
+
+      final goalName = stats.goalName?.trim();
+      final goalProgress = goalName == null || goalName.isEmpty
+          ? null
+          : GoalProgress(
+              goal: goalName,
+              currentWeight:
+                  measurements.isEmpty ? null : measurements.first.weight,
+              startWeight:
+                  measurements.isEmpty ? null : measurements.last.weight,
+              // Целевой вес и дефицит калорий в системе пока не хранятся.
+              targetWeight: null,
+              avgDeficit: null,
+            );
+
+      final nextTrainingTitle = stats.nextTrainingTitle;
+      final nextTrainingTime = stats.nextTrainingTime;
       final dashboardData = DashboardData(
-        nextTraining: NextTraining(
-          title: 'Силовая тренировка',
-          time: DateTime.now().add(const Duration(days: 1)),
+        nextTraining: nextTrainingTitle == null || nextTrainingTime == null
+            ? null
+            : NextTraining(title: nextTrainingTitle, time: nextTrainingTime),
+        trainingProgress: TrainingProgress(
+          completed: stats.completedTrainings,
+          total: stats.totalTrainings,
+          caloriesBurned: stats.caloriesBurned,
+          attendance: attendance,
         ),
-        trainingProgress: const TrainingProgress(
-          completed: 5,
-          total: 8,
-          caloriesBurned: 1500,
-          attendance: 85,
-        ),
-        goalProgress: const GoalProgress(
-          goal: 'Похудение',
-          currentWeight: 75,
-          targetWeight: 70,
-          avgDeficit: -350,
-        ),
-        achievements: const [
-          Achievement(icon: 'star', color: 'amber'),
-          Achievement(icon: 'local_fire_department', color: 'red'),
-          Achievement(icon: 'fitness_center', color: 'blue'),
-        ],
-        recentMeasurements: recentMeasurements, // Add the real data here
+        goalProgress: goalProgress,
+        achievements: _buildAchievements(stats.completedTrainings),
+        recentMeasurements: measurements.take(7).toList(),
       );
 
       return Response.ok(jsonEncode(dashboardData.toJson()), headers: _headers);
     } catch (error, stackTrace) {
       throw InternalException(cause: error, stackTrace: stackTrace);
     }
+  }
+
+  /// Достижения вычисляются по реальному числу завершённых тренировок.
+  static List<Achievement> _buildAchievements(int completedTrainings) {
+    return [
+      if (completedTrainings >= 1)
+        const Achievement(
+          icon: 'fitness_center',
+          color: 'blue',
+          title: 'Первая тренировка',
+        ),
+      if (completedTrainings >= 5)
+        const Achievement(
+          icon: 'local_fire_department',
+          color: 'red',
+          title: '5 тренировок',
+        ),
+      if (completedTrainings >= 10)
+        const Achievement(
+          icon: 'star',
+          color: 'amber',
+          title: '10 тренировок',
+        ),
+      if (completedTrainings >= 25)
+        const Achievement(
+          icon: 'emoji_events',
+          color: 'amber',
+          title: '25 тренировок',
+        ),
+      if (completedTrainings >= 50)
+        const Achievement(
+          icon: 'military_tech',
+          color: 'amber',
+          title: '50 тренировок',
+        ),
+    ];
   }
 }

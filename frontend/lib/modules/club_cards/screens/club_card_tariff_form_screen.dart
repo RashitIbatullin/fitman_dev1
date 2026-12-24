@@ -373,6 +373,7 @@ class _ClubCardTariffFormScreenState
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
+              isExpanded: true,
               key: ValueKey('club-card-limit-mode-$_visitLimitMode'),
               initialValue: _visitLimitMode,
               decoration: const InputDecoration(

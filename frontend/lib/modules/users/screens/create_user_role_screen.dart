@@ -47,6 +47,7 @@ class _CreateUserRoleScreenState extends State<CreateUserRoleScreen> {
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _selectedRole,
                     decoration: const InputDecoration(
                       labelText: 'Роль',

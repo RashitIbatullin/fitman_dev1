@@ -162,6 +162,7 @@ class _RoomClosuresScreenState extends ConsumerState<RoomClosuresScreen> {
               onPressed: _openCreate,
               icon: const Icon(Icons.event_busy),
               label: const Text('Закрыть помещение'),
+              shape: const StadiumBorder(),
             )
           : null,
       body: _buildBody(canEdit: canEdit),
@@ -645,6 +646,7 @@ class _CreateRoomClosureDialogState extends State<_CreateRoomClosureDialog> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
+                isExpanded: true,
                 initialValue: _kind,
                 decoration: const InputDecoration(labelText: 'Вид закрытия'),
                 items: const [

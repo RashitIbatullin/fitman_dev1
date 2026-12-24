@@ -106,6 +106,7 @@ class _ServicePurchaseEditScreenState
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int>(
+                    isExpanded: true,
                     initialValue: _paymentStatus,
                     decoration: const InputDecoration(
                       labelText: 'Статус оплаты',

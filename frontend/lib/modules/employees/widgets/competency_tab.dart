@@ -71,6 +71,7 @@ class CompetencyTabState extends ConsumerState<CompetencyTab> {
                 autofocus: true,
               ),
               DropdownButtonFormField<CompetencyLevel>(
+                isExpanded: true,
                 initialValue: selectedLevel,
                 hint: const Text('Уровень'),
                 onChanged: (level) {

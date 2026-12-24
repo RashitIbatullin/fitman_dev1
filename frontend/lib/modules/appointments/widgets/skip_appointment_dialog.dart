@@ -72,6 +72,7 @@ class _SkipAppointmentDialogState extends State<SkipAppointmentDialog> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
+              isExpanded: true,
               initialValue: _party,
               decoration: const InputDecoration(
                 labelText: 'Сторона',
@@ -89,6 +90,7 @@ class _SkipAppointmentDialogState extends State<SkipAppointmentDialog> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
+              isExpanded: true,
               initialValue: _reason,
               decoration: const InputDecoration(
                 labelText: 'Причина',

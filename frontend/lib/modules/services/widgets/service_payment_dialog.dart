@@ -74,6 +74,7 @@ class _ServicePaymentDialogState extends State<ServicePaymentDialog> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<int>(
+                isExpanded: true,
                 initialValue: _paymentSource,
                 decoration: const InputDecoration(
                   labelText: 'Способ оплаты',

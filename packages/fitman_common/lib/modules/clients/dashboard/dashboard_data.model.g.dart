@@ -70,15 +70,17 @@ Map<String, dynamic> _$$TrainingProgressImplToJson(
 _$GoalProgressImpl _$$GoalProgressImplFromJson(Map<String, dynamic> json) =>
     _$GoalProgressImpl(
       goal: json['goal'] as String,
-      currentWeight: (json['current_weight'] as num).toDouble(),
-      targetWeight: (json['target_weight'] as num).toDouble(),
-      avgDeficit: (json['avg_deficit'] as num).toInt(),
+      currentWeight: (json['current_weight'] as num?)?.toDouble(),
+      startWeight: (json['start_weight'] as num?)?.toDouble(),
+      targetWeight: (json['target_weight'] as num?)?.toDouble(),
+      avgDeficit: (json['avg_deficit'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$$GoalProgressImplToJson(_$GoalProgressImpl instance) =>
     <String, dynamic>{
       'goal': instance.goal,
       'current_weight': instance.currentWeight,
+      'start_weight': instance.startWeight,
       'target_weight': instance.targetWeight,
       'avg_deficit': instance.avgDeficit,
     };
@@ -87,7 +89,12 @@ _$AchievementImpl _$$AchievementImplFromJson(Map<String, dynamic> json) =>
     _$AchievementImpl(
       icon: json['icon'] as String,
       color: json['color'] as String,
+      title: json['title'] as String? ?? '',
     );
 
 Map<String, dynamic> _$$AchievementImplToJson(_$AchievementImpl instance) =>
-    <String, dynamic>{'icon': instance.icon, 'color': instance.color};
+    <String, dynamic>{
+      'icon': instance.icon,
+      'color': instance.color,
+      'title': instance.title,
+    };

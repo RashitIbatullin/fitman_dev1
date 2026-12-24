@@ -73,6 +73,7 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
               ),
               // 2. Тип
               DropdownButtonFormField<RoomType>(
+                isExpanded: true,
                 initialValue: _selectedRoomType,
                 decoration: const InputDecoration(labelText: 'Тип помещения *'),
                 items: RoomType.values.map((type) {
@@ -138,6 +139,7 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
                     });
                   }
                   return DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _selectedBuildingId,
                     decoration: InputDecoration(
                       labelText: 'Здание *',
@@ -158,7 +160,11 @@ class _RoomCreateScreenState extends ConsumerState<RoomCreateScreen> {
                     items: activeBuildings.map((building) {
                       return DropdownMenuItem<String>(
                         value: building.id,
-                        child: Text(building.name),
+                        child: Text(
+                          building.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       );
                     }).toList(),
                     onChanged: (value) {

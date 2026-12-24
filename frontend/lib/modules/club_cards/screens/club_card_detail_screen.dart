@@ -38,41 +38,52 @@ class ClubCardDetailScreen extends ConsumerWidget {
     final canArchive =
         !isOwn && permissions.contains('client_club_cards.archive');
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isOwn ? 'Моя клубная карта' : 'Клубная карта'),
-        actions: [
-          IconButton(
-            tooltip: 'Обновить',
-            onPressed: () => _refresh(ref, cardId),
-            icon: const Icon(Icons.refresh),
-          ),
-          cardAsync.when(
-            data: (card) {
-              final items = _menuItems(
-                card,
-                canEdit: canEdit,
-                canArchive: canArchive,
-              );
-              if (items.isEmpty) return const SizedBox.shrink();
-              return PopupMenuButton<String>(
-                tooltip: 'Действия',
-                onSelected: (action) => _onAction(context, ref, action, card),
-                itemBuilder: (context) => items,
-              );
-            },
-            loading: () => const SizedBox.shrink(),
-            error: (error, stackTrace) => const SizedBox.shrink(),
-          ),
-        ],
-      ),
-      body: cardAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => _ErrorState(
-          message: 'Не удалось загрузить карту: $error',
-          onRetry: () => _refresh(ref, cardId),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(isOwn ? 'Моя клубная карта' : 'Клубная карта'),
+          actions: [
+            IconButton(
+              tooltip: 'Обновить',
+              onPressed: () => _refresh(ref, cardId),
+              icon: const Icon(Icons.refresh),
+            ),
+            cardAsync.when(
+              data: (card) {
+                final items = _menuItems(
+                  card,
+                  canEdit: canEdit,
+                  canArchive: canArchive,
+                );
+                if (items.isEmpty) return const SizedBox.shrink();
+                return PopupMenuButton<String>(
+                  tooltip: 'Действия',
+                  onSelected: (action) => _onAction(context, ref, action, card),
+                  itemBuilder: (context) => items,
+                );
+              },
+              loading: () => const SizedBox.shrink(),
+              error: (error, stackTrace) => const SizedBox.shrink(),
+            ),
+          ],
+          bottom: cardAsync.hasValue
+              ? const TabBar(
+                  tabs: [
+                    Tab(text: 'Карта'),
+                    Tab(text: 'История операций'),
+                  ],
+                )
+              : null,
         ),
-        data: (card) => _CardBody(card: card, isOwn: isOwn),
+        body: cardAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stackTrace) => _ErrorState(
+            message: 'Не удалось загрузить карту: $error',
+            onRetry: () => _refresh(ref, cardId),
+          ),
+          data: (card) => _CardBody(card: card, isOwn: isOwn),
+        ),
       ),
     );
   }
@@ -394,6 +405,15 @@ class _CardBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return TabBarView(
+      children: [
+        _buildCardTab(context),
+        _OperationsHistoryTab(operations: card.operations),
+      ],
+    );
+  }
+
+  Widget _buildCardTab(BuildContext context) {
     final theme = Theme.of(context);
     final accessColor = card.accessAllowed
         ? Colors.green
@@ -489,8 +509,6 @@ class _CardBody extends StatelessWidget {
         ],
         const SizedBox(height: 12),
         _ServicesCard(card: card),
-        const SizedBox(height: 12),
-        _OperationsCard(operations: card.operations),
       ],
     );
   }
@@ -754,51 +772,113 @@ class _ServicesCard extends StatelessWidget {
   }
 }
 
-class _OperationsCard extends StatelessWidget {
-  const _OperationsCard({required this.operations});
+/// Вкладка «История операций» с поиском по тексту.
+class _OperationsHistoryTab extends StatefulWidget {
+  const _OperationsHistoryTab({required this.operations});
 
   final List<ClientClubCardOperation> operations;
 
   @override
+  State<_OperationsHistoryTab> createState() => _OperationsHistoryTabState();
+}
+
+class _OperationsHistoryTabState extends State<_OperationsHistoryTab> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  String _searchableText(ClientClubCardOperation operation) {
+    return [
+      clubCardOperationLabel(operation.kind),
+      clubCardOperationDetails(operation),
+      formatClubCardDateTime(operation.occurredAt),
+      operation.createdByName ?? '',
+    ].join(' ').toLowerCase();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'История операций',
-              style: Theme.of(context).textTheme.titleMedium,
+    final query = _query.trim().toLowerCase();
+    final operations = query.isEmpty
+        ? widget.operations
+        : widget.operations
+              .where((operation) => _searchableText(operation).contains(query))
+              .toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 8.0),
+          child: TextField(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _query = value),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Поиск по истории операций',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Очистить поиск',
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
             ),
-            const SizedBox(height: 4),
-            if (operations.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('Операций пока нет'),
-              )
-            else
-              for (final operation in operations)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(clubCardOperationIcon(operation.kind)),
-                  title: Text(clubCardOperationLabel(operation.kind)),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (clubCardOperationDetails(operation).isNotEmpty)
-                        Text(clubCardOperationDetails(operation)),
-                      Text(
-                        '${formatClubCardDateTime(operation.occurredAt)}'
-                        '${operation.createdByName == null || operation.createdByName!.isEmpty ? '' : ' · ${operation.createdByName}'}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-          ],
+          ),
         ),
-      ),
+        Expanded(
+          child: operations.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Text(
+                      query.isEmpty
+                          ? 'Операций пока нет'
+                          : 'По запросу ничего не найдено',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 32.0),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  itemCount: operations.length,
+                  itemBuilder: (context, index) {
+                    final operation = operations[index];
+                    final details = clubCardOperationDetails(operation);
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8.0),
+                      child: ListTile(
+                        leading: Icon(
+                          clubCardOperationIcon(operation.kind),
+                        ),
+                        title: Text(clubCardOperationLabel(operation.kind)),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (details.isNotEmpty) Text(details),
+                            Text(
+                              '${formatClubCardDateTime(operation.occurredAt)}'
+                              '${operation.createdByName == null || operation.createdByName!.isEmpty ? '' : ' · ${operation.createdByName}'}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
@@ -1107,6 +1187,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<int>(
+              isExpanded: true,
               key: ValueKey('club-card-payment-source-$_source'),
               initialValue: _source,
               decoration: const InputDecoration(

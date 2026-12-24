@@ -143,6 +143,7 @@ class _SupportStaffEditScreenState
                       value!.isEmpty ? 'Введите название' : null,
                 ),
                 DropdownButtonFormField<CompetencyLevel>(
+                  isExpanded: true,
                   initialValue: selectedLevel,
                   decoration: const InputDecoration(labelText: 'Уровень'),
                   items: CompetencyLevel.values.map((level) {
@@ -267,6 +268,7 @@ class _SupportStaffEditScreenState
                 decoration: const InputDecoration(labelText: 'Email'),
               ),
               DropdownButtonFormField<EmploymentType>(
+                isExpanded: true,
                 initialValue: _employmentType,
                 decoration: const InputDecoration(labelText: 'Тип занятости'),
                 items: EmploymentType.values
@@ -288,6 +290,7 @@ class _SupportStaffEditScreenState
                 },
               ),
               DropdownButtonFormField<StaffCategory>(
+                isExpanded: true,
                 initialValue: _staffCategory,
                 decoration: const InputDecoration(labelText: 'Категория'),
                 items: StaffCategory.values

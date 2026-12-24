@@ -920,8 +920,21 @@ class ApiService {
 
   static Future<User> updateClientProfile(Map<String, dynamic> profileData) =>
       _clientApi.updateClientProfile(profileData);
-  static Future<List<dynamic>> getCalorieTrackingData() =>
-      _clientApi.getCalorieTrackingData();
+  static Future<List<dynamic>> getCalorieTrackingData({String? clientId}) =>
+      _clientApi.getCalorieTrackingData(clientId: clientId);
+  static Future<void> addCalorieTrackingEntry({
+    required DateTime date,
+    required String training,
+    required int consumed,
+    required int burned,
+    String? clientId,
+  }) => _clientApi.addCalorieTrackingEntry(
+    date: date,
+    training: training,
+    consumed: consumed,
+    burned: burned,
+    clientId: clientId,
+  );
   static Future<Map<String, dynamic>> getClientPreferences({
     String? clientId,
   }) => _clientApi.getClientPreferences(clientId: clientId);
