@@ -113,53 +113,55 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
           return Card(
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Icon(
-                    _formatIcon(item.format),
-                    color: canceled ? Colors.red : Colors.blueGrey,
-                  ),
-                  title: Text(
-                    '${CenterTime.format(item.startTime, 'd MMM, HH:mm', locale: 'ru')}–'
-                    '${CenterTime.format(item.endTime, 'HH:mm')} · ${item.formatTitle}',
-                    style: TextStyle(
-                      decoration: canceled ? TextDecoration.lineThrough : null,
+            child: ListTile(
+              leading: Icon(
+                _formatIcon(item.format),
+                color: canceled ? Colors.red : Colors.blueGrey,
+              ),
+              title: Text(
+                '${CenterTime.format(item.startTime, 'd MMM, HH:mm', locale: 'ru')}–'
+                '${CenterTime.format(item.endTime, 'HH:mm')} · ${item.formatTitle}',
+                style: TextStyle(
+                  decoration: canceled ? TextDecoration.lineThrough : null,
+                ),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [
+                        item.trainingPlanName,
+                        if (item.roomName != null) item.roomName!,
+                        if (item.zoneName != null) item.zoneName!,
+                        'Тренер: ${item.trainerName}',
+                        if (item.groupName != null) item.groupName!,
+                        if (item.participantsCount > 1)
+                          'участников: ${item.participantsCount}',
+                        if (canceled && item.cancelReasonTitle != null)
+                          'Причина: ${item.cancelReasonTitle}',
+                      ].join(' · '),
                     ),
-                  ),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          [
-                            item.trainingPlanName,
-                            if (item.roomName != null) item.roomName!,
-                            if (item.zoneName != null) item.zoneName!,
-                            'Тренер: ${item.trainerName}',
-                            if (item.groupName != null) item.groupName!,
-                            if (item.participantsCount > 1)
-                              'участников: ${item.participantsCount}',
-                            if (canceled && item.cancelReasonTitle != null)
-                              'Причина: ${item.cancelReasonTitle}',
-                          ].join(' · '),
+                    if (item.rescheduledFrom != null)
+                      Text(
+                        'Перенесено с '
+                        '${CenterTime.format(item.rescheduledFrom!, 'dd.MM.yyyy HH:mm')}'
+                        '${rescheduleReason.isEmpty ? '' : '\nПричина: $rescheduleReason'}',
+                        style: TextStyle(
+                          color: Colors.orange.shade800,
+                          fontSize: 12,
                         ),
-                        if (item.rescheduledFrom != null)
-                          Text(
-                            'Перенесено с '
-                            '${CenterTime.format(item.rescheduledFrom!, 'dd.MM.yyyy HH:mm')}'
-                            '${rescheduleReason.isEmpty ? '' : '\nПричина: $rescheduleReason'}',
-                            style: TextStyle(
-                              color: Colors.orange.shade800,
-                              fontSize: 12,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  isThreeLine: true,
-                  trailing: Chip(
+                      ),
+                  ],
+                ),
+              ),
+              isThreeLine: true,
+              trailing: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Chip(
                     label: Text(item.statusTitle),
                     backgroundColor: _getStatusColor(item.status).withAlpha(28),
                     labelStyle: TextStyle(
@@ -167,20 +169,22 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                       fontSize: 11,
                     ),
                   ),
-                ),
-                if (showSlotButton)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _openSlot(item),
-                        icon: const Icon(Icons.layers_outlined, size: 18),
-                        label: const Text('Слот'),
+                  if (showSlotButton) ...[
+                    const SizedBox(height: 2),
+                    TextButton.icon(
+                      onPressed: () => _openSlot(item),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 30),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
+                      icon: const Icon(Icons.layers_outlined, size: 16),
+                      label: const Text('Слот', style: TextStyle(fontSize: 12)),
                     ),
-                  ),
-              ],
+                  ],
+                ],
+              ),
             ),
           );
         },
