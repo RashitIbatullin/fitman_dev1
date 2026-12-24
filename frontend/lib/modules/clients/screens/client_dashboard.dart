@@ -1218,7 +1218,7 @@ class _ClientServicesCard extends ConsumerWidget {
 
               return Column(
                 children: [
-                  for (final purchase in active.take(3))
+                  for (final purchase in active)
                     ListTile(
                       dense: true,
                       title: Text(
@@ -1235,14 +1235,6 @@ class _ClientServicesCard extends ConsumerWidget {
                         ),
                       ),
                       onTap: onOpen,
-                    ),
-                  if (active.length > 3)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 8.0),
-                      child: Text(
-                        'Ещё ${active.length - 3}',
-                        style: theme.textTheme.bodySmall,
-                      ),
                     ),
                   const SizedBox(height: 4),
                 ],

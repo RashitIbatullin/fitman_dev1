@@ -7,12 +7,14 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../../screens/shared/profile_screen.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../../clients/providers/dashboard_provider.dart';
 import '../../catalogs/configs/catalog_configs.dart';
 import '../../catalogs/providers/catalog_providers.dart';
 import '../../catalogs/ui/catalog_form_screen.dart';
 import '../../groups/screens/training/training_group_detail_screen.dart';
 import '../../rooms/screens/room/room_detail_screen.dart';
 import '../../rooms/screens/room/room_zone_detail_screen.dart';
+import '../../services/providers/services_provider.dart';
 import '../utils/training_slot_status_ui.dart';
 
 /// Карточка слота с вкладками «Слот» и «Занятия».
@@ -53,6 +55,20 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
       widget.trainerName ?? _slot['trainer_name']?.toString();
   String? get _roomName =>
       widget.roomName ?? _slot['room_name']?.toString();
+
+  /// Сбрасывает кэш карточки клиента после завершения его занятия.
+  void _invalidateClientProgress(Map<String, dynamic> lesson) {
+    final clientIds = (lesson['participants'] as List? ?? const [])
+        .whereType<Map>()
+        .map((participant) => participant['client_id']?.toString())
+        .whereType<String>()
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    for (final clientId in clientIds) {
+      ref.invalidate(dashboardDataProvider(clientId));
+      ref.invalidate(clientServicesProvider(clientId));
+    }
+  }
 
   @override
   void initState() {
@@ -133,6 +149,7 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
       );
       if (!mounted) return;
       await _load();
+      _invalidateClientProgress(full);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -209,6 +226,7 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
       if (!mounted) return;
       await _load();
       if (!mounted) return;
+      _invalidateClientProgress(lesson);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Занятие завершено')));
