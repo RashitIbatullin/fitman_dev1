@@ -242,7 +242,7 @@ class ClientDashboard extends ConsumerWidget {
               leading: const Icon(Icons.track_changes),
               title: const Text('Калории'),
               onTap: () => handleDrawerTap(
-                CalorieTrackingPage(clientId: client?.id),
+                CalorieTrackingPage(clientId: user.id),
               ),
             ),
             ListTile(
@@ -1498,7 +1498,7 @@ class _CaloriesTodayCard extends ConsumerWidget {
                 data: (items) {
                   final now = CenterTime.now();
                   final today = items.where((item) {
-                    final local = CenterTime.from(item.date);
+                    final local = CenterTime.from(item.createdAt ?? item.date);
                     return local.year == now.year &&
                         local.month == now.month &&
                         local.day == now.day;

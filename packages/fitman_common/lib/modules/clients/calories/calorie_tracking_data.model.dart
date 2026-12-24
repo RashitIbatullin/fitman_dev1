@@ -7,6 +7,7 @@ part 'calorie_tracking_data.model.g.dart';
 class CalorieTrackingData with _$CalorieTrackingData {
   const factory CalorieTrackingData({
     required DateTime date,
+    DateTime? createdAt,
     required String training,
     required int consumed,
     required int burned,

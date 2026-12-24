@@ -284,7 +284,7 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
       final conn = await _connection;
       final result = await conn.execute(
         Sql.named('''
-          SELECT date, training, consumed, burned,
+          SELECT date, created_at, training, consumed, burned,
                  consumed - burned AS balance
             FROM calorie_tracking_entries
            WHERE user_id = CAST(@clientId AS uuid)
@@ -298,6 +298,7 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
         final map = row.toColumnMap();
         return <String, dynamic>{
           'date': (map['date'] as DateTime).toIso8601String(),
+          'created_at': (map['created_at'] as DateTime).toIso8601String(),
           'training': map['training'] as String? ?? '',
           'consumed': (map['consumed'] as num?)?.toInt() ?? 0,
           'burned': (map['burned'] as num?)?.toInt() ?? 0,
