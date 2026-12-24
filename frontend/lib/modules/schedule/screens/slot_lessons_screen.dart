@@ -156,6 +156,47 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
     await _load();
   }
 
+  Future<void> _completeLesson(Map<String, dynamic> lesson) async {
+    final participants = (lesson['participants'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+    if (participants.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('В занятии нет участников')),
+      );
+      return;
+    }
+    final attendance = await showDialog<Map<String, int>>(
+      context: context,
+      builder: (context) => _CompleteLessonDialog(participants: participants),
+    );
+    if (attendance == null || !mounted) return;
+    try {
+      await ApiService.completeTrainingLesson(
+        lesson['id'].toString(),
+        attendance: attendance,
+      );
+      if (!mounted) return;
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Занятие завершено')));
+    } catch (error) {
+      if (!mounted) return;
+      final colors = Theme.of(context).colorScheme;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: colors.error,
+          content: Text(
+            'Не удалось завершить занятие: $error',
+            style: TextStyle(color: colors.onError),
+          ),
+        ),
+      );
+    }
+  }
+
   void _showLookupError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(
@@ -460,6 +501,11 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
             roomName: widget.roomName,
             showParticipants: (widget.slot['format'] as int? ?? 1) != 3,
             onOpen: () => _openDetails(lesson),
+            onComplete: lesson['status'] == 'scheduled' &&
+                    lesson['published_at'] != null &&
+                    (lesson['participants'] as List? ?? const []).isNotEmpty
+                ? () => _completeLesson(lesson)
+                : null,
             onCancel: () => _cancel(lesson),
             onReschedule: () => _reschedule(lesson),
           );
@@ -799,6 +845,7 @@ class _LessonCard extends StatelessWidget {
     required this.roomName,
     required this.showParticipants,
     required this.onOpen,
+    required this.onComplete,
     required this.onCancel,
     required this.onReschedule,
   });
@@ -808,6 +855,7 @@ class _LessonCard extends StatelessWidget {
   final String? roomName;
   final bool showParticipants;
   final VoidCallback onOpen;
+  final VoidCallback? onComplete;
   final VoidCallback onCancel;
   final VoidCallback onReschedule;
 
@@ -901,10 +949,16 @@ class _LessonCard extends StatelessWidget {
                     PopupMenuButton<String>(
                       tooltip: 'Действия',
                       onSelected: (value) {
+                        if (value == 'complete') onComplete?.call();
                         if (value == 'cancel') onCancel();
                         if (value == 'reschedule') onReschedule();
                       },
                       itemBuilder: (context) => [
+                        if (onComplete != null)
+                          const PopupMenuItem(
+                            value: 'complete',
+                            child: Text('Завершить занятие'),
+                          ),
                         const PopupMenuItem(
                           value: 'reschedule',
                           child: Text('Перенести'),
