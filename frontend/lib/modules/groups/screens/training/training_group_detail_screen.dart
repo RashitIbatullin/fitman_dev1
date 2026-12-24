@@ -269,6 +269,13 @@ class _TrainingGroupDetailScreenState
     String? roomTitle,
     String? programTitle,
   ) {
+    // Участники в карточке — по алфавиту ФИО.
+    final sortedMembers = [..._members]
+      ..sort(
+        (a, b) => (userById(a)?.fullName ?? a).toLowerCase().compareTo(
+          (userById(b)?.fullName ?? b).toLowerCase(),
+        ),
+      );
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -346,7 +353,7 @@ class _TrainingGroupDetailScreenState
               if (_members.isEmpty)
                 const Text('В группе пока нет участников')
               else
-                for (final memberId in _members)
+                for (final memberId in sortedMembers)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(
