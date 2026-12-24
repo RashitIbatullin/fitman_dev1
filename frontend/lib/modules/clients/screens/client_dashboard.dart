@@ -232,6 +232,14 @@ class ClientDashboard extends ConsumerWidget {
               title: const Text('Занятия'),
               onTap: () => handleDrawerTap(SessionsPage(userId: user.id)),
             ),
+            if (canSell)
+              ListTile(
+                leading: const Icon(Icons.add_task),
+                title: const Text('Записать на занятие'),
+                onTap: () => handleDrawerTap(
+                  const TrainingSlotsScreen(pickSlotForLessonOnStart: true),
+                ),
+              ),
             ListTile(
               leading: const Icon(Icons.schedule),
               title: const Text('Предпочтения по времени'),
@@ -318,7 +326,6 @@ class ClientDashboard extends ConsumerWidget {
                 navigateTo,
                 user: user,
                 isStaffView: client != null,
-                canSell: canSell,
               ),
               const SizedBox(height: 16),
               _CaloriesTodayCard(
@@ -647,7 +654,6 @@ class ClientDashboard extends ConsumerWidget {
     void Function(Widget) navigateTo, {
     required User user,
     required bool isStaffView,
-    required bool canSell,
   }) {
     final tiles = <Widget>[
       _QuickTile(
@@ -676,15 +682,6 @@ class ClientDashboard extends ConsumerWidget {
           onTap: () => navigateTo(const MyManagerPage()),
         ),
       ],
-      if (isStaffView && canSell)
-        _QuickTile(
-          icon: Icons.add_task,
-          label: 'Записать на занятие',
-          color: _kGreen,
-          onTap: () => navigateTo(
-            const TrainingSlotsScreen(pickSlotForLessonOnStart: true),
-          ),
-        ),
     ];
 
     // Плитки быстрых действий в два столбца.
