@@ -1156,14 +1156,25 @@ String _formatTimeUntil(Duration duration) {
 }
 
 /// Активные услуги и абонементы клиента с переходом в полный список.
-class _ClientServicesCard extends ConsumerWidget {
+class _ClientServicesCard extends ConsumerStatefulWidget {
   const _ClientServicesCard({required this.clientId, required this.onOpen});
 
   final String clientId;
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ClientServicesCard> createState() => _ClientServicesCardState();
+}
+
+class _ClientServicesCardState extends ConsumerState<_ClientServicesCard> {
+  static const int _collapsedCount = 3;
+  bool _showAll = false;
+
+  String get clientId => widget.clientId;
+  VoidCallback get onOpen => widget.onOpen;
+
+  @override
+  Widget build(BuildContext context) {
     final servicesAsync = ref.watch(clientServicesProvider(clientId));
     final theme = Theme.of(context);
 
@@ -1198,6 +1209,10 @@ class _ClientServicesCard extends ConsumerWidget {
                   )
                   .toList()
                 ..sort((a, b) {
+                  final aActivity = a.lastActivityAt ?? a.purchaseDate;
+                  final bActivity = b.lastActivityAt ?? b.purchaseDate;
+                  final byActivity = bActivity.compareTo(aActivity);
+                  if (byActivity != 0) return byActivity;
                   final aDate = a.actualExpiryDate ?? a.expiryDate;
                   final bDate = b.actualExpiryDate ?? b.expiryDate;
                   if (aDate == null && bDate == null) return 0;
@@ -1216,9 +1231,12 @@ class _ClientServicesCard extends ConsumerWidget {
                 );
               }
 
+              final visible = _showAll
+                  ? active
+                  : active.take(_collapsedCount).toList();
               return Column(
                 children: [
-                  for (final purchase in active)
+                  for (final purchase in visible)
                     ListTile(
                       dense: true,
                       title: Text(
@@ -1235,6 +1253,28 @@ class _ClientServicesCard extends ConsumerWidget {
                         ),
                       ),
                       onTap: onOpen,
+                    ),
+                  if (active.length > _collapsedCount)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8.0, 0.0, 8.0, 4.0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () =>
+                              setState(() => _showAll = !_showAll),
+                          icon: Icon(
+                            _showAll
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                            size: 18,
+                          ),
+                          label: Text(
+                            _showAll
+                                ? 'Свернуть'
+                                : 'Показать все (${active.length})',
+                          ),
+                        ),
+                      ),
                     ),
                   const SizedBox(height: 4),
                 ],
