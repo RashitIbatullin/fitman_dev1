@@ -1486,7 +1486,7 @@ class _CaloriesTodayCard extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Калории сегодня',
+                      'Калории за сегодня',
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
