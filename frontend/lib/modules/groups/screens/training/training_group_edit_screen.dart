@@ -19,6 +19,7 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:intl/intl.dart';
 import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:fitman_app/modules/rooms/screens/room/room_detail_screen.dart';
+import '../../../catalogs/providers/catalog_providers.dart';
 
 import '../../../../utils/center_time.dart';
 
@@ -42,6 +43,7 @@ class _TrainingGroupEditScreenState
   String? _selectedPrimaryInstructorId;
   String? _selectedPrimaryRoomId;
   String? _selectedResponsibleManagerId;
+  String? _selectedProgramId;
   late TextEditingController _maxParticipantsController;
 
   late DateTime _startDate;
@@ -130,6 +132,7 @@ class _TrainingGroupEditScreenState
       _selectedPrimaryInstructorId = group.primaryInstructorId;
       _selectedPrimaryRoomId = group.primaryRoomId;
       _selectedResponsibleManagerId = group.responsibleManagerId;
+      _selectedProgramId = group.programId;
       _maxParticipantsController.text = group.maxParticipants.toString();
       _startDate = group.startDate;
       _endDate = group.endDate;
@@ -567,6 +570,7 @@ class _TrainingGroupEditScreenState
           primaryInstructorId: _selectedPrimaryInstructorId,
           primaryRoomId: _selectedPrimaryRoomId,
           responsibleManagerId: _selectedResponsibleManagerId,
+          programId: _selectedProgramId,
           maxParticipants: int.parse(_maxParticipantsController.text),
           startDate: _startDate,
           endDate: _endDate,
@@ -592,6 +596,7 @@ class _TrainingGroupEditScreenState
           primaryRoomId: _selectedPrimaryRoomId,
           responsibleManagerId:
               _selectedResponsibleManagerId, // Pass null if it was cleared
+          programId: _selectedProgramId,
           maxParticipants: int.parse(_maxParticipantsController.text),
           startDate: _startDate,
           endDate: _endDate,
@@ -1136,6 +1141,64 @@ class _TrainingGroupEditScreenState
                                 loading: () => const LinearProgressIndicator(),
                                 error: (error, stackTrace) => Text(
                                   'Не удалось загрузить помещения: $error',
+                                ),
+                              ),
+                          ref
+                              .watch(trainingPlansCatalogProvider(false))
+                              .when(
+                                data: (plans) {
+                                  final hasCurrent =
+                                      _selectedProgramId != null &&
+                                      !plans.any(
+                                        (plan) => plan.id == _selectedProgramId,
+                                      );
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: DropdownButtonFormField<String?>(
+                                      isExpanded: true,
+                                      initialValue: _selectedProgramId,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Программа тренировок',
+                                      ),
+                                      items: [
+                                        const DropdownMenuItem<String?>(
+                                          value: null,
+                                          child: Text('Не выбрана'),
+                                        ),
+                                        if (hasCurrent)
+                                          DropdownMenuItem<String?>(
+                                            value: _selectedProgramId,
+                                            child: const Text(
+                                              'Текущая программа',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        for (final plan in plans)
+                                          DropdownMenuItem<String?>(
+                                            value: plan.id,
+                                            child: Text(
+                                              plan.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                      ],
+                                      onChanged: (value) => setState(() {
+                                        _selectedProgramId = value;
+                                      }),
+                                    ),
+                                  );
+                                },
+                                loading: () => const Padding(
+                                  padding: EdgeInsets.only(top: 12),
+                                  child: LinearProgressIndicator(),
+                                ),
+                                error: (error, stackTrace) => Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Text(
+                                    'Не удалось загрузить программы: $error',
+                                  ),
                                 ),
                               ),
                           TextFormField(

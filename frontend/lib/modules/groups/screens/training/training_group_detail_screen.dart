@@ -15,6 +15,7 @@ import '../../../../screens/shared/profile_screen.dart';
 import '../../providers/group_providers.dart';
 import '../../../schedule/screens/slot_lessons_screen.dart';
 import '../../../../utils/center_time.dart';
+import '../../../catalogs/providers/catalog_providers.dart';
 import '../../widgets/training/group_announcements_tab.dart';
 import '../../widgets/training/group_history_tab.dart';
 import '../../widgets/training/group_photos_tab.dart';
@@ -152,6 +153,11 @@ class _TrainingGroupDetailScreenState
         .where((type) => type.id == group?.trainingGroupTypeId)
         .toList();
     final typeTitle = typeMatches.isEmpty ? null : typeMatches.first.title;
+    final plans =
+        ref.watch(trainingPlansCatalogProvider(false)).valueOrNull ?? const [];
+    final planMatches =
+        plans.where((plan) => plan.id == group?.programId).toList();
+    final programTitle = planMatches.isEmpty ? null : planMatches.first.name;
     final currentUser = ref.watch(authProvider).value?.user;
     final canManage = _canManageGroup(currentUser, group);
     final canAnnounce = _canAnnounce(currentUser, group);
@@ -195,6 +201,7 @@ class _TrainingGroupDetailScreenState
           userById: userById,
           typeTitle: typeTitle,
           roomTitle: roomTitle,
+          programTitle: programTitle,
           currentUser: currentUser,
           canManage: canManage,
           canAnnounce: canAnnounce,
@@ -208,6 +215,7 @@ class _TrainingGroupDetailScreenState
     required User? Function(String?) userById,
     required String? typeTitle,
     required String? roomTitle,
+    required String? programTitle,
     required User? currentUser,
     required bool canManage,
     required bool canAnnounce,
@@ -235,7 +243,7 @@ class _TrainingGroupDetailScreenState
     }
     return TabBarView(
       children: [
-        _buildOverview(group, userById, typeTitle, roomTitle),
+        _buildOverview(group, userById, typeTitle, roomTitle, programTitle),
         _buildSchedule(group, userById),
         GroupAnnouncementsTab(
           groupId: widget.groupId,
@@ -259,6 +267,7 @@ class _TrainingGroupDetailScreenState
     User? Function(String?) userById,
     String? typeTitle,
     String? roomTitle,
+    String? programTitle,
   ) {
     return RefreshIndicator(
       onRefresh: _load,
@@ -272,6 +281,12 @@ class _TrainingGroupDetailScreenState
                 Text(group.description!),
               const SizedBox(height: 8),
               _InfoRow(label: 'Тип', value: typeTitle ?? '—'),
+              _InfoRow(
+                label: 'Программа тренировок',
+                value: group.programId == null
+                    ? 'Не выбрана'
+                    : (programTitle ?? '—'),
+              ),
               _InfoRow(
                 label: 'Помещение',
                 value: roomTitle ?? 'Не указано',
