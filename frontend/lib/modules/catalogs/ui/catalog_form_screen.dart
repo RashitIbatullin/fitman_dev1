@@ -540,6 +540,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
                 index: i,
                 optionsById: optionsById,
                 editable: editable,
+                lookup: field.lookup,
                 update: update,
                 calorieMultiplier: calorieMultiplier,
               ),
@@ -677,6 +678,7 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
     required int index,
     required Map<String, CatalogOption> optionsById,
     required bool editable,
+    required CatalogLookupAction? lookup,
     required void Function(List<Map<String, dynamic>>) update,
     required double calorieMultiplier,
   }) {
@@ -719,6 +721,23 @@ class _CatalogFormScreenState<T> extends ConsumerState<CatalogFormScreen<T>> {
                   ],
                 ),
               ),
+              if (lookup != null)
+                IconButton(
+                  tooltip: 'Открыть карточку упражнения',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  onPressed: () => lookup(
+                    context,
+                    ref,
+                    item['exerciseId']?.toString() ?? '',
+                    name,
+                  ),
+                  icon: const Icon(Icons.search, size: 18),
+                ),
               if (editable)
                 IconButton(
                   tooltip: 'Изменить параметры',

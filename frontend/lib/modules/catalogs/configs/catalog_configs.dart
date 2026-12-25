@@ -545,6 +545,7 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       label: 'Упражнения в наборе',
       kind: CatalogFieldKind.exerciseList,
       options: _exerciseOptions,
+      lookup: _openExerciseCard,
     ),
     CatalogFieldSpec(
       key: 'isPublic',
@@ -949,6 +950,25 @@ Future<void> _openExerciseTypeCard(
     matches: (item) => item.id == value,
     builder: (item) => CatalogFormScreen<ExerciseType>(
       config: exerciseTypesCatalogConfig,
+      item: item,
+      mode: CatalogFormMode.view,
+    ),
+  );
+}
+
+Future<void> _openExerciseCard(
+  BuildContext context,
+  WidgetRef ref,
+  String value,
+  String _,
+) {
+  _refreshCatalogProviders(ref);
+  return _openCatalogCard<ExerciseTemplate>(
+    context: context,
+    load: () => ref.read(exercisesCatalogProvider(false).future),
+    matches: (item) => item.id == value,
+    builder: (item) => CatalogFormScreen<ExerciseTemplate>(
+      config: exercisesCatalogConfig,
       item: item,
       mode: CatalogFormMode.view,
     ),
