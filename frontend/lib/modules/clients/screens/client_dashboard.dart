@@ -1045,7 +1045,7 @@ class _ClientHeader extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    buildPhoto(64),
+                    buildPhoto(96),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
