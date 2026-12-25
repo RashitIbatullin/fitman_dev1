@@ -140,7 +140,8 @@ class ScheduleDemoSeeder {
       requestId: const Uuid().v4(),
     );
 
-    final firstDay = await _centerTime(conn, 1, 10, 0);
+    // Первое занятие — в ближайший полный час от текущего времени центра.
+    final firstStart = await _nextHourStart(conn);
     final planStrengthId = await _planIdByName(
       conn,
       ExerciseSeeder.planStrengthStartName,
@@ -230,16 +231,23 @@ class ScheduleDemoSeeder {
       ),
     );
 
-    // Занятия на 8 дней вперёд: три занятия в день в разное время.
-    final days = [for (var i = 1; i <= 8; i++) i];
+    // Занятия на 8 дней вперёд. В первый день слоты идут подряд с шагом
+    // в час, чтобы можно было сразу проверить ближайшие занятия; далее —
+    // ежедневно в то же время первого слота.
     final individualDates = <DateTime>[
-      for (final day in days) await _centerTime(conn, day, 10, 0),
+      for (var day = 0; day < 8; day++) firstStart.add(Duration(days: day)),
     ];
     final miniGroupDates = <DateTime>[
-      for (final day in days) await _centerTime(conn, day, 15, 0),
+      for (var day = 0; day < 8; day++)
+        day == 0
+            ? firstStart.add(const Duration(hours: 1))
+            : firstStart.add(Duration(days: day)),
     ];
     final cardioDates = <DateTime>[
-      for (final day in days) await _centerTime(conn, day, 12, 0),
+      for (var day = 0; day < 8; day++)
+        day == 0
+            ? firstStart.add(const Duration(hours: 2))
+            : firstStart.add(Duration(days: day)),
     ];
 
     final individualLessons = await _slotService.createLessons(
@@ -296,8 +304,8 @@ class ScheduleDemoSeeder {
         kind: CenterClosureKind.technical,
         title: 'Техзакрытие: проверка восстановления',
         reason: '$marker: активное закрытие на третий день',
-        startsAt: await _centerTime(conn, 3, 0, 0),
-        endsAt: await _centerTime(conn, 4, 0, 0),
+        startsAt: await _centerTimeFrom(conn, firstStart, 3, 0, 0),
+        endsAt: await _centerTimeFrom(conn, firstStart, 4, 0, 0),
       ),
       audit,
     );
@@ -309,8 +317,8 @@ class ScheduleDemoSeeder {
         kind: CenterClosureKind.holiday,
         title: 'Праздник: закрытие уже снято',
         reason: '$marker: закрытие снято, занятия готовы к восстановлению',
-        startsAt: await _centerTime(conn, 4, 0, 0),
-        endsAt: await _centerTime(conn, 5, 0, 0),
+        startsAt: await _centerTimeFrom(conn, firstStart, 4, 0, 0),
+        endsAt: await _centerTimeFrom(conn, firstStart, 5, 0, 0),
       ),
       audit,
     );
@@ -327,8 +335,8 @@ class ScheduleDemoSeeder {
         kind: RoomClosureKind.technical,
         title: 'Ремонт кардио-зала',
         reason: '$marker: активное закрытие кардио-зала на второй день',
-        startsAt: await _centerTime(conn, 2, 0, 0),
-        endsAt: await _centerTime(conn, 3, 0, 0),
+        startsAt: await _centerTimeFrom(conn, firstStart, 2, 0, 0),
+        endsAt: await _centerTimeFrom(conn, firstStart, 3, 0, 0),
       ),
       audit,
     );
@@ -340,8 +348,8 @@ class ScheduleDemoSeeder {
         kind: CenterClosureKind.holiday,
         title: 'Праздник: конфликт восстановления',
         reason: '$marker: проверка пропуска конфликтующего занятия',
-        startsAt: await _centerTime(conn, 5, 0, 0),
-        endsAt: await _centerTime(conn, 6, 0, 0),
+        startsAt: await _centerTimeFrom(conn, firstStart, 5, 0, 0),
+        endsAt: await _centerTimeFrom(conn, firstStart, 6, 0, 0),
       ),
       audit,
     );
@@ -352,7 +360,7 @@ class ScheduleDemoSeeder {
     );
     final replacement = await _slotService.createLessons(
       individualSlotId,
-      dates: [await _centerTime(conn, 5, 10, 0)],
+      dates: [individualDates[5]],
       participants: [
         SlotParticipantInput(
           clientId: clientIds[0],
@@ -378,7 +386,7 @@ class ScheduleDemoSeeder {
         'cancelled_center_closure': cancelledClosure.cancelledLessons.length,
         'active_room_closure': activeRoomClosure.cancelledLessons.length,
         'conflict_closure': conflictClosure.cancelledLessons.length,
-        'first_day': firstDay.toUtc().toIso8601String(),
+        'first_lesson_at': firstStart.toUtc().toIso8601String(),
       },
     );
 
@@ -391,6 +399,7 @@ class ScheduleDemoSeeder {
           cancelledClosure.cancelledLessons.length,
       'active_room_closure_lessons': activeRoomClosure.cancelledLessons.length,
       'conflict_closure_lessons': conflictClosure.cancelledLessons.length,
+      'first_lesson_at': firstStart.toUtc().toIso8601String(),
     };
   }
 
@@ -611,10 +620,32 @@ class ScheduleDemoSeeder {
     return inserted.first[0].toString();
   }
 
-  /// Дата и время в часовом поясе центра (возвращается UTC-момент).
-  Future<DateTime> _centerTime(
+  /// Ближайший полный час в часовом поясе центра (возвращается UTC-момент).
+  Future<DateTime> _nextHourStart(Connection conn) async {
+    final result = await conn.execute(
+      Sql.named('''
+        WITH cfg AS (
+          SELECT COALESCE(
+            (SELECT timezone FROM center_settings LIMIT 1),
+            'Asia/Yekaterinburg'
+          ) AS zone
+        )
+        SELECT (
+          (date_trunc('hour', CURRENT_TIMESTAMP AT TIME ZONE cfg.zone)
+            + INTERVAL '1 hour')
+          AT TIME ZONE cfg.zone
+        )
+        FROM cfg
+      '''),
+    );
+    return result.first[0] as DateTime;
+  }
+
+  /// Дата и время в часовом поясе центра относительно даты первого занятия.
+  Future<DateTime> _centerTimeFrom(
     Connection conn,
-    int daysFromToday,
+    DateTime baseMoment,
+    int daysFromBase,
     int hour,
     int minute,
   ) async {
@@ -625,20 +656,30 @@ class ScheduleDemoSeeder {
             (SELECT timezone FROM center_settings LIMIT 1),
             'Asia/Yekaterinburg'
           ) AS zone
+        ), base AS (
+          SELECT (
+            CAST(@base AS timestamptz) AT TIME ZONE cfg.zone
+          )::date AS day
+          FROM cfg
         )
         SELECT (
-          ((CURRENT_TIMESTAMP AT TIME ZONE cfg.zone)::date
+          ((base.day
             + CAST(@days AS integer)
             + make_time(
                 CAST(@hour AS integer),
                 CAST(@minute AS integer),
                 0.0
               ))
-          AT TIME ZONE cfg.zone
+          AT TIME ZONE cfg.zone)
         )
-        FROM cfg
+        FROM base CROSS JOIN cfg
       '''),
-      parameters: {'days': daysFromToday, 'hour': hour, 'minute': minute},
+      parameters: {
+        'base': baseMoment,
+        'days': daysFromBase,
+        'hour': hour,
+        'minute': minute,
+      },
     );
     return result.first[0] as DateTime;
   }

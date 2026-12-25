@@ -35,6 +35,7 @@ Future<void> main(List<String> arguments) async {
     final summary = await seeder.run(reset: args['reset'] as bool);
     print('');
     print('Готово. Демо-данные для проверки:');
+    print('  первое занятие: ${summary['first_lesson_at']}');
     print('  слотов: ${summary['slots']}');
     print('  занятий демо-слотов: ${summary['lessons']}');
     print('  занятий групп: ${summary['group_lessons']}');
