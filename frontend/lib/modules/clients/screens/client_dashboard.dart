@@ -4,6 +4,7 @@ import 'package:fitman_app/modules/clients/screens/progress_page.dart';
 import 'package:fitman_app/modules/clients/screens/sessions_page.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../screens/shared/profile_screen.dart';
 import '../../../services/api_service.dart';
@@ -999,15 +1000,9 @@ class _ClientHeader extends StatelessWidget {
                     backgroundColor: AppColors.panel,
                     iconColor: Colors.white70,
                   )
-                : Image.network(
-                    _resolvePhotoUrl(photoUrl),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        _ClientPhotoPlaceholder(
-                          iconSize: size * 0.48,
-                          backgroundColor: AppColors.panel,
-                          iconColor: Colors.white70,
-                        ),
+                : _ClientNetworkPhoto(
+                    url: _resolvePhotoUrl(photoUrl),
+                    size: size,
                   ),
           ),
         ),
@@ -1161,6 +1156,73 @@ class _ClientPhotoPlaceholder extends StatelessWidget {
         size: iconSize,
         color: iconColor ?? colorScheme.onSurfaceVariant,
       ),
+    );
+  }
+}
+
+/// Загружает аватар через тот же HTTP-клиент, что и API: на Android
+/// `Image.network` иногда не получает файл по LAN-адресу.
+class _ClientNetworkPhoto extends StatefulWidget {
+  const _ClientNetworkPhoto({required this.url, required this.size});
+
+  final String url;
+  final double size;
+
+  @override
+  State<_ClientNetworkPhoto> createState() => _ClientNetworkPhotoState();
+}
+
+class _ClientNetworkPhotoState extends State<_ClientNetworkPhoto> {
+  late Future<Uint8List> _photo;
+
+  @override
+  void initState() {
+    super.initState();
+    _photo = _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ClientNetworkPhoto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _photo = _load();
+    }
+  }
+
+  Future<Uint8List> _load() async {
+    final response = await http
+        .get(Uri.parse(widget.url))
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode != 200) {
+      throw StateError('HTTP ${response.statusCode}');
+    }
+    return response.bodyBytes;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List>(
+      future: _photo,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return _ClientPhotoPlaceholder(
+            iconSize: widget.size * 0.48,
+            backgroundColor: AppColors.panel,
+            iconColor: Colors.white70,
+          );
+        }
+        return Image.memory(
+          snapshot.data!,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (context, error, stackTrace) =>
+              _ClientPhotoPlaceholder(
+                iconSize: widget.size * 0.48,
+                backgroundColor: AppColors.panel,
+                iconColor: Colors.white70,
+              ),
+        );
+      },
     );
   }
 }
