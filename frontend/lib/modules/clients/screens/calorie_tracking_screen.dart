@@ -288,7 +288,7 @@ class _AddCalorieEntryDialogState
               TextFormField(
                 controller: _consumedController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Получено, ккал'),
+                decoration: const InputDecoration(labelText: 'Потреблено, ккал'),
                 validator: _validateCalories,
               ),
               const SizedBox(height: 8),
