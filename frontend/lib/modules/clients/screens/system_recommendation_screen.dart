@@ -221,17 +221,28 @@ class _RecommendationViewState extends ConsumerState<_RecommendationView> {
         clientId: widget.clientId, measurementId: widget.measurement.id);
     final recAsync = ref.watch(recommendationProvider(params));
     final currentUser = ref.watch(authProvider).value?.user;
-    final bool isStaff = currentUser?.roles.any((r) => r.name != 'client') ?? false;
+    final bool isStaff = currentUser?.roles.any(
+          (role) => const {'admin', 'manager', 'trainer', 'instructor'}
+              .contains(role.name),
+        ) ??
+        false;
 
     return ListView(
       children: [
         recAsync.when(
           data: (rec) {
-            const defaultMessage =
+            const clientDefaultMessage =
                 'Не удалось подобрать индивидуальную рекомендацию. Обратитесь к тренеру.';
-            final recText = rec['client_recommendation']?.toString();
+            final defaultMessage = isStaff
+                ? 'Не удалось подобрать рекомендацию для клиента. Проверьте '
+                    'заполненность антропометрии, цели и уровня клиента.'
+                : clientDefaultMessage;
+            final recText = isStaff
+                ? rec['trainer_recommendation']?.toString() ??
+                    rec['client_recommendation']?.toString()
+                : rec['client_recommendation']?.toString();
             final displayText = (recText == null ||
-                    recText.contains(defaultMessage) ||
+                    recText.contains(clientDefaultMessage) ||
                     recText.isEmpty)
                 ? defaultMessage
                 : recText;

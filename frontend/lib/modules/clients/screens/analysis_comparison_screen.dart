@@ -42,7 +42,7 @@ class AnalysisComparisonScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Соматотип',
+                  const Text('Ориентировочная оценка соматотипа',
                       style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
                   somatotypeAsync.when(
@@ -265,4 +265,3 @@ class _MetabolicRateComparisonCard extends ConsumerWidget {
     );
   }
 }
-

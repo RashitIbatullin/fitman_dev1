@@ -4,6 +4,15 @@ import '../../config/database.dart';
 import 'somatotype_helper.dart';
 import 'package:fitman_backend/logging/app_logger.dart';
 
+/// Градации WHtR, которые формирует сервис и ожидает сид рекомендаций.
+abstract final class WhtrGradations {
+  static const String riskOfExhaustion = 'Риск истощения';
+  static const String normal = 'Норма';
+  static const String overweight = 'Избыточный вес';
+  static const String obesity = 'Ожирение';
+  static const String unknown = 'Не определен';
+}
+
 // Helper data classes for clarity
 class _ClientData {
   final User user;
@@ -60,14 +69,27 @@ class RecommendationService {
   }
 
   Future<WhtrProfiles?> getWhtrProfilesForUser(String userId) async {
-    final clientData = await _getClientData(userId);
-    if (clientData?.fixedData == null || clientData?.measurement == null) {
-      appLog.info('[RecommendationService] Could not get client data for WHtR profile.');
+    final measurements = await db.clients.getAnthropometryMeasurements(userId);
+    if (measurements.isEmpty) {
+      appLog.info('[RecommendationService] Could not get measurements for WHtR profiles.');
       return null;
     }
-    // TODO: This should calculate for the START and FINISH measurements, not just the latest.
-    final profile = _determineWhtrProfile(clientData!);
-    return WhtrProfiles(start: profile, finish: profile);
+    final startId = measurements.last.id;
+    final finishId = measurements.first.id;
+    if (startId == null || finishId == null) return null;
+    final startData = await _getClientData(userId, measurementId: startId);
+    final finishData = await _getClientData(userId, measurementId: finishId);
+    if (startData?.fixedData == null ||
+        startData?.measurement == null ||
+        finishData?.fixedData == null ||
+        finishData?.measurement == null) {
+      appLog.info('[RecommendationService] Could not get client data for WHtR profiles.');
+      return null;
+    }
+    return WhtrProfiles(
+      start: _determineWhtrProfile(startData!),
+      finish: _determineWhtrProfile(finishData!),
+    );
   }
 
   Future<MetabolicProfile?> calculateMetabolicRate(
@@ -147,7 +169,7 @@ class RecommendationService {
     appLog.info(
         '  - WHtR: ${whtrProfile.ratio.toStringAsFixed(2)} (${whtrProfile.gradation})');
 
-    final recommendation = _buildFinalRecommendation(
+    var recommendation = _buildFinalRecommendation(
       bodyShape: bodyShape,
       whtrGradation: whtrProfile.gradation,
       goalId: clientData.user.clientProfile?.goalTrainingId,
@@ -159,11 +181,28 @@ class RecommendationService {
     if (recommendation == null) {
       appLog.info(
           '[RecommendationService] ERROR: No matching recommendation found in the database.');
-      return {
+      final goalId = clientData.user.clientProfile?.goalTrainingId;
+      final levelId = clientData.user.clientProfile?.levelTrainingId;
+      if (goalId == null || levelId == null) {
+        return {
+          'client_recommendation':
+              'Не удалось подобрать индивидуальную рекомендацию. Обратитесь к тренеру.',
+          'trainer_recommendation':
+              'Не найдено подходящей рекомендации в базе. Проверьте каталоги body_shape_recommendations и whtr_refinements.',
+        };
+      }
+      // Общий текст на случай пустой или неполной матрицы рекомендаций.
+      recommendation = {
         'client_recommendation':
-            'Не удалось подобрать индивидуальную рекомендацию. Обратитесь к тренеру.',
+            'Для вашего сочетания цели и уровня пока нет детального текста. '
+            'Придерживайтесь регулярной посильной активности: около 150 минут '
+            'умеренной нагрузки в неделю, силовые 2 раза в неделю и растяжка. '
+            'Увеличивайте нагрузку постепенно и согласуйте её с тренером.',
         'trainer_recommendation':
-            'Не найдено подходящей рекомендации в базе. Проверьте каталоги body_shape_recommendations и whtr_refinements.',
+            'Точного текста для сочетания типа фигуры, цели и уровня нет. '
+            'Базовая схема: аэробная активность около 150 минут в неделю, '
+            'силовые 2 раза в неделю, растяжка. Подбирайте нагрузку по '
+            'состоянию клиента.',
       };
     }
 
@@ -304,7 +343,10 @@ class RecommendationService {
 
     if (height == 0) {
       appLog.info('Result: Incomplete data.');
-      return WhtrProfile(ratio: 0, gradation: 'Не определен');
+      return WhtrProfile(
+        ratio: 0,
+        gradation: WhtrGradations.unknown,
+      );
     }
 
     final ratio = waist / height;
@@ -312,7 +354,7 @@ class RecommendationService {
     String gradation;
 
     if (age == null) {
-      gradation = 'Не определен';
+      gradation = WhtrGradations.unknown;
     } else {
       double upperBound;
       if (age <= 40) {
@@ -325,13 +367,13 @@ class RecommendationService {
       appLog.info('Determined upperBound for age $age: $upperBound');
 
       if (ratio < 0.4) {
-        gradation = 'Риск истощения';
+        gradation = WhtrGradations.riskOfExhaustion;
       } else if (ratio >= 0.4 && ratio <= upperBound) {
-        gradation = 'Норма';
+        gradation = WhtrGradations.normal;
       } else if (ratio > upperBound && ratio <= upperBound + 0.1) {
-        gradation = 'Избыточный вес';
+        gradation = WhtrGradations.overweight;
       } else {
-        gradation = 'Ожирение';
+        gradation = WhtrGradations.obesity;
       }
     }
 
@@ -353,16 +395,42 @@ class RecommendationService {
       return null;
     }
 
-    final baseRec = baseRecommendations.firstWhere(
+    // Сначала ищем точное сочетание, затем постепенно снимаем уточнения:
+    // тип фигуры + цель, цель + уровень, только цель. Это позволяет
+    // выдавать рекомендацию даже при неполной матрице сида.
+    Map<String, dynamic> findBase(bool Function(Map<String, dynamic>) matches) {
+      for (final rec in baseRecommendations) {
+        if (matches(rec)) return rec;
+      }
+      return <String, dynamic>{};
+    }
+
+    var baseRec = findBase(
       (rec) =>
           rec['body_type'] == bodyShape &&
           rec['goal_training_id'] == goalId &&
           rec['level_training_id'] == levelId,
-      orElse: () => <String, dynamic>{},
     );
+    if (baseRec.isEmpty) {
+      baseRec = findBase(
+        (rec) =>
+            rec['body_type'] == bodyShape &&
+            rec['goal_training_id'] == goalId,
+      );
+    }
+    if (baseRec.isEmpty) {
+      baseRec = findBase(
+        (rec) =>
+            rec['goal_training_id'] == goalId &&
+            rec['level_training_id'] == levelId,
+      );
+    }
+    if (baseRec.isEmpty) {
+      baseRec = findBase((rec) => rec['goal_training_id'] == goalId);
+    }
 
     if (baseRec.isEmpty) {
-      appLog.info('[_buildFinalRecommendation] Could not find a specific base recommendation for body_type: $bodyShape, goal_id: $goalId, level_id: $levelId.');
+      appLog.info('[_buildFinalRecommendation] Could not find any base recommendation for goal_id: $goalId.');
       return null;
     }
 
