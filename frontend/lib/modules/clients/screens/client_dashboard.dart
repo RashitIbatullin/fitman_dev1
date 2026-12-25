@@ -510,7 +510,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                         Text(
                           canAddMeasurements
                               ? 'Замеров веса пока нет'
-                              : 'Замеры веса вносит тренер или администратор',
+                              : 'Замеры веса вносит сотрудник центра',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -1493,6 +1493,12 @@ class _CaloriesTodayCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dataAsync = ref.watch(calorieTrackingProvider(clientId));
     final theme = Theme.of(context);
+    final currentUser = ref.watch(authProvider).value?.user;
+    final isStaff = currentUser?.roles.any(
+          (role) => const {'admin', 'manager', 'trainer', 'instructor'}
+              .contains(role.name),
+        ) ??
+        false;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -1534,7 +1540,9 @@ class _CaloriesTodayCard extends ConsumerWidget {
                   }).toList();
                   if (today.isEmpty) {
                     return Text(
-                      'Записей за сегодня нет',
+                      isStaff
+                          ? 'Записей за сегодня нет'
+                          : 'Калории вносит сотрудник центра',
                       style: theme.textTheme.bodyMedium,
                     );
                   }

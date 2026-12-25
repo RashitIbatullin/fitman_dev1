@@ -15,9 +15,9 @@ class CalorieTrackingController {
         return Response.unauthorized(jsonEncode({'error': 'Not authenticated'}));
       }
 
-      // Свои записи или записи клиента — администратору и менеджеру.
+      // Свои записи или записи клиента — сотрудникам центра.
       final clientId = request.url.queryParameters['clientId'] ?? user.id;
-      if (clientId != user.id && !AccessPolicy.isManagerOrAdmin(user)) {
+      if (clientId != user.id && !AccessPolicy.isStaff(user)) {
         return Response.forbidden(
           jsonEncode({
             'error': 'You do not have permission to view this client.',
@@ -51,12 +51,12 @@ class CalorieTrackingController {
         );
       }
 
-      // Запись для себя или для выбранного клиента (менеджер, администратор).
+      // Запись для себя или для выбранного клиента (сотрудники центра).
       final rawClientId = (data['clientId'] as String?)?.trim();
       final clientId = rawClientId == null || rawClientId.isEmpty
           ? user.id
           : rawClientId;
-      if (clientId != user.id && !AccessPolicy.isManagerOrAdmin(user)) {
+      if (clientId != user.id && !AccessPolicy.isStaff(user)) {
         return Response.forbidden(
           jsonEncode({
             'error': 'You do not have permission to change this client.',
