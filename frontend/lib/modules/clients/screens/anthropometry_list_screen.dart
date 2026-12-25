@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../users/providers/auth_provider.dart';
+import '../providers/dashboard_provider.dart';
 
 
 import '../../../utils/center_time.dart';
@@ -195,6 +196,7 @@ class _AnthropometryListScreenState
       ref.invalidate(anthropometryListProvider(
         AnthropometryListParams(clientId: clientId, includeArchived: false),
       ));
+      ref.invalidate(dashboardDataProvider(clientId));
       scaffoldMessenger.showSnackBar(
         const SnackBar(
           content: Text('Замер успешно архивирован.'),
@@ -221,6 +223,7 @@ class _AnthropometryListScreenState
       ref.invalidate(anthropometryListProvider(
         AnthropometryListParams(clientId: clientId, includeArchived: false),
       ));
+      ref.invalidate(dashboardDataProvider(clientId));
       scaffoldMessenger.showSnackBar(
         const SnackBar(
           content: Text('Замер успешно восстановлен из архива.'),

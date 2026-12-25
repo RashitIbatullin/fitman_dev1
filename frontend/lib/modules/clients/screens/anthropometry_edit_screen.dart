@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'anthropometry_list_screen.dart';
+import '../providers/dashboard_provider.dart';
 
 class AnthropometryEditScreen extends ConsumerStatefulWidget {
   final AnthropometryMeasurement? measurement;
@@ -112,6 +113,7 @@ class _AnthropometryEditScreenState
             includeArchived: ref.read(showArchivedProvider),
           ),
         ));
+        ref.invalidate(dashboardDataProvider(widget.clientId));
         
         Navigator.of(context).pop();
 
