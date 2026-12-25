@@ -434,18 +434,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         useSafeArea: true,
         showDragHandle: true,
         builder: (sheetContext) {
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-              child: _buildLoginCard(
-                sheetContext,
-                ref.read(authProvider),
-                mobile: true,
-              ),
-            ),
+          return Consumer(
+            builder: (sheetContext, sheetRef, _) {
+              return Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  child: _buildLoginCard(
+                    sheetContext,
+                    sheetRef.watch(authProvider),
+                    mobile: true,
+                    providerRef: sheetRef,
+                  ),
+                ),
+              );
+            },
           );
         },
       );
@@ -485,11 +490,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     BuildContext context,
     AsyncValue<AuthState> authState, {
     bool mobile = false,
+    WidgetRef? providerRef,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    final loginError = ref.watch(loginErrorProvider);
+    final sourceRef = providerRef ?? ref;
+    final loginError = sourceRef.watch(loginErrorProvider);
     final loginInProgress =
-        ref.watch(loginInProgressProvider) || authState.isLoading;
+        sourceRef.watch(loginInProgressProvider) || authState.isLoading;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -541,6 +548,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Text(
                   'Введите телефон или email и пароль',
                   style: TextStyle(fontSize: 14, color: scheme.outline),
+                ),
+              ],
+              if (loginError != null && loginError.isNotEmpty) ...[
+                SizedBox(height: mobile ? 8 : 12),
+                Text(
+                  loginError,
+                  style: TextStyle(
+                    color: scheme.error,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
               SizedBox(height: mobile ? 12 : 22),
@@ -600,17 +618,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   );
                 },
               ),
-              if (loginError != null && loginError.isNotEmpty) ...[
-                SizedBox(height: mobile ? 10 : 12),
-                Text(
-                  loginError,
-                  style: TextStyle(
-                    color: scheme.error,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
               SizedBox(height: mobile ? 16 : 20),
               SizedBox(
                 width: double.infinity,
@@ -679,31 +686,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 _testUserChip(
                   sheetContext,
-                  '+70000000000',
+                  'admin@fitman.ru',
                   'admin123',
                   'Админ',
                 ),
                 _testUserChip(
                   sheetContext,
-                  '+70000000001',
+                  'instructor@fitman.ru',
                   'instructor123',
                   'Инструктор',
                 ),
                 _testUserChip(
                   sheetContext,
-                  '+70000000002',
+                  'trainer@fitman.ru',
                   'trainer123',
                   'Тренер',
                 ),
                 _testUserChip(
                   sheetContext,
-                  '+70000000003',
+                  'manager@fitman.ru',
                   'manager123',
                   'Менеджер',
                 ),
                 _testUserChip(
                   sheetContext,
-                  '+70000000004',
+                  'client@fitman.ru',
                   'client123',
                   'Клиент',
                 ),
