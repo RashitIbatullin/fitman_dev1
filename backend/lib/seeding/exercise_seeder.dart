@@ -232,6 +232,39 @@ class ExerciseSeeder {
         exerciseIds[_exerciseKey('Ротация', 'Русский твист')]!,
       ],
     );
+    setIds['Танцы K-pop'] = await _seedSet(
+      ownerId: ownerId,
+      name: 'Танцы K-pop',
+      description: 'Танцевальный набор в стиле K-pop: хип-хоп, джаз-фанк, '
+          'вог, хаус и брейк-данс.',
+      levelId: levels['Новичок'],
+      exerciseIds: [
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - K-pop',
+        )]!,
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - Хип-хоп',
+        )]!,
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - Джаз-фанк',
+        )]!,
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - Вог',
+        )]!,
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - Хаус',
+        )]!,
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - Брейк-данс',
+        )]!,
+      ],
+    );
     return setIds;
   }
 
@@ -714,6 +747,7 @@ const _kinds = <_KindDefinition>[
   ]),
   _KindDefinition('Танцевальные упражнения', _danceProfile, [
     _TypeDefinition('Танцевальные направления', [
+      'Танцы - K-pop',
       'Танцы - Зумба',
       'Танцы - Хип-хоп',
       'Танцы - Латина',
