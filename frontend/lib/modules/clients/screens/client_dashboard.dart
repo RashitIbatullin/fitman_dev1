@@ -125,7 +125,9 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
     if (clientId != null) {
       // При новом открытии карточки клиента запрашиваем свежие данные
       // дашборда, даже если провайдер уже был в кэше.
-      ref.invalidate(dashboardDataProvider(clientId));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.invalidate(dashboardDataProvider(clientId));
+      });
     }
   }
 
