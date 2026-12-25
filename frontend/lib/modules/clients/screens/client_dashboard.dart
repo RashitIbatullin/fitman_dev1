@@ -768,19 +768,28 @@ class _ProgressChart extends StatelessWidget {
     final weightColor = _kCyan;
     final waistColor = _kOrange;
 
-    final weightSpots = sorted
-        .map(
-          (m) => FlSpot(m.dateTime.millisecondsSinceEpoch.toDouble(), m.weight),
-        )
-        .toList();
-    final waistSpots = sorted
-        .map(
-          (m) => FlSpot(
-            m.dateTime.millisecondsSinceEpoch.toDouble(),
-            m.waistCirc.toDouble(),
-          ),
-        )
-        .toList();
+    // По оси X — порядковый номер замера: так точки не слипаются, даже
+    // если замеры сделаны в одну минуту, а изменения видны по всей ширине.
+    final weightSpots = <FlSpot>[
+      for (var i = 0; i < sorted.length; i++)
+        FlSpot(i.toDouble(), sorted[i].weight),
+    ];
+    final waistSpots = <FlSpot>[
+      for (var i = 0; i < sorted.length; i++)
+        FlSpot(i.toDouble(), sorted[i].waistCirc.toDouble()),
+    ];
+    final values = [
+      ...weightSpots.map((spot) => spot.y),
+      ...waistSpots.map((spot) => spot.y),
+    ];
+    var minValue = values.first;
+    var maxValue = values.first;
+    for (final value in values) {
+      if (value < minValue) minValue = value;
+      if (value > maxValue) maxValue = value;
+    }
+    final range = maxValue - minValue;
+    final padding = range == 0 ? 1.0 : range * 0.15;
 
     return Card(
       color: _tintedSurface(context, _kCyan),
@@ -803,10 +812,14 @@ class _ProgressChart extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
-            AspectRatio(
-              aspectRatio: 20,
+            SizedBox(
+              height: 150,
               child: LineChart(
                 LineChartData(
+                  minX: 0,
+                  maxX: (sorted.length - 1).toDouble(),
+                  minY: minValue - padding,
+                  maxY: maxValue + padding,
                   lineTouchData: const LineTouchData(),
                   gridData: const FlGridData(show: false),
                   titlesData: const FlTitlesData(
@@ -832,7 +845,7 @@ class _ProgressChart extends StatelessWidget {
                       color: weightColor,
                       barWidth: 4,
                       isStrokeCapRound: true,
-                      dotData: const FlDotData(show: false),
+                      dotData: const FlDotData(show: true),
                       belowBarData: BarAreaData(show: false),
                     ),
                     // Waist Line
@@ -842,7 +855,7 @@ class _ProgressChart extends StatelessWidget {
                       color: waistColor,
                       barWidth: 4,
                       isStrokeCapRound: true,
-                      dotData: const FlDotData(show: false),
+                      dotData: const FlDotData(show: true),
                       belowBarData: BarAreaData(show: false),
                     ),
                   ],
