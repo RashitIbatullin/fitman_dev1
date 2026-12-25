@@ -135,6 +135,11 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
     final dashboardData = ref.watch(dashboardDataProvider(user.id));
     final currentUser = ref.watch(authProvider).value?.user;
     final canSell = client != null && AppAccess.isManagerOrAdmin(currentUser);
+    final canEditMeasurements = currentUser?.roles.any(
+          (role) => const {'admin', 'manager', 'trainer', 'instructor'}
+              .contains(role.name),
+        ) ??
+        false;
 
     void navigateTo(Widget page) {
       Navigator.push(context, MaterialPageRoute(builder: (context) => page));
@@ -363,6 +368,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 _buildGoalProgressWidget(
                   context,
                   data.goalProgress!,
+                  canAddMeasurements: canEditMeasurements,
                   onOpenMeasurements: () => navigateTo(
                     AnthropometryScreen(clientId: user.id),
                   ),
@@ -468,6 +474,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
     BuildContext context,
     GoalProgress data, {
     required VoidCallback onOpenMeasurements,
+    required bool canAddMeasurements,
   }) {
     final currentWeight = data.currentWeight;
     final startWeight = data.startWeight;
@@ -501,7 +508,9 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Замеров веса пока нет',
+                          canAddMeasurements
+                              ? 'Замеров веса пока нет'
+                              : 'Замеры веса вносит тренер или администратор',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -509,15 +518,17 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: onOpenMeasurements,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Добавить замер'),
+              if (canAddMeasurements) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: onOpenMeasurements,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Добавить замер'),
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
