@@ -811,98 +811,85 @@ class _ProgressChart extends StatelessWidget {
                 ),
               ),
         child: Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  _iconBadge(context, Icons.show_chart, _kCyan),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
+              _iconBadge(context, Icons.show_chart, _kCyan),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
                       'Динамика прогресса',
-                      style: Theme.of(context).textTheme.titleLarge,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                  ),
-                  const Tooltip(
-                    message: 'Открыть график на весь экран',
-                    child: Icon(Icons.open_in_full, size: 20),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      'Вес ${sorted.last.weight.toStringAsFixed(1)} кг · '
+                      'талия ${sorted.last.waistCirc} см',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(width: 12),
               SizedBox(
-                height: 90,
+                width: 72,
+                height: 36,
                 child: LineChart(
-                LineChartData(
-                  minX: 0,
-                  maxX: (sorted.length - 1).toDouble(),
-                  minY: minValue - padding,
-                  maxY: maxValue + padding,
-                  lineTouchData: const LineTouchData(),
-                  gridData: const FlGridData(show: false),
-                  titlesData: const FlTitlesData(
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
+                  LineChartData(
+                    minX: 0,
+                    maxX: (sorted.length - 1).toDouble(),
+                    minY: minValue - padding,
+                    maxY: maxValue + padding,
+                    lineTouchData: const LineTouchData(enabled: false),
+                    gridData: const FlGridData(show: false),
+                    titlesData: const FlTitlesData(
+                      leftTitles: AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      rightTitles: AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      topTitles: AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
                     ),
-                    rightTitles: AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    topTitles: AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
+                    borderData: FlBorderData(show: false),
+                    lineBarsData: [
+                      LineChartBarData(
+                        spots: weightSpots,
+                        isCurved: false,
+                        color: weightColor,
+                        barWidth: 2,
+                        isStrokeCapRound: true,
+                        dotData: const FlDotData(show: false),
+                        belowBarData: BarAreaData(show: false),
+                      ),
+                      LineChartBarData(
+                        spots: waistSpots,
+                        isCurved: false,
+                        color: waistColor,
+                        barWidth: 2,
+                        isStrokeCapRound: true,
+                        dotData: const FlDotData(show: false),
+                        belowBarData: BarAreaData(show: false),
+                      ),
+                    ],
                   ),
-                  borderData: FlBorderData(show: false),
-                  lineBarsData: [
-                    // Weight Line
-                    LineChartBarData(
-                      spots: weightSpots,
-                      isCurved: false,
-                      color: weightColor,
-                      barWidth: 4,
-                      isStrokeCapRound: true,
-                      dotData: const FlDotData(show: true),
-                      belowBarData: BarAreaData(show: false),
-                    ),
-                    // Waist Line
-                    LineChartBarData(
-                      spots: waistSpots,
-                      isCurved: false,
-                      color: waistColor,
-                      barWidth: 4,
-                      isStrokeCapRound: true,
-                      dotData: const FlDotData(show: true),
-                      belowBarData: BarAreaData(show: false),
-                    ),
-                  ],
                 ),
               ),
-            ),
-              const SizedBox(height: 8),
-              Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  children: [
-                    Container(width: 10, height: 10, color: weightColor),
-                    const SizedBox(width: 4),
-                    const Text('Вес, кг'),
-                  ],
-                ),
-                const SizedBox(width: 16),
-                Row(
-                  children: [
-                    Container(width: 10, height: 10, color: waistColor),
-                    const SizedBox(width: 4),
-                    const Text('Талия, см'),
-                  ],
-                ),
-              ],
-            ),
+              const SizedBox(width: 4),
+              const Tooltip(
+                message: 'Открыть график на весь экран',
+                child: Icon(Icons.open_in_full, size: 18),
+              ),
             ],
           ),
         ),
