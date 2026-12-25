@@ -136,7 +136,7 @@ class ServicePurchaseRepositoryImpl implements ServicePurchaseRepository {
       p.client_id,
       concat_ws(' ', cu.last_name, cu.first_name) AS client_name,
       p.service_id,
-      s.name AS service_name,
+      COALESCE(NULLIF(BTRIM(g.name), ''), s.name) AS service_name,
       s.code AS service_code,
       st.code AS service_type_code,
       st.title AS service_type_title,
@@ -185,6 +185,7 @@ class ServicePurchaseRepositoryImpl implements ServicePurchaseRepository {
     JOIN users cu ON cu.id = p.client_id
     JOIN services s ON s.id = p.service_id
     JOIN service_types st ON st.id = s.service_type_id
+    LEFT JOIN training_groups g ON g.id = p.training_group_id
     LEFT JOIN specializations sp ON sp.id = s.executor_specialization_id
     LEFT JOIN LATERAL (
       SELECT qp.quota_used, qp.quota_limit, qp.period_start, qp.period_end

@@ -203,6 +203,76 @@ class ServiceSeeder {
     appLog.info('   🏋️ Created club access services');
   }
 
+  /// Оформляет участникам группы безлимитную услугу «Групповые занятия»,
+  /// привязанную к группе (`service_purchases.training_group_id`).
+  /// Идемпотентно: повторно не создаёт покупку для той же пары клиент+группа.
+  Future<void> seedTrainingGroupPurchases({
+    required String groupId,
+    required Iterable<String> clientIds,
+    required String createdBy,
+  }) async {
+    final service = await _serviceSnapshot('GROUP-01');
+    final now = DateTime.now().toUtc();
+    final expiry = service.durationDays == null
+        ? null
+        : now.add(Duration(days: service.durationDays!));
+    for (final clientId in clientIds.toSet()) {
+      final existing = await _connection.execute(
+        Sql.named('''
+          SELECT id FROM service_purchases
+           WHERE client_id = CAST(@clientId AS uuid)
+             AND training_group_id = CAST(@groupId AS uuid)
+             AND archived_at IS NULL
+           LIMIT 1
+        '''),
+        parameters: {'clientId': clientId, 'groupId': groupId},
+      );
+      if (existing.isNotEmpty) continue;
+
+      final result = await _connection.execute(
+        Sql.named('''
+          INSERT INTO service_purchases (
+            client_id, service_id, training_group_id, sold_by,
+            purchase_price, discount_percent, discount_amount, final_price,
+            payment_status, payment_source, purchase_date,
+            activation_date, expiry_date, actual_expiry_date,
+            total_uses, used_uses, status, created_by, updated_by
+          ) VALUES (
+            CAST(@clientId AS uuid), CAST(@serviceId AS uuid),
+            CAST(@groupId AS uuid), CAST(@createdBy AS uuid),
+            600, 0, 0, 600, 1, 2, @now, @now, @expiry, @expiry,
+            NULL, 0, 1, CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
+          )
+          RETURNING id
+        '''),
+        parameters: {
+          'clientId': clientId,
+          'serviceId': service.id,
+          'groupId': groupId,
+          'createdBy': createdBy,
+          'now': now,
+          'expiry': expiry,
+        },
+      );
+      final purchaseId = result.first[0].toString();
+
+      await _connection.execute(
+        Sql.named('''
+          INSERT INTO purchase_participants (
+            purchase_id, client_id, role, created_by
+          ) VALUES (@purchaseId, @clientId, 1, @createdBy)
+          ON CONFLICT (purchase_id, client_id) DO NOTHING
+        '''),
+        parameters: {
+          'purchaseId': purchaseId,
+          'clientId': clientId,
+          'createdBy': createdBy,
+        },
+      );
+    }
+    appLog.info('   🎵 Created group-linked service purchases');
+  }
+
   /// Демо-покупки клиента: массаж, пакет тренировок и косметология.
   ///
   /// Идемпотентно: создаёт покупки только если у клиента их ещё нет,
@@ -640,4 +710,3 @@ class _ServiceSnapshot {
   final String description;
   final int? durationDays;
 }
-
