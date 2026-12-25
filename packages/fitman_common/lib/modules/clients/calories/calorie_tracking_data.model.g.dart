@@ -13,6 +13,8 @@ _$CalorieTrackingDataImpl _$$CalorieTrackingDataImplFromJson(
   createdAt: json['created_at'] == null
       ? null
       : DateTime.parse(json['created_at'] as String),
+  createdBy: json['created_by'] as String?,
+  lessonId: json['lesson_id'] as String?,
   training: json['training'] as String,
   consumed: (json['consumed'] as num).toInt(),
   burned: (json['burned'] as num).toInt(),
@@ -24,6 +26,8 @@ Map<String, dynamic> _$$CalorieTrackingDataImplToJson(
 ) => <String, dynamic>{
   'date': instance.date.toIso8601String(),
   'created_at': instance.createdAt?.toIso8601String(),
+  'created_by': instance.createdBy,
+  'lesson_id': instance.lessonId,
   'training': instance.training,
   'consumed': instance.consumed,
   'burned': instance.burned,

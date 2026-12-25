@@ -8,6 +8,8 @@ class CalorieTrackingData with _$CalorieTrackingData {
   const factory CalorieTrackingData({
     required DateTime date,
     DateTime? createdAt,
+    String? createdBy,
+    String? lessonId,
     required String training,
     required int consumed,
     required int burned,

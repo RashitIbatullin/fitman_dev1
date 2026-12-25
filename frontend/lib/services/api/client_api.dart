@@ -103,6 +103,7 @@ class ClientApiService extends BaseApiService {
     required String training,
     required int consumed,
     required int burned,
+    String? lessonId,
     String? clientId,
   }) async {
     await post(
@@ -112,6 +113,7 @@ class ClientApiService extends BaseApiService {
         'training': training,
         'consumed': consumed,
         'burned': burned,
+        'lessonId': ?lessonId,
         'clientId': ?clientId,
       },
     );

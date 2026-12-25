@@ -45,6 +45,7 @@ abstract class ClientRepository {
   Future<List<Map<String, dynamic>>> getCalorieTrackingData(String clientId);
   Future<void> addCalorieTrackingEntry({
     required String clientId,
+    required String createdBy,
     required DateTime date,
     required String training,
     required int consumed,
@@ -284,7 +285,7 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
       final conn = await _connection;
       final result = await conn.execute(
         Sql.named('''
-          SELECT date, created_at, training, consumed, burned,
+          SELECT date, created_at, created_by, training, consumed, burned,
                  consumed - burned AS balance
             FROM calorie_tracking_entries
            WHERE user_id = CAST(@clientId AS uuid)
@@ -299,6 +300,7 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
         return <String, dynamic>{
           'date': (map['date'] as DateTime).toIso8601String(),
           'created_at': (map['created_at'] as DateTime).toIso8601String(),
+          'created_by': map['created_by']?.toString(),
           'training': map['training'] as String? ?? '',
           'consumed': (map['consumed'] as num?)?.toInt() ?? 0,
           'burned': (map['burned'] as num?)?.toInt() ?? 0,
@@ -314,6 +316,7 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
   @override
   Future<void> addCalorieTrackingEntry({
     required String clientId,
+    required String createdBy,
     required DateTime date,
     required String training,
     required int consumed,
@@ -327,11 +330,12 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
             user_id, date, training, consumed, burned, created_by, updated_by
           ) VALUES (
             CAST(@clientId AS uuid), CAST(@date AS timestamptz), @training,
-            @consumed, @burned, CAST(@clientId AS uuid), CAST(@clientId AS uuid)
+            @consumed, @burned, CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
           )
         '''),
         parameters: {
           'clientId': clientId,
+          'createdBy': createdBy,
           'date': date,
           'training': training,
           'consumed': consumed,

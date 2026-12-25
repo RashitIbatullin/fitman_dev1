@@ -23,6 +23,8 @@ CalorieTrackingData _$CalorieTrackingDataFromJson(Map<String, dynamic> json) {
 mixin _$CalorieTrackingData {
   DateTime get date => throw _privateConstructorUsedError;
   DateTime? get createdAt => throw _privateConstructorUsedError;
+  String? get createdBy => throw _privateConstructorUsedError;
+  String? get lessonId => throw _privateConstructorUsedError;
   String get training => throw _privateConstructorUsedError;
   int get consumed => throw _privateConstructorUsedError;
   int get burned => throw _privateConstructorUsedError;
@@ -48,6 +50,8 @@ abstract class $CalorieTrackingDataCopyWith<$Res> {
   $Res call({
     DateTime date,
     DateTime? createdAt,
+    String? createdBy,
+    String? lessonId,
     String training,
     int consumed,
     int burned,
@@ -72,6 +76,8 @@ class _$CalorieTrackingDataCopyWithImpl<$Res, $Val extends CalorieTrackingData>
   $Res call({
     Object? date = null,
     Object? createdAt = freezed,
+    Object? createdBy = freezed,
+    Object? lessonId = freezed,
     Object? training = null,
     Object? consumed = null,
     Object? burned = null,
@@ -87,6 +93,14 @@ class _$CalorieTrackingDataCopyWithImpl<$Res, $Val extends CalorieTrackingData>
                 ? _value.createdAt
                 : createdAt // ignore: cast_nullable_to_non_nullable
                       as DateTime?,
+            createdBy: freezed == createdBy
+                ? _value.createdBy
+                : createdBy // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            lessonId: freezed == lessonId
+                ? _value.lessonId
+                : lessonId // ignore: cast_nullable_to_non_nullable
+                      as String?,
             training: null == training
                 ? _value.training
                 : training // ignore: cast_nullable_to_non_nullable
@@ -121,6 +135,8 @@ abstract class _$$CalorieTrackingDataImplCopyWith<$Res>
   $Res call({
     DateTime date,
     DateTime? createdAt,
+    String? createdBy,
+    String? lessonId,
     String training,
     int consumed,
     int burned,
@@ -144,6 +160,8 @@ class __$$CalorieTrackingDataImplCopyWithImpl<$Res>
   $Res call({
     Object? date = null,
     Object? createdAt = freezed,
+    Object? createdBy = freezed,
+    Object? lessonId = freezed,
     Object? training = null,
     Object? consumed = null,
     Object? burned = null,
@@ -159,6 +177,14 @@ class __$$CalorieTrackingDataImplCopyWithImpl<$Res>
             ? _value.createdAt
             : createdAt // ignore: cast_nullable_to_non_nullable
                   as DateTime?,
+        createdBy: freezed == createdBy
+            ? _value.createdBy
+            : createdBy // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        lessonId: freezed == lessonId
+            ? _value.lessonId
+            : lessonId // ignore: cast_nullable_to_non_nullable
+                  as String?,
         training: null == training
             ? _value.training
             : training // ignore: cast_nullable_to_non_nullable
@@ -186,6 +212,8 @@ class _$CalorieTrackingDataImpl implements _CalorieTrackingData {
   const _$CalorieTrackingDataImpl({
     required this.date,
     this.createdAt,
+    this.createdBy,
+    this.lessonId,
     required this.training,
     required this.consumed,
     required this.burned,
@@ -200,6 +228,10 @@ class _$CalorieTrackingDataImpl implements _CalorieTrackingData {
   @override
   final DateTime? createdAt;
   @override
+  final String? createdBy;
+  @override
+  final String? lessonId;
+  @override
   final String training;
   @override
   final int consumed;
@@ -210,7 +242,7 @@ class _$CalorieTrackingDataImpl implements _CalorieTrackingData {
 
   @override
   String toString() {
-    return 'CalorieTrackingData(date: $date, createdAt: $createdAt, training: $training, consumed: $consumed, burned: $burned, balance: $balance)';
+    return 'CalorieTrackingData(date: $date, createdAt: $createdAt, createdBy: $createdBy, lessonId: $lessonId, training: $training, consumed: $consumed, burned: $burned, balance: $balance)';
   }
 
   @override
@@ -221,6 +253,10 @@ class _$CalorieTrackingDataImpl implements _CalorieTrackingData {
             (identical(other.date, date) || other.date == date) &&
             (identical(other.createdAt, createdAt) ||
                 other.createdAt == createdAt) &&
+            (identical(other.createdBy, createdBy) ||
+                other.createdBy == createdBy) &&
+            (identical(other.lessonId, lessonId) ||
+                other.lessonId == lessonId) &&
             (identical(other.training, training) ||
                 other.training == training) &&
             (identical(other.consumed, consumed) ||
@@ -235,6 +271,8 @@ class _$CalorieTrackingDataImpl implements _CalorieTrackingData {
     runtimeType,
     date,
     createdAt,
+    createdBy,
+    lessonId,
     training,
     consumed,
     burned,
@@ -262,6 +300,8 @@ abstract class _CalorieTrackingData implements CalorieTrackingData {
   const factory _CalorieTrackingData({
     required final DateTime date,
     final DateTime? createdAt,
+    final String? createdBy,
+    final String? lessonId,
     required final String training,
     required final int consumed,
     required final int burned,
@@ -275,6 +315,10 @@ abstract class _CalorieTrackingData implements CalorieTrackingData {
   DateTime get date;
   @override
   DateTime? get createdAt;
+  @override
+  String? get createdBy;
+  @override
+  String? get lessonId;
   @override
   String get training;
   @override

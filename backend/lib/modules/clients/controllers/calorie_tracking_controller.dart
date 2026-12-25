@@ -69,6 +69,11 @@ class CalorieTrackingController {
       final training = (data['training'] as String? ?? '').trim();
       final consumed = data['consumed'];
       final burned = data['burned'];
+      final rawLessonId = (data['lessonId'] as String?)?.trim();
+      final lessonId = rawLessonId == null || rawLessonId.isEmpty
+          ? null
+          : rawLessonId;
+      final isStaff = AccessPolicy.isStaff(user);
 
       if (date == null) {
         return Response.badRequest(
@@ -96,12 +101,68 @@ class CalorieTrackingController {
         );
       }
 
+      var effectiveDate = date;
+      var effectiveTraining = training;
+      var effectiveBurned = burned.toInt();
+      if (lessonId != null) {
+        final lessons = await Database().schedules.getScheduleForUser(
+          clientId,
+          onlyPublished: false,
+          from: date.subtract(const Duration(days: 1)),
+          to: date.add(const Duration(days: 1)),
+        );
+        Map<String, dynamic>? lesson;
+        for (final item in lessons) {
+          if (item['id'] == lessonId) {
+            lesson = item;
+            break;
+          }
+        }
+        if (lesson == null) {
+          return Response.badRequest(
+            body: jsonEncode({'error': 'Занятие не найдено.'}),
+            headers: _headers,
+          );
+        }
+        if (lesson['is_draft'] == true || lesson['status'] != 'completed') {
+          return Response.badRequest(
+            body: jsonEncode({
+              'error': 'Затраченные калории можно внести только за завершённое занятие.',
+            }),
+            headers: _headers,
+          );
+        }
+        final serverBurned = (lesson['calories_out'] as num?)?.toInt() ?? 0;
+        final lessonStart = DateTime.tryParse(
+          lesson['start_time']?.toString() ?? '',
+        );
+        if (lessonStart != null) effectiveDate = lessonStart;
+        final lessonTitle = lesson['training_plan_name']?.toString().trim();
+        if (lessonTitle != null && lessonTitle.isNotEmpty) {
+          effectiveTraining = lessonTitle;
+        }
+        // Клиент не может вводить «Затрачено» вручную: берём расчёт
+        // сервера. Сотрудник может уточнить значение, если у занятия
+        // нет плана и расчёт равен нулю.
+        effectiveBurned = isStaff && serverBurned == 0
+            ? burned.toInt()
+            : serverBurned;
+      } else if (!isStaff) {
+        return Response.badRequest(
+          body: jsonEncode({
+            'error': 'Для записи калорий выберите завершённое занятие.',
+          }),
+          headers: _headers,
+        );
+      }
+
       await Database().clients.addCalorieTrackingEntry(
         clientId: clientId,
-        date: date,
-        training: training,
+        createdBy: user.id,
+        date: effectiveDate,
+        training: effectiveTraining,
         consumed: consumed.toInt(),
-        burned: burned.toInt(),
+        burned: effectiveBurned,
       );
 
       return Response.ok(

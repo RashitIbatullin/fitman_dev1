@@ -927,12 +927,14 @@ class ApiService {
     required String training,
     required int consumed,
     required int burned,
+    String? lessonId,
     String? clientId,
   }) => _clientApi.addCalorieTrackingEntry(
     date: date,
     training: training,
     consumed: consumed,
     burned: burned,
+    lessonId: lessonId,
     clientId: clientId,
   );
   static Future<Map<String, dynamic>> getClientPreferences({
