@@ -509,8 +509,8 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                         const SizedBox(height: 2),
                         Text(
                           canAddMeasurements
-                              ? 'Замеров веса пока нет'
-                              : 'Замеры веса вносит сотрудник центра',
+                              ? 'Замеров веса и обхватов пока нет'
+                              : 'Замеры (вес, рост, обхваты) вносит сотрудник центра',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
