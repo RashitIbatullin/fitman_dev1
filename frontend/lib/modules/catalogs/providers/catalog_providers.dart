@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../services/api/auth_api.dart';
 import '../../../services/api/catalog_admin_api.dart';
+import '../../users/providers/auth_provider.dart';
 
 /// HTTP-клиент каталогов.
 final catalogAdminApiProvider = Provider<CatalogAdminApiService>(
@@ -20,6 +21,9 @@ Future<List<T>> _load<T>(
   T Function(Map<String, dynamic> json) parse,
   bool archived,
 ) {
+  // Кэш каталога привязан к текущему пользователю: при смене роли
+  // или аккаунта список должен загрузиться заново с правами нового пользователя.
+  ref.watch(authProvider.select((auth) => auth.value?.user?.id));
   return ref.read(catalogAdminApiProvider).list(
         path,
         parse,

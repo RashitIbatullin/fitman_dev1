@@ -128,7 +128,7 @@ abstract final class CatalogAccess {
     return createdBy != null && createdBy == user.id;
   }
 
-  /// Можно ли менять запись: руководители — любую, тренер — только свою.
+  /// Можно ли менять запись: администратор — любую, остальные — только свою.
   ///
   /// Остальные роли (например, инструктор с выданным правом изменения)
   /// ограничены только матрицей прав, проверяемой middleware.
@@ -138,8 +138,7 @@ abstract final class CatalogAccess {
     required String? createdBy,
   }) {
     if (!kind.hasTrainerOwnership) return true;
-    if (isPrivileged(user)) return true;
-    if (!isTrainer(user)) return true;
+    if (isAdmin(user)) return true;
     return createdBy != null && createdBy == user.id;
   }
 }

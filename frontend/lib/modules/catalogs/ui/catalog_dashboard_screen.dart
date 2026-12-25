@@ -72,8 +72,7 @@ class _CatalogDashboardScreenState<T>
     bool canModify(T item, String action) {
       if (!hasPermission(action)) return false;
       if (!config.trainerOwned) return true;
-      if (roles.contains('admin') || roles.contains('manager')) return true;
-      if (!roles.contains('trainer')) return true;
+      if (roles.contains('admin')) return true;
       return config.createdByOf(item) == user?.id;
     }
 

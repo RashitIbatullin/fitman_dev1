@@ -362,7 +362,7 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
     final equipment = item.equipmentTypeName == null
         ? 'Оборудование не указано'
         : 'Оборудование: ${item.equipmentTypeName}';
-    final access = item.isPublic ? 'Доступно всем' : 'Только автору';
+    final access = item.isPublic ? 'Видимость всем' : 'Только автору';
     return '$equipment · $access';
   },
   searchTextOf: (item) =>
@@ -392,7 +392,7 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
     ),
     CatalogFieldSpec(
       key: 'isPublic',
-      label: 'Доступно всем',
+      label: 'Видимость всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
       defaultBool: false,
@@ -427,7 +427,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
         'Отдых: ${_number(item.durationRest!)} мин',
       if (item.caloriesOut != null) '${_number(item.caloriesOut!)} ккал',
       if (item.isGroup) 'Групповое',
-      item.isPublic ? 'Доступно всем' : 'Только автору',
+      item.isPublic ? 'Видимость всем' : 'Только автору',
     ];
     return parts.join(' · ');
   },
@@ -479,7 +479,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
     ),
     CatalogFieldSpec(
       key: 'isPublic',
-      label: 'Доступно всем',
+      label: 'Видимость всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
       defaultBool: false,
@@ -549,7 +549,7 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
     ),
     CatalogFieldSpec(
       key: 'isPublic',
-      label: 'Доступно всем',
+      label: 'Видимость всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
       defaultBool: false,
@@ -633,7 +633,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
     ),
     CatalogFieldSpec(
       key: 'isPublic',
-      label: 'Доступно всем',
+      label: 'Видимость всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
       defaultBool: false,
