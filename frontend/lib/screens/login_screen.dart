@@ -686,31 +686,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 _testUserChip(
                   sheetContext,
-                  'admin@fitman.ru',
+                  '+70000000000',
                   'admin123',
                   'Админ',
                 ),
                 _testUserChip(
                   sheetContext,
-                  'instructor@fitman.ru',
+                  '+70000000001',
                   'instructor123',
                   'Инструктор',
                 ),
                 _testUserChip(
                   sheetContext,
-                  'trainer@fitman.ru',
+                  '+70000000002',
                   'trainer123',
                   'Тренер',
                 ),
                 _testUserChip(
                   sheetContext,
-                  'manager@fitman.ru',
+                  '+70000000003',
                   'manager123',
                   'Менеджер',
                 ),
                 _testUserChip(
                   sheetContext,
-                  'client@fitman.ru',
+                  '+79370000004',
                   'client123',
                   'Клиент',
                 ),
