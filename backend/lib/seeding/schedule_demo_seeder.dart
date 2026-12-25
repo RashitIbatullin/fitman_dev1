@@ -295,7 +295,7 @@ class ScheduleDemoSeeder {
 
     // Расписание и занятия всех групп: K-pop фитнес и «Группа Тренерова»
     // идут вместе с остальными группами центра.
-    final groupLessons = await _seedGroupLessons(conn, audit);
+    final groupLessons = await _seedGroupLessons(conn, audit, firstStart);
 
     // Сценарий 1: активное закрытие центра на +3 день. В UI его можно
     // снять и сразу восстановить отменённые занятия.
@@ -408,12 +408,16 @@ class ScheduleDemoSeeder {
   /// Технический слот группы помечается [groupLessonMarker], чтобы
   /// повторный запуск удалил только занятия дополнения, но не сами слоты
   /// и не занятия, созданные вручную.
-  Future<int> _seedGroupLessons(Connection conn, AuditContext audit) async {
+  Future<int> _seedGroupLessons(
+    Connection conn,
+    AuditContext audit,
+    DateTime firstStart,
+  ) async {
     final groups = await conn.execute(
       Sql.named('''
         SELECT id, name FROM training_groups
          WHERE archived_at IS NULL
-         ORDER BY name
+         ORDER BY CASE WHEN name = 'K-pop фитнес' THEN 0 ELSE 1 END, name
       '''),
     );
     final from = DateTime.now();
@@ -469,6 +473,34 @@ class ScheduleDemoSeeder {
               ].toSet().join(','),
             },
           );
+        }
+        // Дополнительно создаём первое занятие группы в ближайшие часы,
+        // чтобы демо-данные были видны сразу после запуска сидера, а не
+        // только в штатные дни расписания группы.
+        for (var offset = 0; offset <= 24; offset++) {
+          final candidate = firstStart.add(Duration(hours: offset));
+          try {
+            final early = await _groupRuleService.generate(
+              groupId,
+              dates: [candidate],
+              audit: audit,
+            );
+            if (early.lessons.isNotEmpty) {
+              total += early.lessons.length;
+              break;
+            }
+          } on AppException catch (error) {
+            // Время уже занято или пересекается с другим занятием —
+            // пробуем следующий час.
+            appLog.info(
+              'Первое занятие группы перенесено на следующий час',
+              fields: {
+                'group': groupName,
+                'candidate': candidate.toUtc().toIso8601String(),
+                'reason': error.message,
+              },
+            );
+          }
         }
       } on AppException catch (error) {
         appLog.warning(
