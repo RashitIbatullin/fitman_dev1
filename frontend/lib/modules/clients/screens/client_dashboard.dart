@@ -510,7 +510,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                         Text(
                           canAddMeasurements
                               ? 'Замеров веса и обхватов пока нет'
-                              : 'Замеры (вес, рост, обхваты) вносит сотрудник центра',
+                              : 'Замеры вносит сотрудник центра',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
