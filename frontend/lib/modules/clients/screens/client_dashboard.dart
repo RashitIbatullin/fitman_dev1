@@ -1046,58 +1046,36 @@ class _ClientHeader extends StatelessWidget {
             padding: EdgeInsets.all(compact ? 12.0 : 16.0),
             child: Column(
               children: [
-                if (compact)
-                  Row(
-                    children: [
-                      buildPhoto(48),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user.fullName,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    buildPhoto(48),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user.fullName,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
                             ),
-                            if (contactWidgets.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Wrap(
-                                spacing: 2,
-                                runSpacing: 2,
-                                children: contactWidgets,
-                              ),
-                            ],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (contactWidgets.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Wrap(
+                              spacing: 2,
+                              runSpacing: 2,
+                              children: contactWidgets,
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                    ],
-                  )
-                else ...[
-                  buildPhoto(96),
-                  const SizedBox(height: 12),
-                  Text(
-                    user.fullName,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (contactWidgets.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 2,
-                      runSpacing: 2,
-                      children: contactWidgets,
                     ),
                   ],
-                ],
+                ),
                 if (hasActions) ...[
                   SizedBox(height: compact ? 8 : 12),
                   Wrap(
