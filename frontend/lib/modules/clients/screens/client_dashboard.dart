@@ -32,6 +32,7 @@ import '../../services/screens/my_services_screen.dart';
 import '../../services/utils/purchase_ui.dart';
 import '../../services/widgets/service_sale_dialog.dart';
 import 'calorie_tracking_screen.dart';
+import 'anthropometry_visualization_screen.dart';
 
 // Дополнительные акцентные цвета карточки клиента.
 const Color _kCyan = Color(0xFF00B8D9);
@@ -790,31 +791,50 @@ class _ProgressChart extends StatelessWidget {
     }
     final range = maxValue - minValue;
     final padding = range == 0 ? 1.0 : range * 0.15;
+    final measurementIds = [
+      for (final measurement in sorted)
+        if (measurement.id != null) measurement.id!,
+    ];
 
     return Card(
+      clipBehavior: Clip.antiAlias,
       color: _tintedSurface(context, _kCyan),
       shape: _tintedCardShape(context, _kCyan),
-      child: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _iconBadge(context, Icons.show_chart, _kCyan),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Динамика прогресса',
-                    style: Theme.of(context).textTheme.titleLarge,
+      child: InkWell(
+        onTap: measurementIds.isEmpty
+            ? null
+            : () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AnthropometryVisualizationScreen(
+                    measurementIds: measurementIds,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              height: 150,
-              child: LineChart(
+              ),
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _iconBadge(context, Icons.show_chart, _kCyan),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Динамика прогресса',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  const Tooltip(
+                    message: 'Открыть график на весь экран',
+                    child: Icon(Icons.open_in_full, size: 20),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 90,
+                child: LineChart(
                 LineChartData(
                   minX: 0,
                   maxX: (sorted.length - 1).toDouble(),
@@ -862,8 +882,8 @@ class _ProgressChart extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            Row(
+              const SizedBox(height: 8),
+              Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Row(
@@ -883,7 +903,8 @@ class _ProgressChart extends StatelessWidget {
                 ),
               ],
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
