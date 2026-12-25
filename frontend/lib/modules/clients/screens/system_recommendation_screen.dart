@@ -256,7 +256,7 @@ class _RecommendationViewState extends ConsumerState<_RecommendationView> {
                         'Замер от ${DateFormat('dd.MM.yyyy HH:mm', 'ru').format(widget.measurement.dateTime.toCenter())}',
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                     const Divider(height: 20),
-                    Text(displayText),
+                    MarkdownText(text: displayText, selectable: false),
                   ],
                 ),
               ),
