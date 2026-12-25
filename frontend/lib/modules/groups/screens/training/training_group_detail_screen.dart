@@ -289,7 +289,7 @@ class _TrainingGroupDetailScreenState
               const SizedBox(height: 8),
               _InfoRow(label: 'Тип', value: typeTitle ?? '—'),
               _InfoRow(
-                label: 'Программа тренировок',
+                label: 'План тренировок',
                 value: group.programId == null
                     ? 'Не выбрана'
                     : (programTitle ?? '—'),

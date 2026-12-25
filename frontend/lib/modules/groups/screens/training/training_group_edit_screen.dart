@@ -1158,7 +1158,7 @@ class _TrainingGroupEditScreenState
                                       isExpanded: true,
                                       initialValue: _selectedProgramId,
                                       decoration: const InputDecoration(
-                                        labelText: 'Программа тренировок',
+                                        labelText: 'План тренировок',
                                       ),
                                       items: [
                                         const DropdownMenuItem<String?>(
