@@ -103,14 +103,33 @@ Future<void> _showLogoutDialog(BuildContext context, WidgetRef ref) async {
   }
 }
 
-class ClientDashboard extends ConsumerWidget {
+class ClientDashboard extends ConsumerStatefulWidget {
   final User? client;
   final bool showBackButton;
 
   const ClientDashboard({super.key, this.client, required this.showBackButton});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ClientDashboard> createState() => _ClientDashboardState();
+}
+
+class _ClientDashboardState extends ConsumerState<ClientDashboard> {
+  User? get client => widget.client;
+  bool get showBackButton => widget.showBackButton;
+
+  @override
+  void initState() {
+    super.initState();
+    final clientId = widget.client?.id;
+    if (clientId != null) {
+      // При новом открытии карточки клиента запрашиваем свежие данные
+      // дашборда, даже если провайдер уже был в кэше.
+      ref.invalidate(dashboardDataProvider(clientId));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final user = client ?? ref.watch(authProvider).value!.user!;
     final dashboardData = ref.watch(dashboardDataProvider(user.id));
     final currentUser = ref.watch(authProvider).value?.user;
