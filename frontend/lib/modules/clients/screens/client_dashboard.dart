@@ -1204,8 +1204,7 @@ class _ClientServicesCard extends ConsumerStatefulWidget {
 }
 
 class _ClientServicesCardState extends ConsumerState<_ClientServicesCard> {
-  static const int _collapsedCount = 3;
-  bool _showAll = false;
+  bool _expanded = false;
 
   String get clientId => widget.clientId;
   VoidCallback get onOpen => widget.onOpen;
@@ -1232,10 +1231,17 @@ class _ClientServicesCardState extends ConsumerState<_ClientServicesCard> {
               'Услуги и абонементы',
               style: theme.textTheme.titleMedium,
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: IconButton(
+              tooltip: _expanded ? 'Свернуть услуги' : 'Развернуть услуги',
+              icon: Icon(
+                _expanded ? Icons.expand_less : Icons.chevron_right,
+              ),
+              onPressed: () => setState(() => _expanded = !_expanded),
+            ),
             onTap: onOpen,
           ),
-          servicesAsync.when(
+          if (_expanded)
+            servicesAsync.when(
             data: (purchases) {
               final active = purchases
                   .where(
@@ -1268,12 +1274,9 @@ class _ClientServicesCardState extends ConsumerState<_ClientServicesCard> {
                 );
               }
 
-              final visible = _showAll
-                  ? active
-                  : active.take(_collapsedCount).toList();
               return Column(
                 children: [
-                  for (final purchase in visible)
+                  for (final purchase in active)
                     ListTile(
                       dense: true,
                       title: Text(
@@ -1290,28 +1293,6 @@ class _ClientServicesCardState extends ConsumerState<_ClientServicesCard> {
                         ),
                       ),
                       onTap: onOpen,
-                    ),
-                  if (active.length > _collapsedCount)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8.0, 0.0, 8.0, 4.0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: () =>
-                              setState(() => _showAll = !_showAll),
-                          icon: Icon(
-                            _showAll
-                                ? Icons.expand_less
-                                : Icons.expand_more,
-                            size: 18,
-                          ),
-                          label: Text(
-                            _showAll
-                                ? 'Свернуть'
-                                : 'Показать все (${active.length})',
-                          ),
-                        ),
-                      ),
                     ),
                   const SizedBox(height: 4),
                 ],
