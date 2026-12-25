@@ -1,6 +1,7 @@
 import 'package:fitman_app/modules/admin_dashboard/providers/admin_dashboard_providers.dart';
 import 'package:fitman_app/modules/audit/screens/audit_log_screen.dart';
 import 'package:fitman_app/modules/catalogs/configs/catalog_configs.dart';
+import 'package:fitman_app/modules/catalogs/ui/catalog_dashboard_screen.dart';
 import 'package:fitman_app/modules/catalogs/ui/catalog_form_screen.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
@@ -930,10 +931,7 @@ List<_QuickActionData> _trainerQuickActions(String? trainerId) {
     _QuickActionData(
       icon: Icons.library_books,
       label: 'План тренировок',
-      page: CatalogFormScreen<TrainingPlanTemplate>(
-        config: trainingPlansCatalogConfig,
-        mode: CatalogFormMode.create,
-      ),
+      page: CatalogDashboardScreen(config: trainingPlansCatalogConfig),
     ),
   ];
 }
