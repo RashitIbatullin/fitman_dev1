@@ -356,6 +356,17 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 isStaffView: client != null,
               ),
               const SizedBox(height: 16),
+              if (data.goalProgress != null) ...[
+                _buildGoalProgressWidget(
+                  context,
+                  data.goalProgress!,
+                  canAddMeasurements: canEditMeasurements,
+                  onOpenMeasurements: () => navigateTo(
+                    AnthropometryScreen(clientId: user.id),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               _CaloriesTodayCard(
                 clientId: user.id,
                 onOpen: () =>
@@ -366,16 +377,6 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
               const SizedBox(height: 16),
               if (data.trainingProgress != null)
                 _buildTrainingProgressWidget(context, data.trainingProgress!),
-              const SizedBox(height: 16),
-              if (data.goalProgress != null)
-                _buildGoalProgressWidget(
-                  context,
-                  data.goalProgress!,
-                  canAddMeasurements: canEditMeasurements,
-                  onOpenMeasurements: () => navigateTo(
-                    AnthropometryScreen(clientId: user.id),
-                  ),
-                ),
               if (data.achievements.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 _buildAchievementsWidget(context, data.achievements),
