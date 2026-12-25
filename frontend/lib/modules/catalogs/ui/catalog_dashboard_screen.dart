@@ -431,6 +431,15 @@ class _CatalogDashboardScreenState<T>
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (config.path == 'exercises')
+              IconButton(
+                tooltip: 'Открыть карточку упражнения',
+                icon: const Icon(Icons.search, size: 18),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                onPressed: () => _openView(item, canEdit: canEdit),
+              ),
             if (actions.isNotEmpty)
               PopupMenuButton<String>(
                 tooltip: 'Действия',
