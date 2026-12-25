@@ -140,8 +140,9 @@ class ScheduleDemoSeeder {
       requestId: const Uuid().v4(),
     );
 
-    // Первое занятие — в ближайший полный час от текущего времени центра.
-    final firstStart = await _nextHourStart(conn);
+    // Первое занятие — в ближайший доступный полный час: центр и залы
+    // должны быть открыты три часа подряд.
+    final firstStart = await _nextDemoStart(conn);
     final planStrengthId = await _planIdByName(
       conn,
       ExerciseSeeder.planStrengthStartName,
@@ -239,15 +240,11 @@ class ScheduleDemoSeeder {
     ];
     final miniGroupDates = <DateTime>[
       for (var day = 0; day < 8; day++)
-        day == 0
-            ? firstStart.add(const Duration(hours: 1))
-            : firstStart.add(Duration(days: day)),
+        firstStart.add(Duration(days: day, hours: 1)),
     ];
     final cardioDates = <DateTime>[
       for (var day = 0; day < 8; day++)
-        day == 0
-            ? firstStart.add(const Duration(hours: 2))
-            : firstStart.add(Duration(days: day)),
+        firstStart.add(Duration(days: day, hours: 2)),
     ];
 
     final individualLessons = await _slotService.createLessons(
@@ -652,8 +649,9 @@ class ScheduleDemoSeeder {
     return inserted.first[0].toString();
   }
 
-  /// Ближайший полный час в часовом поясе центра (возвращается UTC-момент).
-  Future<DateTime> _nextHourStart(Connection conn) async {
+  /// Ближайший полный час, в который помещаются подряд три демо-занятия
+  /// (индивидуальное, мини-группа, кардио) с учётом часов центра и залов.
+  Future<DateTime> _nextDemoStart(Connection conn) async {
     final result = await conn.execute(
       Sql.named('''
         WITH cfg AS (
@@ -661,15 +659,76 @@ class ScheduleDemoSeeder {
             (SELECT timezone FROM center_settings LIMIT 1),
             'Asia/Yekaterinburg'
           ) AS zone
+        ), candidates AS (
+          SELECT gs AS local_start
+            FROM cfg
+            CROSS JOIN LATERAL generate_series(
+              date_trunc('hour', CURRENT_TIMESTAMP AT TIME ZONE cfg.zone)
+                + INTERVAL '1 hour',
+              CURRENT_TIMESTAMP AT TIME ZONE cfg.zone + INTERVAL '14 days',
+              INTERVAL '1 hour'
+            ) AS gs
+        ), checked AS (
+          SELECT
+            c.local_start,
+            EXISTS (
+              SELECT 1
+                FROM work_schedules w
+               WHERE w.day_of_week =
+                     EXTRACT(ISODOW FROM c.local_start)::int
+                 AND w.archived_at IS NULL
+                 AND COALESCE(w.is_day_off, false) = false
+                 AND c.local_start::time >= w.start_time
+                 AND (c.local_start + INTERVAL '3 hours')::time <= w.end_time
+            ) AS center_ok,
+            EXISTS (
+              SELECT 1
+                FROM room_schedules rs
+                JOIN rooms r ON r.id = rs.room_id
+               WHERE r.name = 'Силовой зал'
+                 AND rs.day_of_week =
+                     EXTRACT(ISODOW FROM c.local_start)::int
+                 AND COALESCE(rs.is_working_day, true)
+                 AND c.local_start::time >= rs.open_time
+                 AND (c.local_start + INTERVAL '1 hour')::time <= rs.close_time
+            ) AS strength_ok,
+            EXISTS (
+              SELECT 1
+                FROM room_schedules rs
+                JOIN rooms r ON r.id = rs.room_id
+               WHERE r.name = 'Зал групповых программ'
+                 AND rs.day_of_week =
+                     EXTRACT(ISODOW FROM (c.local_start + INTERVAL '1 hour'))::int
+                 AND COALESCE(rs.is_working_day, true)
+                 AND (c.local_start + INTERVAL '1 hour')::time >= rs.open_time
+                 AND (c.local_start + INTERVAL '2 hours')::time <= rs.close_time
+            ) AS group_ok,
+            EXISTS (
+              SELECT 1
+                FROM room_schedules rs
+                JOIN rooms r ON r.id = rs.room_id
+               WHERE r.name = 'Кардио-зал'
+                 AND rs.day_of_week =
+                     EXTRACT(ISODOW FROM (c.local_start + INTERVAL '2 hours'))::int
+                 AND COALESCE(rs.is_working_day, true)
+                 AND (c.local_start + INTERVAL '2 hours')::time >= rs.open_time
+                 AND (c.local_start + INTERVAL '3 hours')::time <= rs.close_time
+            ) AS cardio_ok
+          FROM candidates c
         )
-        SELECT (
-          (date_trunc('hour', CURRENT_TIMESTAMP AT TIME ZONE cfg.zone)
-            + INTERVAL '1 hour')
-          AT TIME ZONE cfg.zone
-        )
-        FROM cfg
+        SELECT local_start AT TIME ZONE cfg.zone AS start_at
+          FROM checked CROSS JOIN cfg
+         WHERE center_ok AND strength_ok AND group_ok AND cardio_ok
+         ORDER BY local_start
+         LIMIT 1
       '''),
     );
+    if (result.isEmpty) {
+      throw StateError(
+        'Не найден ближайший свободный час для демо-занятий '
+        '(проверьте часы центра и залов).',
+      );
+    }
     return result.first[0] as DateTime;
   }
 
