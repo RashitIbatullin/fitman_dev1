@@ -69,11 +69,9 @@ class ExerciseSeeder {
 
       for (final type in kind.types) {
         final equipmentName = _equipmentByType[type.name];
-        if (equipmentName == null) {
-          throw StateError('Не указано оборудование для типа «${type.name}»');
-        }
-        final equipmentTypeId = equipmentIds[equipmentName];
-        if (equipmentTypeId == null) {
+        final equipmentTypeId =
+            equipmentName == null ? null : equipmentIds[equipmentName];
+        if (equipmentName != null && equipmentTypeId == null) {
           throw StateError(
             'Не найден тип оборудования «$equipmentName» для типа '
             '«${type.name}»',
@@ -530,7 +528,6 @@ const _equipmentByType = <String, String>{
   'Координация': 'Степ для аэробики',
   'Выносливость': 'Беговая дорожка',
   'По виду спорта': 'Боксерский мешок',
-  'Танцевальные направления': 'Коврик (мат)',
 };
 
 const _kinds = <_KindDefinition>[
