@@ -89,24 +89,6 @@ class CatalogsScreen extends StatelessWidget {
           ),
           _tile(
             context,
-            icon: Icons.schedule,
-            title: 'Расписание работы центра',
-            builder: (_) => const WorkScheduleScreen(),
-          ),
-          _tile(
-            context,
-            icon: Icons.flag,
-            title: 'Цели тренировок',
-            builder: (_) => CatalogDashboardScreen(config: goalsCatalogConfig),
-          ),
-          _tile(
-            context,
-            icon: Icons.trending_up,
-            title: 'Уровни фитнес-подготовки',
-            builder: (_) => CatalogDashboardScreen(config: levelsCatalogConfig),
-          ),
-          _tile(
-            context,
             icon: Icons.library_books,
             title: 'Планы тренировок',
             builder: (_) =>
@@ -137,6 +119,24 @@ class CatalogsScreen extends StatelessWidget {
             icon: Icons.people,
             title: 'Вспом. персонал',
             builder: (_) => const SupportStaffListScreen(),
+          ),
+          _tile(
+            context,
+            icon: Icons.schedule,
+            title: 'Расписание работы центра',
+            builder: (_) => const WorkScheduleScreen(),
+          ),
+          _tile(
+            context,
+            icon: Icons.flag,
+            title: 'Цели тренировок',
+            builder: (_) => CatalogDashboardScreen(config: goalsCatalogConfig),
+          ),
+          _tile(
+            context,
+            icon: Icons.trending_up,
+            title: 'Уровни фитнес-подготовки',
+            builder: (_) => CatalogDashboardScreen(config: levelsCatalogConfig),
           ),
         ],
       ),
