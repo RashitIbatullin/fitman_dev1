@@ -45,8 +45,10 @@ class AnthropometryVisualizationScreen extends ConsumerWidget {
           final hasMetabolism = sortedData.any((d) => d.bmr != null || d.tdee != null);
           final hasWhtr = sortedData.any((d) => d.whtrRatio != null);
 
-          return _PinchScrollView(
-            child: Column(
+          return _ZoomablePage(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
               children: [
                 if (sortedData.length > 1)
                   Text(
@@ -75,6 +77,7 @@ class AnthropometryVisualizationScreen extends ConsumerWidget {
                   _BodyCompositionChart(data: sortedData),
                 ],
               ],
+              ),
             ),
           );
         },
@@ -85,105 +88,47 @@ class AnthropometryVisualizationScreen extends ConsumerWidget {
   }
 }
 
-/// График с масштабированием двумя пальцами по оси дат.
+/// Страница с графиками, которую можно масштабировать двумя пальцами
+/// целиком (вместе с заголовками и подписями) и перетаскивать.
 ///
-/// Пока график не увеличен, перетаскивание одним пальцем не перехватывается —
-/// страница с графиками продолжает прокручиваться. После увеличения доступно
-/// горизонтальное перетаскивание по графику.
-class _ZoomableChart extends StatefulWidget {
-  const _ZoomableChart({required this.data});
-
-  final LineChartData data;
-
-  @override
-  State<_ZoomableChart> createState() => _ZoomableChartState();
-}
-
-/// Прокрутка страницы, которая на время жеста двумя пальцами отключает
-/// `SingleChildScrollView`, чтобы тот не отбирал pinch-zoom у графика.
-class _PinchScrollView extends StatefulWidget {
-  const _PinchScrollView({required this.child});
+/// При масштабе 1 перетаскивание одним пальцем работает как прокрутка
+/// страницы; после увеличения — как панорамирование увеличенного содержимого.
+class _ZoomablePage extends StatefulWidget {
+  const _ZoomablePage({required this.child});
 
   final Widget child;
 
   @override
-  State<_PinchScrollView> createState() => _PinchScrollViewState();
+  State<_ZoomablePage> createState() => _ZoomablePageState();
 }
 
-class _PinchScrollViewState extends State<_PinchScrollView> {
-  int _pointers = 0;
-  bool _pinching = false;
-
-  void _onPointerDown(PointerDownEvent event) {
-    _pointers++;
-    if (_pointers >= 2 && !_pinching) {
-      setState(() => _pinching = true);
-    }
-  }
-
-  void _onPointerEnded(PointerEvent event) {
-    if (_pointers > 0) _pointers--;
-    if (_pointers < 2 && _pinching) {
-      setState(() => _pinching = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _onPointerDown,
-      onPointerUp: _onPointerEnded,
-      onPointerCancel: _onPointerEnded,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        physics: _pinching
-            ? const NeverScrollableScrollPhysics()
-            : const AlwaysScrollableScrollPhysics(),
-        child: widget.child,
-      ),
-    );
-  }
-}
-
-class _ZoomableChartState extends State<_ZoomableChart> {
+class _ZoomablePageState extends State<_ZoomablePage> {
   final TransformationController _transformationController =
       TransformationController();
-  bool _panEnabled = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _transformationController.addListener(_onTransformationChanged);
-  }
 
   @override
   void dispose() {
-    _transformationController.removeListener(_onTransformationChanged);
     _transformationController.dispose();
     super.dispose();
   }
 
-  void _onTransformationChanged() {
-    final zoomed =
-        _transformationController.value.getMaxScaleOnAxis() > 1.01;
-    if (zoomed != _panEnabled) {
-      setState(() => _panEnabled = zoomed);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return LineChart(
-      widget.data,
-      transformationConfig: FlTransformationConfig(
-        scaleAxis: FlScaleAxis.horizontal,
-        minScale: 1,
-        maxScale: 5,
-        panEnabled: _panEnabled,
-        scaleEnabled: true,
-        transformationController: _transformationController,
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return InteractiveViewer(
+          transformationController: _transformationController,
+          minScale: 1,
+          maxScale: 4,
+          constrained: false,
+          panEnabled: true,
+          scaleEnabled: true,
+          child: SizedBox(
+            width: constraints.maxWidth,
+            child: widget.child,
+          ),
+        );
+      },
     );
   }
 }
@@ -193,7 +138,7 @@ abstract class _BaseChart extends StatelessWidget {
   final List<VisualizationDataPoint> data;
   const _BaseChart({required this.data});
 
-  Widget _lineChart(LineChartData data) => _ZoomableChart(data: data);
+  Widget _lineChart(LineChartData data) => LineChart(data);
 
   double _calculateDateInterval() {
     if (data.length < 2) return 1;
@@ -245,7 +190,7 @@ class _WeightChart extends _BaseChart {
         Text('Динамика веса, кг', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         AspectRatio(
-          aspectRatio: 3,
+          aspectRatio: 2,
           child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
@@ -295,7 +240,7 @@ class _CircumferencesChart extends _BaseChart {
         Text('Динамика обхватов, см', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         AspectRatio(
-          aspectRatio: 3,
+          aspectRatio: 2,
           child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
@@ -345,7 +290,7 @@ class _WhtrChart extends _BaseChart {
         Text('Динамика WHtR', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         AspectRatio(
-          aspectRatio: 3,
+          aspectRatio: 2,
           child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
@@ -388,7 +333,7 @@ class _MetabolismChart extends _BaseChart {
         Text('Динамика метаболизма, ккал', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         AspectRatio(
-          aspectRatio: 3,
+          aspectRatio: 2,
           child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
@@ -442,7 +387,7 @@ class _BodyCompositionChart extends _BaseChart {
         Text('Состав тела', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         AspectRatio(
-          aspectRatio: 3,
+          aspectRatio: 2,
           child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),

@@ -1,12 +1,11 @@
 import 'package:fitman_app/modules/clients/screens/anthropometry_visualization_screen.dart';
 import 'package:fitman_common/fitman_common.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('график визуализации замеров масштабируется двумя пальцами', (
+  testWidgets('экран визуализации замеров масштабируется двумя пальцами', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(400, 800));
@@ -41,12 +40,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final chartFinder = find.byType(LineChart).first;
-    final chart = tester.widget<LineChart>(chartFinder);
-    final controller =
-        chart.transformationConfig.transformationController!;
+    final viewerFinder = find.byType(InteractiveViewer).first;
+    final viewer = tester.widget<InteractiveViewer>(viewerFinder);
+    final controller = viewer.transformationController!;
     expect(controller.value.getMaxScaleOnAxis(), 1.0);
-    final center = tester.getCenter(chartFinder);
+    final center = tester.getCenter(viewerFinder);
     final p1 = await tester.createGesture(pointer: 1);
     final p2 = await tester.createGesture(pointer: 2);
     await p1.down(center - const Offset(20, 0));
