@@ -6,12 +6,12 @@ import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../modules/users/providers/auth_provider.dart';
+import '../modules/roles/widgets/role_dialog_manager.dart';
 import '../modules/users/screens/user_list_screen.dart';
 import 'admin/catalogs_screen.dart';
 import 'admin/center_settings_screen.dart';
 import '../modules/services/screens/services_dashboard_screen.dart';
 import '../modules/admin_dashboard/screens/admin_home_screen.dart';
-import '../modules/club_cards/screens/club_card_tariffs_screen.dart';
 import '../modules/club_cards/screens/club_cards_screen.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
 import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
@@ -22,6 +22,8 @@ import '../modules/login_page/screens/club_info_screen.dart';
 import '../modules/news/screens/news_admin_screen.dart';
 import '../modules/leads/screens/leads_admin_screen.dart';
 import '../theme/theme_mode_tile.dart';
+import '../modules/chat/screens/chat_list_screen.dart';
+import 'manager/user_list_page.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
   final bool showBackButton;
@@ -102,6 +104,30 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.people),
+            title: const Text('Пользователи'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const UserListPage()),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.chat_bubble_outline),
+            title: const Text('Чаты'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ChatListScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.folder_open),
             title: const Text('Каталоги'),
             onTap: () {
@@ -126,14 +152,14 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.card_membership),
-            title: const Text('Виды клубных карт'),
+            leading: const Icon(Icons.event_available),
+            title: const Text('Слоты расписания'),
             onTap: () {
               Navigator.pop(context);
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const ClubCardTariffsScreen(),
+                  builder: (context) => const TrainingSlotsScreen(),
                 ),
               );
             },
@@ -147,19 +173,6 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const ClubCardsScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.event_available),
-            title: const Text('Слоты расписания'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const TrainingSlotsScreen(),
                 ),
               );
             },
@@ -312,6 +325,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               ),
             ],
           ),
+          const SwitchRoleDrawerTile(),
           const Divider(),
           Builder(
             builder: (drawerContext) => ListTile(
@@ -354,13 +368,8 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
     }
 
     return PopScope(
-      canPop: widget.showBackButton,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) {
-          return;
-        }
-        _showLogoutDialog(context, ref);
-      },
+      // Корневой экран обрабатывается в AuthNavigator (выход на вход).
+      canPop: true,
       child: Scaffold(
         appBar: AppBar(
           // На главной заголовок не нужен: экран сразу начинается с дашборда.

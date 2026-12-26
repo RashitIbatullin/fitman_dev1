@@ -2,6 +2,9 @@ import 'package:fitman_app/modules/admin_dashboard/providers/admin_dashboard_pro
 import 'package:fitman_app/modules/audit/screens/audit_log_screen.dart';
 import 'package:fitman_app/modules/catalogs/configs/catalog_configs.dart';
 import 'package:fitman_app/modules/catalogs/ui/catalog_dashboard_screen.dart';
+import 'package:fitman_app/modules/chat/screens/chat_list_screen.dart';
+import 'package:fitman_app/modules/chat/providers/chat_provider.dart';
+import 'package:fitman_app/services/api/chat_api.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
@@ -55,6 +58,10 @@ class HomeDashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summary = ref.watch(summaryProvider);
+    // Сводка по чатам нужна только плитке «Чаты» у сотрудников.
+    final chatStats = role == HomeDashboardRole.admin
+        ? null
+        : ref.watch(chatStatsProvider);
     final defaultName = switch (role) {
       HomeDashboardRole.admin => 'Администратор',
       HomeDashboardRole.manager => 'Менеджер',
@@ -64,6 +71,9 @@ class HomeDashboardScreen extends ConsumerWidget {
 
     Future<void> refresh() async {
       ref.invalidate(summaryProvider);
+      if (role != HomeDashboardRole.admin) {
+        ref.invalidate(chatStatsProvider);
+      }
       try {
         await ref.read(summaryProvider.future);
       } catch (_) {
@@ -90,11 +100,13 @@ class HomeDashboardScreen extends ConsumerWidget {
               context,
               data,
               managerId,
+              chatStats!,
             ),
             HomeDashboardRole.trainer => _trainerMetricCards(
               context,
               data,
               trainerId,
+              chatStats!,
             ),
           },
           schedulePage: switch (role) {
@@ -524,14 +536,14 @@ class _MetricCard extends StatelessWidget {
   const _MetricCard({
     required this.icon,
     required this.title,
-    required this.value,
+    this.value,
     required this.caption,
     required this.onTap,
   });
 
   final IconData icon;
   final String title;
-  final int value;
+  final int? value;
   final String caption;
   final VoidCallback onTap;
 
@@ -572,13 +584,16 @@ class _MetricCard extends StatelessWidget {
                 ],
               ),
               const Spacer(),
-              Text(
-                '$value',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: scheme.onSurface,
-                ),
-              ),
+              if (value != null)
+                Text(
+                  '$value',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                )
+              else
+                const SizedBox(height: 4),
               Text(
                 title,
                 maxLines: 1,
@@ -683,6 +698,7 @@ List<_MetricCard> _managerMetricCards(
   BuildContext context,
   AdminDashboardSummary summary,
   String? managerId,
+  AsyncValue<ChatStats> chatStats,
 ) {
   return [
     _MetricCard(
@@ -726,6 +742,7 @@ List<_MetricCard> _managerMetricCards(
         ),
       ),
     ),
+    _chatMetricCard(context, chatStats),
     _MetricCard(
       icon: Icons.credit_card_outlined,
       title: 'Клубные карты',
@@ -741,13 +758,6 @@ List<_MetricCard> _managerMetricCards(
       caption: 'активных единиц',
       onTap: () => _open(context, const EquipmentDashboardScreen()),
     ),
-    _MetricCard(
-      icon: Icons.build_outlined,
-      title: 'Заявки ТО',
-      value: summary.maintenance.openCount,
-      caption: 'в работе',
-      onTap: () => _open(context, const MaintenanceDashboardScreen()),
-    ),
   ];
 }
 
@@ -755,6 +765,7 @@ List<_MetricCard> _trainerMetricCards(
   BuildContext context,
   AdminDashboardSummary summary,
   String? trainerId,
+  AsyncValue<ChatStats> chatStats,
 ) {
   return [
     _MetricCard(
@@ -803,6 +814,7 @@ List<_MetricCard> _trainerMetricCards(
       onTap: () =>
           _open(context, TrainingSlotsScreen(initialTrainerId: trainerId)),
     ),
+    _chatMetricCard(context, chatStats),
     _MetricCard(
       icon: Icons.fitness_center_outlined,
       title: 'Оборудование',
@@ -810,14 +822,29 @@ List<_MetricCard> _trainerMetricCards(
       caption: 'активных единиц',
       onTap: () => _open(context, const EquipmentDashboardScreen()),
     ),
-    _MetricCard(
-      icon: Icons.build_outlined,
-      title: 'Заявки ТО',
-      value: summary.maintenance.openCount,
-      caption: 'в работе',
-      onTap: () => _open(context, const MaintenanceDashboardScreen()),
-    ),
   ];
+}
+
+/// Плитка «Чаты» с актуальными числами: всего чатов и непрочитанные.
+_MetricCard _chatMetricCard(
+  BuildContext context,
+  AsyncValue<ChatStats> chatStats,
+) {
+  final stats = chatStats.valueOrNull;
+  final caption = chatStats.hasError
+      ? 'не удалось загрузить'
+      : stats == null
+          ? 'загрузка…'
+          : stats.unreadChats > 0
+              ? 'непрочитанных чатов: ${stats.unreadChats}'
+              : 'непрочитанных нет';
+  return _MetricCard(
+    icon: Icons.chat_bubble_outline,
+    title: 'Чаты',
+    value: stats?.total,
+    caption: caption,
+    onTap: () => _open(context, const ChatListScreen()),
+  );
 }
 
 List<_QuickActionData> _adminQuickActions() {

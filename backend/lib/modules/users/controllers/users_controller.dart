@@ -360,6 +360,10 @@ class UsersController {
     return _relation(request, _userService.getManagerForClient, 'manager');
   }
 
+  Future<Response> getTrainerForClient(Request request) {
+    return _relation(request, _userService.getTrainerForClient, 'trainer');
+  }
+
   Future<Response> getClientsForManager(Request request, String id) {
     return _listRelation(
       request,

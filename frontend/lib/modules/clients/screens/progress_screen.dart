@@ -10,7 +10,10 @@ final progressProvider = FutureProvider<ProgressData>((ref) async {
 });
 
 class ProgressScreen extends ConsumerWidget {
-  const ProgressScreen({super.key});
+  const ProgressScreen({super.key, this.trackCalories = true});
+
+  /// Показывать ли графики и показатели учёта калорий.
+  final bool trackCalories;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,8 +26,10 @@ class ProgressScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildWeightChart(context, data.weight, data.calories),
-            const SizedBox(height: 24),
-            _buildCalorieChart(context, data.balance),
+            if (trackCalories) ...[
+              const SizedBox(height: 24),
+              _buildCalorieChart(context, data.balance),
+            ],
             const SizedBox(height: 24),
             _buildKpiCard(context, data.kpi),
             const SizedBox(height: 16),
@@ -46,7 +51,7 @@ class ProgressScreen extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'График веса и калорий',
+          trackCalories ? 'График веса и калорий' : 'График веса',
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 8),
@@ -66,17 +71,18 @@ class ProgressScreen extends ConsumerWidget {
                   barWidth: 4,
                   belowBarData: BarAreaData(show: false),
                 ),
-                LineChartBarData(
-                  spots: calorieData
-                      .asMap()
-                      .entries
-                      .map((e) => FlSpot(e.key.toDouble(), e.value.value))
-                      .toList(),
-                  isCurved: true,
-                  color: Colors.orange,
-                  barWidth: 4,
-                  belowBarData: BarAreaData(show: false),
-                ),
+                if (trackCalories)
+                  LineChartBarData(
+                    spots: calorieData
+                        .asMap()
+                        .entries
+                        .map((e) => FlSpot(e.key.toDouble(), e.value.value))
+                        .toList(),
+                    isCurved: true,
+                    color: Colors.orange,
+                    barWidth: 4,
+                    belowBarData: BarAreaData(show: false),
+                  ),
               ],
             ),
           ),
@@ -148,11 +154,12 @@ class ProgressScreen extends ConsumerWidget {
                   'Изменение веса',
                   '${(data.weightChange ?? 0.0).toStringAsFixed(1)} кг',
                 ),
-                _buildKpiItem(
-                  context,
-                  'Сред. калории',
-                  '${data.avgCalories ?? 0} ккал',
-                ),
+                if (trackCalories)
+                  _buildKpiItem(
+                    context,
+                    'Сред. калории',
+                    '${data.avgCalories ?? 0} ккал',
+                  ),
               ],
             ),
           ],

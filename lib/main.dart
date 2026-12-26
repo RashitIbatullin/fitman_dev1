@@ -57,17 +57,19 @@ class MyApp extends ConsumerWidget {
       // Flutter Web рисует текст на canvas, поэтому браузерное выделение
       // не работает. SelectionArea включает выделение и копирование
       // обычных Text-виджетов средствами Flutter.
-      builder: (context, child) => Overlay(
-        initialEntries: [
-          OverlayEntry(
-            builder: (context) => SelectionArea(
-              child: ViewingAsBanner(
-                navigatorKey: navigatorKey,
-                child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => _StartupFocusGuard(
+        child: Overlay(
+          initialEntries: [
+            OverlayEntry(
+              builder: (context) => SelectionArea(
+                child: ViewingAsBanner(
+                  navigatorKey: navigatorKey,
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       scrollBehavior: MyCustomScrollBehavior(),
       localizationsDelegates: const [
@@ -79,6 +81,57 @@ class MyApp extends ConsumerWidget {
         Locale('ru', ''), // Russian
       ],
       home: const AuthNavigator(),
+    );
+  }
+}
+
+/// Не даёт обходу фокуса читать размеры ещё не разложенных узлов на старте.
+///
+/// Flutter Web присылает событие фокуса окна до первой раскладки, и
+/// [Overlay] с [SelectionArea] над Navigator успевает попасть в обход фокуса
+/// неразложенным: `RenderBox was not laid out`. До конца первого кадра прячем
+/// потомков от фокуса, затем возвращаем им фокусируемость.
+/// См. https://github.com/flutter/flutter/issues/193287
+class _StartupFocusGuard extends StatefulWidget {
+  const _StartupFocusGuard({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_StartupFocusGuard> createState() => _StartupFocusGuardState();
+}
+
+class _StartupFocusGuardState extends State<_StartupFocusGuard> {
+  final FocusNode _focusNode = FocusNode(
+    debugLabel: 'StartupFocusGuard',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+  bool _descendantsAreFocusable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _descendantsAreFocusable = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      focusNode: _focusNode,
+      canRequestFocus: false,
+      skipTraversal: true,
+      descendantsAreFocusable: _descendantsAreFocusable,
+      child: widget.child,
     );
   }
 }

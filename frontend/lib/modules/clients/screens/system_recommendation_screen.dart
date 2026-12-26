@@ -220,12 +220,9 @@ class _RecommendationViewState extends ConsumerState<_RecommendationView> {
     final params = RecommendationParams(
         clientId: widget.clientId, measurementId: widget.measurement.id);
     final recAsync = ref.watch(recommendationProvider(params));
-    final currentUser = ref.watch(authProvider).value?.user;
-    final bool isStaff = currentUser?.roles.any(
-          (role) => const {'admin', 'manager', 'trainer', 'instructor'}
-              .contains(role.name),
-        ) ??
-        false;
+    final selectedRoleName = ref.watch(authProvider).value?.selectedRole?.name;
+    final bool isStaff = const {'admin', 'manager', 'trainer', 'instructor'}
+        .contains(selectedRoleName);
 
     return ListView(
       children: [

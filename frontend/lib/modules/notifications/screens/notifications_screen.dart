@@ -1,4 +1,5 @@
 import 'package:fitman_app/modules/notifications/providers/notification_providers.dart';
+import 'package:fitman_app/modules/chat/screens/chat_screen.dart';
 import 'package:fitman_app/modules/leads/screens/lead_detail_screen.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_app/utils/center_time.dart';
@@ -57,7 +58,9 @@ class NotificationsScreen extends ConsumerWidget {
                       ),
                     ),
                     title: Text(
-                      item.title,
+                      item.type == NotificationType.chatMessage
+                          ? 'Чат: ${item.title}'
+                          : item.title,
                       style: TextStyle(
                         fontWeight: item.readAt == null
                             ? FontWeight.bold
@@ -104,6 +107,20 @@ class NotificationsScreen extends ConsumerWidget {
                           ),
                         );
                       }
+                      if (item.chatId != null && context.mounted) {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (context) => ChatScreen(
+                              chatId: item.chatId!,
+                              chatTitle: item.title,
+                            ),
+                          ),
+                        );
+                        if (context.mounted) {
+                          ref.invalidate(notificationsProvider);
+                          ref.invalidate(unreadNotificationsCountProvider);
+                        }
+                      }
                     },
                   ),
                 );
@@ -145,6 +162,7 @@ class NotificationsScreen extends ConsumerWidget {
     NotificationType.groupAnnouncement => Icons.campaign_outlined,
     NotificationType.slotBooking => Icons.event_available,
     NotificationType.loginLead => Icons.person_add_alt_1,
+    NotificationType.chatMessage => Icons.chat_bubble_outline,
     NotificationType.other => Icons.notifications_outlined,
   };
 }

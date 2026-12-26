@@ -51,3 +51,35 @@ class _RoleDialogManagerState extends ConsumerState<RoleDialogManager> {
     return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }
+
+/// Пункт бургер-меню «Сменить роль»: показывается только при нескольких ролях.
+class SwitchRoleDrawerTile extends ConsumerWidget {
+  const SwitchRoleDrawerTile({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authValue = ref.watch(authProvider).value;
+    final user = authValue?.user;
+    if (user == null || user.roles.length < 2) {
+      return const SizedBox.shrink();
+    }
+    final selectedRole = authValue?.selectedRole;
+    return ListTile(
+      leading: const Icon(Icons.switch_account_outlined),
+      title: const Text('Сменить роль'),
+      subtitle: selectedRole == null ? null : Text(selectedRole.title),
+      onTap: () async {
+        final navigator = Navigator.of(context);
+        final authNotifier = ref.read(authProvider.notifier);
+        navigator.pop(); // закрываем бургер-меню
+        final role = await RoleDialogManager.show(
+          navigator.context,
+          user.roles,
+        );
+        if (role != null && role.name != selectedRole?.name) {
+          authNotifier.setSelectedRole(role);
+        }
+      },
+    );
+  }
+}

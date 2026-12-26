@@ -8,6 +8,8 @@ class Chat {
   final String? name;
   final ChatType type;
   final DateTime updatedAt;
+  /// Чат с прошлым сотрудником: писать в него нельзя.
+  final bool isBlocked;
   // Поля для UI
   String? lastMessage;
   int unreadCount;
@@ -17,6 +19,7 @@ class Chat {
     this.name,
     required this.type,
     required this.updatedAt,
+    this.isBlocked = false,
     this.lastMessage,
     this.unreadCount = 0,
   });
@@ -27,6 +30,8 @@ class Chat {
       name: json['name']?.toString(),
       type: ChatType.values[json['type'] as int],
       updatedAt: DateTime.parse(json['updated_at'] as String),
+      isBlocked: json['is_blocked'] as bool? ?? false,
+      lastMessage: json['last_message']?.toString(),
     );
   }
 }

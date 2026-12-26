@@ -57,8 +57,8 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
   Widget build(BuildContext context) {
     // 5. Watch the provider
     final scheduleData = ref.watch(scheduleProvider);
-    final currentUser = ref.watch(authProvider).value?.user;
-    final showSlotButton = AppAccess.isStaff(currentUser);
+    final selectedRole = ref.watch(authProvider).value?.selectedRole;
+    final showSlotButton = AppAccess.isStaffSelected(selectedRole);
 
     return scheduleData.when(
       data: (schedule) => schedule.isEmpty

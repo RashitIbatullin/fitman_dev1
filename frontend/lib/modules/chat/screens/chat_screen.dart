@@ -8,8 +8,18 @@ import '../widgets/message_bubble.dart'; // Corrected path within the module
 class ChatScreen extends ConsumerStatefulWidget {
   final String chatId;
   final String chatTitle;
+  /// Чат с прошлым сотрудником: история видна, но отправка заблокирована.
+  final bool isBlocked;
+  /// Сотрудник смотрит чат клиента: история видна, отправка недоступна.
+  final bool isReadOnly;
 
-  const ChatScreen({super.key, required this.chatId, required this.chatTitle});
+  const ChatScreen({
+    super.key,
+    required this.chatId,
+    required this.chatTitle,
+    this.isBlocked = false,
+    this.isReadOnly = false,
+  });
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -23,28 +33,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(chatProvider.notifier).setActiveChat(widget.chatId);
+      if (!mounted) return;
+      final chatNotifier = ref.read(chatProvider.notifier);
+      // Без подключения к WebSocket отправка молча теряется.
+      chatNotifier.connect();
+      chatNotifier.setActiveChat(widget.chatId);
       _sendReadStatusUpdates(); // Send read status after setting active chat and messages are loaded
-      _scrollController.addListener(_onScroll);
-      ref.listen<ChatState>(chatProvider, (prev, next) {
-        if (next.activeChatId == widget.chatId &&
-            !next.isLoading &&
-            (prev?.isLoading ?? true)) {
-          _sendReadStatusUpdates();
-        }
-      });
     });
   }
 
   @override
   void dispose() {
+    try {
+      ref.read(chatProvider.notifier).clearActiveChat();
+    } catch (_) {
+      // Провайдер мог быть уже освобождён (например, при выходе из аккаунта).
+    }
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
   void _sendReadStatusUpdates() {
+    // В чужом (просматриваемом) и заблокированном чате статусы не отправляем.
+    if (widget.isReadOnly || widget.isBlocked) return;
     final chatState = ref.read(chatProvider);
     final currentUser = ref.read(authProvider).value?.user;
     if (chatState.activeChatId == null) return;
@@ -137,14 +151,47 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Слушатель должен жить в build, а не в initState: ref.listen вне build
+    // нарушает контракт Riverpod.
+    ref.listen<ChatState>(chatProvider, (prev, next) {
+      if (next.activeChatId == widget.chatId &&
+          !next.isLoading &&
+          (prev?.isLoading ?? true)) {
+        _sendReadStatusUpdates();
+      }
+    });
     final chatState = ref.watch(chatProvider);
     final currentUser = ref.watch(authProvider).value?.user;
     final messages = chatState.messages[widget.chatId] ?? [];
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.chatTitle)),
+      appBar: AppBar(title: Text('Чат: ${widget.chatTitle}')),
       body: Column(
         children: [
+          if (widget.isBlocked || widget.isReadOnly)
+            Container(
+              width: double.infinity,
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    widget.isBlocked
+                        ? Icons.lock_outline
+                        : Icons.visibility_outlined,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.isBlocked
+                          ? 'Чат с прошлым сотрудником заблокирован'
+                          : 'Просмотр чата клиента: отправка сообщений недоступна',
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: messages.isEmpty && chatState.isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -173,33 +220,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     },
                   ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.attach_file),
-                  onPressed: _pickFile,
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: _messageController,
-                    decoration: InputDecoration(
-                      hintText: 'Введите сообщение...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                    onSubmitted: (_) => _sendMessage(),
+          if (!widget.isBlocked && !widget.isReadOnly)
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.attach_file),
+                    onPressed: _pickFile,
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.send),
-                  onPressed: _sendMessage,
-                ),
-              ],
+                  Expanded(
+                    child: TextField(
+                      controller: _messageController,
+                      decoration: InputDecoration(
+                        hintText: 'Введите сообщение...',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      onSubmitted: (_) => _sendMessage(),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.send),
+                    onPressed: _sendMessage,
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

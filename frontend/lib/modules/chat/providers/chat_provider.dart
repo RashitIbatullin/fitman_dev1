@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../services/api_service.dart';
+import '../../../services/api/chat_api.dart';
+import '../../notifications/providers/notification_providers.dart';
 import '../../users/providers/auth_provider.dart'; // Adjusted relative path
 
 @immutable
@@ -79,17 +81,35 @@ class MessagePaginationMetadata {
   }
 }
 
+/// Сводка по чатам для плитки «Чаты» на дашборде сотрудника.
+final chatStatsProvider = FutureProvider.autoDispose<ChatStats>((ref) {
+  return ApiService.getChatStats();
+});
+
 class ChatNotifier extends Notifier<ChatState> {
+  /// Канал храним отдельно от состояния: читать [state] в `onDispose` нельзя —
+  /// это заново запускает `build` и добавляет `onDispose` в перебираемый
+  /// список Riverpod, из-за чего возникает `ConcurrentModificationError`.
+  WebSocketChannel? _channel;
+  /// Провайдер освобождён: обработчики закрытого канала не должны менять state.
+  bool _disposed = false;
+
   @override
   ChatState build() {
+    _disposed = false;
     ref.onDispose(() {
-      state.webSocketChannel?.sink.close();
+      _disposed = true;
+      final channel = _channel;
+      _channel = null;
+      // sync-канал может сразу вызвать onDone; _disposed не даёт ему
+      // обратиться к state во время обхода onDispose-слушателей Riverpod.
+      channel?.sink.close();
     });
     return const ChatState();
   }
 
   Future<void> connect() async {
-    if (state.webSocketChannel != null && state.webSocketChannel!.closeCode == null) return;
+    if (_channel != null && _channel!.closeCode == null) return;
 
     final token = ApiService.currentToken; // Changed to ApiService.currentToken
     if (token == null) {
@@ -101,10 +121,12 @@ class ChatNotifier extends Notifier<ChatState> {
     
     try {
       final channel = WebSocketChannel.connect(wsUrl);
+      _channel = channel;
       state = state.copyWith(webSocketChannel: channel, isLoading: false, error: null); // Added isLoading, error
       
       channel.stream.listen(
         (data) {
+          if (_disposed || !identical(_channel, channel)) return;
           final decodedData = jsonDecode(data);
           final type = decodedData['type'] as String?;
 
@@ -120,8 +142,16 @@ class ChatNotifier extends Notifier<ChatState> {
               print('Received unknown message type: $decodedData');
           }
         },
-        onError: (error) => state = state.copyWith(error: error.toString(), clearWebSocketChannel: true, isLoading: false), // clearWebSocketChannel
-        onDone: () => state = state.copyWith(clearWebSocketChannel: true, isLoading: false), // clearWebSocketChannel
+        onError: (error) {
+          if (_disposed || !identical(_channel, channel)) return;
+          _channel = null;
+          state = state.copyWith(error: error.toString(), clearWebSocketChannel: true, isLoading: false); // clearWebSocketChannel
+        },
+        onDone: () {
+          if (_disposed || !identical(_channel, channel)) return;
+          _channel = null;
+          state = state.copyWith(clearWebSocketChannel: true, isLoading: false); // clearWebSocketChannel
+        },
       );
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false); // Added isLoading
@@ -129,15 +159,18 @@ class ChatNotifier extends Notifier<ChatState> {
   }
 
   void disconnect() {
-    state.webSocketChannel?.sink.close();
+    final channel = _channel;
+    _channel = null;
+    channel?.sink.close();
     state = state.copyWith(clearWebSocketChannel: true); // Using clearWebSocketChannel
   }
 
-  Future<void> fetchChats() async {
+  Future<void> fetchChats({String? userId}) async {
     try {
       state = state.copyWith(isLoading: true);
-      final chats = await ApiService.getChats();
+      final chats = await ApiService.getChats(userId: userId);
       state = state.copyWith(chats: chats, isLoading: false, error: null);
+      ref.invalidate(chatStatsProvider);
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
     }
@@ -146,10 +179,14 @@ class ChatNotifier extends Notifier<ChatState> {
   Future<void> setActiveChat(String chatId) async {
     if (state.activeChatId == chatId && state.messages.containsKey(chatId)) {
       // If already active and messages loaded, no need to refetch
+      _sendActiveChat(chatId);
+      _markChatNotificationsRead(chatId);
       return;
     }
     
     state = state.copyWith(activeChatId: chatId, isLoading: true, error: null);
+    _sendActiveChat(chatId);
+    _markChatNotificationsRead(chatId);
     try {
       // Reset pagination metadata for the new active chat
       final newMetadata = Map<String, MessagePaginationMetadata>.from(state.messagesMetadata);
@@ -168,6 +205,36 @@ class ChatNotifier extends Notifier<ChatState> {
       state = state.copyWith(messages: currentMessages, messagesMetadata: newMetadata, isLoading: false, error: null);
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
+    }
+  }
+
+  /// Сообщает серверу, какой чат открыт, чтобы не слать уведомления о нём.
+  void _sendActiveChat(String? chatId) {
+    final channel = _channel;
+    if (channel == null) return;
+    try {
+      channel.sink.add(
+        jsonEncode({'type': 'active_chat', 'chat_id': chatId}),
+      );
+    } catch (_) {
+      // Канал мог закрыться — тогда уведомления просто придут в колокольчик.
+    }
+  }
+
+  /// Экран чата закрыт: снова разрешаем уведомления по этому чату.
+  void clearActiveChat() {
+    _sendActiveChat(null);
+  }
+
+  /// Открыли чат — уведомления о нём в колокольчике считаем прочитанными.
+  Future<void> _markChatNotificationsRead(String chatId) async {
+    try {
+      await ApiService.markChatNotificationsRead(chatId);
+      ref.invalidate(unreadNotificationsCountProvider);
+      ref.invalidate(notificationsProvider);
+      ref.invalidate(chatStatsProvider);
+    } catch (_) {
+      // Уведомления прочитаются при следующем открытии чата.
     }
   }
 
@@ -222,8 +289,13 @@ class ChatNotifier extends Notifier<ChatState> {
     }
   }
 
-  void sendMessage(String content, {List<int>? fileBytes, String? fileName, String? mimeType}) async {
-    if (state.activeChatId == null || state.webSocketChannel == null) return;
+  Future<void> sendMessage(String content, {List<int>? fileBytes, String? fileName, String? mimeType}) async {
+    if (state.activeChatId == null) return;
+    // Канал могли ещё не открыть (например, чат открыли из общего списка).
+    if (_channel == null || _channel!.closeCode != null) {
+      await connect();
+    }
+    if (state.webSocketChannel == null) return;
     
     String? attachmentUrl;
     String? attachmentType;
@@ -268,6 +340,11 @@ class ChatNotifier extends Notifier<ChatState> {
         );
 
         state = state.copyWith(messages: currentMessages, messagesMetadata: newMetadata);
+
+        // Колокольчик обновляем сразу по событию WebSocket, не дожидаясь таймера.
+        ref.invalidate(unreadNotificationsCountProvider);
+        ref.invalidate(notificationsProvider);
+        ref.invalidate(chatStatsProvider);
 
         // Send 'delivered' status for the message if it's not from current user
         final currentUser = ref.read(authProvider).value?.user;

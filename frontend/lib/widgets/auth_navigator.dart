@@ -45,7 +45,9 @@ class AuthNavigator extends ConsumerWidget {
         }
 
         // User and role are selected, navigate to the correct dashboard.
-        return _getDashboard(selectedRole);
+        // На корневом экране аппаратная «Назад» возвращает на страницу входа,
+        // а не закрывает приложение.
+        return _LogoutOnBack(child: _getDashboard(selectedRole));
       },
       loading: () => const Scaffold(
         body: Center(
@@ -80,5 +82,23 @@ class AuthNavigator extends ConsumerWidget {
       default:
         return const UnknownRoleScreen();
     }
+  }
+}
+
+class _LogoutOnBack extends ConsumerWidget {
+  const _LogoutOnBack({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        ref.read(authProvider.notifier).logout();
+      },
+      child: child,
+    );
   }
 }

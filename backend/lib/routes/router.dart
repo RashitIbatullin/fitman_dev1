@@ -1135,6 +1135,11 @@ final Router router = Router()
         _protectedHandler(_usersController.getManagerForClient)(request),
   )
   ..get(
+    '/api/client/trainer',
+    (Request request) =>
+        _protectedHandler(_usersController.getTrainerForClient)(request),
+  )
+  ..get(
     '/api/client/anthropometry',
     (Request request) =>
         _protectedHandler(AnthropometryController.getAnthropometry)(request),
@@ -1318,6 +1323,11 @@ final Router router = Router()
   ..get(
     '/api/chats',
     (Request request) => _guardByPath(ChatHttpController.getChats)(request),
+  )
+  ..get(
+    '/api/chats/stats',
+    (Request request) =>
+        _protectedHandler(ChatHttpController.getStats)(request),
   )
   ..get(
     '/api/chats/<id>/messages',

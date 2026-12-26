@@ -785,6 +785,47 @@ class UserService {
         session: session,
       );
 
+      // Назначение сотрудников приходит только из карточки клиента.
+      if (clientProfile.containsKey('manager_id')) {
+        String? staffId(Object? value) {
+          final id = value?.toString().trim();
+          return id == null || id.isEmpty ? null : id;
+        }
+
+        final managerId = staffId(clientProfile['manager_id']);
+        final trainerId = staffId(clientProfile['trainer_id']);
+        final instructorId = staffId(clientProfile['instructor_id']);
+        if (managerId == null) {
+          throw const ValidationException('Укажите менеджера клиента');
+        }
+        await _repository.setClientStaffAssignments(
+          clientId: userId,
+          managerId: managerId,
+          trainerId: trainerId,
+          instructorId: instructorId,
+          updatedBy: audit.actorId ?? userId,
+          session: session,
+        );
+
+        // «Создать чат» в попапе выбора сотрудника: чат с выбранным
+        // сотрудником создаётся автоматически в той же транзакции.
+        final staffByRole = <String, String?>{
+          'manager': managerId,
+          'trainer': trainerId,
+          'instructor': instructorId,
+        };
+        for (final entry in staffByRole.entries) {
+          final employeeId = entry.value;
+          if (employeeId == null) continue;
+          if (clientProfile['create_chat_${entry.key}'] != true) continue;
+          await _repository.ensurePrivateChat(
+            userId1: userId,
+            userId2: employeeId,
+            session: session,
+          );
+        }
+      }
+
       final updated = await _repository.getUserById(userId, session: session);
       final oldProfile = oldUser?.clientProfile?.toJson();
       final newProfile = updated?.clientProfile?.toJson();
@@ -937,6 +978,10 @@ class UserService {
 
   Future<User?> getManagerForClient(String clientId) {
     return _runRead(() => _repository.getManagerForClient(clientId));
+  }
+
+  Future<User?> getTrainerForClient(String clientId) {
+    return _runRead(() => _repository.getTrainerForClient(clientId));
   }
 
   // --- Связи менеджера (запись оставлена без аудита до сессии групп) ---

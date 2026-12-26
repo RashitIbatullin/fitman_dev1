@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/screens/shared/profile_screen.dart';
 
 import '../modules/users/providers/auth_provider.dart';
+import '../modules/roles/widgets/role_dialog_manager.dart';
 import 'manager/schedule_page.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
 import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
@@ -13,8 +14,8 @@ import 'manager/user_list_page.dart';
 import 'manager/timesheet_page.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
 import 'package:fitman_app/modules/catalogs/widgets/exercises_drawer_section.dart';
+import 'package:fitman_app/modules/equipment/widgets/equipment_drawer_section.dart';
 
-import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_card_tariffs_screen.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
@@ -22,6 +23,7 @@ import 'package:fitman_app/theme/theme_mode_tile.dart';
 import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
 import 'package:fitman_app/modules/admin_dashboard/screens/admin_home_screen.dart';
 import 'package:fitman_app/modules/manager_dashboard/providers/manager_dashboard_providers.dart';
+import 'package:fitman_app/modules/chat/screens/chat_list_screen.dart';
 
 class ManagerDashboard extends ConsumerWidget {
   final User? manager;
@@ -129,14 +131,19 @@ class ManagerDashboard extends ConsumerWidget {
               title: const Text('Профиль'),
               onTap: () => handleDrawerTap(ProfileScreen(user: user)),
             ),
-            const Divider(),
-            const ThemeModeTile(),
-            const Divider(),
             ListTile(
               leading: const Icon(Icons.people),
               title: const Text('Пользователи'),
               onTap: () => handleDrawerTap(const UserListPage()),
             ),
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline),
+              title: const Text('Чаты'),
+              onTap: () => handleDrawerTap(const ChatListScreen()),
+            ),
+            const Divider(),
+            const ThemeModeTile(),
+            const Divider(),
             ListTile(
               leading: const Icon(Icons.calendar_today),
               title: const Text('Занятия'),
@@ -164,6 +171,10 @@ class ManagerDashboard extends ConsumerWidget {
                 TrainingGroupsScreen(userId: user.id, userRole: 'manager'),
               ),
             ),
+            EquipmentDrawerSection(
+              employeeId: user.id,
+              employeeName: user.shortName,
+            ),
             const ExercisesDrawerSection(),
             ListTile(
               leading: const Icon(Icons.spa_outlined),
@@ -181,20 +192,11 @@ class ManagerDashboard extends ConsumerWidget {
               onTap: () => handleDrawerTap(const ClubCardsScreen()),
             ),
             ListTile(
-              leading: const Icon(Icons.school),
-              title: const Text('Компетенции ТО'),
-              onTap: () => handleDrawerTap(
-                CompetencyScreen(
-                  employeeId: user.id.toString(),
-                  employeeName: user.shortName,
-                ),
-              ),
-            ),
-            ListTile(
               leading: const Icon(Icons.mark_email_unread_outlined),
               title: const Text('Заявки на пробное'),
               onTap: () => handleDrawerTap(const LeadsAdminScreen()),
             ),
+            const SwitchRoleDrawerTile(),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),

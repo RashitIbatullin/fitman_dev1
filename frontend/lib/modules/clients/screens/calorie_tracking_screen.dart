@@ -180,12 +180,9 @@ class _AddCalorieEntryDialogState
   }
 
   bool get _isStaff {
-    final user = ref.read(authProvider).value?.user;
-    return user?.roles.any(
-          (role) => const {'admin', 'manager', 'trainer', 'instructor'}
-              .contains(role.name),
-        ) ??
-        false;
+    final selectedRoleName = ref.read(authProvider).value?.selectedRole?.name;
+    return const {'admin', 'manager', 'trainer', 'instructor'}
+        .contains(selectedRoleName);
   }
 
   void _submit(ScheduleItem lesson) {

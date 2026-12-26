@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart'; // Import file_picker
 import '../../../modules/chat/providers/chat_provider.dart'; // Adjusted relative path
 import '../../../modules/chat/widgets/message_bubble.dart';
 import '../../users/providers/auth_provider.dart'; // Adjusted relative path
+import '../widgets/staff_chat_avatar.dart';
 
 // Removed: import '../../../modules/chat/screens/chat_screen.dart'; // Import ChatScreen
 
@@ -176,29 +177,27 @@ class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundImage: manager.photoUrl != null
-                        ? NetworkImage(manager.photoUrl!)
-                        : null,
-                    child: manager.photoUrl == null
-                        ? const Icon(Icons.person)
-                        : null,
-                  ),
+                  StaffChatAvatar(photoUrl: manager.photoUrl),
                   const SizedBox(width: 16),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        manager.fullName,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        manager.phone ?? '',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          manager.fullName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          manager.phone ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

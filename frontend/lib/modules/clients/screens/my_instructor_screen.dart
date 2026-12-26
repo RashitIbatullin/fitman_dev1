@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart'; // Import file_picker
 import '../../../modules/chat/providers/chat_provider.dart'; // Adjusted relative path
 import '../../../modules/chat/widgets/message_bubble.dart';
 import '../../users/providers/auth_provider.dart'; // Adjusted relative path
+import '../widgets/staff_chat_avatar.dart';
 
 // Removed: import '../../../modules/chat/screens/chat_screen.dart'; // Import ChatScreen
 
@@ -176,24 +177,27 @@ class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 40,
-                    // backgroundImage: NetworkImage(instructor.photoUrl), // TODO: Add photo URL
-                  ),
+                  StaffChatAvatar(photoUrl: instructor.photoUrl),
                   const SizedBox(width: 16),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        instructor.fullName,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        instructor.phone ?? '',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          instructor.fullName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          instructor.phone ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -281,6 +285,19 @@ class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stackTrace) => Center(child: Text('Ошибка: $error')),
+    );
+  }
+}
+
+/// Экран «Мой инструктор» с заголовком.
+class MyInstructorPage extends StatelessWidget {
+  const MyInstructorPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Мой инструктор')),
+      body: const MyInstructorScreen(),
     );
   }
 }

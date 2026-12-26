@@ -59,6 +59,19 @@ abstract class UserRepository {
     required String updatedBy,
     Session? session,
   });
+  Future<void> setClientStaffAssignments({
+    required String clientId,
+    required String? managerId,
+    required String? trainerId,
+    required String? instructorId,
+    required String updatedBy,
+    Session? session,
+  });
+  Future<void> ensurePrivateChat({
+    required String userId1,
+    required String userId2,
+    Session? session,
+  });
   Future<void> updateEmployeeProfile({
     required String userId,
     String? specialization,
@@ -119,6 +132,7 @@ abstract class UserRepository {
   Future<User?> getManagerForInstructor(String instructorId);
   Future<User?> getInstructorForClient(String clientId);
   Future<User?> getManagerForClient(String clientId);
+  Future<User?> getTrainerForClient(String clientId);
 }
 
 class UserRepositoryImpl implements UserRepository {
@@ -291,6 +305,7 @@ class UserRepositoryImpl implements UserRepository {
           COALESCE(us.notification_push, true) AS notification_push,
           cp.user_id AS cp_user_id, cp.goal_training_id,
           cp.level_training_id, cp.track_calories, cp.coeff_activity, cp.note,
+          cp.manager_id, cp.trainer_id, cp.instructor_id,
           ep.user_id AS ep_user_id, ep.specialization, ep.work_experience,
           ep.can_maintain_equipment, ep.qualification_level,
           ip.user_id AS ip_user_id, ip.is_duty AS ip_is_duty,
@@ -419,6 +434,9 @@ class UserRepositoryImpl implements UserRepository {
         'track_calories': userMap['track_calories'],
         'coeff_activity': userMap['coeff_activity'],
         'note': userMap['note'],
+        'manager_id': userMap['manager_id'],
+        'trainer_id': userMap['trainer_id'],
+        'instructor_id': userMap['instructor_id'],
       });
     }
 
@@ -795,6 +813,145 @@ class UserRepositoryImpl implements UserRepository {
       appLog.error('❌ updateClientProfile error: $e');
       rethrow;
     }
+  }
+
+  /// Назначает клиенту менеджера, тренера и инструктора.
+  ///
+  /// Связи manager_clients / instructor_clients синхронизируются, чтобы
+  /// существующие выборки «Мои клиенты» видели новое назначение.
+  @override
+  Future<void> setClientStaffAssignments({
+    required String clientId,
+    required String? managerId,
+    required String? trainerId,
+    required String? instructorId,
+    required String updatedBy,
+    Session? session,
+  }) {
+    return _withSession(session, (conn) async {
+      try {
+        final parameters = <String, dynamic>{
+          'clientId': clientId,
+          'managerId': managerId,
+          'trainerId': trainerId,
+          'instructorId': instructorId,
+          'updatedBy': updatedBy,
+        };
+        await conn.execute(
+          Sql.named('''
+            INSERT INTO client_profiles (
+              user_id, manager_id, trainer_id, instructor_id,
+              created_by, updated_by
+            )
+            VALUES (
+              @clientId, @managerId, @trainerId, @instructorId,
+              @updatedBy, @updatedBy
+            )
+            ON CONFLICT (user_id) DO UPDATE SET
+              manager_id = @managerId,
+              trainer_id = @trainerId,
+              instructor_id = @instructorId,
+              updated_at = NOW(),
+              updated_by = @updatedBy
+          '''),
+          parameters: parameters,
+        );
+
+        await conn.execute(
+          Sql.named('DELETE FROM manager_clients WHERE client_id = @clientId'),
+          parameters: {'clientId': clientId},
+        );
+        if (managerId != null) {
+          await conn.execute(
+            Sql.named('''
+              INSERT INTO manager_clients (
+                manager_id, client_id, created_by, updated_by
+              )
+              VALUES (@managerId, @clientId, @updatedBy, @updatedBy)
+              ON CONFLICT (manager_id, client_id) DO NOTHING
+            '''),
+            parameters: {
+              'managerId': managerId,
+              'clientId': clientId,
+              'updatedBy': updatedBy,
+            },
+          );
+        }
+
+        await conn.execute(
+          Sql.named(
+            'DELETE FROM instructor_clients WHERE client_id = @clientId',
+          ),
+          parameters: {'clientId': clientId},
+        );
+        if (instructorId != null) {
+          await conn.execute(
+            Sql.named('''
+              INSERT INTO instructor_clients (
+                instructor_id, client_id, created_by, updated_by
+              )
+              VALUES (@instructorId, @clientId, @updatedBy, @updatedBy)
+              ON CONFLICT (instructor_id, client_id) DO NOTHING
+            '''),
+            parameters: {
+              'instructorId': instructorId,
+              'clientId': clientId,
+              'updatedBy': updatedBy,
+            },
+          );
+        }
+      } catch (e) {
+        appLog.error('❌ setClientStaffAssignments error: $e');
+        rethrow;
+      }
+    });
+  }
+
+  /// Создаёт личный чат между двумя пользователями, если его ещё нет.
+  @override
+  Future<void> ensurePrivateChat({
+    required String userId1,
+    required String userId2,
+    Session? session,
+  }) {
+    return _withSession(session, (conn) async {
+      final existing = await conn.execute(
+        Sql.named('''
+          SELECT cp1.chat_id
+          FROM chat_participants cp1
+          JOIN chat_participants cp2 ON cp1.chat_id = cp2.chat_id
+          JOIN chats c ON cp1.chat_id = c.id
+          WHERE cp1.user_id = @userId1
+            AND cp2.user_id = @userId2
+            AND c.type = 0
+          LIMIT 1
+        '''),
+        parameters: {'userId1': userId1, 'userId2': userId2},
+      );
+      if (existing.isNotEmpty) return;
+
+      final chatResult = await conn.execute(
+        Sql.named('''
+          INSERT INTO chats (type, created_by, created_at, updated_at)
+          VALUES (0, @userId, NOW(), NOW())
+          RETURNING id
+        '''),
+        parameters: {'userId': userId1},
+      );
+      final chatId = chatResult.first.toColumnMap()['id'] as String;
+      await conn.execute(
+        Sql.named('''
+          INSERT INTO chat_participants (chat_id, user_id)
+          VALUES (@chatId, @userId1), (@chatId, @userId2)
+          ON CONFLICT (chat_id, user_id) DO NOTHING
+        '''),
+        parameters: {
+          'chatId': chatId,
+          'userId1': userId1,
+          'userId2': userId2,
+        },
+      );
+    });
   }
 
   @override
@@ -1217,46 +1374,42 @@ class UserRepositoryImpl implements UserRepository {
 
   @override
   Future<User?> getInstructorForClient(String clientId) async {
-    try {
-      final conn = await _connection;
-      final results = await conn.execute(
-        Sql.named(
-          'SELECT instructor_id FROM instructor_clients WHERE client_id = @clientId LIMIT 1',
-        ),
-        parameters: {'clientId': clientId},
-      );
-
-      if (results.isEmpty) {
-        return null;
-      }
-
-      final instructorId = results.first[0] as String;
-      return await getUserById(instructorId);
-    } catch (e) {
-      appLog.error('❌ getInstructorForClient error: $e');
-      rethrow;
-    }
+    return _getClientStaffMember(clientId, 'instructor_id', 'getInstructorForClient');
   }
 
   @override
   Future<User?> getManagerForClient(String clientId) async {
+    return _getClientStaffMember(clientId, 'manager_id', 'getManagerForClient');
+  }
+
+  @override
+  Future<User?> getTrainerForClient(String clientId) async {
+    return _getClientStaffMember(clientId, 'trainer_id', 'getTrainerForClient');
+  }
+
+  /// Возвращает сотрудника, назначенного клиенту в колонке [column].
+  Future<User?> _getClientStaffMember(
+    String clientId,
+    String column,
+    String logLabel,
+  ) async {
     try {
       final conn = await _connection;
       final results = await conn.execute(
         Sql.named(
-          'SELECT manager_id FROM manager_clients WHERE client_id = @clientId LIMIT 1',
+          'SELECT $column FROM client_profiles WHERE user_id = @clientId LIMIT 1',
         ),
         parameters: {'clientId': clientId},
       );
 
-      if (results.isEmpty) {
+      if (results.isEmpty || results.first[0] == null) {
         return null;
       }
 
-      final managerId = results.first[0] as String;
-      return await getUserById(managerId);
+      final employeeId = results.first[0] as String;
+      return await getUserById(employeeId);
     } catch (e) {
-      appLog.error('❌ getManagerForClient error: $e');
+      appLog.error('❌ $logLabel error: $e');
       rethrow;
     }
   }

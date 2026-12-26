@@ -12,6 +12,7 @@ import '../modules/public_info/providers/public_info_providers.dart';
 import '../modules/public_info/screens/today_schedule_screen.dart';
 import '../modules/news/screens/news_list_screen.dart';
 import '../modules/users/providers/auth_provider.dart';
+import '../utils/app_exit.dart';
 import '../widgets/veyonex_logo.dart';
 import 'register_screen.dart';
 
@@ -29,6 +30,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   final ValueNotifier<bool> _obscurePassword = ValueNotifier(true);
   bool _isLoginSheetOpen = false;
+  DateTime? _lastBackPressed;
+
+  /// Двойное нажатие «Назад» на странице входа закрывает приложение.
+  Future<void> _handleBackPressed() async {
+    final now = DateTime.now();
+    final last = _lastBackPressed;
+    if (last != null && now.difference(last) <= const Duration(seconds: 2)) {
+      await exitApp();
+      return;
+    }
+    _lastBackPressed = now;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Для выхода нажмите кнопку «назад» ещё раз'),
+        ),
+      );
+  }
 
   @override
   void initState() {
@@ -69,10 +90,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         publicPage.valueOrNull?.slides ?? const <PublicLoginPageSlide>[];
     final isMobile = MediaQuery.sizeOf(context).width < 900;
 
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      bottomNavigationBar: isMobile ? _buildMobileNav(context, settings) : null,
-      body: SafeArea(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBackPressed();
+      },
+      child: Scaffold(
+        resizeToAvoidBottomInset: false,
+        bottomNavigationBar: isMobile
+            ? _buildMobileNav(context, settings)
+            : null,
+        body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxWidth >= 900) {
@@ -94,6 +123,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               hasUpcomingLessons,
             );
           },
+        ),
         ),
       ),
     );

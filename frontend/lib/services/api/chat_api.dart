@@ -3,14 +3,41 @@ import 'package:http/http.dart' as http;
 
 import 'base_api.dart';
 
+/// Сводка по чатам текущего пользователя для плитки дашборда.
+class ChatStats {
+  const ChatStats({required this.total, required this.unreadChats});
+
+  /// Всего чатов, где пользователь — участник.
+  final int total;
+
+  /// Чатов с непрочитанными уведомлениями о сообщениях.
+  final int unreadChats;
+
+  factory ChatStats.fromJson(Map<String, dynamic> json) {
+    return ChatStats(
+      total: (json['total'] as num?)?.toInt() ?? 0,
+      unreadChats: (json['unread_chats'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 /// Service class for chat-related APIs.
 class ChatApiService extends BaseApiService {
   ChatApiService({super.client});
 
   /// Fetches the list of chats for the current user.
-  Future<List<Chat>> getChats() async {
-    final data = await get('/api/chats');
+  Future<List<Chat>> getChats({String? userId}) async {
+    final data = await get(
+      '/api/chats',
+      queryParams: userId == null ? null : {'user_id': userId},
+    );
     return (data as List).map((chatJson) => Chat.fromJson(chatJson)).toList();
+  }
+
+  /// Краткая сводка по чатам текущего пользователя.
+  Future<ChatStats> getStats() async {
+    final data = await get('/api/chats/stats');
+    return ChatStats.fromJson(Map<String, dynamic>.from(data as Map));
   }
 
   /// Fetches messages for a specific chat.

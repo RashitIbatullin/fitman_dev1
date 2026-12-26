@@ -6,6 +6,8 @@ import 'package:fitman_app/widgets/logout_button.dart';
 import 'package:fitman_app/theme/theme_mode_dialog.dart';
 
 import '../../../services/api/appointments_api.dart';
+import '../../roles/widgets/role_dialog_manager.dart';
+import '../../users/providers/auth_provider.dart';
 import '../../../utils/center_time.dart';
 import '../widgets/skip_appointment_dialog.dart';
 
@@ -111,6 +113,21 @@ class _ExecutorDashboardState extends ConsumerState<ExecutorDashboard> {
         ),
         automaticallyImplyLeading: widget.showBackButton,
         actions: [
+          if ((ref.watch(authProvider).value?.user?.roles.length ?? 0) > 1)
+            IconButton(
+              tooltip: 'Сменить роль',
+              icon: const Icon(Icons.switch_account_outlined),
+              onPressed: () async {
+                final authValue = ref.read(authProvider).value;
+                final user = authValue?.user;
+                if (user == null) return;
+                final selectedRole = authValue?.selectedRole;
+                final role = await RoleDialogManager.show(context, user.roles);
+                if (role != null && role.name != selectedRole?.name) {
+                  ref.read(authProvider.notifier).setSelectedRole(role);
+                }
+              },
+            ),
           IconButton(
             tooltip: 'Тема оформления',
             onPressed: () => showThemeModeDialog(context),

@@ -321,10 +321,20 @@ class _CreateEmployeeScreenState extends ConsumerState<CreateEmployeeScreen> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _middleNameController,
-              decoration: const InputDecoration(
-                labelText: 'Отчество',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: _selectedRoleNames.any((role) => role != 'client')
+                    ? 'Отчество *'
+                    : 'Отчество',
+                border: const OutlineInputBorder(),
               ),
+              validator: (value) {
+                final isStaff =
+                    _selectedRoleNames.any((role) => role != 'client');
+                if (isStaff && (value == null || value.trim().isEmpty)) {
+                  return 'Введите отчество';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(

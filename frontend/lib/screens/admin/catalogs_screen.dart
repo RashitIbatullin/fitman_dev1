@@ -1,3 +1,5 @@
+import 'package:fitman_app/modules/employees/screens/competency_employee_list_screen.dart';
+import 'package:fitman_app/modules/club_cards/screens/club_card_tariffs_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
 import 'package:fitman_app/modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
@@ -24,63 +26,66 @@ class CatalogsScreen extends StatelessWidget {
             title: 'Помещения',
             builder: (_) => const RoomsDashboardScreen(),
           ),
-          _tile(
-            context,
-            icon: Icons.fitness_center,
-            title: 'Оборудование',
-            builder: (_) => const EquipmentDashboardScreen(),
+          ExpansionTile(
+            leading: const Icon(Icons.handyman_outlined),
+            title: const Text('Оборудование'),
+            childrenPadding: const EdgeInsets.only(left: 16),
+            children: [
+              _tile(
+                context,
+                icon: Icons.fitness_center,
+                title: 'Оборудование',
+                builder: (_) => const EquipmentDashboardScreen(),
+              ),
+              _tile(
+                context,
+                icon: Icons.build_outlined,
+                title: 'Заявки ТО',
+                builder: (_) => const MaintenanceDashboardScreen(),
+              ),
+              _tile(
+                context,
+                icon: Icons.school_outlined,
+                title: 'Компетенции',
+                builder: (_) => const CompetencyEmployeeListScreen(),
+              ),
+            ],
           ),
-          _tile(
-            context,
-            icon: Icons.build,
-            title: 'ТО оборудования',
-            builder: (_) => const MaintenanceDashboardScreen(),
-          ),
-          _tile(
-            context,
-            icon: Icons.schedule,
-            title: 'Расписание работы центра',
-            builder: (_) => const WorkScheduleScreen(),
-          ),
-          _tile(
-            context,
-            icon: Icons.flag,
-            title: 'Цели тренировок',
-            builder: (_) => CatalogDashboardScreen(config: goalsCatalogConfig),
-          ),
-          _tile(
-            context,
-            icon: Icons.trending_up,
-            title: 'Уровни фитнес-подготовки',
-            builder: (_) => CatalogDashboardScreen(config: levelsCatalogConfig),
-          ),
-          _tile(
-            context,
-            icon: Icons.directions_run,
-            title: 'Виды упражнений',
-            builder: (_) =>
-                CatalogDashboardScreen(config: exerciseKindsCatalogConfig),
-          ),
-          _tile(
-            context,
-            icon: Icons.list_alt,
-            title: 'Типы упражнений',
-            builder: (_) =>
-                CatalogDashboardScreen(config: exerciseTypesCatalogConfig),
-          ),
-          _tile(
-            context,
-            icon: Icons.accessibility,
-            title: 'Упражнения',
-            builder: (_) =>
-                CatalogDashboardScreen(config: exercisesCatalogConfig),
-          ),
-          _tile(
-            context,
-            icon: Icons.assignment,
-            title: 'Наборы упражнений',
-            builder: (_) =>
-                CatalogDashboardScreen(config: exerciseSetsCatalogConfig),
+          ExpansionTile(
+            leading: const Icon(Icons.accessibility_new),
+            title: const Text('Упражнения'),
+            childrenPadding: const EdgeInsets.only(left: 16),
+            children: [
+              _tile(
+                context,
+                icon: Icons.directions_run,
+                title: 'Виды упражнений',
+                builder: (_) =>
+                    CatalogDashboardScreen(config: exerciseKindsCatalogConfig),
+              ),
+              _tile(
+                context,
+                icon: Icons.list_alt,
+                title: 'Типы упражнений',
+                builder: (_) => CatalogDashboardScreen(
+                  config: exerciseTypesCatalogConfig,
+                ),
+              ),
+              _tile(
+                context,
+                icon: Icons.accessibility,
+                title: 'Упражнения',
+                builder: (_) =>
+                    CatalogDashboardScreen(config: exercisesCatalogConfig),
+              ),
+              _tile(
+                context,
+                icon: Icons.assignment,
+                title: 'Наборы упражнений',
+                builder: (_) =>
+                    CatalogDashboardScreen(config: exerciseSetsCatalogConfig),
+              ),
+            ],
           ),
           _tile(
             context,
@@ -105,9 +110,33 @@ class CatalogsScreen extends StatelessWidget {
           ),
           _tile(
             context,
+            icon: Icons.card_membership,
+            title: 'Виды клубных карт',
+            builder: (_) => const ClubCardTariffsScreen(),
+          ),
+          _tile(
+            context,
             icon: Icons.people,
             title: 'Вспом. персонал',
             builder: (_) => const SupportStaffListScreen(),
+          ),
+          _tile(
+            context,
+            icon: Icons.schedule,
+            title: 'Расписание работы центра',
+            builder: (_) => const WorkScheduleScreen(),
+          ),
+          _tile(
+            context,
+            icon: Icons.flag,
+            title: 'Цели тренировок',
+            builder: (_) => CatalogDashboardScreen(config: goalsCatalogConfig),
+          ),
+          _tile(
+            context,
+            icon: Icons.trending_up,
+            title: 'Уровни фитнес-подготовки',
+            builder: (_) => CatalogDashboardScreen(config: levelsCatalogConfig),
           ),
         ],
       ),

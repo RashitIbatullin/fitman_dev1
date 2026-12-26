@@ -33,7 +33,9 @@ class ClientPreferenceSchedule extends ConsumerWidget {
     }
 
     final targetId = clientId ?? currentUser.id;
-    final canEdit = AppAccess.isManagerOrAdmin(currentUser);
+    final canEdit = AppAccess.isManagerOrAdminSelected(
+      authState.value?.selectedRole,
+    );
     final args = (clientId: targetId, self: targetId == currentUser.id);
 
     final schedulesAsync = ref.watch(workScheduleProvider);

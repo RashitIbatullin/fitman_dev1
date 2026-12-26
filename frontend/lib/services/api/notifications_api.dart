@@ -42,4 +42,13 @@ class NotificationsApi extends BaseApiService {
     );
     return (data['updated'] as num?)?.toInt() ?? 0;
   }
+
+  /// Помечает прочитанными уведомления о сообщениях в чате [chatId].
+  Future<int> markChatRead(String chatId) async {
+    final data = await post(
+      '/api/notifications/chat/$chatId/read',
+      body: const {},
+    );
+    return (data['updated'] as num?)?.toInt() ?? 0;
+  }
 }

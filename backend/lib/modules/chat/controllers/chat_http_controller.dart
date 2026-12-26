@@ -4,16 +4,62 @@ import 'package:shelf/shelf.dart';
 import 'package:postgres/postgres.dart';
 import '../../../config/database.dart'; 
 import 'package:fitman_backend/errors/app_exception.dart';
+import '../../../services/chat/chat_service.dart';
+import '../../../security/access_policy.dart';
 
 class ChatHttpController {
+  // Краткая сводка по чатам текущего пользователя для плитки дашборда.
+  static Future<Response> getStats(Request request) async {
+    try {
+      final user = request.context['user'] as User?;
+      final userId = user?.id;
+      if (userId == null) {
+        return Response.forbidden('Authentication required.');
+      }
+
+      final connection = await Database().connection;
+      final result = await connection.execute(
+        Sql.named('''
+          SELECT
+            (SELECT COUNT(*)::int
+               FROM chat_participants
+              WHERE user_id = @userId) AS total,
+            (SELECT COUNT(DISTINCT chat_id)::int
+               FROM notifications
+              WHERE user_id = CAST(@userId AS uuid)
+                AND type = 'chat_message'
+                AND chat_id IS NOT NULL
+                AND read_at IS NULL) AS unread_chats
+        '''),
+        parameters: {'userId': userId},
+      );
+      return Response.ok(jsonEncode(result.first.toColumnMap()));
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   // Получить все чаты для текущего пользователя
   static Future<Response> getChats(Request request) async {
     try {
       final user = request.context['user'] as User?;
-      final userId = user?.id;
+      final actorId = user?.id;
 
-      if (userId == null) {
+      if (actorId == null || user == null) {
         return Response.badRequest(body: jsonEncode({'error': 'User ID not found in token.'}));
+      }
+
+      // Сотрудник может открыть список чатов просматриваемого клиента.
+      final requestedUserId = request.url.queryParameters['user_id'];
+      final String userId;
+      if (requestedUserId == null || requestedUserId == actorId) {
+        userId = actorId;
+      } else if (AccessPolicy.isStaff(user)) {
+        userId = requestedUserId;
+      } else {
+        return Response.forbidden(
+          jsonEncode({'error': 'You cannot view another user\'s chats.'}),
+        );
       }
 
       final db = Database();
@@ -21,7 +67,28 @@ class ChatHttpController {
 
       final result = await connection.execute(
         Sql.named('''
-          SELECT c.id, c.name, c.type, c.updated_at
+          SELECT c.id,
+                 COALESCE(
+                   NULLIF(c.name, ''),
+                   CASE WHEN c.type = 0 THEN (
+                     SELECT TRIM(CONCAT_WS(
+                       ' ', u2.last_name, u2.first_name,
+                       NULLIF(u2.middle_name, '')
+                     ))
+                     FROM chat_participants cp2
+                     JOIN users u2 ON u2.id = cp2.user_id
+                     WHERE cp2.chat_id = c.id AND cp2.user_id <> @userId
+                     LIMIT 1
+                   ) END
+                 ) AS name,
+                 c.type, c.updated_at,
+                 (
+                   SELECT m.content
+                   FROM messages m
+                   WHERE m.chat_id = c.id
+                   ORDER BY m.created_at DESC
+                   LIMIT 1
+                 ) AS last_message
           FROM chats c
           JOIN chat_participants cp ON c.id = cp.chat_id
           WHERE cp.user_id = @userId
@@ -31,6 +98,15 @@ class ChatHttpController {
       );
 
       final chats = result.map((row) => row.toColumnMap()).toList();
+      for (final chat in chats) {
+        final updatedAt = chat['updated_at'];
+        if (updatedAt is DateTime) {
+          chat['updated_at'] = updatedAt.toIso8601String();
+        }
+        chat['is_blocked'] = await ChatService.instance.isChatBlocked(
+          chat['id'] as String,
+        );
+      }
 
       return Response.ok(jsonEncode(chats));
     } catch (error, stackTrace) {
@@ -60,7 +136,10 @@ class ChatHttpController {
       );
 
       if (participantCheck.isEmpty) {
-        return Response.forbidden(jsonEncode({'error': 'You are not a member of this chat.'}));
+        // Сотрудник может читать переписку клиента из его карточки.
+        if (user == null || !AccessPolicy.isStaff(user)) {
+          return Response.forbidden(jsonEncode({'error': 'You are not a member of this chat.'}));
+        }
       }
 
       final result = await connection.execute(

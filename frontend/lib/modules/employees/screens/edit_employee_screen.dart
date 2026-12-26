@@ -10,6 +10,7 @@ import '../../clients/providers/training_catalogs_provider.dart';
 import '../../clients/screens/full_screen_photo_editor.dart';
 import '../../users/providers/auth_provider.dart';
 import '../../users/screens/user_list_screen.dart';
+import '../widgets/client_staff_picker_dialog.dart';
 import '../widgets/competency_tab.dart';
 import '../../catalogs/configs/catalog_configs.dart';
 import '../../catalogs/ui/catalog_form_screen.dart';
@@ -45,6 +46,12 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   String? _selectedGoalId;
   String? _selectedLevelId;
   String? _photoUrl;
+  String? _managerId;
+  String? _trainerId;
+  String? _instructorId;
+  List<User> _managers = const [];
+  List<User> _trainers = const [];
+  List<User> _instructors = const [];
 
   List<Role> _allRoles = [];
   List<String> _selectedRoleNames = [];
@@ -96,10 +103,16 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
     _selectedGoalId = user.clientProfile?.goalTrainingId;
     _selectedLevelId = user.clientProfile?.levelTrainingId;
     _clientNoteController.text = user.clientProfile?.note ?? '';
+    _managerId = user.clientProfile?.managerId;
+    _trainerId = user.clientProfile?.trainerId;
+    _instructorId = user.clientProfile?.instructorId;
+    if (isClient) {
+      _loadStaffOptions();
+    }
 
     _selectedRoleNames = user.roles.map((role) => role.name).toList();
     _initialRoleNames = List<String>.from(_selectedRoleNames);
-    if (!user.roles.any((role) => role.name == 'client')) {
+    if (isEmployee) {
       _rolesLoading = true;
       _loadRoles();
     }
@@ -125,7 +138,9 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
       final roles = await ApiService.getAllRoles();
       if (!mounted) return;
       setState(() {
-        _allRoles = roles.where((role) => role.name != 'client').toList();
+        // Роль «Клиент» можно выдать и сотруднику: он сможет выбрать её
+        // при входе и записываться на услуги/курсы как клиент.
+        _allRoles = roles;
         _rolesLoading = false;
       });
     } catch (error) {
@@ -134,6 +149,25 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
         _rolesError = 'Не удалось загрузить роли: $error';
         _rolesLoading = false;
       });
+    }
+  }
+
+  /// Загружает списки сотрудников для отображения назначенных клиенту.
+  Future<void> _loadStaffOptions() async {
+    try {
+      final results = await Future.wait<List<User>>([
+        ApiService.getUsers(role: 'manager'),
+        ApiService.getUsers(role: 'trainer'),
+        ApiService.getUsers(role: 'instructor'),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _managers = results[0];
+        _trainers = results[1];
+        _instructors = results[2];
+      });
+    } catch (_) {
+      // Список не загрузился — назначение можно выбрать в попапе.
     }
   }
 
@@ -271,11 +305,16 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   Future<void> _updateUser() async {
     final formState = _formKey.currentState;
     if (formState != null && !formState.validate()) return;
-    final isClientTarget = widget.user.roles.any(
-      (role) => role.name == 'client',
-    );
-    if (!isClientTarget && _selectedRoleNames.isEmpty) {
+    final willBeClient = _selectedRoleNames.contains('client');
+    if (!willBeClient && _selectedRoleNames.isEmpty) {
       setState(() => _error = 'У пользователя должна быть хотя бы одна роль.');
+      return;
+    }
+    if (willBeClient && _managerId == null) {
+      setState(() => _error = 'Укажите менеджера клиента.');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Укажите менеджера клиента')));
       return;
     }
 
@@ -286,13 +325,16 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
 
     try {
       Map<String, dynamic>? clientProfileData;
-      if (widget.user.roles.any((r) => r.name == 'client')) {
+      if (willBeClient) {
         clientProfileData = {
           'goal_training_id': _selectedGoalId,
           'level_training_id': _selectedLevelId,
           'track_calories': _trackCalories,
           'coeff_activity': _coeffActivity,
           'note': _clientNoteController.text.trim(),
+          'manager_id': _managerId,
+          'trainer_id': _trainerId,
+          'instructor_id': _instructorId,
         };
       }
 
@@ -346,12 +388,11 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
 
       await ApiService.updateUser(request);
 
-      final isClient = widget.user.roles.any((role) => role.name == 'client');
       final rolesChanged = !_sameRoleSets(
         _selectedRoleNames,
         _initialRoleNames,
       );
-      if (!isClient && rolesChanged) {
+      if (rolesChanged) {
         await ApiService.updateUserRoles(widget.user.id, _selectedRoleNames);
       }
 
@@ -362,9 +403,16 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
         _initialRoleNames = List<String>.from(_selectedRoleNames);
         _error = null;
       });
+      final addedClientRole =
+          !widget.user.roles.any((role) => role.name == 'client') &&
+          _selectedRoleNames.contains('client');
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Изменения сохранены'),
+        SnackBar(
+          content: Text(
+            addedClientRole
+                ? 'Изменения сохранены. Сотруднику нужно войти заново и выбрать роль «Клиент»'
+                : 'Изменения сохранены',
+          ),
           backgroundColor: Colors.green,
         ),
       );
@@ -493,7 +541,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             ],
             _buildBasicInfoSection(),
             const SizedBox(height: 20),
-            if (widget.user.roles.any((r) => r.name == 'client')) ...[
+            if (_selectedRoleNames.contains('client')) ...[
               _buildClientSpecificSection(),
               const SizedBox(height: 20),
             ],
@@ -642,10 +690,16 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             const SizedBox(height: 16),
             TextFormField(
               controller: _middleNameController,
-              decoration: const InputDecoration(
-                labelText: 'Отчество',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: isEmployee ? 'Отчество *' : 'Отчество',
+                border: const OutlineInputBorder(),
               ),
+              validator: (value) {
+                if (isEmployee && (value == null || value.trim().isEmpty)) {
+                  return 'Введите отчество';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
@@ -754,6 +808,32 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
+            _buildStaffField(
+              label: 'Менеджер *',
+              roleName: 'manager',
+              roleLabel: 'Менеджер',
+              selectedId: _managerId,
+              options: _managers,
+              onChanged: (id) => _managerId = id,
+              required: true,
+            ),
+            _buildStaffField(
+              label: 'Тренер',
+              roleName: 'trainer',
+              roleLabel: 'Тренер',
+              selectedId: _trainerId,
+              options: _trainers,
+              onChanged: (id) => _trainerId = id,
+            ),
+            _buildStaffField(
+              label: 'Инструктор',
+              roleName: 'instructor',
+              roleLabel: 'Инструктор',
+              selectedId: _instructorId,
+              options: _instructors,
+              onChanged: (id) => _instructorId = id,
+            ),
+            const Divider(),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Отслеживать калории'),
@@ -890,6 +970,101 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
         ),
       ),
     );
+  }
+
+  /// Поле «Назначенный сотрудник» в карточке клиента.
+  Widget _buildStaffField({
+    required String label,
+    required String roleName,
+    required String roleLabel,
+    required String? selectedId,
+    required List<User> options,
+    required ValueChanged<String?> onChanged,
+    bool required = false,
+  }) {
+    User? selected;
+    for (final user in options) {
+      if (user.id == selectedId) {
+        selected = user;
+        break;
+      }
+    }
+    final text =
+        selected?.fullName ?? (required ? 'Не выбран' : 'Не назначен');
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.person_outline),
+      title: Text(label),
+      subtitle: Text(text),
+      trailing: TextButton(
+        onPressed: () => _pickStaff(
+          title: label,
+          roleName: roleName,
+          roleLabel: roleLabel,
+          currentId: selectedId,
+          onChanged: onChanged,
+        ),
+        child: Text(selectedId == null ? 'Добавить' : 'Изменить'),
+      ),
+    );
+  }
+
+  /// Открывает попап выбора сотрудника и при необходимости создаёт чат.
+  Future<void> _pickStaff({
+    required String title,
+    required String roleName,
+    required String roleLabel,
+    required String? currentId,
+    required ValueChanged<String?> onChanged,
+  }) async {
+    if (roleName != 'manager' && _managerId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Сначала назначьте менеджера клиента')),
+      );
+      return;
+    }
+    final result = await showDialog<ClientStaffPickResult>(
+      context: context,
+      builder: (context) => ClientStaffPickerDialog(
+        title: title,
+        roleName: roleName,
+        roleLabel: roleLabel,
+        allowUnassign: roleName != 'manager',
+        currentUserId: currentId,
+      ),
+    );
+    if (result == null || !mounted) return;
+    final previousId = currentId;
+    final createChat = result.createChat && result.user != null;
+    setState(() => onChanged(result.user?.id));
+    // Назначение и чат сохраняются сразу после выбора в попапе.
+    final clientProfileData = <String, dynamic>{
+      'manager_id': _managerId,
+      'trainer_id': _trainerId,
+      'instructor_id': _instructorId,
+      if (createChat) 'create_chat_$roleName': true,
+    };
+    try {
+      await ApiService.updateUser(
+        UpdateUserRequest(id: widget.user.id, clientProfile: clientProfileData),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            createChat
+                ? 'Назначение сохранено, чат с ${result.user!.fullName} создан'
+                : 'Назначение сохранено',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => onChanged(previousId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось сохранить назначение: $e')),
+      );
+    }
   }
 
   void _showActivityCoeffHelp() {
@@ -1046,6 +1221,9 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
                                   if (!_selectedRoleNames.contains(role.name)) {
                                     _selectedRoleNames.add(role.name);
                                   }
+                                  if (role.name == 'client') {
+                                    _loadStaffOptions();
+                                  }
                                 } else {
                                   _selectedRoleNames.remove(role.name);
                                 }
@@ -1076,7 +1254,40 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   Widget _buildRolesTab() {
     return ListView(
       padding: const EdgeInsets.all(16.0),
-      children: [_buildRolesSection()],
+      children: [
+        _buildRolesSection(),
+        if (_selectedRoleNames.contains('client')) ...[
+          const SizedBox(height: 12),
+          _buildClientRoleReloginHint(),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildClientRoleReloginHint() {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.info_outline,
+              size: 20,
+              color: scheme.onPrimaryContainer,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Чтобы сотрудник смог выбрать роль «Клиент», после сохранения ему нужно войти заново. После входа роль можно переключать в меню «Сменить роль».',
+                style: TextStyle(color: scheme.onPrimaryContainer),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

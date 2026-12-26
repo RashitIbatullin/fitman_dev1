@@ -436,6 +436,9 @@ class ApiService {
 
   static Future<int> markAllNotificationsRead() =>
       _notificationsApi.markAllRead();
+
+  static Future<int> markChatNotificationsRead(String chatId) =>
+      _notificationsApi.markChatRead(chatId);
   static Future<void> deleteRoom(String id) =>
       _infrastructureApi.deleteRoom(id);
 
@@ -817,7 +820,9 @@ class ApiService {
       _groupsApi.getUserMovements(userId);
 
   // --- Chat Methods ---
-  static Future<List<Chat>> getChats() => _chatApi.getChats();
+  static Future<List<Chat>> getChats({String? userId}) =>
+      _chatApi.getChats(userId: userId);
+  static Future<ChatStats> getChatStats() => _chatApi.getStats();
   static Future<List<Message>> getMessages(
     String chatId, {
     int limit = 50,
@@ -882,6 +887,8 @@ class ApiService {
       _clientApi.getInstructorForClient();
   static Future<User?> getManagerForClient() =>
       _clientApi.getManagerForClient();
+  static Future<User?> getTrainerForClient() =>
+      _clientApi.getTrainerForClient();
 
   static Future<List<AnthropometryMeasurement>> getAnthropometryMeasurements({
     bool? includeArchived,

@@ -45,9 +45,10 @@ class AnthropometryVisualizationScreen extends ConsumerWidget {
           final hasMetabolism = sortedData.any((d) => d.bmr != null || d.tdee != null);
           final hasWhtr = sortedData.any((d) => d.whtrRatio != null);
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
+          return _ZoomablePage(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
               children: [
                 if (sortedData.length > 1)
                   Text(
@@ -76,6 +77,7 @@ class AnthropometryVisualizationScreen extends ConsumerWidget {
                   _BodyCompositionChart(data: sortedData),
                 ],
               ],
+              ),
             ),
           );
         },
@@ -86,10 +88,57 @@ class AnthropometryVisualizationScreen extends ConsumerWidget {
   }
 }
 
+/// Страница с графиками, которую можно масштабировать двумя пальцами
+/// целиком (вместе с заголовками и подписями) и перетаскивать.
+///
+/// При масштабе 1 перетаскивание одним пальцем работает как прокрутка
+/// страницы; после увеличения — как панорамирование увеличенного содержимого.
+class _ZoomablePage extends StatefulWidget {
+  const _ZoomablePage({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ZoomablePage> createState() => _ZoomablePageState();
+}
+
+class _ZoomablePageState extends State<_ZoomablePage> {
+  final TransformationController _transformationController =
+      TransformationController();
+
+  @override
+  void dispose() {
+    _transformationController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return InteractiveViewer(
+          transformationController: _transformationController,
+          minScale: 1,
+          maxScale: 4,
+          constrained: false,
+          panEnabled: true,
+          scaleEnabled: true,
+          child: SizedBox(
+            width: constraints.maxWidth,
+            child: widget.child,
+          ),
+        );
+      },
+    );
+  }
+}
+
 // A base class for charts to reduce code duplication
 abstract class _BaseChart extends StatelessWidget {
   final List<VisualizationDataPoint> data;
   const _BaseChart({required this.data});
+
+  Widget _lineChart(LineChartData data) => LineChart(data);
 
   double _calculateDateInterval() {
     if (data.length < 2) return 1;
@@ -141,8 +190,8 @@ class _WeightChart extends _BaseChart {
         Text('Динамика веса, кг', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         AspectRatio(
-          aspectRatio: 3,
-          child: LineChart(
+          aspectRatio: 2,
+          child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
               titlesData: _titlesData,
@@ -191,8 +240,8 @@ class _CircumferencesChart extends _BaseChart {
         Text('Динамика обхватов, см', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         AspectRatio(
-          aspectRatio: 3,
-          child: LineChart(
+          aspectRatio: 2,
+          child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
               titlesData: _titlesData,
@@ -241,8 +290,8 @@ class _WhtrChart extends _BaseChart {
         Text('Динамика WHtR', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         AspectRatio(
-          aspectRatio: 3,
-          child: LineChart(
+          aspectRatio: 2,
+          child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
               titlesData: _titlesData,
@@ -284,8 +333,8 @@ class _MetabolismChart extends _BaseChart {
         Text('Динамика метаболизма, ккал', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         AspectRatio(
-          aspectRatio: 3,
-          child: LineChart(
+          aspectRatio: 2,
+          child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
               titlesData: _titlesData,
@@ -338,8 +387,8 @@ class _BodyCompositionChart extends _BaseChart {
         Text('Состав тела', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         AspectRatio(
-          aspectRatio: 3,
-          child: LineChart(
+          aspectRatio: 2,
+          child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
               titlesData: _titlesData,

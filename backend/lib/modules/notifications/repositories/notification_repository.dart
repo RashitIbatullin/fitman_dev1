@@ -34,6 +34,22 @@ abstract class NotificationRepository {
     required String groupId,
     Session? session,
   });
+
+  /// Создаёт одно непрочитанное уведомление о сообщении в чате или обновляет
+  /// уже существующее непрочитанное уведомление этого чата.
+  Future<void> upsertChatNotification(
+    Session session, {
+    required String userId,
+    required String chatId,
+    required String title,
+    required String body,
+  });
+
+  Future<int> markChatRead({
+    required String userId,
+    required String chatId,
+    Session? session,
+  });
 }
 
 class NotificationRepositoryImpl implements NotificationRepository {
@@ -44,7 +60,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
   Map<String, dynamic> _toJson(Map<String, dynamic> row) {
     final result = Map<String, dynamic>.from(row);
     result['id'] = result['id'].toString();
-    for (final field in ['lesson_id', 'lead_id']) {
+    for (final field in ['lesson_id', 'lead_id', 'chat_id']) {
       if (result[field] != null) result[field] = result[field].toString();
     }
     for (final field in [
@@ -113,10 +129,15 @@ class NotificationRepositoryImpl implements NotificationRepository {
     final result = await conn.execute(
       Sql.named('''
         SELECT id, type, title, body, lesson_id, lesson_start_at,
-               old_start_at, lead_id, read_at, created_at
+               old_start_at, lead_id, chat_id, read_at, created_at
         FROM notifications
         WHERE user_id = CAST(@userId AS uuid)
           ${unreadOnly ? 'AND read_at IS NULL' : ''}
+          AND (
+            type <> 'lesson_reminder'
+            OR lesson_start_at IS NULL
+            OR lesson_start_at > NOW()
+          )
         ORDER BY created_at DESC
         LIMIT @limit
       '''),
@@ -132,6 +153,11 @@ class NotificationRepositoryImpl implements NotificationRepository {
       Sql.named('''
         SELECT COUNT(*) FROM notifications
         WHERE user_id = CAST(@userId AS uuid) AND read_at IS NULL
+          AND (
+            type <> 'lesson_reminder'
+            OR lesson_start_at IS NULL
+            OR lesson_start_at > NOW()
+          )
       '''),
       parameters: {'userId': userId},
     );
@@ -189,6 +215,71 @@ class NotificationRepositoryImpl implements NotificationRepository {
          RETURNING id
       '''),
       parameters: {'userId': userId, 'groupId': groupId},
+    );
+    return result.length;
+  }
+
+  @override
+  Future<void> upsertChatNotification(
+    Session session, {
+    required String userId,
+    required String chatId,
+    required String title,
+    required String body,
+  }) async {
+    final updated = await session.execute(
+      Sql.named('''
+        UPDATE notifications
+           SET title = @title, body = @body, created_at = NOW()
+         WHERE user_id = CAST(@userId AS uuid)
+           AND chat_id = CAST(@chatId AS uuid)
+           AND type = 'chat_message'
+           AND read_at IS NULL
+        RETURNING id
+      '''),
+      parameters: {
+        'userId': userId,
+        'chatId': chatId,
+        'title': title,
+        'body': body,
+      },
+    );
+    if (updated.isNotEmpty) return;
+
+    await session.execute(
+      Sql.named('''
+        INSERT INTO notifications (user_id, type, title, body, chat_id)
+        VALUES (
+          CAST(@userId AS uuid), 'chat_message', @title, @body,
+          CAST(@chatId AS uuid)
+        )
+      '''),
+      parameters: {
+        'userId': userId,
+        'chatId': chatId,
+        'title': title,
+        'body': body,
+      },
+    );
+  }
+
+  @override
+  Future<int> markChatRead({
+    required String userId,
+    required String chatId,
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        UPDATE notifications
+           SET read_at = NOW()
+         WHERE user_id = CAST(@userId AS uuid)
+           AND chat_id = CAST(@chatId AS uuid)
+           AND read_at IS NULL
+        RETURNING id
+      '''),
+      parameters: {'userId': userId, 'chatId': chatId},
     );
     return result.length;
   }

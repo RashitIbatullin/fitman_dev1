@@ -1,5 +1,7 @@
 import 'package:fitman_app/modules/clients/screens/calorie_tracking_page.dart';
 import 'package:fitman_app/modules/clients/screens/my_manager_page.dart';
+import 'package:fitman_app/modules/clients/screens/my_instructor_screen.dart';
+import 'package:fitman_app/modules/clients/screens/my_trainer_screen.dart';
 import 'package:fitman_app/modules/clients/screens/progress_page.dart';
 import 'package:fitman_app/modules/clients/screens/sessions_page.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -15,6 +17,7 @@ import '../../../theme/theme_mode_tile.dart';
 import '../../users/access_policy.dart';
 import '../../notifications/widgets/notification_bell.dart';
 import '../../users/providers/auth_provider.dart';
+import '../../roles/widgets/role_dialog_manager.dart';
 import '../providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +27,7 @@ import 'client_preference_schedule.dart';
 import '../../groups/screens/client/client_groups_screen.dart';
 import '../../groups/screens/client/client_trainer_booking_screen.dart';
 import '../../chat/screens/chat_list_screen.dart';
+import '../../chat/providers/chat_provider.dart';
 import '../../club_cards/providers/club_card_providers.dart';
 import '../../club_cards/screens/club_cards_screen.dart';
 import '../../club_cards/utils/club_card_ui.dart';
@@ -135,14 +139,16 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
   @override
   Widget build(BuildContext context) {
     final user = client ?? ref.watch(authProvider).value!.user!;
+    final trackCalories = user.clientProfile?.trackCalories ?? true;
     final dashboardData = ref.watch(dashboardDataProvider(user.id));
-    final currentUser = ref.watch(authProvider).value?.user;
-    final canSell = client != null && AppAccess.isManagerOrAdmin(currentUser);
-    final canEditMeasurements = currentUser?.roles.any(
-          (role) => const {'admin', 'manager', 'trainer', 'instructor'}
-              .contains(role.name),
-        ) ??
-        false;
+    final authValue = ref.watch(authProvider).value;
+    final selectedRole = authValue?.selectedRole;
+    final canSell =
+        client != null && AppAccess.isManagerOrAdminSelected(selectedRole);
+    // Замеры антропометрии редактирует только сотрудник в рабочей роли;
+    // в клиентском режиме — просмотр, даже если есть и рабочая роль.
+    final canEditMeasurements =
+        client != null && AppAccess.isStaffSelected(selectedRole);
 
     void navigateTo(Widget page) {
       Navigator.push(context, MaterialPageRoute(builder: (context) => page));
@@ -192,6 +198,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
             ),
         ],
       ),
+      bottomNavigationBar: _buildBottomNavigation(),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -215,14 +222,12 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
             ),
             ListTile(
               leading: const Icon(Icons.card_membership),
-              title: const Text('Мои услуги'),
+              title: const Text('Услуги'),
               onTap: () => handleDrawerTap(MyServicesScreen(clientId: user.id)),
             ),
             ListTile(
               leading: const Icon(Icons.credit_card),
-              title: Text(
-                client == null ? 'Моя клубная карта' : 'Клубная карта',
-              ),
+              title: const Text('Клубная карта'),
               onTap: () => handleDrawerTap(
                 client == null
                     ? const MyClubCardsScreen()
@@ -247,6 +252,16 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
               leading: const Icon(Icons.business_center),
               title: const Text('Мой менеджер'),
               onTap: () => handleDrawerTap(const MyManagerPage()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.fitness_center),
+              title: const Text('Мой тренер'),
+              onTap: () => handleDrawerTap(const MyTrainerPage()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.groups_outlined),
+              title: const Text('Мой инструктор'),
+              onTap: () => handleDrawerTap(const MyInstructorPage()),
             ),
             ListTile(
               leading: const Icon(Icons.accessibility),
@@ -274,25 +289,29 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
               onTap: () =>
                   handleDrawerTap(ClientPreferenceSchedule(clientId: user.id)),
             ),
-            ListTile(
-              leading: const Icon(Icons.track_changes),
-              title: const Text('Калории'),
-              onTap: () => handleDrawerTap(
-                CalorieTrackingPage(clientId: user.id),
+            if (trackCalories)
+              ListTile(
+                leading: const Icon(Icons.track_changes),
+                title: const Text('Калории'),
+                onTap: () => handleDrawerTap(
+                  CalorieTrackingPage(clientId: user.id),
+                ),
               ),
-            ),
             ListTile(
               leading: const Icon(Icons.show_chart),
               title: const Text('Прогресс'),
-              onTap: () => handleDrawerTap(const ProgressPage()),
+              onTap: () => handleDrawerTap(
+                ProgressPage(trackCalories: trackCalories),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.chat_bubble),
               title: const Text('Чаты'),
-              onTap: () => handleDrawerTap(const ChatListScreen()),
+              onTap: () => handleDrawerTap(ChatListScreen(clientId: client?.id)),
             ),
             const Divider(),
             const ThemeModeTile(),
+            const SwitchRoleDrawerTile(),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),
@@ -310,6 +329,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
           onRefresh: () async {
             ref.invalidate(clientServicesProvider(user.id));
             ref.invalidate(calorieTrackingProvider(user.id));
+            ref.invalidate(chatStatsProvider);
             if (client == null) {
               ref.invalidate(myClubCardsProvider);
             } else {
@@ -353,7 +373,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 context,
                 navigateTo,
                 user: user,
-                isStaffView: client != null,
+                trainingProgress: data.trainingProgress,
               ),
               const SizedBox(height: 16),
               if (data.goalProgress != null) ...[
@@ -361,22 +381,29 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                   context,
                   data.goalProgress!,
                   canAddMeasurements: canEditMeasurements,
+                  trackCalories: trackCalories,
                   onOpenMeasurements: () => navigateTo(
                     AnthropometryScreen(clientId: user.id),
                   ),
                 ),
                 const SizedBox(height: 16),
               ],
-              _CaloriesTodayCard(
-                clientId: user.id,
-                onOpen: () =>
-                    navigateTo(CalorieTrackingPage(clientId: user.id)),
-              ),
-              const SizedBox(height: 16),
+              if (trackCalories) ...[
+                _CaloriesTodayCard(
+                  clientId: user.id,
+                  onOpen: () =>
+                      navigateTo(CalorieTrackingPage(clientId: user.id)),
+                ),
+                const SizedBox(height: 16),
+              ],
               _ProgressChart(measurements: data.recentMeasurements ?? []),
               const SizedBox(height: 16),
               if (data.trainingProgress != null)
-                _buildTrainingProgressWidget(context, data.trainingProgress!),
+                _buildTrainingProgressWidget(
+                  context,
+                  data.trainingProgress!,
+                  trackCalories: trackCalories,
+                ),
               if (data.achievements.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 _buildAchievementsWidget(context, data.achievements),
@@ -403,7 +430,10 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
       shape: _tintedCardShape(context, _kOrange),
       child: ListTile(
         leading: _iconBadge(context, Icons.watch_later_outlined, _kOrange),
-        title: Text(data.title),
+        title: Text(
+          data.title,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -418,8 +448,9 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
 
   Widget _buildTrainingProgressWidget(
     BuildContext context,
-    TrainingProgress data,
-  ) {
+    TrainingProgress data, {
+    required bool trackCalories,
+  }) {
     return Card(
       color: _tintedSurface(context, _kGreen),
       shape: _tintedCardShape(context, _kGreen),
@@ -435,7 +466,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 Expanded(
                   child: Text(
                     'Прогресс тренировок',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
               ],
@@ -450,14 +481,16 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                     color: _kBlue,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ProgressStat(
-                    title: 'Сожжено ккал',
-                    value: data.caloriesBurned.toString(),
-                    color: _kOrange,
+                if (trackCalories) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ProgressStat(
+                      title: 'Сожжено ккал',
+                      value: data.caloriesBurned.toString(),
+                      color: _kOrange,
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(width: 8),
                 Expanded(
                   child: _ProgressStat(
@@ -479,6 +512,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
     GoalProgress data, {
     required VoidCallback onOpenMeasurements,
     required bool canAddMeasurements,
+    required bool trackCalories,
   }) {
     final currentWeight = data.currentWeight;
     final startWeight = data.startWeight;
@@ -563,7 +597,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 Expanded(
                   child: Text(
                     'Прогресс по цели: ${data.goal}',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
               ],
@@ -602,7 +636,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                   ),
               ],
             ),
-            if (data.avgDeficit != null) ...[
+            if (trackCalories && data.avgDeficit != null) ...[
               const SizedBox(height: 12),
               Text('Средний дефицит: ${data.avgDeficit} ккал'),
             ],
@@ -644,7 +678,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 Expanded(
                   child: Text(
                     'Достижения',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
               ],
@@ -688,35 +722,16 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
     BuildContext context,
     void Function(Widget) navigateTo, {
     required User user,
-    required bool isStaffView,
+    required TrainingProgress? trainingProgress,
   }) {
     final tiles = <Widget>[
-      _QuickTile(
-        icon: Icons.fitness_center,
-        label: 'Занятия',
-        color: _kCyan,
-        onTap: () => navigateTo(SessionsPage(userId: user.id)),
+      _ClientSessionsStatsTile(
+        progress: trainingProgress,
+        onOpen: () => navigateTo(SessionsPage(userId: user.id)),
       ),
-      _QuickTile(
-        icon: Icons.track_changes,
-        label: 'Учет калорий',
-        color: _kOrange,
-        onTap: () => navigateTo(CalorieTrackingPage(clientId: user.id)),
+      _ClientChatStatsTile(
+        onOpen: () => navigateTo(ChatListScreen(clientId: client?.id)),
       ),
-      if (!isStaffView) ...[
-        _QuickTile(
-          icon: Icons.event_available,
-          label: 'Записаться к тренеру',
-          color: _kViolet,
-          onTap: () => navigateTo(const ClientTrainerBookingScreen()),
-        ),
-        _QuickTile(
-          icon: Icons.business_center,
-          label: 'Мой менеджер',
-          color: _kBlue,
-          onTap: () => navigateTo(const MyManagerPage()),
-        ),
-      ],
     ];
 
     // Плитки быстрых действий в два столбца.
@@ -733,6 +748,82 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
         );
       },
     );
+  }
+
+  /// Нижняя навигация клиента: «Главное» и переходы к назначенным сотрудникам.
+  Widget _buildBottomNavigation() {
+    void open(Widget page) {
+      Navigator.push(context, MaterialPageRoute(builder: (context) => page));
+    }
+
+    return BottomNavigationBar(
+      type: BottomNavigationBarType.fixed,
+      currentIndex: 0,
+      selectedItemColor: Theme.of(context).colorScheme.primary,
+      unselectedItemColor: Theme.of(context).colorScheme.outline,
+      onTap: (index) {
+        if (client != null) {
+          final profile = client!.clientProfile;
+          switch (index) {
+            case 1:
+              _openAssignedStaff(profile?.managerId, 'Менеджер');
+            case 2:
+              _openAssignedStaff(profile?.trainerId, 'Тренер');
+            case 3:
+              _openAssignedStaff(profile?.instructorId, 'Инструктор');
+          }
+          return;
+        }
+        switch (index) {
+          case 1:
+            open(const MyManagerPage());
+          case 2:
+            open(const MyTrainerPage());
+          case 3:
+            open(const MyInstructorPage());
+        }
+      },
+      items: const [
+        BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.business_center),
+          label: 'Менеджер',
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.fitness_center),
+          label: 'Тренер',
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.groups_outlined),
+          label: 'Инструктор',
+        ),
+      ],
+    );
+  }
+
+  /// Сотрудник, назначенный просматриваемому клиенту (для режима сотрудника).
+  Future<void> _openAssignedStaff(String? employeeId, String roleTitle) async {
+    if (employeeId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$roleTitle не назначен клиенту')),
+      );
+      return;
+    }
+    try {
+      final employee = await ApiService.getUserById(employeeId);
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (context) => ProfileScreen(user: employee),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось открыть сотрудника: $e')),
+      );
+    }
   }
 
   Widget _buildProgressItem(BuildContext context, String title, String value) {
@@ -1558,7 +1649,7 @@ class _CaloriesTodayCard extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Калории за сегодня',
+                      'Учет калорий',
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -1729,39 +1820,148 @@ class _MetricValue extends StatelessWidget {
 }
 
 /// Плитка быстрого действия дашборда.
-class _QuickTile extends StatelessWidget {
-  const _QuickTile({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
+/// Плитка «Занятия» на дашборде клиента: завершённые, всего и посещаемость.
+class _ClientSessionsStatsTile extends StatelessWidget {
+  const _ClientSessionsStatsTile({
+    required this.progress,
+    required this.onOpen,
   });
 
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
+  final TrainingProgress? progress;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final progress = this.progress;
+    final caption = progress == null
+        ? 'загрузка…'
+        : progress.total == 0
+            ? 'занятий пока нет'
+            : 'из ${progress.total} · посещаемость ${progress.attendance}%';
     return Card(
       margin: EdgeInsets.zero,
-      color: _tintedSurface(context, color),
-      shape: _tintedCardShape(context, color),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
+        onTap: onOpen,
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(14),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _iconBadge(context, icon, color, size: 52),
-              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _iconBadge(context, Icons.fitness_center, _kCyan, size: 34),
+                  const Spacer(),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 12,
+                    color: scheme.outline,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (progress != null)
+                Text(
+                  '${progress.completed}',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               Text(
-                label,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleSmall,
+                'Занятия',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                caption,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.outline,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Плитка «Чаты» на дашборде клиента — как у сотрудников: число чатов
+/// и число чатов с непрочитанными сообщениями.
+class _ClientChatStatsTile extends ConsumerWidget {
+  const _ClientChatStatsTile({required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chatStats = ref.watch(chatStatsProvider);
+    final stats = chatStats.valueOrNull;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final caption = chatStats.hasError
+        ? 'не удалось загрузить'
+        : stats == null
+            ? 'загрузка…'
+            : stats.unreadChats > 0
+                ? 'непрочитанных чатов: ${stats.unreadChats}'
+                : 'непрочитанных нет';
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _iconBadge(
+                    context,
+                    Icons.chat_bubble_outline,
+                    _kViolet,
+                    size: 34,
+                  ),
+                  const Spacer(),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 12,
+                    color: scheme.outline,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (stats != null)
+                Text(
+                  '${stats.total}',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              Text(
+                'Чаты',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                caption,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.outline,
+                  fontSize: 11,
+                ),
               ),
             ],
           ),

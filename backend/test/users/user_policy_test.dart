@@ -16,7 +16,7 @@ void main() {
       );
     });
 
-    test('отклоняет клиента с дополнительной ролью', () {
+    test('пропускает клиента с дополнительной ролью', () {
       expect(
         () => UserPolicy.validateCreate(
           email: 'client@example.com',
@@ -24,7 +24,7 @@ void main() {
           password: 'Passw0rd!',
           roles: const ['client', 'trainer'],
         ),
-        throwsA(isA<ValidationException>()),
+        returnsNormally,
       );
     });
 
@@ -118,13 +118,23 @@ void main() {
       );
     });
 
-    test('запрещает добавить клиенту вторую роль', () {
+    test('разрешает добавить клиенту рабочую роль', () {
       expect(
         () => UserPolicy.validateRoleChange(
           currentRoles: const ['client'],
           newRoles: const ['client', 'trainer'],
         ),
-        throwsA(isA<ValidationException>()),
+        returnsNormally,
+      );
+    });
+
+    test('разрешает добавить сотруднику роль клиента', () {
+      expect(
+        () => UserPolicy.validateRoleChange(
+          currentRoles: const ['trainer'],
+          newRoles: const ['trainer', 'client'],
+        ),
+        returnsNormally,
       );
     });
 
@@ -185,4 +195,3 @@ void main() {
     );
   });
 }
-

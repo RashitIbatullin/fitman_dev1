@@ -42,11 +42,9 @@ final anthropometryListProvider = FutureProvider.family
     throw Exception('User not authenticated');
   }
 
-  final userRoles = user.roles.map((r) => r.name).toSet();
-  final bool isStaff = userRoles.contains('admin') ||
-      userRoles.contains('trainer') ||
-      userRoles.contains('instructor') ||
-      userRoles.contains('manager');
+  final selectedRoleName = authState.asData?.value.selectedRole?.name;
+  final bool isStaff = const {'admin', 'manager', 'trainer', 'instructor'}
+      .contains(selectedRoleName);
 
   List<AnthropometryMeasurement> measurements;
 
@@ -247,11 +245,9 @@ class _AnthropometryListScreenState
     if (targetClientId == null) {
       return const Center(child: Text('Не удалось определить ID клиента.'));
     }
-    final roles = user?.roles.map((r) => r.name).toSet() ?? {};
-    final canEdit = roles.contains('admin') ||
-        roles.contains('trainer') ||
-        roles.contains('instructor') ||
-        roles.contains('manager');
+    final selectedRoleName = authState.asData?.value.selectedRole?.name;
+    final canEdit = const {'admin', 'manager', 'trainer', 'instructor'}
+        .contains(selectedRoleName);
 
     final showArchived = ref.watch(showArchivedProvider);
     final listParams = AnthropometryListParams(
