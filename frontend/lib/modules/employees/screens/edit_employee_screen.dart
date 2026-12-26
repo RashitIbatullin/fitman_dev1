@@ -690,10 +690,16 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             const SizedBox(height: 16),
             TextFormField(
               controller: _middleNameController,
-              decoration: const InputDecoration(
-                labelText: 'Отчество',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: isEmployee ? 'Отчество *' : 'Отчество',
+                border: const OutlineInputBorder(),
               ),
+              validator: (value) {
+                if (isEmployee && (value == null || value.trim().isEmpty)) {
+                  return 'Введите отчество';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
