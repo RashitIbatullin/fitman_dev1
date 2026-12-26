@@ -133,6 +133,11 @@ class NotificationRepositoryImpl implements NotificationRepository {
         FROM notifications
         WHERE user_id = CAST(@userId AS uuid)
           ${unreadOnly ? 'AND read_at IS NULL' : ''}
+          AND (
+            type <> 'lesson_reminder'
+            OR lesson_start_at IS NULL
+            OR lesson_start_at > NOW()
+          )
         ORDER BY created_at DESC
         LIMIT @limit
       '''),
@@ -148,6 +153,11 @@ class NotificationRepositoryImpl implements NotificationRepository {
       Sql.named('''
         SELECT COUNT(*) FROM notifications
         WHERE user_id = CAST(@userId AS uuid) AND read_at IS NULL
+          AND (
+            type <> 'lesson_reminder'
+            OR lesson_start_at IS NULL
+            OR lesson_start_at > NOW()
+          )
       '''),
       parameters: {'userId': userId},
     );
