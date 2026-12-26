@@ -4628,3 +4628,17 @@ RLS и контекст актора остаются на потом.
   войти заново, затем роль можно переключать через «Сменить роль»;
 - при сохранении с впервые добавленной ролью «Клиент» snackbar сообщает
   об этом же.
+
+## Увеличенная иконка на splash-экране (26.12.2026)
+
+- для Android подготовлен отдельный круглый брендированный splash-значок
+  с увеличенной эмблемой (масштаб 1.18): PNG во всех плотностях
+  `drawable-*/splash_icon.png` для launch_background и
+  `drawable-*/splash_icon_android12.png` с отступом под Android 12+;
+- `drawable/launch_background.xml` и `drawable-v21/launch_background.xml`
+  показывают значок по центру;
+- добавлены `values-v31/styles.xml` и `values-night-v31/styles.xml` с
+  `android:windowSplashScreenAnimatedIcon` → `@drawable/splash_icon_android12`;
+- iOS: `LaunchImage.png`, `@2x`, `@3x` заменены на этот же увеличенный значок
+  (168/336/504 px);
+- `flutter build apk --debug` собирается успешно.
