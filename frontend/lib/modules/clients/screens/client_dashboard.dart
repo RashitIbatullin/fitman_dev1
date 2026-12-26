@@ -1,5 +1,7 @@
 import 'package:fitman_app/modules/clients/screens/calorie_tracking_page.dart';
 import 'package:fitman_app/modules/clients/screens/my_manager_page.dart';
+import 'package:fitman_app/modules/clients/screens/my_instructor_screen.dart';
+import 'package:fitman_app/modules/clients/screens/my_trainer_screen.dart';
 import 'package:fitman_app/modules/clients/screens/progress_page.dart';
 import 'package:fitman_app/modules/clients/screens/sessions_page.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -248,6 +250,16 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
               leading: const Icon(Icons.business_center),
               title: const Text('Мой менеджер'),
               onTap: () => handleDrawerTap(const MyManagerPage()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.fitness_center),
+              title: const Text('Мой тренер'),
+              onTap: () => handleDrawerTap(const MyTrainerPage()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.groups_outlined),
+              title: const Text('Мой инструктор'),
+              onTap: () => handleDrawerTap(const MyInstructorPage()),
             ),
             ListTile(
               leading: const Icon(Icons.accessibility),

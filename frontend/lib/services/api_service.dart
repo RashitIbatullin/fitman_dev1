@@ -882,6 +882,8 @@ class ApiService {
       _clientApi.getInstructorForClient();
   static Future<User?> getManagerForClient() =>
       _clientApi.getManagerForClient();
+  static Future<User?> getTrainerForClient() =>
+      _clientApi.getTrainerForClient();
 
   static Future<List<AnthropometryMeasurement>> getAnthropometryMeasurements({
     bool? includeArchived,

@@ -23,6 +23,12 @@ class ClientApiService extends BaseApiService {
     return User.fromJson(data['manager']);
   }
 
+  Future<User?> getTrainerForClient() async {
+    final data = await getAllow404('/api/client/trainer');
+    if (data == null) return null;
+    return User.fromJson(data['trainer']);
+  }
+
   Future<List<AnthropometryMeasurement>> getAnthropometryMeasurements({
     bool? includeArchived,
   }) async {

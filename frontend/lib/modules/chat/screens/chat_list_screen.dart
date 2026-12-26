@@ -6,11 +6,25 @@ import '../providers/chat_provider.dart'; // Corrected path within the module
 import '../widgets/create_chat_dialog.dart'; // Corrected path within the module
 import 'chat_screen.dart'; // Corrected path within the module
 
-class ChatListScreen extends ConsumerWidget {
+class ChatListScreen extends ConsumerStatefulWidget {
   const ChatListScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChatListScreen> createState() => _ChatListScreenState();
+}
+
+class _ChatListScreenState extends ConsumerState<ChatListScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Список и признак блокировки чатов запрашиваем при каждом открытии.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(chatProvider.notifier).fetchChats();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final chatState = ref.watch(chatProvider);
     final currentUser = ref.watch(authProvider).value?.user;
     // Создавать чаты может только сотрудник: клиенту плюсик не показываем.
@@ -25,9 +39,11 @@ class ChatListScreen extends ConsumerWidget {
           : chatState.chats.isEmpty
               ? Center(
                   child: Text(
-                    canCreateChat
-                        ? 'У вас пока нет чатов. Создайте новый!'
-                        : 'Чатов пока нет',
+                    chatState.error != null
+                        ? 'Не удалось загрузить чаты'
+                        : canCreateChat
+                            ? 'У вас пока нет чатов. Создайте новый!'
+                            : 'Чатов пока нет',
                   ),
                 )
               : ListView.builder(
@@ -35,11 +51,24 @@ class ChatListScreen extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final chat = chatState.chats[index];
                     return ListTile(
+                      leading: Icon(
+                        chat.isBlocked
+                            ? Icons.lock_outline
+                            : Icons.chat_bubble_outline,
+                      ),
                       title: Text(chat.name ?? 'Чат с ${chat.id}'), // TODO: Better name for P2P
-                      subtitle: Text(chat.lastMessage ?? 'Нет сообщений'),
+                      subtitle: Text(
+                        chat.isBlocked
+                            ? 'Чат с прошлым сотрудником заблокирован'
+                            : chat.lastMessage ?? 'Нет сообщений',
+                      ),
                       onTap: () {
                         Navigator.of(context).push(MaterialPageRoute(
-                          builder: (context) => ChatScreen(chatId: chat.id, chatTitle: chat.name ?? 'Чат с ${chat.id}'),
+                          builder: (context) => ChatScreen(
+                            chatId: chat.id,
+                            chatTitle: chat.name ?? 'Чат с ${chat.id}',
+                            isBlocked: chat.isBlocked,
+                          ),
                         ));
                       },
                     );

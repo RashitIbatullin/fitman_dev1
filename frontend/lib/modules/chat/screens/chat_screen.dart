@@ -8,8 +8,15 @@ import '../widgets/message_bubble.dart'; // Corrected path within the module
 class ChatScreen extends ConsumerStatefulWidget {
   final String chatId;
   final String chatTitle;
+  /// Чат с прошлым сотрудником: история видна, но отправка заблокирована.
+  final bool isBlocked;
 
-  const ChatScreen({super.key, required this.chatId, required this.chatTitle});
+  const ChatScreen({
+    super.key,
+    required this.chatId,
+    required this.chatTitle,
+    this.isBlocked = false,
+  });
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -145,6 +152,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       appBar: AppBar(title: Text(widget.chatTitle)),
       body: Column(
         children: [
+          if (widget.isBlocked)
+            Container(
+              width: double.infinity,
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: const Row(
+                children: [
+                  Icon(Icons.lock_outline, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Чат с прошлым сотрудником заблокирован',
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: messages.isEmpty && chatState.isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -173,33 +197,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     },
                   ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.attach_file),
-                  onPressed: _pickFile,
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: _messageController,
-                    decoration: InputDecoration(
-                      hintText: 'Введите сообщение...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                    onSubmitted: (_) => _sendMessage(),
+          if (!widget.isBlocked)
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.attach_file),
+                    onPressed: _pickFile,
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.send),
-                  onPressed: _sendMessage,
-                ),
-              ],
+                  Expanded(
+                    child: TextField(
+                      controller: _messageController,
+                      decoration: InputDecoration(
+                        hintText: 'Введите сообщение...',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      onSubmitted: (_) => _sendMessage(),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.send),
+                    onPressed: _sendMessage,
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

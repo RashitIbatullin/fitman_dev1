@@ -1135,6 +1135,11 @@ final Router router = Router()
         _protectedHandler(_usersController.getManagerForClient)(request),
   )
   ..get(
+    '/api/client/trainer',
+    (Request request) =>
+        _protectedHandler(_usersController.getTrainerForClient)(request),
+  )
+  ..get(
     '/api/client/anthropometry',
     (Request request) =>
         _protectedHandler(AnthropometryController.getAnthropometry)(request),

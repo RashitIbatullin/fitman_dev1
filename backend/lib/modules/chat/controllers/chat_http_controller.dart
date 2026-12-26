@@ -4,6 +4,7 @@ import 'package:shelf/shelf.dart';
 import 'package:postgres/postgres.dart';
 import '../../../config/database.dart'; 
 import 'package:fitman_backend/errors/app_exception.dart';
+import '../../../services/chat/chat_service.dart';
 
 class ChatHttpController {
   // Получить все чаты для текущего пользователя
@@ -31,6 +32,15 @@ class ChatHttpController {
       );
 
       final chats = result.map((row) => row.toColumnMap()).toList();
+      for (final chat in chats) {
+        final updatedAt = chat['updated_at'];
+        if (updatedAt is DateTime) {
+          chat['updated_at'] = updatedAt.toIso8601String();
+        }
+        chat['is_blocked'] = await ChatService.instance.isChatBlocked(
+          chat['id'] as String,
+        );
+      }
 
       return Response.ok(jsonEncode(chats));
     } catch (error, stackTrace) {

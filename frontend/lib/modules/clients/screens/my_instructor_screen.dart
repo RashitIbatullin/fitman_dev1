@@ -284,3 +284,16 @@ class _MyInstructorScreenState extends ConsumerState<MyInstructorScreen> {
     );
   }
 }
+
+/// Экран «Мой инструктор» с заголовком.
+class MyInstructorPage extends StatelessWidget {
+  const MyInstructorPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Мой инструктор')),
+      body: const MyInstructorScreen(),
+    );
+  }
+}
