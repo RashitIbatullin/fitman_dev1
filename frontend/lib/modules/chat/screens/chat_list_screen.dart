@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../users/access_policy.dart';
+import '../../users/providers/auth_provider.dart';
 import '../providers/chat_provider.dart'; // Corrected path within the module
 import '../widgets/create_chat_dialog.dart'; // Corrected path within the module
 import 'chat_screen.dart'; // Corrected path within the module
@@ -10,6 +12,9 @@ class ChatListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final chatState = ref.watch(chatProvider);
+    final currentUser = ref.watch(authProvider).value?.user;
+    // Создавать чаты может только сотрудник: клиенту плюсик не показываем.
+    final canCreateChat = AppAccess.isStaff(currentUser);
 
     return Scaffold(
       appBar: AppBar(
@@ -18,7 +23,13 @@ class ChatListScreen extends ConsumerWidget {
       body: chatState.isLoading
           ? const Center(child: CircularProgressIndicator())
           : chatState.chats.isEmpty
-              ? const Center(child: Text('У вас пока нет чатов. Создайте новый!'))
+              ? Center(
+                  child: Text(
+                    canCreateChat
+                        ? 'У вас пока нет чатов. Создайте новый!'
+                        : 'Чатов пока нет',
+                  ),
+                )
               : ListView.builder(
                   itemCount: chatState.chats.length,
                   itemBuilder: (context, index) {
@@ -34,23 +45,25 @@ class ChatListScreen extends ConsumerWidget {
                     );
                   },
                 ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'chat_list_fab',
-        onPressed: () async {
-          final newChatId = await showDialog<String>(
-            context: context,
-            builder: (context) => const CreateChatDialog(),
-          );
-          if (newChatId != null && context.mounted) {
-            // After creating a chat, refresh the chat list and navigate to the new chat
-            ref.read(chatProvider.notifier).fetchChats();
-            Navigator.of(context).push(MaterialPageRoute(
-              builder: (context) => ChatScreen(chatId: newChatId, chatTitle: 'Новый чат'), // TODO: Get actual chat name
-            ));
-          }
-        },
-        child: const Icon(Icons.add_comment),
-      ),
+      floatingActionButton: !canCreateChat
+          ? null
+          : FloatingActionButton(
+              heroTag: 'chat_list_fab',
+              onPressed: () async {
+                final newChatId = await showDialog<String>(
+                  context: context,
+                  builder: (context) => const CreateChatDialog(),
+                );
+                if (newChatId != null && context.mounted) {
+                  // After creating a chat, refresh the chat list and navigate to the new chat
+                  ref.read(chatProvider.notifier).fetchChats();
+                  Navigator.of(context).push(MaterialPageRoute(
+                    builder: (context) => ChatScreen(chatId: newChatId, chatTitle: 'Новый чат'), // TODO: Get actual chat name
+                  ));
+                }
+              },
+              child: const Icon(Icons.add_comment),
+            ),
     );
   }
 }
