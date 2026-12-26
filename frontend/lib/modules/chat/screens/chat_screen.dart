@@ -157,7 +157,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final messages = chatState.messages[widget.chatId] ?? [];
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.chatTitle)),
+      appBar: AppBar(title: Text('Чат: ${widget.chatTitle}')),
       body: Column(
         children: [
           if (widget.isBlocked || widget.isReadOnly)
