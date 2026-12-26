@@ -1325,6 +1325,11 @@ final Router router = Router()
     (Request request) => _guardByPath(ChatHttpController.getChats)(request),
   )
   ..get(
+    '/api/chats/stats',
+    (Request request) =>
+        _protectedHandler(ChatHttpController.getStats)(request),
+  )
+  ..get(
     '/api/chats/<id>/messages',
     (Request request, String id) => _protectedHandler(
       (Request req) => ChatHttpController.getMessages(req, id),

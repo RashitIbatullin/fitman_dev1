@@ -8,6 +8,37 @@ import '../../../services/chat/chat_service.dart';
 import '../../../security/access_policy.dart';
 
 class ChatHttpController {
+  // Краткая сводка по чатам текущего пользователя для плитки дашборда.
+  static Future<Response> getStats(Request request) async {
+    try {
+      final user = request.context['user'] as User?;
+      final userId = user?.id;
+      if (userId == null) {
+        return Response.forbidden('Authentication required.');
+      }
+
+      final connection = await Database().connection;
+      final result = await connection.execute(
+        Sql.named('''
+          SELECT
+            (SELECT COUNT(*)::int
+               FROM chat_participants
+              WHERE user_id = @userId) AS total,
+            (SELECT COUNT(DISTINCT chat_id)::int
+               FROM notifications
+              WHERE user_id = CAST(@userId AS uuid)
+                AND type = 'chat_message'
+                AND chat_id IS NOT NULL
+                AND read_at IS NULL) AS unread_chats
+        '''),
+        parameters: {'userId': userId},
+      );
+      return Response.ok(jsonEncode(result.first.toColumnMap()));
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
   // Получить все чаты для текущего пользователя
   static Future<Response> getChats(Request request) async {
     try {

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../services/api_service.dart';
+import '../../../services/api/chat_api.dart';
 import '../../notifications/providers/notification_providers.dart';
 import '../../users/providers/auth_provider.dart'; // Adjusted relative path
 
@@ -79,6 +80,11 @@ class MessagePaginationMetadata {
     );
   }
 }
+
+/// Сводка по чатам для плитки «Чаты» на дашборде сотрудника.
+final chatStatsProvider = FutureProvider.autoDispose<ChatStats>((ref) {
+  return ApiService.getChatStats();
+});
 
 class ChatNotifier extends Notifier<ChatState> {
   /// Канал храним отдельно от состояния: читать [state] в `onDispose` нельзя —
@@ -164,6 +170,7 @@ class ChatNotifier extends Notifier<ChatState> {
       state = state.copyWith(isLoading: true);
       final chats = await ApiService.getChats(userId: userId);
       state = state.copyWith(chats: chats, isLoading: false, error: null);
+      ref.invalidate(chatStatsProvider);
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
     }
@@ -225,6 +232,7 @@ class ChatNotifier extends Notifier<ChatState> {
       await ApiService.markChatNotificationsRead(chatId);
       ref.invalidate(unreadNotificationsCountProvider);
       ref.invalidate(notificationsProvider);
+      ref.invalidate(chatStatsProvider);
     } catch (_) {
       // Уведомления прочитаются при следующем открытии чата.
     }
@@ -336,6 +344,7 @@ class ChatNotifier extends Notifier<ChatState> {
         // Колокольчик обновляем сразу по событию WebSocket, не дожидаясь таймера.
         ref.invalidate(unreadNotificationsCountProvider);
         ref.invalidate(notificationsProvider);
+        ref.invalidate(chatStatsProvider);
 
         // Send 'delivered' status for the message if it's not from current user
         final currentUser = ref.read(authProvider).value?.user;
