@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart'; // Import file_picker
 import '../../../modules/chat/providers/chat_provider.dart'; // Adjusted relative path
 import '../../../modules/chat/widgets/message_bubble.dart';
 import '../../users/providers/auth_provider.dart'; // Adjusted relative path
+import '../widgets/staff_chat_avatar.dart';
 
 // Removed: import '../../../modules/chat/screens/chat_screen.dart'; // Import ChatScreen
 
@@ -176,15 +177,7 @@ class _MyManagerScreenState extends ConsumerState<MyManagerScreen> {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundImage: manager.photoUrl != null
-                        ? NetworkImage(manager.photoUrl!)
-                        : null,
-                    child: manager.photoUrl == null
-                        ? const Icon(Icons.person)
-                        : null,
-                  ),
+                  StaffChatAvatar(photoUrl: manager.photoUrl),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
