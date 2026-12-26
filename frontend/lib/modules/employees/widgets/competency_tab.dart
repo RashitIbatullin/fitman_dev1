@@ -164,6 +164,9 @@ class CompetencyTabState extends ConsumerState<CompetencyTab> {
         });
       }
     } finally {
+       // Сбрасываем кэш провайдера: иначе чтение вернёт старый список
+       // (экран просмотра под карточкой редактирования держит его живым).
+       ref.invalidate(employeeCompetenciesProvider(widget.employeeId));
        await _fetchInitialCompetencies();
     }
   }
