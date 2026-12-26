@@ -198,7 +198,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
             ),
         ],
       ),
-      bottomNavigationBar: client == null ? _buildBottomNavigation() : null,
+      bottomNavigationBar: _buildBottomNavigation(),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -375,8 +375,6 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 context,
                 navigateTo,
                 user: user,
-                isStaffView: client != null,
-                trackCalories: trackCalories,
                 trainingProgress: data.trainingProgress,
               ),
               const SizedBox(height: 16),
@@ -723,8 +721,6 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
     BuildContext context,
     void Function(Widget) navigateTo, {
     required User user,
-    required bool isStaffView,
-    required bool trackCalories,
     required TrainingProgress? trainingProgress,
   }) {
     final tiles = <Widget>[
@@ -732,18 +728,9 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
         progress: trainingProgress,
         onOpen: () => navigateTo(SessionsPage(userId: user.id)),
       ),
-      if (trackCalories)
-        _QuickTile(
-          icon: Icons.track_changes,
-          label: 'Учет калорий',
-          color: _kOrange,
-          onTap: () => navigateTo(CalorieTrackingPage(clientId: user.id)),
-        ),
-      if (!isStaffView) ...[
-        _ClientChatStatsTile(
-          onOpen: () => navigateTo(const ChatListScreen()),
-        ),
-      ],
+      _ClientChatStatsTile(
+        onOpen: () => navigateTo(ChatListScreen(clientId: client?.id)),
+      ),
     ];
 
     // Плитки быстрых действий в два столбца.
@@ -774,6 +761,18 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
       selectedItemColor: Theme.of(context).colorScheme.primary,
       unselectedItemColor: Theme.of(context).colorScheme.outline,
       onTap: (index) {
+        if (client != null) {
+          final profile = client!.clientProfile;
+          switch (index) {
+            case 1:
+              _openAssignedStaff(profile?.managerId, 'Менеджер');
+            case 2:
+              _openAssignedStaff(profile?.trainerId, 'Тренер');
+            case 3:
+              _openAssignedStaff(profile?.instructorId, 'Инструктор');
+          }
+          return;
+        }
         switch (index) {
           case 1:
             open(const MyManagerPage());
@@ -799,6 +798,31 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
         ),
       ],
     );
+  }
+
+  /// Сотрудник, назначенный просматриваемому клиенту (для режима сотрудника).
+  Future<void> _openAssignedStaff(String? employeeId, String roleTitle) async {
+    if (employeeId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$roleTitle не назначен клиенту')),
+      );
+      return;
+    }
+    try {
+      final employee = await ApiService.getUserById(employeeId);
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (context) => ProfileScreen(user: employee),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось открыть сотрудника: $e')),
+      );
+    }
   }
 
   Widget _buildProgressItem(BuildContext context, String title, String value) {
@@ -1624,7 +1648,7 @@ class _CaloriesTodayCard extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Калории за сегодня',
+                      'Учет калорий',
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -1937,48 +1961,6 @@ class _ClientChatStatsTile extends ConsumerWidget {
                   color: scheme.outline,
                   fontSize: 11,
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickTile extends StatelessWidget {
-  const _QuickTile({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      margin: EdgeInsets.zero,
-      color: _tintedSurface(context, color),
-      shape: _tintedCardShape(context, color),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            children: [
-              _iconBadge(context, icon, color, size: 52),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleSmall,
               ),
             ],
           ),
