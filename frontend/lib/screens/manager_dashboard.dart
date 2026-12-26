@@ -13,8 +13,8 @@ import 'manager/user_list_page.dart';
 import 'manager/timesheet_page.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
 import 'package:fitman_app/modules/catalogs/widgets/exercises_drawer_section.dart';
+import 'package:fitman_app/modules/equipment/widgets/equipment_drawer_section.dart';
 
-import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_card_tariffs_screen.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
@@ -170,6 +170,10 @@ class ManagerDashboard extends ConsumerWidget {
                 TrainingGroupsScreen(userId: user.id, userRole: 'manager'),
               ),
             ),
+            EquipmentDrawerSection(
+              employeeId: user.id,
+              employeeName: user.shortName,
+            ),
             const ExercisesDrawerSection(),
             ListTile(
               leading: const Icon(Icons.spa_outlined),
@@ -185,16 +189,6 @@ class ManagerDashboard extends ConsumerWidget {
               leading: const Icon(Icons.credit_card),
               title: const Text('Клубные карты'),
               onTap: () => handleDrawerTap(const ClubCardsScreen()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.school),
-              title: const Text('Компетенции ТО'),
-              onTap: () => handleDrawerTap(
-                CompetencyScreen(
-                  employeeId: user.id.toString(),
-                  employeeName: user.shortName,
-                ),
-              ),
             ),
             ListTile(
               leading: const Icon(Icons.mark_email_unread_outlined),

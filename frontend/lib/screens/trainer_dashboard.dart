@@ -4,7 +4,6 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/screens/shared/profile_screen.dart';
-import 'package:fitman_app/modules/employees/screens/competency_screen.dart';
 import 'package:fitman_app/theme/theme_mode_tile.dart';
 
 import '../modules/users/providers/auth_provider.dart';
@@ -13,6 +12,7 @@ import '../modules/schedule/screens/training_slots_screen.dart';
 import 'manager/user_list_page.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
 import 'package:fitman_app/modules/catalogs/widgets/exercises_drawer_section.dart';
+import 'package:fitman_app/modules/equipment/widgets/equipment_drawer_section.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/modules/admin_dashboard/screens/admin_home_screen.dart';
 import 'package:fitman_app/modules/trainer_dashboard/providers/trainer_dashboard_providers.dart';
@@ -153,21 +153,15 @@ class TrainerDashboard extends ConsumerWidget {
                 TrainingGroupsScreen(userId: user.id, userRole: 'trainer'),
               ),
             ),
+            EquipmentDrawerSection(
+              employeeId: user.id,
+              employeeName: user.shortName,
+            ),
             const ExercisesDrawerSection(),
             ListTile(
               leading: const Icon(Icons.credit_card),
               title: const Text('Клубные карты'),
               onTap: () => handleDrawerTap(const ClubCardsScreen()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.school),
-              title: const Text('Компетенции'),
-              onTap: () => handleDrawerTap(
-                CompetencyScreen(
-                  employeeId: user.id.toString(),
-                  employeeName: user.shortName,
-                ),
-              ),
             ),
             const Divider(),
             const ThemeModeTile(),
