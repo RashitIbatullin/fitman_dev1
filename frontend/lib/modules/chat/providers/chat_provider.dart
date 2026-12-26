@@ -84,12 +84,19 @@ class ChatNotifier extends Notifier<ChatState> {
   /// это заново запускает `build` и добавляет `onDispose` в перебираемый
   /// список Riverpod, из-за чего возникает `ConcurrentModificationError`.
   WebSocketChannel? _channel;
+  /// Провайдер освобождён: обработчики закрытого канала не должны менять state.
+  bool _disposed = false;
 
   @override
   ChatState build() {
+    _disposed = false;
     ref.onDispose(() {
-      _channel?.sink.close();
+      _disposed = true;
+      final channel = _channel;
       _channel = null;
+      // sync-канал может сразу вызвать onDone; _disposed не даёт ему
+      // обратиться к state во время обхода onDispose-слушателей Riverpod.
+      channel?.sink.close();
     });
     return const ChatState();
   }
@@ -112,6 +119,7 @@ class ChatNotifier extends Notifier<ChatState> {
       
       channel.stream.listen(
         (data) {
+          if (_disposed || !identical(_channel, channel)) return;
           final decodedData = jsonDecode(data);
           final type = decodedData['type'] as String?;
 
@@ -128,10 +136,12 @@ class ChatNotifier extends Notifier<ChatState> {
           }
         },
         onError: (error) {
+          if (_disposed || !identical(_channel, channel)) return;
           _channel = null;
           state = state.copyWith(error: error.toString(), clearWebSocketChannel: true, isLoading: false); // clearWebSocketChannel
         },
         onDone: () {
+          if (_disposed || !identical(_channel, channel)) return;
           _channel = null;
           state = state.copyWith(clearWebSocketChannel: true, isLoading: false); // clearWebSocketChannel
         },
@@ -142,8 +152,9 @@ class ChatNotifier extends Notifier<ChatState> {
   }
 
   void disconnect() {
-    _channel?.sink.close();
+    final channel = _channel;
     _channel = null;
+    channel?.sink.close();
     state = state.copyWith(clearWebSocketChannel: true); // Using clearWebSocketChannel
   }
 

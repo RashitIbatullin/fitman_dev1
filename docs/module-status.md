@@ -4434,3 +4434,15 @@ RLS и контекст актора остаются на потом.
 - `ChatScreen` при открытии вызывает `chatProvider.notifier.connect()`;
   `sendMessage` дополнительно сам подключается, если канал ещё не открыт;
   после этого сообщение уходит и возвращается как `new_message`.
+
+## Чаты: время сообщения и выход с открытым WebSocket (26.12.2026)
+
+- время сообщения в `MessageBubble` выводится через `CenterTime.format`
+  (`HH:mm`) — в поясе центра и с ведущим нулём (было «4:5» по UTC);
+- при выходе из аккаунта `ChatNotifier` закрывает WebSocket; sync-канал
+  синхронно вызывает `onDone`, и обработчик менял `state` во время обхода
+  onDispose-слушателей Riverpod — снова возникал
+  `ConcurrentModificationError: JSArray<() => void>`;
+- добавлен флаг `_disposed` и проверка `identical(_channel, channel)`:
+  обработчики закрытого/старого канала не трогают `state`; `disconnect`
+  сначала сбрасывает канал, затем закрывает его.

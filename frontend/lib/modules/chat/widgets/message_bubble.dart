@@ -2,6 +2,7 @@ import 'package:fitman_common/modules/chat/chat_models.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../services/api_service.dart'; // Adjusted relative path
+import '../../../utils/center_time.dart';
 
 class MessageBubble extends StatelessWidget {
   const MessageBubble({
@@ -183,7 +184,7 @@ class MessageBubble extends StatelessWidget {
             if (message.content != null && message.content!.isNotEmpty) Text(message.content!),
             if (message.attachmentUrl != null) _buildAttachment(context),
             Text(
-              '${message.createdAt.hour}:${message.createdAt.minute}',
+              CenterTime.format(message.createdAt, 'HH:mm'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
