@@ -430,7 +430,10 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
       shape: _tintedCardShape(context, _kOrange),
       child: ListTile(
         leading: _iconBadge(context, Icons.watch_later_outlined, _kOrange),
-        title: Text(data.title),
+        title: Text(
+          data.title,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -463,7 +466,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 Expanded(
                   child: Text(
                     'Прогресс тренировок',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
               ],
@@ -594,7 +597,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 Expanded(
                   child: Text(
                     'Прогресс по цели: ${data.goal}',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
               ],
@@ -675,7 +678,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 Expanded(
                   child: Text(
                     'Достижения',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
               ],
@@ -1870,7 +1873,7 @@ class _ClientSessionsStatsTile extends StatelessWidget {
                 'Занятия',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall,
+                style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 1),
               Text(
@@ -1948,7 +1951,7 @@ class _ClientChatStatsTile extends ConsumerWidget {
                 'Чаты',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall,
+                style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 1),
               Text(
