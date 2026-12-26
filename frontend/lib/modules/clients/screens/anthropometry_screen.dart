@@ -21,6 +21,14 @@ class _AnthropometryScreenState extends ConsumerState<AnthropometryScreen>
   late TabController _tabController;
   bool _showFab = false;
   bool _initialTabChecked = false;
+  final GlobalKey<FixedValuesViewState> _fixedValuesKey =
+      GlobalKey<FixedValuesViewState>();
+  bool _canSaveFixed = false;
+
+  void _handleFixedSaveState(bool canSave) {
+    if (!mounted || _canSaveFixed == canSave) return;
+    setState(() => _canSaveFixed = canSave);
+  }
 
   @override
   void initState() {
@@ -92,17 +100,29 @@ class _AnthropometryScreenState extends ConsumerState<AnthropometryScreen>
       ],
     );
 
+    final fixedSaveAction = canEdit && !_showFab
+        ? IconButton(
+            icon: const Icon(Icons.save),
+            tooltip: 'Сохранить',
+            onPressed: _canSaveFixed
+                ? () => _fixedValuesKey.currentState?.save()
+                : null,
+          )
+        : null;
+
     return Scaffold(
       appBar: widget.isEmbedded
           ? AppBar(
               automaticallyImplyLeading: false,
               title: Container(),
               titleSpacing: 0,
+              actions: [?fixedSaveAction],
               bottom: tabBar,
             )
           : AppBar(
               title: const Text('Антропометрия'),
               actions: [
+                ?fixedSaveAction,
                 if (_showFab) ...[
                   const Center(
                       child:
@@ -121,7 +141,11 @@ class _AnthropometryScreenState extends ConsumerState<AnthropometryScreen>
       body: TabBarView(
         controller: _tabController,
         children: [
-          FixedValuesView(clientId: targetClientId),
+          FixedValuesView(
+            key: _fixedValuesKey,
+            clientId: targetClientId,
+            onSaveStateChanged: _handleFixedSaveState,
+          ),
           AnthropometryListScreen(clientId: targetClientId),
         ],
       ),

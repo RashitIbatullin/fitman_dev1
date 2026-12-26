@@ -15,8 +15,9 @@ final fixedAnthropometryProvider =
     return null;
   }
   
-  final userRoles = user.roles.map((r) => r.name).toSet();
-  final isStaff = userRoles.contains('admin') || userRoles.contains('trainer') || userRoles.contains('instructor') || userRoles.contains('manager');
+  final selectedRoleName = authState.asData?.value.selectedRole?.name;
+  final isStaff = const {'admin', 'manager', 'trainer', 'instructor'}
+      .contains(selectedRoleName);
 
   if (isStaff) {
     return ApiService.getFixedAnthropometryForClient(clientId);
@@ -32,13 +33,19 @@ final fixedAnthropometryProvider =
 
 class FixedValuesView extends ConsumerStatefulWidget {
   final String clientId;
-  const FixedValuesView({super.key, required this.clientId});
+  final ValueChanged<bool>? onSaveStateChanged;
+
+  const FixedValuesView({
+    super.key,
+    required this.clientId,
+    this.onSaveStateChanged,
+  });
 
   @override
-  ConsumerState<FixedValuesView> createState() => _FixedValuesViewState();
+  ConsumerState<FixedValuesView> createState() => FixedValuesViewState();
 }
 
-class _FixedValuesViewState extends ConsumerState<FixedValuesView> {
+class FixedValuesViewState extends ConsumerState<FixedValuesView> {
   final _formKey = GlobalKey<FormState>();
   final _heightController = TextEditingController();
   final _wristController = TextEditingController();
@@ -51,6 +58,15 @@ class _FixedValuesViewState extends ConsumerState<FixedValuesView> {
 
   bool _isLoading = false;
   bool _isButtonEnabled = false;
+
+  /// Можно ли сейчас сохранить постоянные данные (для иконки в AppBar).
+  bool get canSave => _isButtonEnabled && !_isLoading;
+
+  Future<void> save() => _submit();
+
+  void _notifySaveState() {
+    widget.onSaveStateChanged?.call(canSave);
+  }
 
   @override
   void initState() {
@@ -70,6 +86,7 @@ class _FixedValuesViewState extends ConsumerState<FixedValuesView> {
         _isButtonEnabled = isChanged;
       });
     }
+    _notifySaveState();
   }
 
   @override
@@ -89,6 +106,7 @@ class _FixedValuesViewState extends ConsumerState<FixedValuesView> {
       setState(() {
         _isLoading = true;
       });
+      _notifySaveState();
 
       final scaffoldMessenger = ScaffoldMessenger.of(context);
 
@@ -136,6 +154,7 @@ class _FixedValuesViewState extends ConsumerState<FixedValuesView> {
           setState(() {
             _isLoading = false;
           });
+          _notifySaveState();
         }
       }
     }
@@ -144,12 +163,9 @@ class _FixedValuesViewState extends ConsumerState<FixedValuesView> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
-    final user = authState.asData?.value.user;
-    final roles = user?.roles.map((r) => r.name).toSet() ?? {};
-    final canEdit = roles.contains('admin') ||
-        roles.contains('trainer') ||
-        roles.contains('instructor') ||
-        roles.contains('manager');
+    final selectedRoleName = authState.asData?.value.selectedRole?.name;
+    final canEdit = const {'admin', 'manager', 'trainer', 'instructor'}
+        .contains(selectedRoleName);
         
     final asyncData = ref.watch(fixedAnthropometryProvider(widget.clientId));
 
@@ -270,15 +286,6 @@ class _FixedValuesViewState extends ConsumerState<FixedValuesView> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 32),
-                if (canEdit)
-                  if (_isLoading)
-                    const CircularProgressIndicator()
-                  else
-                    ElevatedButton(
-                      onPressed: _isButtonEnabled ? _submit : null,
-                      child: const Text('Сохранить'),
-                    ),
               ],
             ),
           ),
