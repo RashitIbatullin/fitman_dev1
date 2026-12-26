@@ -35,28 +35,53 @@ class _GroupPhotosTabState extends State<GroupPhotosTab> {
   }
 
   Future<void> _pickAndUpload() async {
-    final result = await FilePicker.pickFiles(type: FileType.image);
-    if (result.isEmpty) {
+    // file_picker 13: pickFiles() по умолчанию позволяет выбрать несколько файлов.
+    final files = await FilePicker.pickFiles(type: FileType.image);
+    if (files.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Выбор фото отменён или файл недоступен')),
       );
       return;
     }
-    final file = result.first;
-    final bytes = await file.readAsBytes();
     setState(() => _busy = true);
+    var uploaded = 0;
+    final failed = <String>[];
+    String? lastError;
     try {
-      await ApiService.uploadGroupPhoto(
-        groupId: widget.groupId,
-        photoBytes: bytes,
-        fileName: file.name,
-      );
-      await widget.onChanged();
+      for (final file in files) {
+        try {
+          final bytes = await file.readAsBytes();
+          await ApiService.uploadGroupPhoto(
+            groupId: widget.groupId,
+            photoBytes: bytes,
+            fileName: file.name,
+          );
+          uploaded++;
+        } catch (error) {
+          failed.add(file.name);
+          lastError = error.toString();
+        }
+      }
+      if (uploaded > 0) {
+        try {
+          await widget.onChanged();
+        } catch (_) {
+          // Фото уже загружены; ошибку перечитывания карточки не показываем.
+        }
+      }
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Фото загружено')));
+      final message = failed.isEmpty
+          ? (uploaded == 1 ? 'Фото загружено' : 'Загружено фото: $uploaded')
+          : uploaded == 0
+              ? 'Ошибка загрузки фото: ${lastError ?? failed.join(', ')}'
+              : 'Загружено: $uploaded, не удалось: ${failed.join(', ')}';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: failed.isEmpty ? null : Colors.orange,
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
