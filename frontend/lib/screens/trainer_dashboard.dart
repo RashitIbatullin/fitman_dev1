@@ -125,9 +125,14 @@ class TrainerDashboard extends ConsumerWidget {
               onTap: () => handleDrawerTap(ProfileScreen(user: user)),
             ),
             ListTile(
-              leading: const Icon(Icons.group),
-              title: const Text('Клиенты'),
+              leading: const Icon(Icons.people),
+              title: const Text('Пользователи'),
               onTap: () => handleDrawerTap(const UserListPage()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline),
+              title: const Text('Чаты'),
+              onTap: () => handleDrawerTap(const ChatListScreen()),
             ),
             ListTile(
               leading: const Icon(Icons.schedule),
@@ -163,11 +168,6 @@ class TrainerDashboard extends ConsumerWidget {
                   employeeName: user.shortName,
                 ),
               ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.chat_bubble_outline),
-              title: const Text('Чаты'),
-              onTap: () => handleDrawerTap(const ChatListScreen()),
             ),
             const Divider(),
             const ThemeModeTile(),

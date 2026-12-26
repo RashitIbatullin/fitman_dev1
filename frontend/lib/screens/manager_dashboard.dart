@@ -130,19 +130,19 @@ class ManagerDashboard extends ConsumerWidget {
               title: const Text('Профиль'),
               onTap: () => handleDrawerTap(ProfileScreen(user: user)),
             ),
-            const Divider(),
-            const ThemeModeTile(),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.chat_bubble_outline),
-              title: const Text('Чаты'),
-              onTap: () => handleDrawerTap(const ChatListScreen()),
-            ),
             ListTile(
               leading: const Icon(Icons.people),
               title: const Text('Пользователи'),
               onTap: () => handleDrawerTap(const UserListPage()),
             ),
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline),
+              title: const Text('Чаты'),
+              onTap: () => handleDrawerTap(const ChatListScreen()),
+            ),
+            const Divider(),
+            const ThemeModeTile(),
+            const Divider(),
             ListTile(
               leading: const Icon(Icons.calendar_today),
               title: const Text('Занятия'),

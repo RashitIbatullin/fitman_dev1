@@ -130,6 +130,11 @@ class InstructorDashboard extends ConsumerWidget {
               onTap: () => handleDrawerTap(const UserListPage()),
             ),
             ListTile(
+              leading: const Icon(Icons.chat_bubble_outline),
+              title: const Text('Чаты'),
+              onTap: () => handleDrawerTap(const ChatListScreen()),
+            ),
+            ListTile(
               leading: const Icon(Icons.calendar_today),
               title: const Text('Занятия'),
               onTap: () =>
@@ -162,11 +167,6 @@ class InstructorDashboard extends ConsumerWidget {
               leading: const Icon(Icons.credit_card),
               title: const Text('Клубные карты'),
               onTap: () => handleDrawerTap(const ClubCardsScreen()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.chat_bubble_outline),
-              title: const Text('Чаты'),
-              onTap: () => handleDrawerTap(const ChatListScreen()),
             ),
             const Divider(),
             const ThemeModeTile(),
