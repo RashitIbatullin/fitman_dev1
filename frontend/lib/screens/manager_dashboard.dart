@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/screens/shared/profile_screen.dart';
 
 import '../modules/users/providers/auth_provider.dart';
+import '../modules/roles/widgets/role_dialog_manager.dart';
 import 'manager/schedule_page.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
 import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
@@ -195,6 +196,7 @@ class ManagerDashboard extends ConsumerWidget {
               title: const Text('Заявки на пробное'),
               onTap: () => handleDrawerTap(const LeadsAdminScreen()),
             ),
+            const SwitchRoleDrawerTile(),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),

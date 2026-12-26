@@ -17,6 +17,7 @@ import '../../../theme/theme_mode_tile.dart';
 import '../../users/access_policy.dart';
 import '../../notifications/widgets/notification_bell.dart';
 import '../../users/providers/auth_provider.dart';
+import '../../roles/widgets/role_dialog_manager.dart';
 import '../providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -140,13 +141,14 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
     final user = client ?? ref.watch(authProvider).value!.user!;
     final trackCalories = user.clientProfile?.trackCalories ?? true;
     final dashboardData = ref.watch(dashboardDataProvider(user.id));
-    final currentUser = ref.watch(authProvider).value?.user;
-    final canSell = client != null && AppAccess.isManagerOrAdmin(currentUser);
-    final canEditMeasurements = currentUser?.roles.any(
-          (role) => const {'admin', 'manager', 'trainer', 'instructor'}
-              .contains(role.name),
-        ) ??
-        false;
+    final authValue = ref.watch(authProvider).value;
+    final selectedRole = authValue?.selectedRole;
+    final canSell =
+        client != null && AppAccess.isManagerOrAdminSelected(selectedRole);
+    // Замеры антропометрии редактирует только сотрудник в рабочей роли;
+    // в клиентском режиме — просмотр, даже если есть и рабочая роль.
+    final canEditMeasurements =
+        client != null && AppAccess.isStaffSelected(selectedRole);
 
     void navigateTo(Widget page) {
       Navigator.push(context, MaterialPageRoute(builder: (context) => page));
@@ -311,6 +313,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
             ),
             const Divider(),
             const ThemeModeTile(),
+            const SwitchRoleDrawerTile(),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),

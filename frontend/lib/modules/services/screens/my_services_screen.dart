@@ -48,8 +48,8 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen> {
   }
 
   bool _isStaff() {
-    final user = ref.watch(authProvider).value?.user;
-    return AppAccess.isManagerOrAdmin(user);
+    final selectedRole = ref.watch(authProvider).value?.selectedRole;
+    return AppAccess.isManagerOrAdminSelected(selectedRole);
   }
 
   void _reload() {
@@ -149,7 +149,8 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen> {
   Widget build(BuildContext context) {
     final purchasesAsync = ref.watch(clientServicesProvider(widget.clientId));
     final currentUser = ref.watch(authProvider).value?.user;
-    final canManage = AppAccess.isManagerOrAdmin(currentUser);
+    final selectedRole = ref.watch(authProvider).value?.selectedRole;
+    final canManage = AppAccess.isManagerOrAdminSelected(selectedRole);
     final isOwn = currentUser?.id == widget.clientId;
 
     return Scaffold(

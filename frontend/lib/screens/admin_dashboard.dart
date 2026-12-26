@@ -6,6 +6,7 @@ import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../modules/users/providers/auth_provider.dart';
+import '../modules/roles/widgets/role_dialog_manager.dart';
 import '../modules/users/screens/user_list_screen.dart';
 import 'admin/catalogs_screen.dart';
 import 'admin/center_settings_screen.dart';
@@ -324,6 +325,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               ),
             ],
           ),
+          const SwitchRoleDrawerTile(),
           const Divider(),
           Builder(
             builder: (drawerContext) => ListTile(

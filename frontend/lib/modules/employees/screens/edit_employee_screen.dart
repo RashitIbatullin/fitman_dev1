@@ -112,7 +112,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
 
     _selectedRoleNames = user.roles.map((role) => role.name).toList();
     _initialRoleNames = List<String>.from(_selectedRoleNames);
-    if (!user.roles.any((role) => role.name == 'client')) {
+    if (isEmployee) {
       _rolesLoading = true;
       _loadRoles();
     }
@@ -138,7 +138,9 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
       final roles = await ApiService.getAllRoles();
       if (!mounted) return;
       setState(() {
-        _allRoles = roles.where((role) => role.name != 'client').toList();
+        // Роль «Клиент» можно выдать и сотруднику: он сможет выбрать её
+        // при входе и записываться на услуги/курсы как клиент.
+        _allRoles = roles;
         _rolesLoading = false;
       });
     } catch (error) {
@@ -303,14 +305,12 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   Future<void> _updateUser() async {
     final formState = _formKey.currentState;
     if (formState != null && !formState.validate()) return;
-    final isClientTarget = widget.user.roles.any(
-      (role) => role.name == 'client',
-    );
-    if (!isClientTarget && _selectedRoleNames.isEmpty) {
+    final willBeClient = _selectedRoleNames.contains('client');
+    if (!willBeClient && _selectedRoleNames.isEmpty) {
       setState(() => _error = 'У пользователя должна быть хотя бы одна роль.');
       return;
     }
-    if (isClientTarget && _managerId == null) {
+    if (willBeClient && _managerId == null) {
       setState(() => _error = 'Укажите менеджера клиента.');
       ScaffoldMessenger.of(
         context,
@@ -325,7 +325,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
 
     try {
       Map<String, dynamic>? clientProfileData;
-      if (widget.user.roles.any((r) => r.name == 'client')) {
+      if (willBeClient) {
         clientProfileData = {
           'goal_training_id': _selectedGoalId,
           'level_training_id': _selectedLevelId,
@@ -388,12 +388,11 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
 
       await ApiService.updateUser(request);
 
-      final isClient = widget.user.roles.any((role) => role.name == 'client');
       final rolesChanged = !_sameRoleSets(
         _selectedRoleNames,
         _initialRoleNames,
       );
-      if (!isClient && rolesChanged) {
+      if (rolesChanged) {
         await ApiService.updateUserRoles(widget.user.id, _selectedRoleNames);
       }
 
@@ -535,7 +534,7 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
             ],
             _buildBasicInfoSection(),
             const SizedBox(height: 20),
-            if (widget.user.roles.any((r) => r.name == 'client')) ...[
+            if (_selectedRoleNames.contains('client')) ...[
               _buildClientSpecificSection(),
               const SizedBox(height: 20),
             ],
@@ -1208,6 +1207,9 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
                                 if (value == true) {
                                   if (!_selectedRoleNames.contains(role.name)) {
                                     _selectedRoleNames.add(role.name);
+                                  }
+                                  if (role.name == 'client') {
+                                    _loadStaffOptions();
                                   }
                                 } else {
                                   _selectedRoleNames.remove(role.name);

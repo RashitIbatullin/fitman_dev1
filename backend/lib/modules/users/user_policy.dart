@@ -29,7 +29,7 @@ class UserPolicy {
   ///
   /// Телефон обязателен: это основной идентификатор входа и связи с клиентом.
   /// Email опционален и служит вторым идентификатором входа.
-  /// Клиент может иметь только одну роль; сотрудник — одну или несколько.
+  /// Ролей может быть несколько, в том числе «Клиент» вместе с рабочей.
   static void validateCreate({
     required String? email,
     required String? phone,
@@ -84,17 +84,12 @@ class UserPolicy {
       }
     }
 
-    if (unique.contains('client') && unique.length > 1) {
-      throw const ValidationException(
-        'Роль «Клиент» не может сочетаться с другими ролями',
-      );
-    }
   }
 
   /// Проверяет смену ролей с учётом текущего набора.
   ///
-  /// Основную (единственную) роль удалить нельзя; клиент не может получить
-  /// вторую роль, а сотрудник — стать клиентом.
+  /// Основную (единственную) роль удалить нельзя. Роль «Клиент» можно
+  /// сочетать с рабочими ролями (сотрудник может записываться как клиент).
   static void validateRoleChange({
     required List<String> currentRoles,
     required List<String> newRoles,
@@ -104,14 +99,6 @@ class UserPolicy {
     final current = currentRoles.toSet();
     final next = newRoles.toSet();
 
-    if (next.contains('client') && !current.contains('client')) {
-      throw const ValidationException(
-        'Роль «Клиент» нельзя добавить сотруднику',
-      );
-    }
-    if (current.contains('client') && next.any((role) => role != 'client')) {
-      throw const ValidationException('Клиенту нельзя добавить другие роли');
-    }
     if (current.isNotEmpty && next.isEmpty) {
       throw const ValidationException(
         'У пользователя должна остаться хотя бы одна роль',

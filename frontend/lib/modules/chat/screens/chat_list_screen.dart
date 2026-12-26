@@ -63,9 +63,9 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen>
   @override
   Widget build(BuildContext context) {
     final chatState = ref.watch(chatProvider);
-    final currentUser = ref.watch(authProvider).value?.user;
+    final selectedRole = ref.watch(authProvider).value?.selectedRole;
     // Создавать чаты может только сотрудник: клиенту плюсик не показываем.
-    final canCreateChat = AppAccess.isStaff(currentUser);
+    final canCreateChat = AppAccess.isStaffSelected(selectedRole);
     final individual = _filterChats(chatState.chats, ChatType.peerToPeer);
     final group = _filterChats(chatState.chats, ChatType.group);
 

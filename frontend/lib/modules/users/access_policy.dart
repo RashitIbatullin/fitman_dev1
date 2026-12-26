@@ -43,4 +43,22 @@ abstract final class AppAccess {
   static bool isExecutorOnly(User? user) {
     return hasAnyRole(user, const {'executor'}) && !isStaff(user);
   }
+
+  // Проверки по активной (выбранной при входе) роли. Нужны для сотрудников с
+  // дополнительной ролью «Клиент»: в клиентском режиме интерфейс должен быть
+  // клиентским, даже если у пользователя есть и рабочие роли.
+  static Set<String> rolesOfSelected(Role? selectedRole) {
+    return selectedRole == null ? const {} : {selectedRole.name};
+  }
+
+  static bool isAdminSelected(Role? selectedRole) =>
+      rolesOfSelected(selectedRole).any(adminRoles.contains);
+  static bool isManagerOrAdminSelected(Role? selectedRole) =>
+      rolesOfSelected(selectedRole).any(managerRoles.contains);
+  static bool isStaffSelected(Role? selectedRole) =>
+      rolesOfSelected(selectedRole).any(staffRoles.contains);
+  static bool isServicesStaffSelected(Role? selectedRole) =>
+      rolesOfSelected(selectedRole).any(servicesStaffRoles.contains);
+  static bool isClientSelected(Role? selectedRole) =>
+      selectedRole?.name == 'client';
 }

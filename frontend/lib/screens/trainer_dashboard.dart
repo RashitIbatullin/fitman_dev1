@@ -7,6 +7,7 @@ import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:fitman_app/theme/theme_mode_tile.dart';
 
 import '../modules/users/providers/auth_provider.dart';
+import '../modules/roles/widgets/role_dialog_manager.dart';
 import 'manager/schedule_page.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
 import 'manager/user_list_page.dart';
@@ -165,6 +166,7 @@ class TrainerDashboard extends ConsumerWidget {
             ),
             const Divider(),
             const ThemeModeTile(),
+            const SwitchRoleDrawerTile(),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.logout),

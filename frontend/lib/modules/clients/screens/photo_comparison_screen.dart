@@ -312,9 +312,10 @@ class _PhotoComparisonScreenState extends ConsumerState<PhotoComparisonScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final user = authState.value?.user;
+    final selectedRoleName = authState.value?.selectedRole?.name;
     final canUploadPhoto = user != null &&
-        (!user.roles.any((role) => role.name == 'client') ||
-            user.roles.length > 1);
+        const {'admin', 'manager', 'trainer', 'instructor'}
+            .contains(selectedRoleName);
 
     return PopScope(
       canPop: false,

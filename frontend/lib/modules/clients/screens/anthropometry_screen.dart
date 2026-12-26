@@ -65,11 +65,9 @@ class _AnthropometryScreenState extends ConsumerState<AnthropometryScreen>
       );
     }
 
-    final roles = user?.roles.map((r) => r.name).toSet() ?? {};
-    final canEdit = roles.contains('admin') ||
-        roles.contains('trainer') ||
-        roles.contains('instructor') ||
-        roles.contains('manager');
+    final selectedRoleName = authState.asData?.value.selectedRole?.name;
+    final canEdit = const {'admin', 'manager', 'trainer', 'instructor'}
+        .contains(selectedRoleName);
     
     final showArchived = ref.watch(showArchivedProvider);
     final fixedAsync = ref.watch(fixedAnthropometryProvider(targetClientId));
