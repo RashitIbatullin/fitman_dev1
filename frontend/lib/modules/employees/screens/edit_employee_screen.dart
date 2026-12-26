@@ -403,9 +403,16 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
         _initialRoleNames = List<String>.from(_selectedRoleNames);
         _error = null;
       });
+      final addedClientRole =
+          !widget.user.roles.any((role) => role.name == 'client') &&
+          _selectedRoleNames.contains('client');
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Изменения сохранены'),
+        SnackBar(
+          content: Text(
+            addedClientRole
+                ? 'Изменения сохранены. Сотруднику нужно войти заново и выбрать роль «Клиент»'
+                : 'Изменения сохранены',
+          ),
           backgroundColor: Colors.green,
         ),
       );
@@ -1241,7 +1248,40 @@ class _EditEmployeeScreenState extends ConsumerState<EditEmployeeScreen>
   Widget _buildRolesTab() {
     return ListView(
       padding: const EdgeInsets.all(16.0),
-      children: [_buildRolesSection()],
+      children: [
+        _buildRolesSection(),
+        if (_selectedRoleNames.contains('client')) ...[
+          const SizedBox(height: 12),
+          _buildClientRoleReloginHint(),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildClientRoleReloginHint() {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.info_outline,
+              size: 20,
+              color: scheme.onPrimaryContainer,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Чтобы сотрудник смог выбрать роль «Клиент», после сохранения ему нужно войти заново. После входа роль можно переключать в меню «Сменить роль».',
+                style: TextStyle(color: scheme.onPrimaryContainer),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
