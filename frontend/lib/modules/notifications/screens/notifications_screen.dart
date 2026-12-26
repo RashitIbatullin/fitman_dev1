@@ -58,7 +58,9 @@ class NotificationsScreen extends ConsumerWidget {
                       ),
                     ),
                     title: Text(
-                      item.title,
+                      item.type == NotificationType.chatMessage
+                          ? 'Чат: ${item.title}'
+                          : item.title,
                       style: TextStyle(
                         fontWeight: item.readAt == null
                             ? FontWeight.bold
