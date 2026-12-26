@@ -4776,3 +4776,15 @@ RLS и контекст актора остаются на потом.
   появляется при первом нажатии;
 - в `AdminDashboard` прежний `PopScope` с диалогом выхода заменён на
   `canPop: true` — корневой выход теперь общий через `AuthNavigator`.
+
+## Иконки без белого обрамления (26.12.2026)
+
+- splash-иконки (Android legacy, Android 12+ и iOS LaunchImage) снова
+  full-bleed: убраны прозрачные поля и круглая маска, тёмно-синяя заливка
+  покрывает весь квадрат — белое обрамление на больших иконках планшета ушло;
+- для Android 8+ добавлена adaptive icon
+  `mipmap-anydpi-v26/ic_launcher.xml`: фон `@color/ic_launcher_background`
+  (#1A2B4C) и foreground `mipmap-*/ic_launcher_foreground.png` (canvas 108dp,
+  эмблема 80dp по центру); legacy `mipmap-*/ic_launcher.png` сохранён для
+  старых Android;
+- release APK собирается успешно.
