@@ -1,4 +1,5 @@
 import 'package:fitman_app/modules/employees/screens/competency_employee_list_screen.dart';
+import 'package:fitman_app/modules/club_cards/screens/club_card_tariffs_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
 import 'package:fitman_app/modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
@@ -124,6 +125,12 @@ class CatalogsScreen extends StatelessWidget {
             title: 'Квалификации',
             builder: (_) =>
                 CatalogDashboardScreen(config: qualificationsCatalogConfig),
+          ),
+          _tile(
+            context,
+            icon: Icons.card_membership,
+            title: 'Виды клубных карт',
+            builder: (_) => const ClubCardTariffsScreen(),
           ),
           _tile(
             context,

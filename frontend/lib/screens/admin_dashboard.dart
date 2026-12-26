@@ -11,7 +11,6 @@ import 'admin/catalogs_screen.dart';
 import 'admin/center_settings_screen.dart';
 import '../modules/services/screens/services_dashboard_screen.dart';
 import '../modules/admin_dashboard/screens/admin_home_screen.dart';
-import '../modules/club_cards/screens/club_card_tariffs_screen.dart';
 import '../modules/club_cards/screens/club_cards_screen.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
 import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
@@ -152,14 +151,14 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.card_membership),
-            title: const Text('Виды клубных карт'),
+            leading: const Icon(Icons.event_available),
+            title: const Text('Слоты расписания'),
             onTap: () {
               Navigator.pop(context);
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const ClubCardTariffsScreen(),
+                  builder: (context) => const TrainingSlotsScreen(),
                 ),
               );
             },
@@ -173,19 +172,6 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const ClubCardsScreen(),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.event_available),
-            title: const Text('Слоты расписания'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const TrainingSlotsScreen(),
                 ),
               );
             },
