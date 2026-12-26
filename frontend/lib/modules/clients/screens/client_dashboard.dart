@@ -196,6 +196,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
             ),
         ],
       ),
+      bottomNavigationBar: client == null ? _buildBottomNavigation() : null,
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -373,6 +374,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 user: user,
                 isStaffView: client != null,
                 trackCalories: trackCalories,
+                trainingProgress: data.trainingProgress,
               ),
               const SizedBox(height: 16),
               if (data.goalProgress != null) ...[
@@ -720,13 +722,12 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
     required User user,
     required bool isStaffView,
     required bool trackCalories,
+    required TrainingProgress? trainingProgress,
   }) {
     final tiles = <Widget>[
-      _QuickTile(
-        icon: Icons.fitness_center,
-        label: 'Занятия',
-        color: _kCyan,
-        onTap: () => navigateTo(SessionsPage(userId: user.id)),
+      _ClientSessionsStatsTile(
+        progress: trainingProgress,
+        onOpen: () => navigateTo(SessionsPage(userId: user.id)),
       ),
       if (trackCalories)
         _QuickTile(
@@ -738,12 +739,6 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
       if (!isStaffView) ...[
         _ClientChatStatsTile(
           onOpen: () => navigateTo(const ChatListScreen()),
-        ),
-        _QuickTile(
-          icon: Icons.business_center,
-          label: 'Мой менеджер',
-          color: _kBlue,
-          onTap: () => navigateTo(const MyManagerPage()),
         ),
       ],
     ];
@@ -761,6 +756,45 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
           ],
         );
       },
+    );
+  }
+
+  /// Нижняя навигация клиента: «Главное» и переходы к назначенным сотрудникам.
+  Widget _buildBottomNavigation() {
+    void open(Widget page) {
+      Navigator.push(context, MaterialPageRoute(builder: (context) => page));
+    }
+
+    return BottomNavigationBar(
+      type: BottomNavigationBarType.fixed,
+      currentIndex: 0,
+      selectedItemColor: Theme.of(context).colorScheme.primary,
+      unselectedItemColor: Theme.of(context).colorScheme.outline,
+      onTap: (index) {
+        switch (index) {
+          case 1:
+            open(const MyManagerPage());
+          case 2:
+            open(const MyTrainerPage());
+          case 3:
+            open(const MyInstructorPage());
+        }
+      },
+      items: const [
+        BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.business_center),
+          label: 'Менеджер',
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.fitness_center),
+          label: 'Тренер',
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.groups_outlined),
+          label: 'Инструктор',
+        ),
+      ],
     );
   }
 
@@ -1758,6 +1792,79 @@ class _MetricValue extends StatelessWidget {
 }
 
 /// Плитка быстрого действия дашборда.
+/// Плитка «Занятия» на дашборде клиента: завершённые, всего и посещаемость.
+class _ClientSessionsStatsTile extends StatelessWidget {
+  const _ClientSessionsStatsTile({
+    required this.progress,
+    required this.onOpen,
+  });
+
+  final TrainingProgress? progress;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final progress = this.progress;
+    final caption = progress == null
+        ? 'загрузка…'
+        : progress.total == 0
+            ? 'занятий пока нет'
+            : 'из ${progress.total} · посещаемость ${progress.attendance}%';
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _iconBadge(context, Icons.fitness_center, _kCyan, size: 34),
+                  const Spacer(),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 12,
+                    color: scheme.outline,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (progress != null)
+                Text(
+                  '${progress.completed}',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              Text(
+                'Занятия',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                caption,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.outline,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Плитка «Чаты» на дашборде клиента — как у сотрудников: число чатов
 /// и число чатов с непрочитанными сообщениями.
 class _ClientChatStatsTile extends ConsumerWidget {
