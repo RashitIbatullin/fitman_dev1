@@ -135,6 +135,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
   @override
   Widget build(BuildContext context) {
     final user = client ?? ref.watch(authProvider).value!.user!;
+    final trackCalories = user.clientProfile?.trackCalories ?? true;
     final dashboardData = ref.watch(dashboardDataProvider(user.id));
     final currentUser = ref.watch(authProvider).value?.user;
     final canSell = client != null && AppAccess.isManagerOrAdmin(currentUser);
@@ -274,17 +275,20 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
               onTap: () =>
                   handleDrawerTap(ClientPreferenceSchedule(clientId: user.id)),
             ),
-            ListTile(
-              leading: const Icon(Icons.track_changes),
-              title: const Text('Калории'),
-              onTap: () => handleDrawerTap(
-                CalorieTrackingPage(clientId: user.id),
+            if (trackCalories)
+              ListTile(
+                leading: const Icon(Icons.track_changes),
+                title: const Text('Калории'),
+                onTap: () => handleDrawerTap(
+                  CalorieTrackingPage(clientId: user.id),
+                ),
               ),
-            ),
             ListTile(
               leading: const Icon(Icons.show_chart),
               title: const Text('Прогресс'),
-              onTap: () => handleDrawerTap(const ProgressPage()),
+              onTap: () => handleDrawerTap(
+                ProgressPage(trackCalories: trackCalories),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.chat_bubble),
@@ -354,6 +358,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                 navigateTo,
                 user: user,
                 isStaffView: client != null,
+                trackCalories: trackCalories,
               ),
               const SizedBox(height: 16),
               if (data.goalProgress != null) ...[
@@ -361,22 +366,29 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                   context,
                   data.goalProgress!,
                   canAddMeasurements: canEditMeasurements,
+                  trackCalories: trackCalories,
                   onOpenMeasurements: () => navigateTo(
                     AnthropometryScreen(clientId: user.id),
                   ),
                 ),
                 const SizedBox(height: 16),
               ],
-              _CaloriesTodayCard(
-                clientId: user.id,
-                onOpen: () =>
-                    navigateTo(CalorieTrackingPage(clientId: user.id)),
-              ),
-              const SizedBox(height: 16),
+              if (trackCalories) ...[
+                _CaloriesTodayCard(
+                  clientId: user.id,
+                  onOpen: () =>
+                      navigateTo(CalorieTrackingPage(clientId: user.id)),
+                ),
+                const SizedBox(height: 16),
+              ],
               _ProgressChart(measurements: data.recentMeasurements ?? []),
               const SizedBox(height: 16),
               if (data.trainingProgress != null)
-                _buildTrainingProgressWidget(context, data.trainingProgress!),
+                _buildTrainingProgressWidget(
+                  context,
+                  data.trainingProgress!,
+                  trackCalories: trackCalories,
+                ),
               if (data.achievements.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 _buildAchievementsWidget(context, data.achievements),
@@ -418,8 +430,9 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
 
   Widget _buildTrainingProgressWidget(
     BuildContext context,
-    TrainingProgress data,
-  ) {
+    TrainingProgress data, {
+    required bool trackCalories,
+  }) {
     return Card(
       color: _tintedSurface(context, _kGreen),
       shape: _tintedCardShape(context, _kGreen),
@@ -450,14 +463,16 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                     color: _kBlue,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ProgressStat(
-                    title: 'Сожжено ккал',
-                    value: data.caloriesBurned.toString(),
-                    color: _kOrange,
+                if (trackCalories) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ProgressStat(
+                      title: 'Сожжено ккал',
+                      value: data.caloriesBurned.toString(),
+                      color: _kOrange,
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(width: 8),
                 Expanded(
                   child: _ProgressStat(
@@ -479,6 +494,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
     GoalProgress data, {
     required VoidCallback onOpenMeasurements,
     required bool canAddMeasurements,
+    required bool trackCalories,
   }) {
     final currentWeight = data.currentWeight;
     final startWeight = data.startWeight;
@@ -602,7 +618,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
                   ),
               ],
             ),
-            if (data.avgDeficit != null) ...[
+            if (trackCalories && data.avgDeficit != null) ...[
               const SizedBox(height: 12),
               Text('Средний дефицит: ${data.avgDeficit} ккал'),
             ],
@@ -689,6 +705,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
     void Function(Widget) navigateTo, {
     required User user,
     required bool isStaffView,
+    required bool trackCalories,
   }) {
     final tiles = <Widget>[
       _QuickTile(
@@ -697,12 +714,13 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
         color: _kCyan,
         onTap: () => navigateTo(SessionsPage(userId: user.id)),
       ),
-      _QuickTile(
-        icon: Icons.track_changes,
-        label: 'Учет калорий',
-        color: _kOrange,
-        onTap: () => navigateTo(CalorieTrackingPage(clientId: user.id)),
-      ),
+      if (trackCalories)
+        _QuickTile(
+          icon: Icons.track_changes,
+          label: 'Учет калорий',
+          color: _kOrange,
+          onTap: () => navigateTo(CalorieTrackingPage(clientId: user.id)),
+        ),
       if (!isStaffView) ...[
         _QuickTile(
           icon: Icons.event_available,
