@@ -16,6 +16,7 @@ import 'package:fitman_app/modules/catalogs/widgets/exercises_drawer_section.dar
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/modules/admin_dashboard/screens/admin_home_screen.dart';
 import 'package:fitman_app/modules/trainer_dashboard/providers/trainer_dashboard_providers.dart';
+import 'package:fitman_app/modules/chat/screens/chat_list_screen.dart';
 
 class TrainerDashboard extends ConsumerWidget {
   final User? trainer;
@@ -162,6 +163,11 @@ class TrainerDashboard extends ConsumerWidget {
                   employeeName: user.shortName,
                 ),
               ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline),
+              title: const Text('Чаты'),
+              onTap: () => handleDrawerTap(const ChatListScreen()),
             ),
             const Divider(),
             const ThemeModeTile(),

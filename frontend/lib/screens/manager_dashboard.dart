@@ -22,6 +22,7 @@ import 'package:fitman_app/theme/theme_mode_tile.dart';
 import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
 import 'package:fitman_app/modules/admin_dashboard/screens/admin_home_screen.dart';
 import 'package:fitman_app/modules/manager_dashboard/providers/manager_dashboard_providers.dart';
+import 'package:fitman_app/modules/chat/screens/chat_list_screen.dart';
 
 class ManagerDashboard extends ConsumerWidget {
   final User? manager;
@@ -132,6 +133,11 @@ class ManagerDashboard extends ConsumerWidget {
             const Divider(),
             const ThemeModeTile(),
             const Divider(),
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline),
+              title: const Text('Чаты'),
+              onTap: () => handleDrawerTap(const ChatListScreen()),
+            ),
             ListTile(
               leading: const Icon(Icons.people),
               title: const Text('Пользователи'),

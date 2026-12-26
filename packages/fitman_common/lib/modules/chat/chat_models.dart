@@ -31,6 +31,7 @@ class Chat {
       type: ChatType.values[json['type'] as int],
       updatedAt: DateTime.parse(json['updated_at'] as String),
       isBlocked: json['is_blocked'] as bool? ?? false,
+      lastMessage: json['last_message']?.toString(),
     );
   }
 }

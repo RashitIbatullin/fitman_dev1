@@ -50,7 +50,14 @@ class ChatHttpController {
                      LIMIT 1
                    ) END
                  ) AS name,
-                 c.type, c.updated_at
+                 c.type, c.updated_at,
+                 (
+                   SELECT m.content
+                   FROM messages m
+                   WHERE m.chat_id = c.id
+                   ORDER BY m.created_at DESC
+                   LIMIT 1
+                 ) AS last_message
           FROM chats c
           JOIN chat_participants cp ON c.id = cp.chat_id
           WHERE cp.user_id = @userId
