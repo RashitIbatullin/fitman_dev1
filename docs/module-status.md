@@ -4484,3 +4484,11 @@ RLS и контекст актора остаются на потом.
 - в списке уведомлений заголовок уведомления типа `chat_message` выводится
   с префиксом «Чат: » (например, «Чат: Клиентов Клиент»); остальные типы
   уведомлений без изменений.
+
+## Ошибка ref.listen при открытии чата (26.12.2026)
+
+- `ChatScreen` регистрировал `ref.listen` в post-frame callback из `initState`,
+  что давало assertion «ref.listen can only be used within the build method of
+  a ConsumerWidget» (проявлялось после входа под другой ролью);
+- `ref.listen<ChatState>` перенесён в `build`, слушатель скролла — в
+  `initState`.

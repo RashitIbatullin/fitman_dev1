@@ -33,20 +33,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final chatNotifier = ref.read(chatProvider.notifier);
       // Без подключения к WebSocket отправка молча теряется.
       chatNotifier.connect();
       chatNotifier.setActiveChat(widget.chatId);
       _sendReadStatusUpdates(); // Send read status after setting active chat and messages are loaded
-      _scrollController.addListener(_onScroll);
-      ref.listen<ChatState>(chatProvider, (prev, next) {
-        if (next.activeChatId == widget.chatId &&
-            !next.isLoading &&
-            (prev?.isLoading ?? true)) {
-          _sendReadStatusUpdates();
-        }
-      });
     });
   }
 
@@ -157,6 +151,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Слушатель должен жить в build, а не в initState: ref.listen вне build
+    // нарушает контракт Riverpod.
+    ref.listen<ChatState>(chatProvider, (prev, next) {
+      if (next.activeChatId == widget.chatId &&
+          !next.isLoading &&
+          (prev?.isLoading ?? true)) {
+        _sendReadStatusUpdates();
+      }
+    });
     final chatState = ref.watch(chatProvider);
     final currentUser = ref.watch(authProvider).value?.user;
     final messages = chatState.messages[widget.chatId] ?? [];
