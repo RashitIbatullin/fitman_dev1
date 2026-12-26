@@ -368,13 +368,8 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
     }
 
     return PopScope(
-      canPop: widget.showBackButton,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) {
-          return;
-        }
-        _showLogoutDialog(context, ref);
-      },
+      // Корневой экран обрабатывается в AuthNavigator (выход на вход).
+      canPop: true,
       child: Scaffold(
         appBar: AppBar(
           // На главной заголовок не нужен: экран сразу начинается с дашборда.
