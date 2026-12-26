@@ -1,20 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../employees/screens/competency_screen.dart';
 import '../screens/dashboard/equipment_dashboard_screen.dart';
 import '../screens/maintenance/maintenance_dashboard_screen.dart';
 
 /// Подменю «Оборудование» для бокового меню сотрудников.
 class EquipmentDrawerSection extends StatelessWidget {
-  const EquipmentDrawerSection({
-    super.key,
-    required this.employeeId,
-    required this.employeeName,
-  });
-
-  /// Сотрудник, чьи компетенции ТО открываются из подменю.
-  final String employeeId;
-  final String employeeName;
+  const EquipmentDrawerSection({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -34,15 +25,6 @@ class EquipmentDrawerSection extends StatelessWidget {
           icon: Icons.build_outlined,
           title: 'Заявки ТО',
           page: const MaintenanceDashboardScreen(),
-        ),
-        _tile(
-          context,
-          icon: Icons.school_outlined,
-          title: 'Компетенции',
-          page: CompetencyScreen(
-            employeeId: employeeId,
-            employeeName: employeeName,
-          ),
         ),
       ],
     );

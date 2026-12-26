@@ -170,10 +170,7 @@ class ManagerDashboard extends ConsumerWidget {
                 TrainingGroupsScreen(userId: user.id, userRole: 'manager'),
               ),
             ),
-            EquipmentDrawerSection(
-              employeeId: user.id,
-              employeeName: user.shortName,
-            ),
+            const EquipmentDrawerSection(),
             const ExercisesDrawerSection(),
             ListTile(
               leading: const Icon(Icons.spa_outlined),
