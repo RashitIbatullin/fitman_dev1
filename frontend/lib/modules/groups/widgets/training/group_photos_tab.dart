@@ -27,6 +27,29 @@ class GroupPhotosTab extends StatefulWidget {
 
 class _GroupPhotosTabState extends State<GroupPhotosTab> {
   bool _busy = false;
+  late List<String> _photoUrls;
+
+  @override
+  void initState() {
+    super.initState();
+    _photoUrls = List.of(widget.photoUrls);
+  }
+
+  @override
+  void didUpdateWidget(covariant GroupPhotosTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_samePhotoUrls(oldWidget.photoUrls, widget.photoUrls)) {
+      _photoUrls = List.of(widget.photoUrls);
+    }
+  }
+
+  bool _samePhotoUrls(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   String _fullUrl(String photoUrl) {
     if (photoUrl.startsWith('http')) return photoUrl;
@@ -46,22 +69,27 @@ class _GroupPhotosTabState extends State<GroupPhotosTab> {
     }
     setState(() => _busy = true);
     var uploaded = 0;
+    final uploadedUrls = <String>[];
     final failed = <String>[];
     String? lastError;
     try {
       for (final file in files) {
         try {
           final bytes = await file.readAsBytes();
-          await ApiService.uploadGroupPhoto(
+          final photoUrl = await ApiService.uploadGroupPhoto(
             groupId: widget.groupId,
             photoBytes: bytes,
             fileName: file.name,
           );
           uploaded++;
+          uploadedUrls.add(photoUrl);
         } catch (error) {
           failed.add(file.name);
           lastError = error.toString();
         }
+      }
+      if (uploadedUrls.isNotEmpty && mounted) {
+        setState(() => _photoUrls = [..._photoUrls, ...uploadedUrls]);
       }
       if (uploaded > 0) {
         try {
@@ -117,6 +145,8 @@ class _GroupPhotosTabState extends State<GroupPhotosTab> {
         groupId: widget.groupId,
         photoUrl: photoUrl,
       );
+      if (!mounted) return;
+      setState(() => _photoUrls.remove(photoUrl));
       await widget.onChanged();
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -134,7 +164,7 @@ class _GroupPhotosTabState extends State<GroupPhotosTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.photoUrls.isEmpty) {
+    if (_photoUrls.isEmpty) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -166,7 +196,7 @@ class _GroupPhotosTabState extends State<GroupPhotosTab> {
           children: [
             CarouselSlider(
               items: [
-                for (final photoUrl in widget.photoUrls)
+                for (final photoUrl in _photoUrls)
                   Builder(
                     builder: (context) => Stack(
                       children: [
@@ -218,10 +248,10 @@ class _GroupPhotosTabState extends State<GroupPhotosTab> {
               options: CarouselOptions(
                 height: 400,
                 enlargeCenterPage: true,
-                autoPlay: widget.photoUrls.length > 1,
+                autoPlay: _photoUrls.length > 1,
                 aspectRatio: 16 / 9,
                 autoPlayCurve: Curves.fastOutSlowIn,
-                enableInfiniteScroll: widget.photoUrls.length > 1,
+                enableInfiniteScroll: _photoUrls.length > 1,
                 autoPlayAnimationDuration: const Duration(milliseconds: 800),
                 viewportFraction: 0.8,
               ),

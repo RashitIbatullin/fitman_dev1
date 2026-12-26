@@ -124,25 +124,27 @@ class _TrainingGroupEditScreenState
 
       final memberIds = await ref.read(groupMembersProvider(_groupId).future);
       if (!mounted) return;
-      _initialGroup = group;
-      _nameController.text = group.name;
-      _descriptionController.text = group.description ?? '';
-      _selectedGroupTypeId = group.trainingGroupTypeId;
-      _selectedPrimaryTrainerId = group.primaryTrainerId;
-      _selectedPrimaryInstructorId = group.primaryInstructorId;
-      _selectedPrimaryRoomId = group.primaryRoomId;
-      _selectedResponsibleManagerId = group.responsibleManagerId;
-      _selectedProgramId = group.programId;
-      _maxParticipantsController.text = group.maxParticipants.toString();
-      _startDate = group.startDate;
-      _endDate = group.endDate;
-      _isActive = group.isActive ?? true;
-      _chatId = group.chatId;
+      setState(() {
+        _initialGroup = group;
+        _nameController.text = group.name;
+        _descriptionController.text = group.description ?? '';
+        _selectedGroupTypeId = group.trainingGroupTypeId;
+        _selectedPrimaryTrainerId = group.primaryTrainerId;
+        _selectedPrimaryInstructorId = group.primaryInstructorId;
+        _selectedPrimaryRoomId = group.primaryRoomId;
+        _selectedResponsibleManagerId = group.responsibleManagerId;
+        _selectedProgramId = group.programId;
+        _maxParticipantsController.text = group.maxParticipants.toString();
+        _startDate = group.startDate;
+        _endDate = group.endDate;
+        _isActive = group.isActive ?? true;
+        _chatId = group.chatId;
 
-      // Populate local members list
-      _members = _allUsers
-          .where((user) => memberIds.contains(user.id))
-          .toList();
+        // Populate local members list
+        _members = _allUsers
+            .where((user) => memberIds.contains(user.id))
+            .toList();
+      });
     } catch (e) {
       print('Failed to load group data: $e');
       ScaffoldMessenger.of(
