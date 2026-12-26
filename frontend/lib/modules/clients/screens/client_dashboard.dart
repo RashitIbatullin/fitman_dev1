@@ -735,10 +735,10 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
         ),
       if (!isStaffView) ...[
         _QuickTile(
-          icon: Icons.event_available,
-          label: 'Записаться к тренеру',
+          icon: Icons.chat_bubble_outline,
+          label: 'Чаты',
           color: _kViolet,
-          onTap: () => navigateTo(const ClientTrainerBookingScreen()),
+          onTap: () => navigateTo(const ChatListScreen()),
         ),
         _QuickTile(
           icon: Icons.business_center,
