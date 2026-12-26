@@ -222,14 +222,12 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
             ),
             ListTile(
               leading: const Icon(Icons.card_membership),
-              title: const Text('Мои услуги'),
+              title: const Text('Услуги'),
               onTap: () => handleDrawerTap(MyServicesScreen(clientId: user.id)),
             ),
             ListTile(
               leading: const Icon(Icons.credit_card),
-              title: Text(
-                client == null ? 'Моя клубная карта' : 'Клубная карта',
-              ),
+              title: const Text('Клубная карта'),
               onTap: () => handleDrawerTap(
                 client == null
                     ? const MyClubCardsScreen()
