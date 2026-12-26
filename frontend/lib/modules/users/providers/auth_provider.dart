@@ -53,6 +53,33 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
     }
   }
 
+  /// Безопасно сбрасывает кэш при смене auth-состояния.
+  ///
+  /// Синхронная инвалидация может попасть на провайдер, который в этот же
+  /// момент перестраивается из-за смены состояния (Riverpod выбрасывает
+  /// `CircularDependencyError`). Пользователь уже разлогинен — ошибку очистки
+  /// кэша не показываем, а повторяем сброс в следующем микротаске.
+  void _clearSessionCacheSafely() {
+    try {
+      _clearSessionCache();
+    } catch (error, stackTrace) {
+      print(
+        '[AuthNotifier] Не удалось сбросить кэш при смене auth-состояния: '
+        '$error\n$stackTrace',
+      );
+      Future<void>.microtask(() {
+        try {
+          _clearSessionCache();
+        } catch (retryError, retryStackTrace) {
+          print(
+            '[AuthNotifier] Повторный сброс кэша не удался: '
+            '$retryError\n$retryStackTrace',
+          );
+        }
+      });
+    }
+  }
+
   Future<void> _loadStoredUser() async {
     try {
       // First, ensure the token is loaded from prefs into the ApiService
@@ -119,7 +146,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
       state = AsyncValue.data(
         AuthState(user: authResponse.user, selectedRole: selectedRole),
       );
-      _clearSessionCache();
+      _clearSessionCacheSafely();
     } catch (e) {
       print('[AuthNotifier] Login error: $e');
       // Не переводим authProvider в AsyncError: иначе интерфейс уходит
@@ -153,7 +180,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('user_data');
       state = AsyncValue.data(const AuthState(user: null, selectedRole: null));
-      _clearSessionCache();
+      _clearSessionCacheSafely();
       print('[AuthNotifier] Logout successful.');
       print('[AuthNotifier] State after logout: ${state.value}');
     } catch (e, st) {
@@ -166,7 +193,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
   // Метод для установки роли, выбранной на экране RoleSelectionScreen
   void setSelectedRole(Role role) {
     state = state.whenData((value) => value.copyWith(selectedRole: role));
-    _clearSessionCache();
+    _clearSessionCacheSafely();
   }
 
   // Метод для обновления данных пользователя в состоянии
