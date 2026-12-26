@@ -155,7 +155,10 @@ class InstructorDashboard extends ConsumerWidget {
                 TrainingGroupsScreen(userId: user.id, userRole: 'instructor'),
               ),
             ),
-            const EquipmentDrawerSection(),
+            EquipmentDrawerSection(
+              employeeId: user.id,
+              employeeName: user.shortName,
+            ),
             const ExercisesDrawerSection(),
             ListTile(
               leading: const Icon(Icons.credit_card),
