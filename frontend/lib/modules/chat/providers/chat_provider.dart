@@ -80,16 +80,22 @@ class MessagePaginationMetadata {
 }
 
 class ChatNotifier extends Notifier<ChatState> {
+  /// Канал храним отдельно от состояния: читать [state] в `onDispose` нельзя —
+  /// это заново запускает `build` и добавляет `onDispose` в перебираемый
+  /// список Riverpod, из-за чего возникает `ConcurrentModificationError`.
+  WebSocketChannel? _channel;
+
   @override
   ChatState build() {
     ref.onDispose(() {
-      state.webSocketChannel?.sink.close();
+      _channel?.sink.close();
+      _channel = null;
     });
     return const ChatState();
   }
 
   Future<void> connect() async {
-    if (state.webSocketChannel != null && state.webSocketChannel!.closeCode == null) return;
+    if (_channel != null && _channel!.closeCode == null) return;
 
     final token = ApiService.currentToken; // Changed to ApiService.currentToken
     if (token == null) {
@@ -101,6 +107,7 @@ class ChatNotifier extends Notifier<ChatState> {
     
     try {
       final channel = WebSocketChannel.connect(wsUrl);
+      _channel = channel;
       state = state.copyWith(webSocketChannel: channel, isLoading: false, error: null); // Added isLoading, error
       
       channel.stream.listen(
@@ -120,8 +127,14 @@ class ChatNotifier extends Notifier<ChatState> {
               print('Received unknown message type: $decodedData');
           }
         },
-        onError: (error) => state = state.copyWith(error: error.toString(), clearWebSocketChannel: true, isLoading: false), // clearWebSocketChannel
-        onDone: () => state = state.copyWith(clearWebSocketChannel: true, isLoading: false), // clearWebSocketChannel
+        onError: (error) {
+          _channel = null;
+          state = state.copyWith(error: error.toString(), clearWebSocketChannel: true, isLoading: false); // clearWebSocketChannel
+        },
+        onDone: () {
+          _channel = null;
+          state = state.copyWith(clearWebSocketChannel: true, isLoading: false); // clearWebSocketChannel
+        },
       );
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false); // Added isLoading
@@ -129,7 +142,8 @@ class ChatNotifier extends Notifier<ChatState> {
   }
 
   void disconnect() {
-    state.webSocketChannel?.sink.close();
+    _channel?.sink.close();
+    _channel = null;
     state = state.copyWith(clearWebSocketChannel: true); // Using clearWebSocketChannel
   }
 
