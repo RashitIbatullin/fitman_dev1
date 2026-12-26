@@ -4,12 +4,16 @@ import 'package:postgres/postgres.dart';
 import 'package:fitman_common/modules/chat/chat_models.dart';
 import '../../../config/database.dart'; // Assuming database connection for user checks or message storage
 import 'package:fitman_backend/logging/app_logger.dart';
+import 'package:fitman_backend/modules/notifications/repositories/notification_repository.dart';
+import 'package:fitman_backend/modules/notifications/services/notification_service.dart';
 
 class ChatService {
   ChatService(this._db);
 
   final Database _db;
   final _connections = <String, WebSocketChannel>{}; // Maps userId to WebSocketChannel
+  /// Какой чат пользователь держит открытым сейчас (id чата).
+  final _activeChatByUser = <String, String>{};
 
   // When a user connects, store their connection
   void handleConnection(String userId, WebSocketChannel channel) {
@@ -30,12 +34,26 @@ class ChatService {
   void removeConnection(String userId) {
     appLog.info('[ChatService] User disconnected: $userId');
     _connections.remove(userId);
+    _activeChatByUser.remove(userId);
   }
 
   // Handle incoming messages from a user
   Future<void> _handleMessage(String senderId, dynamic data) async {
     try {
       final messageData = jsonDecode(data as String);
+
+      // Клиент сообщает, какой чат открыт на экране: такой чат не шлёт
+      // своему зрителю уведомления в колокольчик.
+      if (messageData['type'] == 'active_chat') {
+        final activeChatId = messageData['chat_id'] as String?;
+        if (activeChatId == null || activeChatId.isEmpty) {
+          _activeChatByUser.remove(senderId);
+        } else {
+          _activeChatByUser[senderId] = activeChatId;
+        }
+        return;
+      }
+
       final chatId = messageData['chat_id'] as String?;
       final content = messageData['content'] as String?;
       final attachmentUrl = messageData['attachment_url'] as String?;
@@ -71,6 +89,14 @@ class ChatService {
       // 2. Get all participants of the chat
       final participants = await _getChatParticipants(chatId);
 
+      // 2.1. Уведомления в колокольчик участникам, кроме автора и тех,
+      // у кого этот чат сейчас открыт на экране.
+      try {
+        await _notifyNewMessage(savedMessage, participants);
+      } catch (e) {
+        appLog.error('[ChatService] Не удалось создать уведомления: $e');
+      }
+
       // 3. Broadcast the message to all online participants
       for (final participantId in participants) {
         final recipientSocket = _connections[participantId];
@@ -93,6 +119,58 @@ class ChatService {
     } catch (e) {
       appLog.error('[ChatService] Error handling message: $e');
     }
+  }
+
+  /// Одно непрочитанное уведомление на чат для каждого получателя.
+  Future<void> _notifyNewMessage(
+    Message message,
+    List<String> participants,
+  ) async {
+    final recipients = participants
+        .where(
+          (id) =>
+              id != message.senderId &&
+              _activeChatByUser[id] != message.chatId,
+        )
+        .toList();
+    if (recipients.isEmpty) return;
+
+    final conn = await _db.connection;
+    final sender = await _db.users.getUserById(message.senderId);
+    final senderName = (sender?.fullName ?? '').trim().isNotEmpty
+        ? sender!.fullName.trim()
+        : [message.firstName ?? '', message.lastName ?? '']
+              .where((part) => part.trim().isNotEmpty)
+              .join(' ')
+              .trim();
+
+    var title = senderName.isEmpty ? 'Новое сообщение' : senderName;
+    final chatResult = await conn.execute(
+      Sql.named('SELECT name, type FROM chats WHERE id = @chatId'),
+      parameters: {'chatId': message.chatId},
+    );
+    if (chatResult.isNotEmpty) {
+      final row = chatResult.first.toColumnMap();
+      final type = row['type'];
+      final name = row['name']?.toString().trim() ?? '';
+      if (type is num && type == 1 && name.isNotEmpty) title = name;
+    }
+
+    final text = (message.content ?? '').trim();
+    final body =
+        '${senderName.isEmpty ? 'Новое сообщение' : senderName}: '
+        '${text.isEmpty ? 'Вложение' : text}';
+
+    final service = NotificationService(NotificationRepositoryImpl(_db));
+    await conn.runTx((session) async {
+      await service.notifyChatMessage(
+        session,
+        userIds: recipients,
+        chatId: message.chatId,
+        title: title,
+        body: body,
+      );
+    });
   }
 
   Future<Message> _saveMessageToDb({

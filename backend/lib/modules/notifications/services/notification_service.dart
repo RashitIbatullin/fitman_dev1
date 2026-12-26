@@ -40,6 +40,11 @@ class NotificationService {
     );
   }
 
+  /// Прочитаны все уведомления о сообщениях в чате [chatId].
+  Future<int> markChatRead(String userId, String chatId) {
+    return _repository.markChatRead(userId: userId, chatId: chatId);
+  }
+
   /// Уведомляет произвольный набор пользователей внутри транзакции.
   ///
   /// Нужен для событий без занятия: объявления группы, организационные
@@ -68,6 +73,32 @@ class NotificationService {
       groupId: groupId,
       leadId: leadId,
     );
+  }
+
+  /// Уведомляет получателей о новом сообщении чата.
+  ///
+  /// На одного пользователя и чат держится одно непрочитанное уведомление:
+  /// следующее сообщение обновляет его, а не создаёт новую запись.
+  Future<void> notifyChatMessage(
+    Session session, {
+    required Iterable<String> userIds,
+    required String chatId,
+    required String title,
+    required String body,
+    String? excludeUserId,
+  }) async {
+    final recipients = <String>{for (final id in userIds) id}
+      ..removeWhere((id) => id.isEmpty)
+      ..remove(excludeUserId);
+    for (final userId in recipients) {
+      await _repository.upsertChatNotification(
+        session,
+        userId: userId,
+        chatId: chatId,
+        title: title,
+        body: body,
+      );
+    }
   }
 
   /// Уведомляет участников, тренера и инструктора занятия.

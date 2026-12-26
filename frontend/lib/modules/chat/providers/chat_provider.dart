@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../services/api_service.dart';
+import '../../notifications/providers/notification_providers.dart';
 import '../../users/providers/auth_provider.dart'; // Adjusted relative path
 
 @immutable
@@ -171,10 +172,14 @@ class ChatNotifier extends Notifier<ChatState> {
   Future<void> setActiveChat(String chatId) async {
     if (state.activeChatId == chatId && state.messages.containsKey(chatId)) {
       // If already active and messages loaded, no need to refetch
+      _sendActiveChat(chatId);
+      _markChatNotificationsRead(chatId);
       return;
     }
     
     state = state.copyWith(activeChatId: chatId, isLoading: true, error: null);
+    _sendActiveChat(chatId);
+    _markChatNotificationsRead(chatId);
     try {
       // Reset pagination metadata for the new active chat
       final newMetadata = Map<String, MessagePaginationMetadata>.from(state.messagesMetadata);
@@ -193,6 +198,35 @@ class ChatNotifier extends Notifier<ChatState> {
       state = state.copyWith(messages: currentMessages, messagesMetadata: newMetadata, isLoading: false, error: null);
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
+    }
+  }
+
+  /// Сообщает серверу, какой чат открыт, чтобы не слать уведомления о нём.
+  void _sendActiveChat(String? chatId) {
+    final channel = _channel;
+    if (channel == null) return;
+    try {
+      channel.sink.add(
+        jsonEncode({'type': 'active_chat', 'chat_id': chatId}),
+      );
+    } catch (_) {
+      // Канал мог закрыться — тогда уведомления просто придут в колокольчик.
+    }
+  }
+
+  /// Экран чата закрыт: снова разрешаем уведомления по этому чату.
+  void clearActiveChat() {
+    _sendActiveChat(null);
+  }
+
+  /// Открыли чат — уведомления о нём в колокольчике считаем прочитанными.
+  Future<void> _markChatNotificationsRead(String chatId) async {
+    try {
+      await ApiService.markChatNotificationsRead(chatId);
+      ref.invalidate(unreadNotificationsCountProvider);
+      ref.invalidate(notificationsProvider);
+    } catch (_) {
+      // Уведомления прочитаются при следующем открытии чата.
     }
   }
 
@@ -298,6 +332,10 @@ class ChatNotifier extends Notifier<ChatState> {
         );
 
         state = state.copyWith(messages: currentMessages, messagesMetadata: newMetadata);
+
+        // Колокольчик обновляем сразу по событию WebSocket, не дожидаясь таймера.
+        ref.invalidate(unreadNotificationsCountProvider);
+        ref.invalidate(notificationsProvider);
 
         // Send 'delivered' status for the message if it's not from current user
         final currentUser = ref.read(authProvider).value?.user;

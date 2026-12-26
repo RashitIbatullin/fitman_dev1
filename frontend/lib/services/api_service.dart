@@ -436,6 +436,9 @@ class ApiService {
 
   static Future<int> markAllNotificationsRead() =>
       _notificationsApi.markAllRead();
+
+  static Future<int> markChatNotificationsRead(String chatId) =>
+      _notificationsApi.markChatRead(chatId);
   static Future<void> deleteRoom(String id) =>
       _infrastructureApi.deleteRoom(id);
 

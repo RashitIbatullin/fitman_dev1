@@ -17,6 +17,7 @@ class NotificationController {
       ..get('/', _list)
       ..get('/unread-count', _unreadCount)
       ..post('/read-all', _markAllRead)
+      ..post('/chat/<chatId>/read', _markChatRead)
       ..post('/<id>/read', _markRead);
     return router;
   }
@@ -79,6 +80,18 @@ class NotificationController {
     try {
       final user = _user(request);
       final count = await _service.markAllRead(user.id);
+      return Response.ok(jsonEncode({'updated': count}));
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      throw InternalException(cause: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<Response> _markChatRead(Request request, String chatId) async {
+    try {
+      final user = _user(request);
+      final count = await _service.markChatRead(user.id, chatId);
       return Response.ok(jsonEncode({'updated': count}));
     } on AppException {
       rethrow;

@@ -16,6 +16,7 @@ enum NotificationType {
   groupAnnouncement('group_announcement'),
   slotBooking('slot_booking'),
   loginLead('login_lead'),
+  chatMessage('chat_message'),
   other('other');
 
   const NotificationType(this.code);
@@ -53,6 +54,7 @@ class AppNotification with _$AppNotification {
     DateTime? lessonStartAt,
     DateTime? oldStartAt,
     String? leadId,
+    String? chatId,
     DateTime? readAt,
     required DateTime createdAt,
   }) = _AppNotification;

@@ -52,6 +52,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
+    try {
+      ref.read(chatProvider.notifier).clearActiveChat();
+    } catch (_) {
+      // Провайдер мог быть уже освобождён (например, при выходе из аккаунта).
+    }
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
