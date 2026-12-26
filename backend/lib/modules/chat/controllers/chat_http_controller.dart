@@ -36,7 +36,21 @@ class ChatHttpController {
 
       final result = await connection.execute(
         Sql.named('''
-          SELECT c.id, c.name, c.type, c.updated_at
+          SELECT c.id,
+                 COALESCE(
+                   NULLIF(c.name, ''),
+                   CASE WHEN c.type = 0 THEN (
+                     SELECT TRIM(CONCAT_WS(
+                       ' ', u2.last_name, u2.first_name,
+                       NULLIF(u2.middle_name, '')
+                     ))
+                     FROM chat_participants cp2
+                     JOIN users u2 ON u2.id = cp2.user_id
+                     WHERE cp2.chat_id = c.id AND cp2.user_id <> @userId
+                     LIMIT 1
+                   ) END
+                 ) AS name,
+                 c.type, c.updated_at
           FROM chats c
           JOIN chat_participants cp ON c.id = cp.chat_id
           WHERE cp.user_id = @userId
