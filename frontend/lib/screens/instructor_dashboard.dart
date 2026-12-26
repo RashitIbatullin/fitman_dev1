@@ -15,6 +15,8 @@ import 'package:fitman_app/modules/catalogs/widgets/exercises_drawer_section.dar
 import 'package:fitman_app/modules/equipment/widgets/equipment_drawer_section.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/modules/chat/screens/chat_list_screen.dart';
+import 'package:fitman_app/modules/admin_dashboard/screens/admin_home_screen.dart';
+import 'package:fitman_app/modules/trainer_dashboard/providers/trainer_dashboard_providers.dart';
 
 class InstructorDashboard extends ConsumerWidget {
   final User? instructor;
@@ -54,6 +56,7 @@ class InstructorDashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = instructor ?? ref.watch(authProvider).value!.user!;
+    final instructorId = instructor?.id ?? user.id;
 
     void navigateTo(Widget page) {
       Navigator.push(context, MaterialPageRoute(builder: (context) => page));
@@ -176,7 +179,12 @@ class InstructorDashboard extends ConsumerWidget {
           ],
         ),
       ),
-      body: const SizedBox.shrink(),
+      body: HomeDashboardScreen(
+        summaryProvider: trainerDashboardSummaryProvider(instructorId),
+        role: HomeDashboardRole.trainer,
+        trainerId: instructorId,
+        userName: dashboardGreetingName(user),
+      ),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Главное'),

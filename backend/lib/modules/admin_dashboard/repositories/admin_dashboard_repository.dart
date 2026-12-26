@@ -201,14 +201,20 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
             SELECT tsb.client_id
               FROM training_slot_bookings tsb
               JOIN training_slots ts ON ts.id = tsb.slot_id
-             WHERE ts.trainer_id = CAST(@trainerId AS uuid)
+             WHERE (
+                 ts.trainer_id = CAST(@trainerId AS uuid)
+                 OR ts.instructor_id = CAST(@trainerId AS uuid)
+               )
                AND ts.archived_at IS NULL
                AND tsb.status = 0
             UNION
             SELECT tgm.user_id
               FROM training_group_members tgm
               JOIN training_groups tg ON tg.id = tgm.training_group_id
-             WHERE tg.primary_trainer_id = CAST(@trainerId AS uuid)
+             WHERE (
+                 tg.primary_trainer_id = CAST(@trainerId AS uuid)
+                 OR tg.primary_instructor_id = CAST(@trainerId AS uuid)
+               )
                AND tg.archived_at IS NULL
                AND COALESCE(tg.is_active, TRUE)
                AND tgm.left_at IS NULL
@@ -224,7 +230,12 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
           )
         ''';
     final groupsFilter = isTrainer
-        ? 'AND primary_trainer_id = CAST(@trainerId AS uuid)'
+        ? '''
+          AND (
+            primary_trainer_id = CAST(@trainerId AS uuid)
+            OR primary_instructor_id = CAST(@trainerId AS uuid)
+          )
+        '''
         : managerId == null
         ? ''
         : 'AND responsible_manager_id = CAST(@managerId AS uuid)';
@@ -260,7 +271,12 @@ class AdminDashboardRepositoryImpl implements AdminDashboardRepository {
           )
         ''';
     final slotsFilter = isTrainer
-        ? 'AND trainer_id = CAST(@trainerId AS uuid)'
+        ? '''
+          AND (
+            trainer_id = CAST(@trainerId AS uuid)
+            OR instructor_id = CAST(@trainerId AS uuid)
+          )
+        '''
         : '';
     final rows = await connection.execute(
       Sql.named('''

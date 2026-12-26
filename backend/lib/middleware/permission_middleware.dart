@@ -48,7 +48,8 @@ Middleware requireManagerOrAdmin() {
   };
 }
 
-/// Сводка тренера доступна тренеру, менеджеру и администратору.
+/// Сводка тренера доступна тренеру, инструктору, менеджеру и администратору.
+/// Инструктор получает ту же сводку по своим данным.
 Middleware requireTrainerDashboardAccess() {
   return (Handler innerHandler) {
     return (Request request) async {
@@ -57,7 +58,9 @@ Middleware requireTrainerDashboardAccess() {
         return _unauthorized();
       }
       final roles = user.roles.map((role) => role.name).toSet();
-      if (!roles.any(const {'admin', 'manager', 'trainer'}.contains)) {
+      if (!roles.any(
+        const {'admin', 'manager', 'trainer', 'instructor'}.contains,
+      )) {
         return _forbidden();
       }
       return innerHandler(request);

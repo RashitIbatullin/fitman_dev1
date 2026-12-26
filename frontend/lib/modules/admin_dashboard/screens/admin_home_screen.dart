@@ -2,6 +2,7 @@ import 'package:fitman_app/modules/admin_dashboard/providers/admin_dashboard_pro
 import 'package:fitman_app/modules/audit/screens/audit_log_screen.dart';
 import 'package:fitman_app/modules/catalogs/configs/catalog_configs.dart';
 import 'package:fitman_app/modules/catalogs/ui/catalog_dashboard_screen.dart';
+import 'package:fitman_app/modules/chat/screens/chat_list_screen.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
@@ -524,14 +525,14 @@ class _MetricCard extends StatelessWidget {
   const _MetricCard({
     required this.icon,
     required this.title,
-    required this.value,
+    this.value,
     required this.caption,
     required this.onTap,
   });
 
   final IconData icon;
   final String title;
-  final int value;
+  final int? value;
   final String caption;
   final VoidCallback onTap;
 
@@ -572,13 +573,16 @@ class _MetricCard extends StatelessWidget {
                 ],
               ),
               const Spacer(),
-              Text(
-                '$value',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: scheme.onSurface,
-                ),
-              ),
+              if (value != null)
+                Text(
+                  '$value',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                )
+              else
+                const SizedBox(height: 4),
               Text(
                 title,
                 maxLines: 1,
@@ -727,6 +731,12 @@ List<_MetricCard> _managerMetricCards(
       ),
     ),
     _MetricCard(
+      icon: Icons.chat_bubble_outline,
+      title: 'Чаты',
+      caption: 'личные и групповые',
+      onTap: () => _open(context, const ChatListScreen()),
+    ),
+    _MetricCard(
       icon: Icons.credit_card_outlined,
       title: 'Клубные карты',
       value: summary.clubCards.activeCount,
@@ -740,13 +750,6 @@ List<_MetricCard> _managerMetricCards(
       value: summary.equipment.activeCount,
       caption: 'активных единиц',
       onTap: () => _open(context, const EquipmentDashboardScreen()),
-    ),
-    _MetricCard(
-      icon: Icons.build_outlined,
-      title: 'Заявки ТО',
-      value: summary.maintenance.openCount,
-      caption: 'в работе',
-      onTap: () => _open(context, const MaintenanceDashboardScreen()),
     ),
   ];
 }
@@ -804,18 +807,17 @@ List<_MetricCard> _trainerMetricCards(
           _open(context, TrainingSlotsScreen(initialTrainerId: trainerId)),
     ),
     _MetricCard(
+      icon: Icons.chat_bubble_outline,
+      title: 'Чаты',
+      caption: 'личные и групповые',
+      onTap: () => _open(context, const ChatListScreen()),
+    ),
+    _MetricCard(
       icon: Icons.fitness_center_outlined,
       title: 'Оборудование',
       value: summary.equipment.activeCount,
       caption: 'активных единиц',
       onTap: () => _open(context, const EquipmentDashboardScreen()),
-    ),
-    _MetricCard(
-      icon: Icons.build_outlined,
-      title: 'Заявки ТО',
-      value: summary.maintenance.openCount,
-      caption: 'в работе',
-      onTap: () => _open(context, const MaintenanceDashboardScreen()),
     ),
   ];
 }
