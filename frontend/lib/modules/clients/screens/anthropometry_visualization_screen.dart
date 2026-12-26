@@ -86,10 +86,68 @@ class AnthropometryVisualizationScreen extends ConsumerWidget {
   }
 }
 
+/// График с масштабированием двумя пальцами по оси дат.
+///
+/// Пока график не увеличен, перетаскивание одним пальцем не перехватывается —
+/// страница с графиками продолжает прокручиваться. После увеличения доступно
+/// горизонтальное перетаскивание по графику.
+class _ZoomableChart extends StatefulWidget {
+  const _ZoomableChart({required this.data});
+
+  final LineChartData data;
+
+  @override
+  State<_ZoomableChart> createState() => _ZoomableChartState();
+}
+
+class _ZoomableChartState extends State<_ZoomableChart> {
+  final TransformationController _transformationController =
+      TransformationController();
+  bool _panEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _transformationController.addListener(_onTransformationChanged);
+  }
+
+  @override
+  void dispose() {
+    _transformationController.removeListener(_onTransformationChanged);
+    _transformationController.dispose();
+    super.dispose();
+  }
+
+  void _onTransformationChanged() {
+    final zoomed =
+        _transformationController.value.getMaxScaleOnAxis() > 1.01;
+    if (zoomed != _panEnabled) {
+      setState(() => _panEnabled = zoomed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LineChart(
+      widget.data,
+      transformationConfig: FlTransformationConfig(
+        scaleAxis: FlScaleAxis.horizontal,
+        minScale: 1,
+        maxScale: 5,
+        panEnabled: _panEnabled,
+        scaleEnabled: true,
+        transformationController: _transformationController,
+      ),
+    );
+  }
+}
+
 // A base class for charts to reduce code duplication
 abstract class _BaseChart extends StatelessWidget {
   final List<VisualizationDataPoint> data;
   const _BaseChart({required this.data});
+
+  Widget _lineChart(LineChartData data) => _ZoomableChart(data: data);
 
   double _calculateDateInterval() {
     if (data.length < 2) return 1;
@@ -142,7 +200,7 @@ class _WeightChart extends _BaseChart {
         const SizedBox(height: 16),
         AspectRatio(
           aspectRatio: 3,
-          child: LineChart(
+          child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
               titlesData: _titlesData,
@@ -192,7 +250,7 @@ class _CircumferencesChart extends _BaseChart {
         const SizedBox(height: 16),
         AspectRatio(
           aspectRatio: 3,
-          child: LineChart(
+          child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
               titlesData: _titlesData,
@@ -242,7 +300,7 @@ class _WhtrChart extends _BaseChart {
         const SizedBox(height: 16),
         AspectRatio(
           aspectRatio: 3,
-          child: LineChart(
+          child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
               titlesData: _titlesData,
@@ -285,7 +343,7 @@ class _MetabolismChart extends _BaseChart {
         const SizedBox(height: 16),
         AspectRatio(
           aspectRatio: 3,
-          child: LineChart(
+          child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
               titlesData: _titlesData,
@@ -339,7 +397,7 @@ class _BodyCompositionChart extends _BaseChart {
         const SizedBox(height: 16),
         AspectRatio(
           aspectRatio: 3,
-          child: LineChart(
+          child: _lineChart(
             LineChartData(
               gridData: const FlGridData(show: true),
               titlesData: _titlesData,
