@@ -63,6 +63,7 @@ class ServicePurchase with _$ServicePurchase {
     DateTime? activationDate,
     DateTime? expiryDate,
     DateTime? actualExpiryDate,
+    DateTime? lastActivityAt,
     int? totalUses,
     required int usedUses,
     int? remainingUses,

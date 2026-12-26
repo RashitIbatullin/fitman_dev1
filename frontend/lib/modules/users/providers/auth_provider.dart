@@ -7,6 +7,7 @@ import 'package:fitman_common/fitman_common.dart';
 
 import '../../../services/api_service.dart';
 import '../../../utils/app_exit.dart';
+import '../../../theme/theme_mode_provider.dart';
 import 'viewing_as_provider.dart';
 
 // 1. Единый класс состояния аутентификации
@@ -37,6 +38,20 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
   }
 
   final Ref _ref;
+
+  /// Сбрасывает кэш всех провайдеров, кроме самого auth и выбранной темы,
+  /// чтобы после смены аккаунта или роли не оставались чужие данные.
+  void _clearSessionCache() {
+    final origins = {
+      for (final element in _ref.container.getAllProviderElements())
+        if (!identical(element.origin, authProvider) &&
+            !identical(element.origin, appThemeModeProvider))
+          element.origin,
+    };
+    for (final origin in origins) {
+      _ref.invalidate(origin);
+    }
+  }
 
   Future<void> _loadStoredUser() async {
     try {
@@ -104,6 +119,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
       state = AsyncValue.data(
         AuthState(user: authResponse.user, selectedRole: selectedRole),
       );
+      _clearSessionCache();
     } catch (e) {
       print('[AuthNotifier] Login error: $e');
       // Не переводим authProvider в AsyncError: иначе интерфейс уходит
@@ -137,6 +153,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('user_data');
       state = AsyncValue.data(const AuthState(user: null, selectedRole: null));
+      _clearSessionCache();
       print('[AuthNotifier] Logout successful.');
       print('[AuthNotifier] State after logout: ${state.value}');
     } catch (e, st) {
@@ -149,6 +166,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
   // Метод для установки роли, выбранной на экране RoleSelectionScreen
   void setSelectedRole(Role role) {
     state = state.whenData((value) => value.copyWith(selectedRole: role));
+    _clearSessionCache();
   }
 
   // Метод для обновления данных пользователя в состоянии

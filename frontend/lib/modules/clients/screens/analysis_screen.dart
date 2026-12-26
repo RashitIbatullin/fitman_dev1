@@ -147,7 +147,7 @@ class _SomatotypeCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Соматотип',
+            const Text('Ориентировочная оценка соматотипа',
                 style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
             Text(somatotypeProfile,

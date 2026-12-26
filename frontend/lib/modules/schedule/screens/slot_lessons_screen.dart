@@ -7,12 +7,14 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../../screens/shared/profile_screen.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
+import '../../clients/providers/dashboard_provider.dart';
 import '../../catalogs/configs/catalog_configs.dart';
 import '../../catalogs/providers/catalog_providers.dart';
 import '../../catalogs/ui/catalog_form_screen.dart';
 import '../../groups/screens/training/training_group_detail_screen.dart';
 import '../../rooms/screens/room/room_detail_screen.dart';
 import '../../rooms/screens/room/room_zone_detail_screen.dart';
+import '../../services/providers/services_provider.dart';
 import '../utils/training_slot_status_ui.dart';
 
 /// Карточка слота с вкладками «Слот» и «Занятия».
@@ -49,6 +51,24 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
   String? _error;
 
   String get _slotId => widget.slot['id'].toString();
+  String? get _trainerName =>
+      widget.trainerName ?? _slot['trainer_name']?.toString();
+  String? get _roomName =>
+      widget.roomName ?? _slot['room_name']?.toString();
+
+  /// Сбрасывает кэш карточки клиента после завершения его занятия.
+  void _invalidateClientProgress(Map<String, dynamic> lesson) {
+    final clientIds = (lesson['participants'] as List? ?? const [])
+        .whereType<Map>()
+        .map((participant) => participant['client_id']?.toString())
+        .whereType<String>()
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    for (final clientId in clientIds) {
+      ref.invalidate(dashboardDataProvider(clientId));
+      ref.invalidate(clientServicesProvider(clientId));
+    }
+  }
 
   @override
   void initState() {
@@ -68,7 +88,33 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
       // догружаем даты создания, расписание и зону отдельным запросом.
       try {
         final details = await ApiService.getTrainingSlot(_slotId);
-        _slot = {..._slot, ...details};
+        final merged = {..._slot, ...details};
+        // В карточке слота нет имён тренера и помещения — догружаем их по id.
+        if ((merged['trainer_name'] == null ||
+                merged['trainer_name'].toString().isEmpty) &&
+            merged['trainer_id'] != null) {
+          try {
+            final trainer = await ApiService.getUserById(
+              merged['trainer_id'].toString(),
+            );
+            merged['trainer_name'] = trainer.fullName;
+          } catch (_) {
+            // Имя не критично: карточка слота откроется без него.
+          }
+        }
+        if ((merged['room_name'] == null ||
+                merged['room_name'].toString().isEmpty) &&
+            merged['room_id'] != null) {
+          try {
+            final room = await ApiService.getRoomById(
+              merged['room_id'].toString(),
+            );
+            merged['room_name'] = room.name;
+          } catch (_) {
+            // Имя помещения не критично: карточка слота откроется без него.
+          }
+        }
+        _slot = merged;
       } catch (_) {
         // Слот мог быть архивирован — показываем то, что передали.
       }
@@ -96,13 +142,14 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
         context: context,
         builder: (context) => _LessonDetailsDialog(
           lesson: full,
-          trainerName: widget.trainerName,
-          roomName: widget.roomName,
+          trainerName: _trainerName,
+          roomName: _roomName,
           showParticipants: (widget.slot['format'] as int? ?? 1) != 3,
         ),
       );
       if (!mounted) return;
       await _load();
+      _invalidateClientProgress(full);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -154,6 +201,48 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
     );
     if (changed != true || !mounted) return;
     await _load();
+  }
+
+  Future<void> _completeLesson(Map<String, dynamic> lesson) async {
+    final participants = (lesson['participants'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+    if (participants.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('В занятии нет участников')),
+      );
+      return;
+    }
+    final attendance = await showDialog<Map<String, int>>(
+      context: context,
+      builder: (context) => _CompleteLessonDialog(participants: participants),
+    );
+    if (attendance == null || !mounted) return;
+    try {
+      await ApiService.completeTrainingLesson(
+        lesson['id'].toString(),
+        attendance: attendance,
+      );
+      if (!mounted) return;
+      await _load();
+      if (!mounted) return;
+      _invalidateClientProgress(lesson);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Занятие завершено')));
+    } catch (error) {
+      if (!mounted) return;
+      final colors = Theme.of(context).colorScheme;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: colors.error,
+          content: Text(
+            'Не удалось завершить занятие: $error',
+            style: TextStyle(color: colors.onError),
+          ),
+        ),
+      );
+    }
   }
 
   void _showLookupError(String message) {
@@ -223,7 +312,7 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
           builder: (_) => RoomZoneDetailScreen(
             roomId: roomId,
             zone: zone,
-            roomName: widget.roomName ?? _slot['room_name']?.toString(),
+            roomName: _roomName,
           ),
         ),
       );
@@ -354,8 +443,8 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
         children: [
           _SlotSummary(
             slot: _slot,
-            trainerName: widget.trainerName,
-            roomName: widget.roomName,
+            trainerName: _trainerName,
+            roomName: _roomName,
             format: format,
             seriesLabel: widget.seriesLabel,
             groupName: widget.groupName ?? _slot['group_name']?.toString(),
@@ -456,10 +545,15 @@ class _SlotLessonsScreenState extends ConsumerState<SlotLessonsScreen> {
           final lesson = _lessons[index];
           return _LessonCard(
             lesson: lesson,
-            trainerName: widget.trainerName,
-            roomName: widget.roomName,
+            trainerName: _trainerName,
+            roomName: _roomName,
             showParticipants: (widget.slot['format'] as int? ?? 1) != 3,
             onOpen: () => _openDetails(lesson),
+            onComplete: lesson['status'] == 'scheduled' &&
+                    lesson['published_at'] != null &&
+                    (lesson['participants'] as List? ?? const []).isNotEmpty
+                ? () => _completeLesson(lesson)
+                : null,
             onCancel: () => _cancel(lesson),
             onReschedule: () => _reschedule(lesson),
           );
@@ -799,6 +893,7 @@ class _LessonCard extends StatelessWidget {
     required this.roomName,
     required this.showParticipants,
     required this.onOpen,
+    required this.onComplete,
     required this.onCancel,
     required this.onReschedule,
   });
@@ -808,6 +903,7 @@ class _LessonCard extends StatelessWidget {
   final String? roomName;
   final bool showParticipants;
   final VoidCallback onOpen;
+  final VoidCallback? onComplete;
   final VoidCallback onCancel;
   final VoidCallback onReschedule;
 
@@ -901,10 +997,16 @@ class _LessonCard extends StatelessWidget {
                     PopupMenuButton<String>(
                       tooltip: 'Действия',
                       onSelected: (value) {
+                        if (value == 'complete') onComplete?.call();
                         if (value == 'cancel') onCancel();
                         if (value == 'reschedule') onReschedule();
                       },
                       itemBuilder: (context) => [
+                        if (onComplete != null)
+                          const PopupMenuItem(
+                            value: 'complete',
+                            child: Text('Завершить занятие'),
+                          ),
                         const PopupMenuItem(
                           value: 'reschedule',
                           child: Text('Перенести'),

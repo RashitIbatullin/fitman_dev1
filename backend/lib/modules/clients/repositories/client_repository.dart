@@ -45,6 +45,7 @@ abstract class ClientRepository {
   Future<List<Map<String, dynamic>>> getCalorieTrackingData(String clientId);
   Future<void> addCalorieTrackingEntry({
     required String clientId,
+    required String createdBy,
     required DateTime date,
     required String training,
     required int consumed,
@@ -284,7 +285,7 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
       final conn = await _connection;
       final result = await conn.execute(
         Sql.named('''
-          SELECT date, training, consumed, burned,
+          SELECT date, created_at, created_by, training, consumed, burned,
                  consumed - burned AS balance
             FROM calorie_tracking_entries
            WHERE user_id = CAST(@clientId AS uuid)
@@ -298,6 +299,8 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
         final map = row.toColumnMap();
         return <String, dynamic>{
           'date': (map['date'] as DateTime).toIso8601String(),
+          'created_at': (map['created_at'] as DateTime).toIso8601String(),
+          'created_by': map['created_by']?.toString(),
           'training': map['training'] as String? ?? '',
           'consumed': (map['consumed'] as num?)?.toInt() ?? 0,
           'burned': (map['burned'] as num?)?.toInt() ?? 0,
@@ -313,6 +316,7 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
   @override
   Future<void> addCalorieTrackingEntry({
     required String clientId,
+    required String createdBy,
     required DateTime date,
     required String training,
     required int consumed,
@@ -326,11 +330,12 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
             user_id, date, training, consumed, burned, created_by, updated_by
           ) VALUES (
             CAST(@clientId AS uuid), CAST(@date AS timestamptz), @training,
-            @consumed, @burned, CAST(@clientId AS uuid), CAST(@clientId AS uuid)
+            @consumed, @burned, CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
           )
         '''),
         parameters: {
           'clientId': clientId,
+          'createdBy': createdBy,
           'date': date,
           'training': training,
           'consumed': consumed,
@@ -427,7 +432,8 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
                    COALESCE(
                      lp_ctp.training_plan_template_id,
                      l_ctp.training_plan_template_id,
-                     ts.plan_id
+                     ts.plan_id,
+                     g.program_id
                    ) AS template_id
               FROM lessons l
               LEFT JOIN lesson_participants lp
@@ -439,6 +445,7 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
                 ON l_ctp.id = l.client_training_plan_id
               LEFT JOIN training_slots ts
                 ON ts.id = l.training_slot_id
+              LEFT JOIN training_groups g ON g.id = l.group_id
              WHERE l.archived_at IS NULL
                AND l.published_at IS NOT NULL
                AND (l.client_id = CAST(@clientId AS uuid)

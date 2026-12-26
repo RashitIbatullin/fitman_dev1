@@ -23,6 +23,7 @@ ScheduleItem _$ScheduleItemFromJson(Map<String, dynamic> json) {
 mixin _$ScheduleItem {
   String get id => throw _privateConstructorUsedError;
   String get trainingPlanName => throw _privateConstructorUsedError;
+  int get caloriesOut => throw _privateConstructorUsedError;
   DateTime get startTime => throw _privateConstructorUsedError;
   DateTime get endTime => throw _privateConstructorUsedError;
   String get status => throw _privateConstructorUsedError;
@@ -63,6 +64,7 @@ abstract class $ScheduleItemCopyWith<$Res> {
   $Res call({
     String id,
     String trainingPlanName,
+    int caloriesOut,
     DateTime startTime,
     DateTime endTime,
     String status,
@@ -102,6 +104,7 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
   $Res call({
     Object? id = null,
     Object? trainingPlanName = null,
+    Object? caloriesOut = null,
     Object? startTime = null,
     Object? endTime = null,
     Object? status = null,
@@ -132,6 +135,10 @@ class _$ScheduleItemCopyWithImpl<$Res, $Val extends ScheduleItem>
                 ? _value.trainingPlanName
                 : trainingPlanName // ignore: cast_nullable_to_non_nullable
                       as String,
+            caloriesOut: null == caloriesOut
+                ? _value.caloriesOut
+                : caloriesOut // ignore: cast_nullable_to_non_nullable
+                      as int,
             startTime: null == startTime
                 ? _value.startTime
                 : startTime // ignore: cast_nullable_to_non_nullable
@@ -226,6 +233,7 @@ abstract class _$$ScheduleItemImplCopyWith<$Res>
   $Res call({
     String id,
     String trainingPlanName,
+    int caloriesOut,
     DateTime startTime,
     DateTime endTime,
     String status,
@@ -264,6 +272,7 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
   $Res call({
     Object? id = null,
     Object? trainingPlanName = null,
+    Object? caloriesOut = null,
     Object? startTime = null,
     Object? endTime = null,
     Object? status = null,
@@ -294,6 +303,10 @@ class __$$ScheduleItemImplCopyWithImpl<$Res>
             ? _value.trainingPlanName
             : trainingPlanName // ignore: cast_nullable_to_non_nullable
                   as String,
+        caloriesOut: null == caloriesOut
+            ? _value.caloriesOut
+            : caloriesOut // ignore: cast_nullable_to_non_nullable
+                  as int,
         startTime: null == startTime
             ? _value.startTime
             : startTime // ignore: cast_nullable_to_non_nullable
@@ -381,6 +394,7 @@ class _$ScheduleItemImpl implements _ScheduleItem {
   const _$ScheduleItemImpl({
     required this.id,
     required this.trainingPlanName,
+    this.caloriesOut = 0,
     required this.startTime,
     required this.endTime,
     required this.status,
@@ -409,6 +423,9 @@ class _$ScheduleItemImpl implements _ScheduleItem {
   final String id;
   @override
   final String trainingPlanName;
+  @override
+  @JsonKey()
+  final int caloriesOut;
   @override
   final DateTime startTime;
   @override
@@ -463,7 +480,7 @@ class _$ScheduleItemImpl implements _ScheduleItem {
 
   @override
   String toString() {
-    return 'ScheduleItem(id: $id, trainingPlanName: $trainingPlanName, startTime: $startTime, endTime: $endTime, status: $status, trainerName: $trainerName, format: $format, formatTitle: $formatTitle, statusTitle: $statusTitle, roomName: $roomName, zoneName: $zoneName, groupName: $groupName, instructorName: $instructorName, clientName: $clientName, participantNames: $participantNames, participantsCount: $participantsCount, isDraft: $isDraft, cancelReasonTitle: $cancelReasonTitle, rescheduledFrom: $rescheduledFrom, rescheduleReason: $rescheduleReason, rescheduleReasonTitle: $rescheduleReasonTitle)';
+    return 'ScheduleItem(id: $id, trainingPlanName: $trainingPlanName, caloriesOut: $caloriesOut, startTime: $startTime, endTime: $endTime, status: $status, trainerName: $trainerName, format: $format, formatTitle: $formatTitle, statusTitle: $statusTitle, roomName: $roomName, zoneName: $zoneName, groupName: $groupName, instructorName: $instructorName, clientName: $clientName, participantNames: $participantNames, participantsCount: $participantsCount, isDraft: $isDraft, cancelReasonTitle: $cancelReasonTitle, rescheduledFrom: $rescheduledFrom, rescheduleReason: $rescheduleReason, rescheduleReasonTitle: $rescheduleReasonTitle)';
   }
 
   @override
@@ -474,6 +491,8 @@ class _$ScheduleItemImpl implements _ScheduleItem {
             (identical(other.id, id) || other.id == id) &&
             (identical(other.trainingPlanName, trainingPlanName) ||
                 other.trainingPlanName == trainingPlanName) &&
+            (identical(other.caloriesOut, caloriesOut) ||
+                other.caloriesOut == caloriesOut) &&
             (identical(other.startTime, startTime) ||
                 other.startTime == startTime) &&
             (identical(other.endTime, endTime) || other.endTime == endTime) &&
@@ -518,6 +537,7 @@ class _$ScheduleItemImpl implements _ScheduleItem {
     runtimeType,
     id,
     trainingPlanName,
+    caloriesOut,
     startTime,
     endTime,
     status,
@@ -557,6 +577,7 @@ abstract class _ScheduleItem implements ScheduleItem {
   const factory _ScheduleItem({
     required final String id,
     required final String trainingPlanName,
+    final int caloriesOut,
     required final DateTime startTime,
     required final DateTime endTime,
     required final String status,
@@ -585,6 +606,8 @@ abstract class _ScheduleItem implements ScheduleItem {
   String get id;
   @override
   String get trainingPlanName;
+  @override
+  int get caloriesOut;
   @override
   DateTime get startTime;
   @override

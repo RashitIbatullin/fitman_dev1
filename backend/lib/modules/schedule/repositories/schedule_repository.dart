@@ -123,6 +123,25 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
       final conn = await _connection;
       final result = await conn.execute(
         Sql.named('''
+          WITH template_calories AS (
+            SELECT t.id AS template_id,
+                   COALESCE(SUM(
+                     COALESCE(se.calories_out, e.calories_out, 0)
+                     * COALESCE(s.calorie_multiplier, lvl.calorie_multiplier, 1.0)
+                   ), 0) AS kcal
+              FROM training_plan_templates t
+              JOIN training_plan__templates_set_exercises_templates r
+                ON r.training_plan_template_id = t.id
+              JOIN sets_exercises_templates s
+                ON s.id = r.set_exercises_template_id
+              JOIN set_exercises_templates_exercis_templates se
+                ON se.set_exercises_template_id = s.id
+              JOIN exercises_templates e
+                ON e.id = se.exercis_template_id
+              LEFT JOIN levels_training lvl
+                ON lvl.id = s.level_training_id
+             GROUP BY t.id
+          )
           SELECT
             l.id,
             l.start_plan_at,
@@ -143,7 +162,8 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
               WHERE e.lesson_id = l.id
                 AND e.event_type IN ('reschedule', 'room_change')
               ORDER BY e.changed_at DESC LIMIT 1) AS reschedule_reason_code,
-            COALESCE(tpt.name, g.name, 'Занятие') AS training_plan_name,
+            COALESCE(tpt.name, g.name, tspt.name, 'Занятие') AS training_plan_name,
+            COALESCE(tc.kcal, 0)::int AS calories_out,
             r.name AS room_name,
             rz.name AS zone_name,
             g.name AS group_name,
@@ -164,11 +184,21 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
             (SELECT COUNT(*)::int FROM lesson_participants lp
               WHERE lp.lesson_id = l.id) AS participants_count
           FROM lessons l
+          LEFT JOIN training_slots ts
+            ON ts.id = l.training_slot_id
           LEFT JOIN client_training_plans ctp
             ON ctp.id = l.client_training_plan_id
           LEFT JOIN training_plan_templates tpt
             ON tpt.id = ctp.training_plan_template_id
+          LEFT JOIN training_plan_templates tspt
+            ON tspt.id = ts.plan_id
           LEFT JOIN training_groups g ON g.id = l.group_id
+          LEFT JOIN template_calories tc
+            ON tc.template_id = COALESCE(
+              ctp.training_plan_template_id,
+              ts.plan_id,
+              g.program_id
+            )
           LEFT JOIN rooms r ON r.id = l.room_id
           LEFT JOIN room_zones rz ON rz.id = l.room_zone_id
           LEFT JOIN users tr ON tr.id = l.trainer_id
@@ -196,6 +226,7 @@ class ScheduleRepositoryImpl implements ScheduleRepository {
         return {
           'id': map['id'].toString(),
           'training_plan_name': map['training_plan_name'] ?? 'Занятие',
+          'calories_out': (map['calories_out'] as num?)?.toInt() ?? 0,
           'start_time': (map['start_plan_at'] as DateTime).toIso8601String(),
           'end_time': (map['finish_plan_at'] as DateTime).toIso8601String(),
           'status': _statusToString(complete),

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../schedule/screens/slot_lessons_screen.dart';
+import '../../users/access_policy.dart';
+import '../../users/providers/auth_provider.dart';
 import '../../../utils/center_time.dart';
 
 // 1. Modern Notifier for managing schedule state
@@ -54,11 +57,17 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
   Widget build(BuildContext context) {
     // 5. Watch the provider
     final scheduleData = ref.watch(scheduleProvider);
+    final currentUser = ref.watch(authProvider).value?.user;
+    final showSlotButton = AppAccess.isStaff(currentUser);
 
     return scheduleData.when(
       data: (schedule) => schedule.isEmpty
           ? _buildEmptyState(context)
-          : _buildLessonsList(context, schedule),
+          : _buildLessonsList(
+              context,
+              schedule,
+              showSlotButton: showSlotButton,
+            ),
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stackTrace) {
         // Provide a button to retry fetching data
@@ -81,7 +90,11 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
     );
   }
 
-  Widget _buildLessonsList(BuildContext context, List<ScheduleItem> schedule) {
+  Widget _buildLessonsList(
+    BuildContext context,
+    List<ScheduleItem> schedule, {
+    required bool showSlotButton,
+  }) {
     return RefreshIndicator(
       onRefresh: () => ref
           .read(scheduleProvider.notifier)
@@ -99,6 +112,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
           ].join(': ');
           return Card(
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            clipBehavior: Clip.antiAlias,
             child: ListTile(
               leading: Icon(
                 _formatIcon(item.format),
@@ -143,19 +157,73 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                 ),
               ),
               isThreeLine: true,
-              trailing: Chip(
-                label: Text(item.statusTitle),
-                backgroundColor: _getStatusColor(item.status).withAlpha(28),
-                labelStyle: TextStyle(
-                  color: _getStatusColor(item.status),
-                  fontSize: 11,
-                ),
+              trailing: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Chip(
+                    label: Text(item.statusTitle),
+                    backgroundColor: _getStatusColor(item.status).withAlpha(28),
+                    labelStyle: TextStyle(
+                      color: _getStatusColor(item.status),
+                      fontSize: 11,
+                    ),
+                  ),
+                  if (showSlotButton) ...[
+                    const SizedBox(height: 2),
+                    TextButton.icon(
+                      onPressed: () => _openSlot(item),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 30),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.layers_outlined, size: 16),
+                      label: const Text('Слот', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ],
               ),
             ),
           );
         },
       ),
     );
+  }
+
+  Future<void> _openSlot(ScheduleItem item) async {
+    try {
+      final lesson = await ApiService.getTrainingLesson(item.id);
+      final slotId = lesson['training_slot_id']?.toString();
+      if (!mounted) return;
+      if (slotId == null || slotId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('У занятия нет слота')),
+        );
+        return;
+      }
+      final slot = await ApiService.getTrainingSlot(slotId);
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SlotLessonsScreen(
+            slot: slot,
+            initialTabIndex: 1,
+          ),
+        ),
+      );
+      if (mounted) {
+        await ref
+            .read(scheduleProvider.notifier)
+            .fetchSchedule(userId: widget.userId);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось открыть слот: $error')),
+      );
+    }
   }
 
   IconData _formatIcon(int format) => switch (format) {

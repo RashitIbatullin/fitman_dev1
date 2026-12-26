@@ -69,11 +69,9 @@ class ExerciseSeeder {
 
       for (final type in kind.types) {
         final equipmentName = _equipmentByType[type.name];
-        if (equipmentName == null) {
-          throw StateError('Не указано оборудование для типа «${type.name}»');
-        }
-        final equipmentTypeId = equipmentIds[equipmentName];
-        if (equipmentTypeId == null) {
+        final equipmentTypeId =
+            equipmentName == null ? null : equipmentIds[equipmentName];
+        if (equipmentName != null && equipmentTypeId == null) {
           throw StateError(
             'Не найден тип оборудования «$equipmentName» для типа '
             '«${type.name}»',
@@ -232,6 +230,39 @@ class ExerciseSeeder {
         exerciseIds[_exerciseKey('Статический', 'Стойка на одной ноге')]!,
         exerciseIds[_exerciseKey('Статический', 'Ласточка')]!,
         exerciseIds[_exerciseKey('Ротация', 'Русский твист')]!,
+      ],
+    );
+    setIds['Танцы K-pop'] = await _seedSet(
+      ownerId: ownerId,
+      name: 'Танцы K-pop',
+      description: 'Танцевальный набор в стиле K-pop: хип-хоп, джаз-фанк, '
+          'вог, хаус и брейк-данс.',
+      levelId: levels['Новичок'],
+      exerciseIds: [
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - K-pop',
+        )]!,
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - Хип-хоп',
+        )]!,
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - Джаз-фанк',
+        )]!,
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - Вог',
+        )]!,
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - Хаус',
+        )]!,
+        exerciseIds[_exerciseKey(
+          'Танцевальные направления',
+          'Танцы - Брейк-данс',
+        )]!,
       ],
     );
     return setIds;
@@ -481,6 +512,13 @@ const _sportProfile = _ExerciseProfile(
   caloriesOut: 40,
 );
 
+const _danceProfile = _ExerciseProfile(
+  repeatQty: null,
+  durationExec: 10,
+  durationRest: 2,
+  caloriesOut: 70,
+);
+
 /// Основное оборудование для каждого типа упражнений.
 const _equipmentByType = <String, String>{
   'Динамические, концентрические': 'Гантели',
@@ -705,6 +743,25 @@ const _kinds = <_KindDefinition>[
       'Броски',
       'Ведение мяча',
       'Специфические связки',
+    ]),
+  ]),
+  _KindDefinition('Танцевальные упражнения', _danceProfile, [
+    _TypeDefinition('Танцевальные направления', [
+      'Танцы - K-pop',
+      'Танцы - Зумба',
+      'Танцы - Хип-хоп',
+      'Танцы - Латина',
+      'Танцы - Сальса',
+      'Танцы - Бачата',
+      'Танцы - Ча-ча-ча',
+      'Танцы - Реггетон',
+      'Танцы - Джаз-фанк',
+      'Танцы - Контемпорари',
+      'Танцы - Вог',
+      'Танцы - Брейк-данс',
+      'Танцы - Хаус',
+      'Танцы - Тверк',
+      'Танцы - Фламенко',
     ]),
   ]),
 ];

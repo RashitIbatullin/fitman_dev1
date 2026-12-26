@@ -958,6 +958,14 @@ class DatabaseSeeder {
         addedBy: adminId,
       );
     }
+    await _serviceSeeder.seedTrainingGroupPurchases(
+      groupId: kpopGroup,
+      clientIds: [
+        clientIdStatic,
+        for (var i = 90; i < 99; i++) clientIds[i],
+      ],
+      createdBy: adminId,
+    );
 
     // Мини-группы и индивидуальные занятия — обобщённые слоты,
     // а не training_groups. Участники добавляются к конкретным занятиям.

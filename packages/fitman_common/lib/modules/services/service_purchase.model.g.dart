@@ -35,6 +35,9 @@ _$ServicePurchaseImpl _$$ServicePurchaseImplFromJson(
   actualExpiryDate: json['actual_expiry_date'] == null
       ? null
       : DateTime.parse(json['actual_expiry_date'] as String),
+  lastActivityAt: json['last_activity_at'] == null
+      ? null
+      : DateTime.parse(json['last_activity_at'] as String),
   totalUses: (json['total_uses'] as num?)?.toInt(),
   usedUses: (json['used_uses'] as num).toInt(),
   remainingUses: (json['remaining_uses'] as num?)?.toInt(),
@@ -79,6 +82,7 @@ Map<String, dynamic> _$$ServicePurchaseImplToJson(
   'activation_date': instance.activationDate?.toIso8601String(),
   'expiry_date': instance.expiryDate?.toIso8601String(),
   'actual_expiry_date': instance.actualExpiryDate?.toIso8601String(),
+  'last_activity_at': instance.lastActivityAt?.toIso8601String(),
   'total_uses': instance.totalUses,
   'used_uses': instance.usedUses,
   'remaining_uses': instance.remainingUses,

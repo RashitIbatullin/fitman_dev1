@@ -72,8 +72,7 @@ class _CatalogDashboardScreenState<T>
     bool canModify(T item, String action) {
       if (!hasPermission(action)) return false;
       if (!config.trainerOwned) return true;
-      if (roles.contains('admin') || roles.contains('manager')) return true;
-      if (!roles.contains('trainer')) return true;
+      if (roles.contains('admin')) return true;
       return config.createdByOf(item) == user?.id;
     }
 
@@ -431,6 +430,15 @@ class _CatalogDashboardScreenState<T>
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (config.path == 'exercises')
+              IconButton(
+                tooltip: 'Открыть карточку упражнения',
+                icon: const Icon(Icons.search, size: 18),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                onPressed: () => _openView(item, canEdit: canEdit),
+              ),
             if (actions.isNotEmpty)
               PopupMenuButton<String>(
                 tooltip: 'Действия',

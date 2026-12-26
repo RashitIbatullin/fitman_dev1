@@ -140,7 +140,9 @@ class ScheduleDemoSeeder {
       requestId: const Uuid().v4(),
     );
 
-    final firstDay = await _centerTime(conn, 1, 10, 0);
+    // Первое занятие — в ближайший доступный полный час: центр и залы
+    // должны быть открыты три часа подряд.
+    final firstStart = await _nextDemoStart(conn);
     final planStrengthId = await _planIdByName(
       conn,
       ExerciseSeeder.planStrengthStartName,
@@ -230,16 +232,19 @@ class ScheduleDemoSeeder {
       ),
     );
 
-    // Занятия на 8 дней вперёд: три занятия в день в разное время.
-    final days = [for (var i = 1; i <= 8; i++) i];
+    // Занятия на 8 дней вперёд. В первый день слоты идут подряд с шагом
+    // в час, чтобы можно было сразу проверить ближайшие занятия; далее —
+    // ежедневно в то же время первого слота.
     final individualDates = <DateTime>[
-      for (final day in days) await _centerTime(conn, day, 10, 0),
+      for (var day = 0; day < 8; day++) firstStart.add(Duration(days: day)),
     ];
     final miniGroupDates = <DateTime>[
-      for (final day in days) await _centerTime(conn, day, 15, 0),
+      for (var day = 0; day < 8; day++)
+        firstStart.add(Duration(days: day, hours: 1)),
     ];
     final cardioDates = <DateTime>[
-      for (final day in days) await _centerTime(conn, day, 12, 0),
+      for (var day = 0; day < 8; day++)
+        firstStart.add(Duration(days: day, hours: 2)),
     ];
 
     final individualLessons = await _slotService.createLessons(
@@ -287,7 +292,7 @@ class ScheduleDemoSeeder {
 
     // Расписание и занятия всех групп: K-pop фитнес и «Группа Тренерова»
     // идут вместе с остальными группами центра.
-    final groupLessons = await _seedGroupLessons(conn, audit);
+    final groupLessons = await _seedGroupLessons(conn, audit, firstStart);
 
     // Сценарий 1: активное закрытие центра на +3 день. В UI его можно
     // снять и сразу восстановить отменённые занятия.
@@ -296,8 +301,8 @@ class ScheduleDemoSeeder {
         kind: CenterClosureKind.technical,
         title: 'Техзакрытие: проверка восстановления',
         reason: '$marker: активное закрытие на третий день',
-        startsAt: await _centerTime(conn, 3, 0, 0),
-        endsAt: await _centerTime(conn, 4, 0, 0),
+        startsAt: await _centerTimeFrom(conn, firstStart, 3, 0, 0),
+        endsAt: await _centerTimeFrom(conn, firstStart, 4, 0, 0),
       ),
       audit,
     );
@@ -309,8 +314,8 @@ class ScheduleDemoSeeder {
         kind: CenterClosureKind.holiday,
         title: 'Праздник: закрытие уже снято',
         reason: '$marker: закрытие снято, занятия готовы к восстановлению',
-        startsAt: await _centerTime(conn, 4, 0, 0),
-        endsAt: await _centerTime(conn, 5, 0, 0),
+        startsAt: await _centerTimeFrom(conn, firstStart, 4, 0, 0),
+        endsAt: await _centerTimeFrom(conn, firstStart, 5, 0, 0),
       ),
       audit,
     );
@@ -327,8 +332,8 @@ class ScheduleDemoSeeder {
         kind: RoomClosureKind.technical,
         title: 'Ремонт кардио-зала',
         reason: '$marker: активное закрытие кардио-зала на второй день',
-        startsAt: await _centerTime(conn, 2, 0, 0),
-        endsAt: await _centerTime(conn, 3, 0, 0),
+        startsAt: await _centerTimeFrom(conn, firstStart, 2, 0, 0),
+        endsAt: await _centerTimeFrom(conn, firstStart, 3, 0, 0),
       ),
       audit,
     );
@@ -340,8 +345,8 @@ class ScheduleDemoSeeder {
         kind: CenterClosureKind.holiday,
         title: 'Праздник: конфликт восстановления',
         reason: '$marker: проверка пропуска конфликтующего занятия',
-        startsAt: await _centerTime(conn, 5, 0, 0),
-        endsAt: await _centerTime(conn, 6, 0, 0),
+        startsAt: await _centerTimeFrom(conn, firstStart, 5, 0, 0),
+        endsAt: await _centerTimeFrom(conn, firstStart, 6, 0, 0),
       ),
       audit,
     );
@@ -352,7 +357,7 @@ class ScheduleDemoSeeder {
     );
     final replacement = await _slotService.createLessons(
       individualSlotId,
-      dates: [await _centerTime(conn, 5, 10, 0)],
+      dates: [individualDates[5]],
       participants: [
         SlotParticipantInput(
           clientId: clientIds[0],
@@ -378,7 +383,7 @@ class ScheduleDemoSeeder {
         'cancelled_center_closure': cancelledClosure.cancelledLessons.length,
         'active_room_closure': activeRoomClosure.cancelledLessons.length,
         'conflict_closure': conflictClosure.cancelledLessons.length,
-        'first_day': firstDay.toUtc().toIso8601String(),
+        'first_lesson_at': firstStart.toUtc().toIso8601String(),
       },
     );
 
@@ -391,6 +396,7 @@ class ScheduleDemoSeeder {
           cancelledClosure.cancelledLessons.length,
       'active_room_closure_lessons': activeRoomClosure.cancelledLessons.length,
       'conflict_closure_lessons': conflictClosure.cancelledLessons.length,
+      'first_lesson_at': firstStart.toUtc().toIso8601String(),
     };
   }
 
@@ -399,12 +405,16 @@ class ScheduleDemoSeeder {
   /// Технический слот группы помечается [groupLessonMarker], чтобы
   /// повторный запуск удалил только занятия дополнения, но не сами слоты
   /// и не занятия, созданные вручную.
-  Future<int> _seedGroupLessons(Connection conn, AuditContext audit) async {
+  Future<int> _seedGroupLessons(
+    Connection conn,
+    AuditContext audit,
+    DateTime firstStart,
+  ) async {
     final groups = await conn.execute(
       Sql.named('''
         SELECT id, name FROM training_groups
          WHERE archived_at IS NULL
-         ORDER BY name
+         ORDER BY CASE WHEN name = 'K-pop фитнес' THEN 0 ELSE 1 END, name
       '''),
     );
     final from = DateTime.now();
@@ -460,6 +470,34 @@ class ScheduleDemoSeeder {
               ].toSet().join(','),
             },
           );
+        }
+        // Дополнительно создаём первое занятие группы в ближайшие часы,
+        // чтобы демо-данные были видны сразу после запуска сидера, а не
+        // только в штатные дни расписания группы.
+        for (var offset = 0; offset <= 24; offset++) {
+          final candidate = firstStart.add(Duration(hours: offset));
+          try {
+            final early = await _groupRuleService.generate(
+              groupId,
+              dates: [candidate],
+              audit: audit,
+            );
+            if (early.lessons.isNotEmpty) {
+              total += early.lessons.length;
+              break;
+            }
+          } on AppException catch (error) {
+            // Время уже занято или пересекается с другим занятием —
+            // пробуем следующий час.
+            appLog.info(
+              'Первое занятие группы перенесено на следующий час',
+              fields: {
+                'group': groupName,
+                'candidate': candidate.toUtc().toIso8601String(),
+                'reason': error.message,
+              },
+            );
+          }
         }
       } on AppException catch (error) {
         appLog.warning(
@@ -611,10 +649,94 @@ class ScheduleDemoSeeder {
     return inserted.first[0].toString();
   }
 
-  /// Дата и время в часовом поясе центра (возвращается UTC-момент).
-  Future<DateTime> _centerTime(
+  /// Ближайший полный час, в который помещаются подряд три демо-занятия
+  /// (индивидуальное, мини-группа, кардио) с учётом часов центра и залов.
+  Future<DateTime> _nextDemoStart(Connection conn) async {
+    final result = await conn.execute(
+      Sql.named('''
+        WITH cfg AS (
+          SELECT COALESCE(
+            (SELECT timezone FROM center_settings LIMIT 1),
+            'Asia/Yekaterinburg'
+          ) AS zone
+        ), candidates AS (
+          SELECT gs AS local_start
+            FROM cfg
+            CROSS JOIN LATERAL generate_series(
+              date_trunc('hour', CURRENT_TIMESTAMP AT TIME ZONE cfg.zone)
+                + INTERVAL '1 hour',
+              CURRENT_TIMESTAMP AT TIME ZONE cfg.zone + INTERVAL '14 days',
+              INTERVAL '1 hour'
+            ) AS gs
+        ), checked AS (
+          SELECT
+            c.local_start,
+            EXISTS (
+              SELECT 1
+                FROM work_schedules w
+               WHERE w.day_of_week =
+                     EXTRACT(ISODOW FROM c.local_start)::int
+                 AND w.archived_at IS NULL
+                 AND COALESCE(w.is_day_off, false) = false
+                 AND c.local_start::time >= w.start_time
+                 AND (c.local_start + INTERVAL '3 hours')::time <= w.end_time
+            ) AS center_ok,
+            EXISTS (
+              SELECT 1
+                FROM room_schedules rs
+                JOIN rooms r ON r.id = rs.room_id
+               WHERE r.name = 'Силовой зал'
+                 AND rs.day_of_week =
+                     EXTRACT(ISODOW FROM c.local_start)::int
+                 AND COALESCE(rs.is_working_day, true)
+                 AND c.local_start::time >= rs.open_time
+                 AND (c.local_start + INTERVAL '1 hour')::time <= rs.close_time
+            ) AS strength_ok,
+            EXISTS (
+              SELECT 1
+                FROM room_schedules rs
+                JOIN rooms r ON r.id = rs.room_id
+               WHERE r.name = 'Зал групповых программ'
+                 AND rs.day_of_week =
+                     EXTRACT(ISODOW FROM (c.local_start + INTERVAL '1 hour'))::int
+                 AND COALESCE(rs.is_working_day, true)
+                 AND (c.local_start + INTERVAL '1 hour')::time >= rs.open_time
+                 AND (c.local_start + INTERVAL '2 hours')::time <= rs.close_time
+            ) AS group_ok,
+            EXISTS (
+              SELECT 1
+                FROM room_schedules rs
+                JOIN rooms r ON r.id = rs.room_id
+               WHERE r.name = 'Кардио-зал'
+                 AND rs.day_of_week =
+                     EXTRACT(ISODOW FROM (c.local_start + INTERVAL '2 hours'))::int
+                 AND COALESCE(rs.is_working_day, true)
+                 AND (c.local_start + INTERVAL '2 hours')::time >= rs.open_time
+                 AND (c.local_start + INTERVAL '3 hours')::time <= rs.close_time
+            ) AS cardio_ok
+          FROM candidates c
+        )
+        SELECT local_start AT TIME ZONE cfg.zone AS start_at
+          FROM checked CROSS JOIN cfg
+         WHERE center_ok AND strength_ok AND group_ok AND cardio_ok
+         ORDER BY local_start
+         LIMIT 1
+      '''),
+    );
+    if (result.isEmpty) {
+      throw StateError(
+        'Не найден ближайший свободный час для демо-занятий '
+        '(проверьте часы центра и залов).',
+      );
+    }
+    return result.first[0] as DateTime;
+  }
+
+  /// Дата и время в часовом поясе центра относительно даты первого занятия.
+  Future<DateTime> _centerTimeFrom(
     Connection conn,
-    int daysFromToday,
+    DateTime baseMoment,
+    int daysFromBase,
     int hour,
     int minute,
   ) async {
@@ -625,20 +747,30 @@ class ScheduleDemoSeeder {
             (SELECT timezone FROM center_settings LIMIT 1),
             'Asia/Yekaterinburg'
           ) AS zone
+        ), base AS (
+          SELECT (
+            CAST(@base AS timestamptz) AT TIME ZONE cfg.zone
+          )::date AS day
+          FROM cfg
         )
         SELECT (
-          ((CURRENT_TIMESTAMP AT TIME ZONE cfg.zone)::date
+          ((base.day
             + CAST(@days AS integer)
             + make_time(
                 CAST(@hour AS integer),
                 CAST(@minute AS integer),
                 0.0
               ))
-          AT TIME ZONE cfg.zone
+          AT TIME ZONE cfg.zone)
         )
-        FROM cfg
+        FROM base CROSS JOIN cfg
       '''),
-      parameters: {'days': daysFromToday, 'hour': hour, 'minute': minute},
+      parameters: {
+        'base': baseMoment,
+        'days': daysFromBase,
+        'hour': hour,
+        'minute': minute,
+      },
     );
     return result.first[0] as DateTime;
   }

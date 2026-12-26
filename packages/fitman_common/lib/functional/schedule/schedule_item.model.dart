@@ -8,6 +8,7 @@ class ScheduleItem with _$ScheduleItem {
   const factory ScheduleItem({
     required String id,
     required String trainingPlanName,
+    @Default(0) int caloriesOut,
     required DateTime startTime,
     required DateTime endTime,
     required String status,

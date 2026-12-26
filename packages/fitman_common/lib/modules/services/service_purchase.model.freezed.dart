@@ -41,6 +41,7 @@ mixin _$ServicePurchase {
   DateTime? get activationDate => throw _privateConstructorUsedError;
   DateTime? get expiryDate => throw _privateConstructorUsedError;
   DateTime? get actualExpiryDate => throw _privateConstructorUsedError;
+  DateTime? get lastActivityAt => throw _privateConstructorUsedError;
   int? get totalUses => throw _privateConstructorUsedError;
   int get usedUses => throw _privateConstructorUsedError;
   int? get remainingUses => throw _privateConstructorUsedError;
@@ -93,6 +94,7 @@ abstract class $ServicePurchaseCopyWith<$Res> {
     DateTime? activationDate,
     DateTime? expiryDate,
     DateTime? actualExpiryDate,
+    DateTime? lastActivityAt,
     int? totalUses,
     int usedUses,
     int? remainingUses,
@@ -144,6 +146,7 @@ class _$ServicePurchaseCopyWithImpl<$Res, $Val extends ServicePurchase>
     Object? activationDate = freezed,
     Object? expiryDate = freezed,
     Object? actualExpiryDate = freezed,
+    Object? lastActivityAt = freezed,
     Object? totalUses = freezed,
     Object? usedUses = null,
     Object? remainingUses = freezed,
@@ -240,6 +243,10 @@ class _$ServicePurchaseCopyWithImpl<$Res, $Val extends ServicePurchase>
                 ? _value.actualExpiryDate
                 : actualExpiryDate // ignore: cast_nullable_to_non_nullable
                       as DateTime?,
+            lastActivityAt: freezed == lastActivityAt
+                ? _value.lastActivityAt
+                : lastActivityAt // ignore: cast_nullable_to_non_nullable
+                      as DateTime?,
             totalUses: freezed == totalUses
                 ? _value.totalUses
                 : totalUses // ignore: cast_nullable_to_non_nullable
@@ -328,6 +335,7 @@ abstract class _$$ServicePurchaseImplCopyWith<$Res>
     DateTime? activationDate,
     DateTime? expiryDate,
     DateTime? actualExpiryDate,
+    DateTime? lastActivityAt,
     int? totalUses,
     int usedUses,
     int? remainingUses,
@@ -378,6 +386,7 @@ class __$$ServicePurchaseImplCopyWithImpl<$Res>
     Object? activationDate = freezed,
     Object? expiryDate = freezed,
     Object? actualExpiryDate = freezed,
+    Object? lastActivityAt = freezed,
     Object? totalUses = freezed,
     Object? usedUses = null,
     Object? remainingUses = freezed,
@@ -474,6 +483,10 @@ class __$$ServicePurchaseImplCopyWithImpl<$Res>
             ? _value.actualExpiryDate
             : actualExpiryDate // ignore: cast_nullable_to_non_nullable
                   as DateTime?,
+        lastActivityAt: freezed == lastActivityAt
+            ? _value.lastActivityAt
+            : lastActivityAt // ignore: cast_nullable_to_non_nullable
+                  as DateTime?,
         totalUses: freezed == totalUses
             ? _value.totalUses
             : totalUses // ignore: cast_nullable_to_non_nullable
@@ -555,6 +568,7 @@ class _$ServicePurchaseImpl implements _ServicePurchase {
     this.activationDate,
     this.expiryDate,
     this.actualExpiryDate,
+    this.lastActivityAt,
     this.totalUses,
     required this.usedUses,
     this.remainingUses,
@@ -614,6 +628,8 @@ class _$ServicePurchaseImpl implements _ServicePurchase {
   @override
   final DateTime? actualExpiryDate;
   @override
+  final DateTime? lastActivityAt;
+  @override
   final int? totalUses;
   @override
   final int usedUses;
@@ -642,7 +658,7 @@ class _$ServicePurchaseImpl implements _ServicePurchase {
 
   @override
   String toString() {
-    return 'ServicePurchase(id: $id, clientId: $clientId, clientName: $clientName, serviceId: $serviceId, serviceName: $serviceName, serviceCode: $serviceCode, serviceTypeCode: $serviceTypeCode, serviceTypeTitle: $serviceTypeTitle, executorSpecializationCode: $executorSpecializationCode, executorSpecializationTitle: $executorSpecializationTitle, purchasePrice: $purchasePrice, discountPercent: $discountPercent, discountAmount: $discountAmount, finalPrice: $finalPrice, paymentStatus: $paymentStatus, paymentSource: $paymentSource, purchaseDate: $purchaseDate, activationDate: $activationDate, expiryDate: $expiryDate, actualExpiryDate: $actualExpiryDate, totalUses: $totalUses, usedUses: $usedUses, remainingUses: $remainingUses, status: $status, quotaUsed: $quotaUsed, quotaLimit: $quotaLimit, quotaPeriod: $quotaPeriod, quotaPeriodStart: $quotaPeriodStart, quotaPeriodEnd: $quotaPeriodEnd, usageLimitMode: $usageLimitMode, archivedAt: $archivedAt, archivedBy: $archivedBy, archivedReason: $archivedReason)';
+    return 'ServicePurchase(id: $id, clientId: $clientId, clientName: $clientName, serviceId: $serviceId, serviceName: $serviceName, serviceCode: $serviceCode, serviceTypeCode: $serviceTypeCode, serviceTypeTitle: $serviceTypeTitle, executorSpecializationCode: $executorSpecializationCode, executorSpecializationTitle: $executorSpecializationTitle, purchasePrice: $purchasePrice, discountPercent: $discountPercent, discountAmount: $discountAmount, finalPrice: $finalPrice, paymentStatus: $paymentStatus, paymentSource: $paymentSource, purchaseDate: $purchaseDate, activationDate: $activationDate, expiryDate: $expiryDate, actualExpiryDate: $actualExpiryDate, lastActivityAt: $lastActivityAt, totalUses: $totalUses, usedUses: $usedUses, remainingUses: $remainingUses, status: $status, quotaUsed: $quotaUsed, quotaLimit: $quotaLimit, quotaPeriod: $quotaPeriod, quotaPeriodStart: $quotaPeriodStart, quotaPeriodEnd: $quotaPeriodEnd, usageLimitMode: $usageLimitMode, archivedAt: $archivedAt, archivedBy: $archivedBy, archivedReason: $archivedReason)';
   }
 
   @override
@@ -697,6 +713,8 @@ class _$ServicePurchaseImpl implements _ServicePurchase {
                 other.expiryDate == expiryDate) &&
             (identical(other.actualExpiryDate, actualExpiryDate) ||
                 other.actualExpiryDate == actualExpiryDate) &&
+            (identical(other.lastActivityAt, lastActivityAt) ||
+                other.lastActivityAt == lastActivityAt) &&
             (identical(other.totalUses, totalUses) ||
                 other.totalUses == totalUses) &&
             (identical(other.usedUses, usedUses) ||
@@ -748,6 +766,7 @@ class _$ServicePurchaseImpl implements _ServicePurchase {
     activationDate,
     expiryDate,
     actualExpiryDate,
+    lastActivityAt,
     totalUses,
     usedUses,
     remainingUses,
@@ -802,6 +821,7 @@ abstract class _ServicePurchase implements ServicePurchase {
     final DateTime? activationDate,
     final DateTime? expiryDate,
     final DateTime? actualExpiryDate,
+    final DateTime? lastActivityAt,
     final int? totalUses,
     required final int usedUses,
     final int? remainingUses,
@@ -860,6 +880,8 @@ abstract class _ServicePurchase implements ServicePurchase {
   DateTime? get expiryDate;
   @override
   DateTime? get actualExpiryDate;
+  @override
+  DateTime? get lastActivityAt;
   @override
   int? get totalUses;
   @override

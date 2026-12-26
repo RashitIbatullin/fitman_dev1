@@ -4,6 +4,7 @@ import 'package:fitman_app/modules/clients/screens/progress_page.dart';
 import 'package:fitman_app/modules/clients/screens/sessions_page.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../screens/shared/profile_screen.dart';
 import '../../../services/api_service.dart';
@@ -32,6 +33,7 @@ import '../../services/screens/my_services_screen.dart';
 import '../../services/utils/purchase_ui.dart';
 import '../../services/widgets/service_sale_dialog.dart';
 import 'calorie_tracking_screen.dart';
+import 'anthropometry_visualization_screen.dart';
 
 // Дополнительные акцентные цвета карточки клиента.
 const Color _kCyan = Color(0xFF00B8D9);
@@ -103,18 +105,44 @@ Future<void> _showLogoutDialog(BuildContext context, WidgetRef ref) async {
   }
 }
 
-class ClientDashboard extends ConsumerWidget {
+class ClientDashboard extends ConsumerStatefulWidget {
   final User? client;
   final bool showBackButton;
 
   const ClientDashboard({super.key, this.client, required this.showBackButton});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ClientDashboard> createState() => _ClientDashboardState();
+}
+
+class _ClientDashboardState extends ConsumerState<ClientDashboard> {
+  User? get client => widget.client;
+  bool get showBackButton => widget.showBackButton;
+
+  @override
+  void initState() {
+    super.initState();
+    final clientId = widget.client?.id;
+    if (clientId != null) {
+      // При новом открытии карточки клиента запрашиваем свежие данные
+      // дашборда, даже если провайдер уже был в кэше.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.invalidate(dashboardDataProvider(clientId));
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final user = client ?? ref.watch(authProvider).value!.user!;
     final dashboardData = ref.watch(dashboardDataProvider(user.id));
     final currentUser = ref.watch(authProvider).value?.user;
     final canSell = client != null && AppAccess.isManagerOrAdmin(currentUser);
+    final canEditMeasurements = currentUser?.roles.any(
+          (role) => const {'admin', 'manager', 'trainer', 'instructor'}
+              .contains(role.name),
+        ) ??
+        false;
 
     void navigateTo(Widget page) {
       Navigator.push(context, MaterialPageRoute(builder: (context) => page));
@@ -232,6 +260,14 @@ class ClientDashboard extends ConsumerWidget {
               title: const Text('Занятия'),
               onTap: () => handleDrawerTap(SessionsPage(userId: user.id)),
             ),
+            if (canSell)
+              ListTile(
+                leading: const Icon(Icons.add_task),
+                title: const Text('Записать на занятие'),
+                onTap: () => handleDrawerTap(
+                  const TrainingSlotsScreen(pickSlotForLessonOnStart: true),
+                ),
+              ),
             ListTile(
               leading: const Icon(Icons.schedule),
               title: const Text('Предпочтения по времени'),
@@ -242,7 +278,7 @@ class ClientDashboard extends ConsumerWidget {
               leading: const Icon(Icons.track_changes),
               title: const Text('Калории'),
               onTap: () => handleDrawerTap(
-                CalorieTrackingPage(clientId: client?.id),
+                CalorieTrackingPage(clientId: user.id),
               ),
             ),
             ListTile(
@@ -313,6 +349,24 @@ class ClientDashboard extends ConsumerWidget {
                 onOpen: openClubCards,
               ),
               const SizedBox(height: 16),
+              _buildQuickMenu(
+                context,
+                navigateTo,
+                user: user,
+                isStaffView: client != null,
+              ),
+              const SizedBox(height: 16),
+              if (data.goalProgress != null) ...[
+                _buildGoalProgressWidget(
+                  context,
+                  data.goalProgress!,
+                  canAddMeasurements: canEditMeasurements,
+                  onOpenMeasurements: () => navigateTo(
+                    AnthropometryScreen(clientId: user.id),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               _CaloriesTodayCard(
                 clientId: user.id,
                 onOpen: () =>
@@ -323,27 +377,10 @@ class ClientDashboard extends ConsumerWidget {
               const SizedBox(height: 16),
               if (data.trainingProgress != null)
                 _buildTrainingProgressWidget(context, data.trainingProgress!),
-              const SizedBox(height: 16),
-              if (data.goalProgress != null)
-                _buildGoalProgressWidget(
-                  context,
-                  data.goalProgress!,
-                  onOpenMeasurements: () => navigateTo(
-                    AnthropometryScreen(clientId: user.id),
-                  ),
-                ),
               if (data.achievements.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 _buildAchievementsWidget(context, data.achievements),
               ],
-              const SizedBox(height: 16),
-              _buildQuickMenu(
-                context,
-                navigateTo,
-                user: user,
-                isStaffView: client != null,
-                canSell: canSell,
-              ),
             ],
           ),
         ),
@@ -441,6 +478,7 @@ class ClientDashboard extends ConsumerWidget {
     BuildContext context,
     GoalProgress data, {
     required VoidCallback onOpenMeasurements,
+    required bool canAddMeasurements,
   }) {
     final currentWeight = data.currentWeight;
     final startWeight = data.startWeight;
@@ -474,7 +512,9 @@ class ClientDashboard extends ConsumerWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Замеров веса пока нет',
+                          canAddMeasurements
+                              ? 'Замеров веса и обхватов пока нет'
+                              : 'Замеры вносит сотрудник центра',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -482,15 +522,17 @@ class ClientDashboard extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: onOpenMeasurements,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Добавить замер'),
+              if (canAddMeasurements) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: onOpenMeasurements,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Добавить замер'),
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -647,7 +689,6 @@ class ClientDashboard extends ConsumerWidget {
     void Function(Widget) navigateTo, {
     required User user,
     required bool isStaffView,
-    required bool canSell,
   }) {
     final tiles = <Widget>[
       _QuickTile(
@@ -676,15 +717,6 @@ class ClientDashboard extends ConsumerWidget {
           onTap: () => navigateTo(const MyManagerPage()),
         ),
       ],
-      if (isStaffView && canSell)
-        _QuickTile(
-          icon: Icons.add_task,
-          label: 'Записать на занятие',
-          color: _kGreen,
-          onTap: () => navigateTo(
-            const TrainingSlotsScreen(pickSlotForLessonOnStart: true),
-          ),
-        ),
     ];
 
     // Плитки быстрых действий в два столбца.
@@ -752,109 +784,129 @@ class _ProgressChart extends StatelessWidget {
     final weightColor = _kCyan;
     final waistColor = _kOrange;
 
-    final weightSpots = sorted
-        .map(
-          (m) => FlSpot(m.dateTime.millisecondsSinceEpoch.toDouble(), m.weight),
-        )
-        .toList();
-    final waistSpots = sorted
-        .map(
-          (m) => FlSpot(
-            m.dateTime.millisecondsSinceEpoch.toDouble(),
-            m.waistCirc.toDouble(),
-          ),
-        )
-        .toList();
+    // По оси X — порядковый номер замера: так точки не слипаются, даже
+    // если замеры сделаны в одну минуту, а изменения видны по всей ширине.
+    final weightSpots = <FlSpot>[
+      for (var i = 0; i < sorted.length; i++)
+        FlSpot(i.toDouble(), sorted[i].weight),
+    ];
+    final waistSpots = <FlSpot>[
+      for (var i = 0; i < sorted.length; i++)
+        FlSpot(i.toDouble(), sorted[i].waistCirc.toDouble()),
+    ];
+    final values = [
+      ...weightSpots.map((spot) => spot.y),
+      ...waistSpots.map((spot) => spot.y),
+    ];
+    var minValue = values.first;
+    var maxValue = values.first;
+    for (final value in values) {
+      if (value < minValue) minValue = value;
+      if (value > maxValue) maxValue = value;
+    }
+    final range = maxValue - minValue;
+    final padding = range == 0 ? 1.0 : range * 0.15;
+    final measurementIds = [
+      for (final measurement in sorted)
+        if (measurement.id != null) measurement.id!,
+    ];
 
     return Card(
+      clipBehavior: Clip.antiAlias,
       color: _tintedSurface(context, _kCyan),
       shape: _tintedCardShape(context, _kCyan),
-      child: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _iconBadge(context, Icons.show_chart, _kCyan),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Динамика прогресса',
-                    style: Theme.of(context).textTheme.titleLarge,
+      child: InkWell(
+        onTap: measurementIds.isEmpty
+            ? null
+            : () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AnthropometryVisualizationScreen(
+                    measurementIds: measurementIds,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            AspectRatio(
-              aspectRatio: 20,
-              child: LineChart(
-                LineChartData(
-                  lineTouchData: const LineTouchData(),
-                  gridData: const FlGridData(show: false),
-                  titlesData: const FlTitlesData(
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
+              ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+          child: Row(
+            children: [
+              _iconBadge(context, Icons.show_chart, _kCyan),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Динамика прогресса',
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    rightTitles: AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    topTitles: AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                  ),
-                  borderData: FlBorderData(show: false),
-                  lineBarsData: [
-                    // Weight Line
-                    LineChartBarData(
-                      spots: weightSpots,
-                      isCurved: false,
-                      color: weightColor,
-                      barWidth: 4,
-                      isStrokeCapRound: true,
-                      dotData: const FlDotData(show: false),
-                      belowBarData: BarAreaData(show: false),
-                    ),
-                    // Waist Line
-                    LineChartBarData(
-                      spots: waistSpots,
-                      isCurved: false,
-                      color: waistColor,
-                      barWidth: 4,
-                      isStrokeCapRound: true,
-                      dotData: const FlDotData(show: false),
-                      belowBarData: BarAreaData(show: false),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Вес ${sorted.last.weight.toStringAsFixed(1)} кг · '
+                      'талия ${sorted.last.waistCirc} см',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  children: [
-                    Container(width: 10, height: 10, color: weightColor),
-                    const SizedBox(width: 4),
-                    const Text('Вес, кг'),
-                  ],
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 72,
+                height: 36,
+                child: LineChart(
+                  LineChartData(
+                    minX: 0,
+                    maxX: (sorted.length - 1).toDouble(),
+                    minY: minValue - padding,
+                    maxY: maxValue + padding,
+                    lineTouchData: const LineTouchData(enabled: false),
+                    gridData: const FlGridData(show: false),
+                    titlesData: const FlTitlesData(
+                      leftTitles: AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      rightTitles: AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      topTitles: AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                    ),
+                    borderData: FlBorderData(show: false),
+                    lineBarsData: [
+                      LineChartBarData(
+                        spots: weightSpots,
+                        isCurved: false,
+                        color: weightColor,
+                        barWidth: 2,
+                        isStrokeCapRound: true,
+                        dotData: const FlDotData(show: false),
+                        belowBarData: BarAreaData(show: false),
+                      ),
+                      LineChartBarData(
+                        spots: waistSpots,
+                        isCurved: false,
+                        color: waistColor,
+                        barWidth: 2,
+                        isStrokeCapRound: true,
+                        dotData: const FlDotData(show: false),
+                        belowBarData: BarAreaData(show: false),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 16),
-                Row(
-                  children: [
-                    Container(width: 10, height: 10, color: waistColor),
-                    const SizedBox(width: 4),
-                    const Text('Талия, см'),
-                  ],
-                ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(width: 4),
+              const Tooltip(
+                message: 'Открыть график на весь экран',
+                child: Icon(Icons.open_in_full, size: 18),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -949,15 +1001,9 @@ class _ClientHeader extends StatelessWidget {
                     backgroundColor: AppColors.panel,
                     iconColor: Colors.white70,
                   )
-                : Image.network(
-                    _resolvePhotoUrl(photoUrl),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        _ClientPhotoPlaceholder(
-                          iconSize: size * 0.48,
-                          backgroundColor: AppColors.panel,
-                          iconColor: Colors.white70,
-                        ),
+                : _ClientNetworkPhoto(
+                    url: _resolvePhotoUrl(photoUrl),
+                    size: size,
                   ),
           ),
         ),
@@ -998,58 +1044,36 @@ class _ClientHeader extends StatelessWidget {
             padding: EdgeInsets.all(compact ? 12.0 : 16.0),
             child: Column(
               children: [
-                if (compact)
-                  Row(
-                    children: [
-                      buildPhoto(48),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user.fullName,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    buildPhoto(96),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user.fullName,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
                             ),
-                            if (contactWidgets.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Wrap(
-                                spacing: 2,
-                                runSpacing: 2,
-                                children: contactWidgets,
-                              ),
-                            ],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (contactWidgets.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Wrap(
+                              spacing: 2,
+                              runSpacing: 2,
+                              children: contactWidgets,
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                    ],
-                  )
-                else ...[
-                  buildPhoto(96),
-                  const SizedBox(height: 12),
-                  Text(
-                    user.fullName,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (contactWidgets.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 2,
-                      runSpacing: 2,
-                      children: contactWidgets,
                     ),
                   ],
-                ],
+                ),
                 if (hasActions) ...[
                   SizedBox(height: compact ? 8 : 12),
                   Wrap(
@@ -1137,6 +1161,73 @@ class _ClientPhotoPlaceholder extends StatelessWidget {
   }
 }
 
+/// Загружает аватар через тот же HTTP-клиент, что и API: на Android
+/// `Image.network` иногда не получает файл по LAN-адресу.
+class _ClientNetworkPhoto extends StatefulWidget {
+  const _ClientNetworkPhoto({required this.url, required this.size});
+
+  final String url;
+  final double size;
+
+  @override
+  State<_ClientNetworkPhoto> createState() => _ClientNetworkPhotoState();
+}
+
+class _ClientNetworkPhotoState extends State<_ClientNetworkPhoto> {
+  late Future<Uint8List> _photo;
+
+  @override
+  void initState() {
+    super.initState();
+    _photo = _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ClientNetworkPhoto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _photo = _load();
+    }
+  }
+
+  Future<Uint8List> _load() async {
+    final response = await http
+        .get(Uri.parse(widget.url))
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode != 200) {
+      throw StateError('HTTP ${response.statusCode}');
+    }
+    return response.bodyBytes;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List>(
+      future: _photo,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return _ClientPhotoPlaceholder(
+            iconSize: widget.size * 0.48,
+            backgroundColor: AppColors.panel,
+            iconColor: Colors.white70,
+          );
+        }
+        return Image.memory(
+          snapshot.data!,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (context, error, stackTrace) =>
+              _ClientPhotoPlaceholder(
+                iconSize: widget.size * 0.48,
+                backgroundColor: AppColors.panel,
+                iconColor: Colors.white70,
+              ),
+        );
+      },
+    );
+  }
+}
+
 /// Полный адрес фото: относительный путь дополняется адресом API.
 String _resolvePhotoUrl(String photoUrl) {
   if (photoUrl.startsWith('http')) return photoUrl;
@@ -1156,14 +1247,24 @@ String _formatTimeUntil(Duration duration) {
 }
 
 /// Активные услуги и абонементы клиента с переходом в полный список.
-class _ClientServicesCard extends ConsumerWidget {
+class _ClientServicesCard extends ConsumerStatefulWidget {
   const _ClientServicesCard({required this.clientId, required this.onOpen});
 
   final String clientId;
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ClientServicesCard> createState() => _ClientServicesCardState();
+}
+
+class _ClientServicesCardState extends ConsumerState<_ClientServicesCard> {
+  bool _expanded = false;
+
+  String get clientId => widget.clientId;
+  VoidCallback get onOpen => widget.onOpen;
+
+  @override
+  Widget build(BuildContext context) {
     final servicesAsync = ref.watch(clientServicesProvider(clientId));
     final theme = Theme.of(context);
 
@@ -1184,10 +1285,17 @@ class _ClientServicesCard extends ConsumerWidget {
               'Услуги и абонементы',
               style: theme.textTheme.titleMedium,
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: IconButton(
+              tooltip: _expanded ? 'Свернуть услуги' : 'Развернуть услуги',
+              icon: Icon(
+                _expanded ? Icons.expand_less : Icons.chevron_right,
+              ),
+              onPressed: () => setState(() => _expanded = !_expanded),
+            ),
             onTap: onOpen,
           ),
-          servicesAsync.when(
+          if (_expanded)
+            servicesAsync.when(
             data: (purchases) {
               final active = purchases
                   .where(
@@ -1198,6 +1306,10 @@ class _ClientServicesCard extends ConsumerWidget {
                   )
                   .toList()
                 ..sort((a, b) {
+                  final aActivity = a.lastActivityAt ?? a.purchaseDate;
+                  final bActivity = b.lastActivityAt ?? b.purchaseDate;
+                  final byActivity = bActivity.compareTo(aActivity);
+                  if (byActivity != 0) return byActivity;
                   final aDate = a.actualExpiryDate ?? a.expiryDate;
                   final bDate = b.actualExpiryDate ?? b.expiryDate;
                   if (aDate == null && bDate == null) return 0;
@@ -1218,7 +1330,7 @@ class _ClientServicesCard extends ConsumerWidget {
 
               return Column(
                 children: [
-                  for (final purchase in active.take(3))
+                  for (final purchase in active)
                     ListTile(
                       dense: true,
                       title: Text(
@@ -1235,14 +1347,6 @@ class _ClientServicesCard extends ConsumerWidget {
                         ),
                       ),
                       onTap: onOpen,
-                    ),
-                  if (active.length > 3)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 8.0),
-                      child: Text(
-                        'Ещё ${active.length - 3}',
-                        style: theme.textTheme.bodySmall,
-                      ),
                     ),
                   const SizedBox(height: 4),
                 ],
@@ -1454,7 +1558,7 @@ class _CaloriesTodayCard extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Калории сегодня',
+                      'Калории за сегодня',
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -1466,7 +1570,7 @@ class _CaloriesTodayCard extends ConsumerWidget {
                 data: (items) {
                   final now = CenterTime.now();
                   final today = items.where((item) {
-                    final local = CenterTime.from(item.date);
+                    final local = CenterTime.from(item.createdAt ?? item.date);
                     return local.year == now.year &&
                         local.month == now.month &&
                         local.day == now.day;

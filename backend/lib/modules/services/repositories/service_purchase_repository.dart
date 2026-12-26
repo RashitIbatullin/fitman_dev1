@@ -136,7 +136,7 @@ class ServicePurchaseRepositoryImpl implements ServicePurchaseRepository {
       p.client_id,
       concat_ws(' ', cu.last_name, cu.first_name) AS client_name,
       p.service_id,
-      s.name AS service_name,
+      COALESCE(NULLIF(BTRIM(g.name), ''), s.name) AS service_name,
       s.code AS service_code,
       st.code AS service_type_code,
       st.title AS service_type_title,
@@ -152,6 +152,13 @@ class ServicePurchaseRepositoryImpl implements ServicePurchaseRepository {
       p.activation_date,
       p.expiry_date,
       p.actual_expiry_date,
+      COALESCE(
+        (SELECT MAX(COALESCE(su.consumed_at, su.created_at))
+           FROM service_usages su
+          WHERE su.purchase_id = p.id),
+        p.updated_at,
+        p.purchase_date
+      ) AS last_activity_at,
       p.total_uses,
       p.used_uses,
       CASE
@@ -178,6 +185,7 @@ class ServicePurchaseRepositoryImpl implements ServicePurchaseRepository {
     JOIN users cu ON cu.id = p.client_id
     JOIN services s ON s.id = p.service_id
     JOIN service_types st ON st.id = s.service_type_id
+    LEFT JOIN training_groups g ON g.id = p.training_group_id
     LEFT JOIN specializations sp ON sp.id = s.executor_specialization_id
     LEFT JOIN LATERAL (
       SELECT qp.quota_used, qp.quota_limit, qp.period_start, qp.period_end
@@ -631,6 +639,7 @@ class ServicePurchaseRepositoryImpl implements ServicePurchaseRepository {
       activationDate: map['activation_date'] as DateTime?,
       expiryDate: map['expiry_date'] as DateTime?,
       actualExpiryDate: map['actual_expiry_date'] as DateTime?,
+      lastActivityAt: map['last_activity_at'] as DateTime?,
       totalUses: map['total_uses'] as int?,
       usedUses: map['used_uses'] as int,
       remainingUses: map['remaining_uses'] as int?,

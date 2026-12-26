@@ -362,7 +362,7 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
     final equipment = item.equipmentTypeName == null
         ? 'Оборудование не указано'
         : 'Оборудование: ${item.equipmentTypeName}';
-    final access = item.isPublic ? 'Доступно всем' : 'Только автору';
+    final access = item.isPublic ? 'Видимость всем' : 'Только автору';
     return '$equipment · $access';
   },
   searchTextOf: (item) =>
@@ -392,7 +392,7 @@ final exerciseTypesCatalogConfig = CatalogScreenConfig<ExerciseType>(
     ),
     CatalogFieldSpec(
       key: 'isPublic',
-      label: 'Доступно всем',
+      label: 'Видимость всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
       defaultBool: false,
@@ -427,7 +427,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
         'Отдых: ${_number(item.durationRest!)} мин',
       if (item.caloriesOut != null) '${_number(item.caloriesOut!)} ккал',
       if (item.isGroup) 'Групповое',
-      item.isPublic ? 'Доступно всем' : 'Только автору',
+      item.isPublic ? 'Видимость всем' : 'Только автору',
     ];
     return parts.join(' · ');
   },
@@ -479,7 +479,7 @@ final exercisesCatalogConfig = CatalogScreenConfig<ExerciseTemplate>(
     ),
     CatalogFieldSpec(
       key: 'isPublic',
-      label: 'Доступно всем',
+      label: 'Видимость всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
       defaultBool: false,
@@ -545,10 +545,11 @@ final exerciseSetsCatalogConfig = CatalogScreenConfig<ExerciseSet>(
       label: 'Упражнения в наборе',
       kind: CatalogFieldKind.exerciseList,
       options: _exerciseOptions,
+      lookup: _openExerciseCard,
     ),
     CatalogFieldSpec(
       key: 'isPublic',
-      label: 'Доступно всем',
+      label: 'Видимость всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
       defaultBool: false,
@@ -632,7 +633,7 @@ final trainingPlansCatalogConfig = CatalogScreenConfig<TrainingPlanTemplate>(
     ),
     CatalogFieldSpec(
       key: 'isPublic',
-      label: 'Доступно всем',
+      label: 'Видимость всем',
       kind: CatalogFieldKind.boolean,
       adminOnly: true,
       defaultBool: false,
@@ -949,6 +950,25 @@ Future<void> _openExerciseTypeCard(
     matches: (item) => item.id == value,
     builder: (item) => CatalogFormScreen<ExerciseType>(
       config: exerciseTypesCatalogConfig,
+      item: item,
+      mode: CatalogFormMode.view,
+    ),
+  );
+}
+
+Future<void> _openExerciseCard(
+  BuildContext context,
+  WidgetRef ref,
+  String value,
+  String _,
+) {
+  _refreshCatalogProviders(ref);
+  return _openCatalogCard<ExerciseTemplate>(
+    context: context,
+    load: () => ref.read(exercisesCatalogProvider(false).future),
+    matches: (item) => item.id == value,
+    builder: (item) => CatalogFormScreen<ExerciseTemplate>(
+      config: exercisesCatalogConfig,
       item: item,
       mode: CatalogFormMode.view,
     ),

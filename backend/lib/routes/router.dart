@@ -1197,7 +1197,11 @@ final Router router = Router()
   ..get(
     '/api/recommendations/<id>',
     (Request request, String id) => _protectedHandler(
-      (Request req) => RecommendationsController.getRecommendation(req, id),
+      (Request req) => RecommendationsController.getRecommendation(
+        req,
+        id,
+        _permissionService,
+      ),
     )(request),
   )
   ..get(
@@ -1207,6 +1211,7 @@ final Router router = Router()
         req,
         userId,
         measurementId,
+        _permissionService,
       ),
     )(request),
   )
