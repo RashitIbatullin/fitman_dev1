@@ -45,8 +45,7 @@ class AnthropometryVisualizationScreen extends ConsumerWidget {
           final hasMetabolism = sortedData.any((d) => d.bmr != null || d.tdee != null);
           final hasWhtr = sortedData.any((d) => d.whtrRatio != null);
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
+          return _PinchScrollView(
             child: Column(
               children: [
                 if (sortedData.length > 1)
@@ -98,6 +97,53 @@ class _ZoomableChart extends StatefulWidget {
 
   @override
   State<_ZoomableChart> createState() => _ZoomableChartState();
+}
+
+/// Прокрутка страницы, которая на время жеста двумя пальцами отключает
+/// `SingleChildScrollView`, чтобы тот не отбирал pinch-zoom у графика.
+class _PinchScrollView extends StatefulWidget {
+  const _PinchScrollView({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PinchScrollView> createState() => _PinchScrollViewState();
+}
+
+class _PinchScrollViewState extends State<_PinchScrollView> {
+  int _pointers = 0;
+  bool _pinching = false;
+
+  void _onPointerDown(PointerDownEvent event) {
+    _pointers++;
+    if (_pointers >= 2 && !_pinching) {
+      setState(() => _pinching = true);
+    }
+  }
+
+  void _onPointerEnded(PointerEvent event) {
+    if (_pointers > 0) _pointers--;
+    if (_pointers < 2 && _pinching) {
+      setState(() => _pinching = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onPointerDown,
+      onPointerUp: _onPointerEnded,
+      onPointerCancel: _onPointerEnded,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24.0),
+        physics: _pinching
+            ? const NeverScrollableScrollPhysics()
+            : const AlwaysScrollableScrollPhysics(),
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 class _ZoomableChartState extends State<_ZoomableChart> {
