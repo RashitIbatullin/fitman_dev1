@@ -68,6 +68,7 @@ class _CompetencyEmployeeListScreenState
                       builder: (context) => CompetencyScreen(
                         employeeId: user.id,
                         employeeName: user.shortName,
+                        canEdit: true,
                       ),
                     ),
                   );
