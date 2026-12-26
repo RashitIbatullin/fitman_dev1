@@ -236,8 +236,13 @@ class ChatNotifier extends Notifier<ChatState> {
     }
   }
 
-  void sendMessage(String content, {List<int>? fileBytes, String? fileName, String? mimeType}) async {
-    if (state.activeChatId == null || state.webSocketChannel == null) return;
+  Future<void> sendMessage(String content, {List<int>? fileBytes, String? fileName, String? mimeType}) async {
+    if (state.activeChatId == null) return;
+    // Канал могли ещё не открыть (например, чат открыли из общего списка).
+    if (_channel == null || _channel!.closeCode != null) {
+      await connect();
+    }
+    if (state.webSocketChannel == null) return;
     
     String? attachmentUrl;
     String? attachmentType;

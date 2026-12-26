@@ -34,7 +34,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(chatProvider.notifier).setActiveChat(widget.chatId);
+      final chatNotifier = ref.read(chatProvider.notifier);
+      // Без подключения к WebSocket отправка молча теряется.
+      chatNotifier.connect();
+      chatNotifier.setActiveChat(widget.chatId);
       _sendReadStatusUpdates(); // Send read status after setting active chat and messages are loaded
       _scrollController.addListener(_onScroll);
       ref.listen<ChatState>(chatProvider, (prev, next) {
