@@ -26,6 +26,7 @@ import 'client_preference_schedule.dart';
 import '../../groups/screens/client/client_groups_screen.dart';
 import '../../groups/screens/client/client_trainer_booking_screen.dart';
 import '../../chat/screens/chat_list_screen.dart';
+import '../../chat/providers/chat_provider.dart';
 import '../../club_cards/providers/club_card_providers.dart';
 import '../../club_cards/screens/club_cards_screen.dart';
 import '../../club_cards/utils/club_card_ui.dart';
@@ -326,6 +327,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
           onRefresh: () async {
             ref.invalidate(clientServicesProvider(user.id));
             ref.invalidate(calorieTrackingProvider(user.id));
+            ref.invalidate(chatStatsProvider);
             if (client == null) {
               ref.invalidate(myClubCardsProvider);
             } else {
@@ -734,11 +736,8 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
           onTap: () => navigateTo(CalorieTrackingPage(clientId: user.id)),
         ),
       if (!isStaffView) ...[
-        _QuickTile(
-          icon: Icons.chat_bubble_outline,
-          label: 'Чаты',
-          color: _kViolet,
-          onTap: () => navigateTo(const ChatListScreen()),
+        _ClientChatStatsTile(
+          onOpen: () => navigateTo(const ChatListScreen()),
         ),
         _QuickTile(
           icon: Icons.business_center,
@@ -1759,6 +1758,84 @@ class _MetricValue extends StatelessWidget {
 }
 
 /// Плитка быстрого действия дашборда.
+/// Плитка «Чаты» на дашборде клиента — как у сотрудников: число чатов
+/// и число чатов с непрочитанными сообщениями.
+class _ClientChatStatsTile extends ConsumerWidget {
+  const _ClientChatStatsTile({required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chatStats = ref.watch(chatStatsProvider);
+    final stats = chatStats.valueOrNull;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final caption = chatStats.hasError
+        ? 'не удалось загрузить'
+        : stats == null
+            ? 'загрузка…'
+            : stats.unreadChats > 0
+                ? 'непрочитанных чатов: ${stats.unreadChats}'
+                : 'непрочитанных нет';
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _iconBadge(
+                    context,
+                    Icons.chat_bubble_outline,
+                    _kViolet,
+                    size: 34,
+                  ),
+                  const Spacer(),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 12,
+                    color: scheme.outline,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (stats != null)
+                Text(
+                  '${stats.total}',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              Text(
+                'Чаты',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                caption,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.outline,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _QuickTile extends StatelessWidget {
   const _QuickTile({
     required this.icon,
