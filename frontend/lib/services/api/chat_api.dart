@@ -8,8 +8,11 @@ class ChatApiService extends BaseApiService {
   ChatApiService({super.client});
 
   /// Fetches the list of chats for the current user.
-  Future<List<Chat>> getChats() async {
-    final data = await get('/api/chats');
+  Future<List<Chat>> getChats({String? userId}) async {
+    final data = await get(
+      '/api/chats',
+      queryParams: userId == null ? null : {'user_id': userId},
+    );
     return (data as List).map((chatJson) => Chat.fromJson(chatJson)).toList();
   }
 

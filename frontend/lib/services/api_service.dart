@@ -817,7 +817,8 @@ class ApiService {
       _groupsApi.getUserMovements(userId);
 
   // --- Chat Methods ---
-  static Future<List<Chat>> getChats() => _chatApi.getChats();
+  static Future<List<Chat>> getChats({String? userId}) =>
+      _chatApi.getChats(userId: userId);
   static Future<List<Message>> getMessages(
     String chatId, {
     int limit = 50,

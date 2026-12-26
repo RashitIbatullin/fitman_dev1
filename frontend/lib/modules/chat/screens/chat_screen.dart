@@ -10,12 +10,15 @@ class ChatScreen extends ConsumerStatefulWidget {
   final String chatTitle;
   /// Чат с прошлым сотрудником: история видна, но отправка заблокирована.
   final bool isBlocked;
+  /// Сотрудник смотрит чат клиента: история видна, отправка недоступна.
+  final bool isReadOnly;
 
   const ChatScreen({
     super.key,
     required this.chatId,
     required this.chatTitle,
     this.isBlocked = false,
+    this.isReadOnly = false,
   });
 
   @override
@@ -52,6 +55,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _sendReadStatusUpdates() {
+    // В чужом (просматриваемом) и заблокированном чате статусы не отправляем.
+    if (widget.isReadOnly || widget.isBlocked) return;
     final chatState = ref.read(chatProvider);
     final currentUser = ref.read(authProvider).value?.user;
     if (chatState.activeChatId == null) return;
@@ -152,18 +157,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       appBar: AppBar(title: Text(widget.chatTitle)),
       body: Column(
         children: [
-          if (widget.isBlocked)
+          if (widget.isBlocked || widget.isReadOnly)
             Container(
               width: double.infinity,
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.lock_outline, size: 18),
-                  SizedBox(width: 8),
+                  Icon(
+                    widget.isBlocked
+                        ? Icons.lock_outline
+                        : Icons.visibility_outlined,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Чат с прошлым сотрудником заблокирован',
+                      widget.isBlocked
+                          ? 'Чат с прошлым сотрудником заблокирован'
+                          : 'Просмотр чата клиента: отправка сообщений недоступна',
                     ),
                   ),
                 ],
@@ -197,7 +209,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     },
                   ),
           ),
-          if (!widget.isBlocked)
+          if (!widget.isBlocked && !widget.isReadOnly)
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: Row(

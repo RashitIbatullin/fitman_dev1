@@ -5,16 +5,30 @@ import 'package:postgres/postgres.dart';
 import '../../../config/database.dart'; 
 import 'package:fitman_backend/errors/app_exception.dart';
 import '../../../services/chat/chat_service.dart';
+import '../../../security/access_policy.dart';
 
 class ChatHttpController {
   // Получить все чаты для текущего пользователя
   static Future<Response> getChats(Request request) async {
     try {
       final user = request.context['user'] as User?;
-      final userId = user?.id;
+      final actorId = user?.id;
 
-      if (userId == null) {
+      if (actorId == null || user == null) {
         return Response.badRequest(body: jsonEncode({'error': 'User ID not found in token.'}));
+      }
+
+      // Сотрудник может открыть список чатов просматриваемого клиента.
+      final requestedUserId = request.url.queryParameters['user_id'];
+      final String userId;
+      if (requestedUserId == null || requestedUserId == actorId) {
+        userId = actorId;
+      } else if (AccessPolicy.isStaff(user)) {
+        userId = requestedUserId;
+      } else {
+        return Response.forbidden(
+          jsonEncode({'error': 'You cannot view another user\'s chats.'}),
+        );
       }
 
       final db = Database();
@@ -70,7 +84,10 @@ class ChatHttpController {
       );
 
       if (participantCheck.isEmpty) {
-        return Response.forbidden(jsonEncode({'error': 'You are not a member of this chat.'}));
+        // Сотрудник может читать переписку клиента из его карточки.
+        if (user == null || !AccessPolicy.isStaff(user)) {
+          return Response.forbidden(jsonEncode({'error': 'You are not a member of this chat.'}));
+        }
       }
 
       final result = await connection.execute(

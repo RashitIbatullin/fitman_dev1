@@ -305,7 +305,7 @@ class _ClientDashboardState extends ConsumerState<ClientDashboard> {
             ListTile(
               leading: const Icon(Icons.chat_bubble),
               title: const Text('Чаты'),
-              onTap: () => handleDrawerTap(const ChatListScreen()),
+              onTap: () => handleDrawerTap(ChatListScreen(clientId: client?.id)),
             ),
             const Divider(),
             const ThemeModeTile(),

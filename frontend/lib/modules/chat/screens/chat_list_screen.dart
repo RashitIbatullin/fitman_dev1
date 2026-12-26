@@ -7,7 +7,10 @@ import '../widgets/create_chat_dialog.dart'; // Corrected path within the module
 import 'chat_screen.dart'; // Corrected path within the module
 
 class ChatListScreen extends ConsumerStatefulWidget {
-  const ChatListScreen({super.key});
+  const ChatListScreen({super.key, this.clientId});
+
+  /// Клиент, чьи чаты открыты сотрудником из карточки клиента.
+  final String? clientId;
 
   @override
   ConsumerState<ChatListScreen> createState() => _ChatListScreenState();
@@ -19,7 +22,9 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
     super.initState();
     // Список и признак блокировки чатов запрашиваем при каждом открытии.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(chatProvider.notifier).fetchChats();
+      if (mounted) {
+        ref.read(chatProvider.notifier).fetchChats(userId: widget.clientId);
+      }
     });
   }
 
@@ -68,6 +73,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
                             chatId: chat.id,
                             chatTitle: chat.name ?? 'Чат с ${chat.id}',
                             isBlocked: chat.isBlocked,
+                            isReadOnly: widget.clientId != null,
                           ),
                         ));
                       },

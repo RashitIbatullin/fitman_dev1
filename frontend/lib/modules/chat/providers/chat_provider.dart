@@ -147,10 +147,10 @@ class ChatNotifier extends Notifier<ChatState> {
     state = state.copyWith(clearWebSocketChannel: true); // Using clearWebSocketChannel
   }
 
-  Future<void> fetchChats() async {
+  Future<void> fetchChats({String? userId}) async {
     try {
       state = state.copyWith(isLoading: true);
-      final chats = await ApiService.getChats();
+      final chats = await ApiService.getChats(userId: userId);
       state = state.copyWith(chats: chats, isLoading: false, error: null);
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
