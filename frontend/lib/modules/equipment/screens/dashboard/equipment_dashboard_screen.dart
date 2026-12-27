@@ -7,8 +7,6 @@ import 'package:fitman_app/modules/equipment/providers/equipment/equipment_provi
 import 'package:fitman_common/fitman_common.dart';
 import '../item/equipment_item_detail_screen.dart';
 import '../item/equipment_item_edit_screen.dart';
-import 'package:fitman_app/modules/equipment/screens/standards/repair_time_standards_screen.dart';
-import '../type/equipment_types_list_screen.dart';
 import 'package:collection/collection.dart';
 import 'package:fitman_app/modules/equipment/utils/schematic_icons.dart';
 
@@ -43,6 +41,41 @@ class _EquipmentDashboardScreenState
     super.dispose();
   }
 
+  Widget _buildStatusDropdown(EquipmentStatus? selectedStatus) {
+    return DropdownButtonFormField<EquipmentStatus>(
+      isExpanded: true,
+      decoration: const InputDecoration(
+        isDense: true,
+        labelText: 'Статус',
+        border: OutlineInputBorder(),
+      ),
+      initialValue: selectedStatus,
+      items: [
+        const DropdownMenuItem(value: null, child: Text('Все')),
+        ...EquipmentStatus.values.map(
+          (status) => DropdownMenuItem(
+            value: status,
+            child: Row(
+              children: [
+                Icon(status.icon, size: 18, color: status.color),
+                const SizedBox(width: 4.0),
+                Flexible(
+                  child: Text(
+                    status.displayName,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      onChanged: (value) => ref
+          .read(equipmentFilterStatusProvider.notifier)
+          .state = value,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final equipmentItemsAsync = ref.watch(allEquipmentItemsProvider);
@@ -50,32 +83,19 @@ class _EquipmentDashboardScreenState
     final selectedRoomId = ref.watch(equipmentFilterRoomIdProvider);
     final selectedCondition = ref.watch(equipmentFilterConditionRatingProvider);
     final showArchived = ref.watch(equipmentItemFilterIncludeArchivedProvider);
+    final compact = MediaQuery.sizeOf(context).width < 700;
+    final statusDropdown = _buildStatusDropdown(selectedStatus);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Оборудование'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (context) => const EquipmentTypesListScreen()),
-              );
-            },
-            child: const Text('Типы'),
+        title: Text(
+          'Оборудование',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (context) => const RepairTimeStandardsScreen()),
-              );
-            },
-            child: const Text('Нормативы'),
-          ),
-        ],
+        ),
       ),
       body: Column(
         children: [
@@ -89,7 +109,10 @@ class _EquipmentDashboardScreenState
                     controller: _searchController,
                     decoration: InputDecoration(
                       isDense: true,
-                      labelText: 'Поиск по инв. номеру или типу',
+                      labelText: compact
+                          ? null
+                          : 'Поиск по инв. номеру или типу',
+                      hintText: compact ? 'Поиск: инв. номер или тип' : null,
                       prefixIcon: const Icon(Icons.search),
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
@@ -99,63 +122,67 @@ class _EquipmentDashboardScreenState
                     ),
                   ),
                   const SizedBox(height: 8.0),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: _TypePicker(),
+                  if (compact) ...[
+                    Row(
+                      children: [
+                        Expanded(child: _TypePicker()),
+                        const SizedBox(width: 8.0),
+                        Expanded(child: statusDropdown),
+                      ],
+                    ),
+                    const SizedBox(height: 8.0),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilterChip(
+                        avatar: const Icon(Icons.archive_outlined, size: 16),
+                        label: const Text('Архив'),
+                        selected: showArchived,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize:
+                            MaterialTapTargetSize.shrinkWrap,
+                        onSelected: (value) => ref
+                            .read(
+                              equipmentItemFilterIncludeArchivedProvider
+                                  .notifier,
+                            )
+                            .state = value,
                       ),
-                      const SizedBox(width: 8.0),
-                      Expanded(
-                        flex: 3,
-                        child: DropdownButtonFormField<EquipmentStatus>(
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                              isDense: true,
-                              labelText: 'Статус',
-                              border: OutlineInputBorder()),
-                          initialValue: selectedStatus,
-                          items: [
-                            const DropdownMenuItem(
-                                value: null, child: Text('Все')),
-                            ...EquipmentStatus.values.map((status) =>
-                                DropdownMenuItem(
-                                  value: status,
-                                  child: Row(
-                                    children: [
-                                      Icon(status.icon,
-                                          size: 18, color: status.color),
-                                      const SizedBox(width: 4.0),
-                                      Flexible(child: Text(status.displayName, overflow: TextOverflow.ellipsis)),
-                                    ],
-                                  ),
-                                )),
-                          ],
-                          onChanged: (value) => ref
-                              .read(equipmentFilterStatusProvider.notifier)
-                              .state = value,
+                    ),
+                  ] else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: _TypePicker(),
                         ),
-                      ),
-                      const SizedBox(width: 8.0),
-                      Expanded(
-                        flex: 2,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            const Text('Архив'),
-                            Switch(
-                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              value: showArchived,
-                              onChanged: (value) {
-                                ref.read(equipmentItemFilterIncludeArchivedProvider.notifier).state = value;
-                              },
-                            ),
-                          ],
+                        const SizedBox(width: 8.0),
+                        Expanded(flex: 3, child: statusDropdown),
+                        const SizedBox(width: 8.0),
+                        Expanded(
+                          flex: 2,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              const Text('Архив'),
+                              Switch(
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                value: showArchived,
+                                onChanged: (value) {
+                                  ref
+                                      .read(
+                                        equipmentItemFilterIncludeArchivedProvider
+                                            .notifier,
+                                      )
+                                      .state = value;
+                                },
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -526,17 +553,15 @@ class EquipmentItemCard extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(
-            flex: 2, // Give label a bit more priority
-            child: Text(label,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+          Text(
+            label,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
-          const SizedBox(width: 4),
-          Flexible(
-            flex: 3, // Give value more space
+          const SizedBox(width: 6),
+          Expanded(
             child: Text(value, style: Theme.of(context).textTheme.bodySmall),
           ),
         ],
@@ -571,17 +596,15 @@ class ArchivedByInfo extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(
-            flex: 2, // Give label a bit more priority
-            child: Text(label,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+          Text(
+            label,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
-          const SizedBox(width: 4),
-          Flexible(
-            flex: 3, // Give value more space
+          const SizedBox(width: 6),
+          Expanded(
             child: Text(value, style: Theme.of(context).textTheme.bodySmall),
           ),
         ],

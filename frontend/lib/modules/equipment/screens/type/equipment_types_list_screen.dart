@@ -101,7 +101,14 @@ class _EquipmentTypesListScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Типы оборудования'),
+        title: Text(
+          'Типы оборудования',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         actions: [
           Row(
             children: [
