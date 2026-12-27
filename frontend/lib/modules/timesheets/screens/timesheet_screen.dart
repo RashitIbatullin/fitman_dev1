@@ -1,14 +1,15 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:fitman_common/fitman_common.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../utils/center_time.dart';
 import '../../users/access_policy.dart';
 import '../../users/providers/auth_provider.dart';
+import '../timesheet_csv.dart';
 import '../providers/timesheet_providers.dart';
 
 /// Дашборд «Табели»: сводный табель сотрудников или личный табель.
@@ -928,7 +929,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
   Future<void> _exportCsv(TimesheetData data) async {
     setState(() => _exporting = true);
     try {
-      final csv = _buildCsv(data);
+      final csv = buildTimesheetCsv(data);
       final bytes = Uint8List.fromList(utf8.encode('\uFEFF$csv'));
       final uri = await FilePicker.saveFile(
         fileName: 'tabel_${data.mode}_${data.from}_${data.to}.csv',
@@ -937,10 +938,13 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
         dialogTitle: 'Экспорт табеля в CSV',
       );
       if (!mounted) return;
-      if (uri != null) {
+      // На web сохранение идёт через скачивание браузером и возвращает null.
+      if (kIsWeb || uri != null) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Табель экспортирован')));
+        ).showSnackBar(
+          const SnackBar(content: Text('Табель экспортирован в CSV')),
+        );
       }
     } catch (error) {
       if (!mounted) return;
@@ -952,42 +956,6 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     }
   }
 
-  String _buildCsv(TimesheetData data) {
-    final nameHeader = data.mode == 'single' ? 'Клиент' : 'Сотрудник';
-    final rows = <List<Object?>>[
-      [
-        nameHeader,
-        data.mode == 'single' ? 'Телефон' : 'Роль',
-        for (final column in data.columns) column.label,
-        'Итого, мин',
-        'Занятий',
-      ],
-      for (final row in data.rows)
-        [
-          row.title,
-          row.subtitle ?? '',
-          for (final column in data.columns) row.cells[column.key] ?? 0,
-          row.totalMinutes,
-          row.lessonCount,
-        ],
-      [
-        'Всего',
-        '',
-        for (final column in data.columns) data.columnTotals[column.key] ?? 0,
-        data.totalMinutes,
-        data.totalLessons,
-      ],
-    ];
-    return rows.map((row) => row.map(_csvCell).join(';')).join('\r\n');
-  }
-
-  String _csvCell(Object? value) {
-    final text = value?.toString() ?? '';
-    if (text.contains(';') || text.contains('"') || text.contains('\n')) {
-      return '"${text.replaceAll('"', '""')}"';
-    }
-    return text;
-  }
 }
 
 class _StatValue extends StatelessWidget {

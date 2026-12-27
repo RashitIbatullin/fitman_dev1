@@ -1,5 +1,6 @@
 import 'package:fitman_app/modules/timesheets/providers/timesheet_providers.dart';
 import 'package:fitman_app/modules/timesheets/screens/timesheet_screen.dart';
+import 'package:fitman_app/modules/timesheets/timesheet_csv.dart';
 import 'package:fitman_app/modules/users/providers/auth_provider.dart';
 import 'package:fitman_app/utils/center_time.dart';
 import 'package:fitman_common/fitman_common.dart';
@@ -310,5 +311,25 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Открыть табель'), findsOneWidget);
+  });
+
+  group('CSV табеля', () {
+    test('содержит колонки, строки сотрудников и итог', () {
+      final csv = buildTimesheetCsv(_groupData());
+      final lines = csv.split('\r\n');
+
+      expect(lines.first, 'Сотрудник;Роль;25 дек;Итого, мин;Занятий');
+      expect(lines[1], 'Тренеров Тренер;Тренер;60;60;1');
+      expect(lines.last, 'Всего;;60;60;1');
+    });
+
+    test('экранирует точку с запятой и кавычки в названии', () {
+      final data = _singleData();
+      final changed = data.copyWith(
+        rows: [data.rows.first.copyWith(title: 'Клиент "А"; Б')],
+      );
+
+      expect(buildTimesheetCsv(changed), contains('"Клиент ""А""; Б"'));
+    });
   });
 }
