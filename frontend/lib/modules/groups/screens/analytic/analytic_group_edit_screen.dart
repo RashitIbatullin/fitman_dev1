@@ -259,6 +259,22 @@ class _AnalyticGroupEditScreenState
                           ? 'Пожалуйста, выберите тип группы'
                           : null,
                     ),
+                    if (_selectedType != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          _selectedType == AnalyticGroupType.custom
+                              ? 'Произвольная группа — ручной состав: выберите '
+                                    'клиентов в списке ниже. Условия и '
+                                    'автообновление для неё не используются.'
+                              : _isAutoUpdate
+                              ? 'Состав подбирается автоматически по условиям ниже.'
+                              : 'Ручной состав: выберите клиентов в списке ниже.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 4),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -877,6 +893,16 @@ class _AnalyticGroupViewScreenState
           if (group.description != null && group.description!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(group.description!, style: theme.textTheme.bodyMedium),
+          ],
+          if (group.type == AnalyticGroupType.custom) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Произвольная группа — ручной состав: клиенты добавляются '
+              'вручную, условия и автообновление не используются.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
           const SizedBox(height: 12),
           Card(
