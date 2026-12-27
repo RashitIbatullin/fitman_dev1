@@ -48,7 +48,7 @@ void main() {
     expect(find.text('Оборудование'), findsNWidgets(2));
     expect(find.text('Типы оборудования'), findsOneWidget);
     expect(find.text('Нормативы времени ремонта'), findsOneWidget);
-    expect(find.text('Заявки ТО'), findsOneWidget);
+    expect(find.text('ТО оборудования'), findsOneWidget);
     expect(find.text('Компетенции'), findsOneWidget);
   });
 
@@ -228,6 +228,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ТО оборудования'), findsOneWidget);
+    expect(find.text('Все оборудование'), findsNothing);
     expect(find.text('Всего'), findsOneWidget);
     expect(find.text('БАТУТ-001 (Батут)'), findsOneWidget);
     expect(find.text('Зал групповых программ'), findsOneWidget);

@@ -46,7 +46,7 @@ class EquipmentDrawerSection extends StatelessWidget {
         _tile(
           context,
           icon: Icons.build_outlined,
-          title: 'Заявки ТО',
+          title: 'ТО оборудования',
           page: const MaintenanceDashboardScreen(),
         ),
         _tile(

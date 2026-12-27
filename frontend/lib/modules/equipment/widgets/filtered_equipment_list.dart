@@ -38,12 +38,9 @@ class FilteredEquipmentList extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final compact = MediaQuery.sizeOf(context).width < 700;
 
-    final String title;
-    if (activeFilter == null) {
-      title = 'Все оборудование';
-    } else {
-      title = 'Оборудование: ${activeFilter.displayName}';
-    }
+    final title = activeFilter == null
+        ? null
+        : 'Оборудование: ${activeFilter.displayName}';
 
     return allTypesAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -67,13 +64,17 @@ class FilteredEquipmentList extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: compact
-                  ? textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)
-                  : textTheme.titleLarge,
-            ),
-            SizedBox(height: compact ? 4 : 8),
+            if (title != null) ...[
+              Text(
+                title,
+                style: compact
+                    ? textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      )
+                    : textTheme.titleLarge,
+              ),
+              SizedBox(height: compact ? 4 : 8),
+            ],
             ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),

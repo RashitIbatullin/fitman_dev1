@@ -54,7 +54,7 @@ class CatalogsScreen extends StatelessWidget {
               _tile(
                 context,
                 icon: Icons.build_outlined,
-                title: 'Заявки ТО',
+                title: 'ТО оборудования',
                 builder: (_) => const MaintenanceDashboardScreen(),
               ),
               _tile(
