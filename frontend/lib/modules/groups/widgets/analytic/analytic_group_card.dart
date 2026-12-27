@@ -48,10 +48,14 @@ class AnalyticGroupCard extends StatelessWidget {
                         value: 'edit',
                         child: Text('Редактировать'),
                       ),
-                      const PopupMenuItem<String>(
-                        value: 'delete',
-                        child: Text('Удалить', style: TextStyle(color: Colors.red)),
-                      ),
+                      if (group.archivedAt == null)
+                        const PopupMenuItem<String>(
+                          value: 'delete',
+                          child: Text(
+                            'Архивировать',
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        ),
                     ],
                     icon: const Icon(Icons.more_vert),
                   ),
@@ -70,8 +74,11 @@ class AnalyticGroupCard extends StatelessWidget {
               const SizedBox(height: 8.0),
               _buildInfoRow(context, Icons.category, 'Тип:', _analyticGroupTypeToString(group.type)),
               _buildInfoRow(context, Icons.sync, 'Автообновление:', group.isAutoUpdate ? 'Да' : 'Нет'),
+              _buildInfoRow(context, Icons.group_outlined, 'Участников:', '${group.clientIds.length}'),
               if (group.lastUpdatedAt != null)
                 _buildInfoRow(context, Icons.update, 'Последнее обновление:', DateFormat('dd.MM.yyyy HH:mm').format(group.lastUpdatedAt!)),
+              if (group.archivedAt != null)
+                _buildInfoRow(context, Icons.archive_outlined, 'В архиве с:', DateFormat('dd.MM.yyyy HH:mm').format(group.archivedAt!)),
             ],
           ),
         ),

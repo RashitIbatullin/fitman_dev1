@@ -12,6 +12,7 @@ import 'package:fitman_backend/modules/notifications/services/lesson_reminder_se
 import 'package:fitman_backend/modules/services/repositories/service_purchase_repository.dart';
 import 'package:fitman_backend/modules/services/services/service_purchase_maintenance.dart';
 import 'package:fitman_backend/routes/router.dart';
+import 'package:fitman_backend/services/group_sync_service.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
 import 'package:shelf_helmet/shelf_helmet.dart';
@@ -120,10 +121,36 @@ Future<void> main(List<String> args) async {
     (_) => runReminders(),
   );
 
+  // Автоматические аналитические группы: пересчёт состава раз в сутки.
+  final groupSyncService = GroupSyncService(Database());
+  var groupSyncRunning = false;
+  Future<void> runGroupSync() async {
+    if (groupSyncRunning) return;
+    groupSyncRunning = true;
+    try {
+      await groupSyncService.syncAnalyticGroups();
+    } catch (error, stackTrace) {
+      appLog.error(
+        'Ошибка синхронизации аналитических групп',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      groupSyncRunning = false;
+    }
+  }
+
+  unawaited(runGroupSync());
+  final groupSyncTimer = Timer.periodic(
+    const Duration(hours: 24),
+    (_) => runGroupSync(),
+  );
+
   // Обработка graceful shutdown
   ProcessSignal.sigint.watch().listen((_) async {
     maintenanceTimer.cancel();
     reminderTimer.cancel();
+    groupSyncTimer.cancel();
     appLog.info('Остановка сервера');
     await server.close();
     await Database().disconnect();

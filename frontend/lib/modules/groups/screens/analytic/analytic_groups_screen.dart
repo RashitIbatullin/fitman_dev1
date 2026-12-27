@@ -37,7 +37,14 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
 
   AppBar _buildAppBar() {
     return AppBar(
-      title: const Text('Аналитические группы'),
+      title: Text(
+        'Аналитические группы',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 
@@ -47,11 +54,10 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
       child: TextField(
         controller: _searchController,
         decoration: InputDecoration(
-          labelText: 'Поиск по названию',
+          hintText: 'Поиск по названию',
           prefixIcon: const Icon(Icons.search),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8.0),
-          ),
+          border: const OutlineInputBorder(),
+          isDense: true,
         ),
       ),
     );
@@ -64,7 +70,7 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
       child: Row(
         children: [
           ChoiceChip(
-            label: const Text('Все (Архив)'),
+            label: const Text('Все'),
             selected: _isArchivedFilter == null,
             onSelected: (selected) {
               setState(() {
@@ -75,11 +81,11 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
           Padding(
             padding: const EdgeInsets.only(left: 8.0),
             child: ChoiceChip(
-              label: const Text('Архивные'),
-              selected: _isArchivedFilter == true,
+              label: const Text('Активные'),
+              selected: _isArchivedFilter == false,
               onSelected: (selected) {
                 setState(() {
-                  _isArchivedFilter = selected ? true : null;
+                  _isArchivedFilter = selected ? false : null;
                 });
               },
             ),
@@ -87,11 +93,11 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
           Padding(
             padding: const EdgeInsets.only(left: 8.0),
             child: ChoiceChip(
-              label: const Text('Неархивные'),
-              selected: _isArchivedFilter == false,
+              label: const Text('Архивные'),
+              selected: _isArchivedFilter == true,
               onSelected: (selected) {
                 setState(() {
-                  _isArchivedFilter = selected ? false : null;
+                  _isArchivedFilter = selected ? true : null;
                 });
               },
             ),
@@ -133,8 +139,10 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
                     final confirmed = await showDialog<bool>(
                       context: context,
                       builder: (context) => AlertDialog(
-                        title: const Text('Подтвердите удаление'),
-                        content: Text('Вы уверены, что хотите удалить группу "${group.name}"?'),
+                        title: const Text('Архивировать группу?'),
+                        content: Text(
+                          'Группа «${group.name}» будет перенесена в архив.',
+                        ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(false),
@@ -142,7 +150,7 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
                           ),
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(true),
-                            child: const Text('Удалить'),
+                            child: const Text('Архивировать'),
                           ),
                         ],
                       ),
