@@ -7,10 +7,27 @@ import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class MaintenanceDashboardScreen extends ConsumerWidget {
+class MaintenanceDashboardScreen extends ConsumerStatefulWidget {
   const MaintenanceDashboardScreen({super.key});
 
-  Future<void> _openNewRequest(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<MaintenanceDashboardScreen> createState() =>
+      _MaintenanceDashboardScreenState();
+}
+
+class _MaintenanceDashboardScreenState
+    extends ConsumerState<MaintenanceDashboardScreen> {
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _typeId;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openNewRequest() async {
     final itemsAsync = ref.read(allEquipmentItemsProvider);
     final items = itemsAsync.valueOrNull
         ?.where((item) => item.archivedAt == null)
@@ -28,7 +45,7 @@ class MaintenanceDashboardScreen extends ConsumerWidget {
       showDragHandle: true,
       builder: (_) => _MaintenanceEquipmentPickerSheet(items: items),
     );
-    if (selectedId == null || !context.mounted) return;
+    if (selectedId == null || !mounted) return;
 
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -44,13 +61,56 @@ class MaintenanceDashboardScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 700;
-    final newRequestButton = FilledButton.icon(
-      onPressed: () => _openNewRequest(context, ref),
-      icon: const Icon(Icons.build_circle_outlined),
-      label: const Text('Подать заявку'),
+    final types =
+        ref.watch(allEquipmentTypesIncludingArchivedProvider).valueOrNull ??
+        const <EquipmentType>[];
+    final searchField = TextField(
+      key: const ValueKey('maintenance-search'),
+      controller: _searchController,
+      onChanged: (value) => setState(() => _searchQuery = value),
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: 'Поиск по оборудованию',
+        prefixIcon: const Icon(Icons.search),
+        border: const OutlineInputBorder(),
+        suffixIcon: _searchController.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Очистить поиск',
+                icon: const Icon(Icons.clear),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _searchQuery = '');
+                },
+              ),
+      ),
     );
+    final typeDropdown = DropdownButtonFormField<String?>(
+      key: ValueKey('maintenance-type-${_typeId ?? ''}-${types.length}'),
+      initialValue: _typeId,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        isDense: true,
+        labelText: 'Тип оборудования',
+        border: OutlineInputBorder(),
+      ),
+      items: [
+        const DropdownMenuItem<String?>(value: null, child: Text('Все типы')),
+        for (final type in types)
+          DropdownMenuItem<String?>(
+            value: type.id,
+            child: Text(
+              type.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: (value) => setState(() => _typeId = value),
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -64,36 +124,53 @@ class MaintenanceDashboardScreen extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          // Invalidate providers to refetch data
-          // ref.invalidate(allEquipmentItemsProvider);
-          // ref.invalidate(allMaintenanceHistoryProvider);
+          ref.invalidate(allEquipmentItemsProvider);
+          ref.invalidate(allEquipmentTypesIncludingArchivedProvider);
+          await ref.read(allEquipmentItemsProvider.future);
         },
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             compact ? 8.0 : 16.0,
             compact ? 12.0 : 16.0,
             compact ? 8.0 : 16.0,
-            24.0,
+            96.0,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (compact)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    searchField,
+                    const SizedBox(height: 8),
+                    typeDropdown,
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(child: searchField),
+                    const SizedBox(width: 12),
+                    SizedBox(width: 260, child: typeDropdown),
+                  ],
+                ),
+              SizedBox(height: compact ? 8 : 16),
               const EquipmentStatsCard(),
               SizedBox(height: compact ? 12 : 24),
-              if (compact)
-                SizedBox(width: double.infinity, child: newRequestButton)
-              else
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: newRequestButton,
-                ),
-              SizedBox(height: compact ? 8 : 12),
-              const FilteredEquipmentList(),
+              FilteredEquipmentList(
+                searchQuery: _searchQuery,
+                typeId: _typeId,
+              ),
               const SizedBox(height: 24),
-              // Other dashboard widgets will go here
             ],
           ),
         ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openNewRequest,
+        icon: const Icon(Icons.build_circle_outlined),
+        label: const Text('Подать заявку'),
       ),
     );
   }

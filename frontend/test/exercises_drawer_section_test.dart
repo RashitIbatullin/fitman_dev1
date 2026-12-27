@@ -198,13 +198,28 @@ void main() {
       roomName: 'Зал групповых программ',
       status: EquipmentStatus.available,
     );
+    final secondType = EquipmentType(
+      id: 'type-2',
+      name: 'Беговая дорожка',
+      category: EquipmentCategory.cardio,
+    );
+    final secondItem = EquipmentItem(
+      id: 'item-2',
+      typeId: 'type-2',
+      inventoryNumber: 'ТРЕД-001',
+      typeName: 'Беговая дорожка',
+      roomName: 'Кардио-зал',
+      status: EquipmentStatus.available,
+    );
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          allEquipmentItemsProvider.overrideWith((ref) async => [item]),
+          allEquipmentItemsProvider.overrideWith(
+            (ref) async => [item, secondItem],
+          ),
           allEquipmentTypesIncludingArchivedProvider.overrideWith(
-            (ref) async => [type],
+            (ref) async => [type, secondType],
           ),
         ],
         child: const MaterialApp(home: MaintenanceDashboardScreen()),
@@ -216,11 +231,32 @@ void main() {
     expect(find.text('Всего'), findsOneWidget);
     expect(find.text('БАТУТ-001 (Батут)'), findsOneWidget);
     expect(find.text('Зал групповых программ'), findsOneWidget);
+    expect(find.text('ТРЕД-001 (Беговая дорожка)'), findsOneWidget);
 
     final statsTop = tester.getTopLeft(find.text('Всего')).dy;
     for (final label in ['Доступно', 'В работе', 'На ТО', 'Неисправно']) {
       expect(tester.getTopLeft(find.text(label).first).dy, statsTop);
     }
+
+    await tester.enterText(
+      find.byKey(const ValueKey('maintenance-search')),
+      'тред',
+    );
+    await tester.pump();
+    expect(find.text('ТРЕД-001 (Беговая дорожка)'), findsOneWidget);
+    expect(find.text('БАТУТ-001 (Батут)'), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('maintenance-search')),
+      '',
+    );
+    await tester.pump();
+    await tester.tap(find.byType(DropdownButtonFormField<String?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Батут').last);
+    await tester.pumpAndSettle();
+    expect(find.text('БАТУТ-001 (Батут)'), findsOneWidget);
+    expect(find.text('ТРЕД-001 (Беговая дорожка)'), findsNothing);
 
     expect(find.text('Подать заявку'), findsOneWidget);
     await tester.tap(find.text('Подать заявку'));

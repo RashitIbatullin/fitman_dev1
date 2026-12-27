@@ -8,11 +8,31 @@ import 'package:fitman_app/extensions/equipment_ui_extensions.dart';
 import 'package:collection/collection.dart';
 
 class FilteredEquipmentList extends ConsumerWidget {
-  const FilteredEquipmentList({super.key});
+  const FilteredEquipmentList({
+    super.key,
+    this.searchQuery = '',
+    this.typeId,
+  });
+
+  final String searchQuery;
+  final String? typeId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final filteredItems = ref.watch(filteredDashboardEquipmentProvider);
+    final allFilteredItems = ref.watch(filteredDashboardEquipmentProvider);
+    final query = searchQuery.trim().toLowerCase();
+    final filteredItems = allFilteredItems.where((item) {
+      if (typeId != null && item.typeId != typeId) return false;
+      if (query.isEmpty) return true;
+      return [
+        item.inventoryNumber,
+        item.typeName ?? '',
+        item.roomName ?? '',
+        item.model ?? '',
+        item.serialNumber ?? '',
+        item.manufacturer ?? '',
+      ].join(' ').toLowerCase().contains(query);
+    }).toList();
     final activeFilter = ref.watch(dashboardEquipmentFilterProvider);
     final allTypesAsync = ref.watch(allEquipmentTypesIncludingArchivedProvider);
     final textTheme = Theme.of(context).textTheme;
@@ -30,11 +50,16 @@ class FilteredEquipmentList extends ConsumerWidget {
       error: (err, stack) => Center(child: Text('Ошибка загрузки типов: $err')),
       data: (allTypes) {
         if (filteredItems.isEmpty) {
+          final filtersApplied = query.isNotEmpty || typeId != null;
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Text(
-                  'Нет оборудования в статусе "${activeFilter?.displayName ?? 'Все'}"'),
+                filtersApplied
+                    ? 'Нет оборудования по выбранным фильтрам'
+                    : 'Нет оборудования в статусе '
+                          '"${activeFilter?.displayName ?? 'Все'}"',
+              ),
             ),
           );
         }
