@@ -1,6 +1,7 @@
 import 'package:fitman_app/modules/club_cards/providers/club_card_providers.dart';
 import 'package:fitman_app/modules/groups/providers/group_providers.dart';
 import 'package:fitman_app/modules/users/screens/assign_clients_screen.dart';
+import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:fitman_common/modules/groups/analytic_group.model.dart';
@@ -8,6 +9,14 @@ import 'package:fitman_common/modules/groups/group_condition.model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
+Future<void> _openClientCard(BuildContext context, User client) {
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ProfileScreen(user: client),
+    ),
+  );
+}
 
 class AnalyticGroupEditScreen extends ConsumerStatefulWidget {
   final String? groupId;
@@ -554,23 +563,56 @@ class _AnalyticGroupEditScreenState
                 .where((client) => _clientIds.contains(client.id))
                 .toList();
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (selected.isEmpty)
                   const Text('Клиенты не выбраны')
                 else
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      for (final client in selected)
-                        InputChip(
-                          label: Text(client.fullName),
-                          onDeleted: () {
-                            setState(() => _clientIds.remove(client.id));
-                          },
-                        ),
-                    ],
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: selected.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final client = selected[index];
+                        return ListTile(
+                          contentPadding: const EdgeInsets.only(left: 8),
+                          dense: true,
+                          onTap: () => _openClientCard(context, client),
+                          title: Text(client.fullName),
+                          subtitle: client.phone == null
+                              ? null
+                              : Text(client.phone!),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Карточка клиента',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.search, size: 20),
+                                onPressed: () =>
+                                    _openClientCard(context, client),
+                              ),
+                              IconButton(
+                                tooltip: 'Убрать из группы',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(
+                                  Icons.remove_circle_outline,
+                                  size: 20,
+                                ),
+                                onPressed: () {
+                                  setState(
+                                    () => _clientIds.remove(client.id),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
@@ -902,16 +944,34 @@ class _AnalyticGroupViewScreenState
               if (group.clientIds.isEmpty) {
                 return const Text('Участников нет');
               }
-              return Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  for (final id in group.clientIds)
-                    Chip(
-                      label: Text(byId[id]?.fullName ?? id),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                ],
+              return Card(
+                margin: EdgeInsets.zero,
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: group.clientIds.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final id = group.clientIds[index];
+                    final client = byId[id];
+                    return ListTile(
+                      contentPadding: const EdgeInsets.only(left: 8),
+                      dense: true,
+                      title: Text(client?.fullName ?? id),
+                      subtitle: client?.phone == null
+                          ? null
+                          : Text(client!.phone!),
+                      trailing: IconButton(
+                        tooltip: 'Карточка клиента',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.search, size: 20),
+                        onPressed: client == null
+                            ? () => _openClientCardById(id)
+                            : () => _openClientCard(context, client),
+                      ),
+                    );
+                  },
+                ),
               );
             },
           ),
@@ -937,6 +997,19 @@ class _AnalyticGroupViewScreenState
         ],
       ),
     );
+  }
+
+  Future<void> _openClientCardById(String id) async {
+    try {
+      final client = await ApiService.getUserById(id);
+      if (!mounted) return;
+      await _openClientCard(context, client);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось открыть карточку клиента: $error')),
+      );
+    }
   }
 
   String _analyticGroupTypeToString(AnalyticGroupType type) {
