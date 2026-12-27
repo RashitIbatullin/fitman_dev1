@@ -156,12 +156,26 @@ void main() {
     expect(find.text('Табели'), findsOneWidget);
     expect(find.text('Тренеров Тренер'), findsOneWidget);
     expect(find.text('Всего'), findsOneWidget);
+    expect(find.text('Часов'), findsOneWidget);
+    expect(find.text('Занятий'), findsOneWidget);
+    expect(find.text('Сотрудников'), findsOneWidget);
+    expect(find.text('Среднее занятие'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('Часов')).dy,
+      tester.getTopLeft(find.text('Занятий')).dy,
+    );
+    expect(
+      tester.getTopLeft(find.text('Часов')).dy,
+      tester.getTopLeft(find.text('Сотрудников')).dy,
+    );
+    expect(find.byType(Scrollbar), findsAtLeastNWidgets(1));
 
     await tester.tap(find.text('Тренеров Тренер'));
     await tester.pumpAndSettle();
 
     expect(find.text('Табель: Тренеров Тренер'), findsOneWidget);
     expect(find.text('Алексеева Элина'), findsOneWidget);
+    expect(find.text('Клиентов'), findsOneWidget);
     expect(queries.last.employeeId, 'trainer-1');
 
     await tester.tap(find.text('Алексеева Элина'));
@@ -208,5 +222,13 @@ void main() {
         '${date.day.toString().padLeft(2, '0')}';
     expect(queries.last.from, iso(targetMonth));
     expect(queries.last.to, iso(lastDay));
+
+    await tester.tap(find.byTooltip('Предыдущий период'));
+    await tester.pumpAndSettle();
+
+    final currentMonth = DateTime(now.year, now.month, 1);
+    final today = DateTime(now.year, now.month, now.day);
+    expect(queries.last.from, iso(currentMonth));
+    expect(queries.last.to, iso(today));
   });
 }

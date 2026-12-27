@@ -55,6 +55,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
   bool _exporting = false;
   List<TimesheetEmployee> _employees = const [];
   TimesheetEmployee? _currentEmployee;
+  final ScrollController _tableHorizontalController = ScrollController();
 
   @override
   void initState() {
@@ -63,6 +64,12 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     _from = DateTime(now.year, now.month, 1);
     _to = DateTime(now.year, now.month, now.day);
     _selectedEmployeeId = widget.employeeId;
+  }
+
+  @override
+  void dispose() {
+    _tableHorizontalController.dispose();
+    super.dispose();
   }
 
   TimesheetQuery get _query => TimesheetQuery(
@@ -496,25 +503,42 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
   }
 
   Widget _buildSummary(BuildContext context, TimesheetData data) {
-    final averageMinutes = data.totalLessons == 0
-        ? 0
-        : (data.totalMinutes / data.totalLessons).round();
-    final items = [
-      _StatCard(
-        title: 'Часов',
-        value: _formatMinutes(data.totalMinutes),
+    final theme = Theme.of(context);
+    final divider = Container(
+      width: 1,
+      height: 32,
+      color: theme.colorScheme.outlineVariant,
+    );
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: _StatValue(
+                title: 'Часов',
+                value: _formatMinutes(data.totalMinutes),
+              ),
+            ),
+            divider,
+            Expanded(
+              child: _StatValue(
+                title: 'Занятий',
+                value: '${data.totalLessons}',
+              ),
+            ),
+            divider,
+            Expanded(
+              child: _StatValue(
+                title: data.mode == 'group' ? 'Сотрудников' : 'Клиентов',
+                value: '${data.rows.length}',
+              ),
+            ),
+          ],
+        ),
       ),
-      _StatCard(title: 'Занятий', value: '${data.totalLessons}'),
-      _StatCard(
-        title: data.mode == 'group' ? 'Сотрудников' : 'Клиентов',
-        value: '${data.rows.length}',
-      ),
-      _StatCard(
-        title: 'Среднее занятие',
-        value: _formatMinutes(averageMinutes),
-      ),
-    ];
-    return Wrap(spacing: 8, runSpacing: 8, children: items);
+    );
   }
 
   Widget _buildEmptyState(BuildContext context, TimesheetData data) {
@@ -551,9 +575,16 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Scrollbar(
+          controller: _tableHorizontalController,
+          thumbVisibility: true,
+          interactive: true,
+          child: SingleChildScrollView(
+            controller: _tableHorizontalController,
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
           showCheckboxColumn: false,
           columnSpacing: 18,
           horizontalMargin: 12,
@@ -647,7 +678,9 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
                 ),
               ],
             ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -801,10 +834,14 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
           _isFullMonthRange(_from, _to);
       if (monthPeriod) {
         // Для месячного периода двигаемся по календарным месяцам:
-        // 1–27 декабря → январь целиком, а не 1–27 января.
+        // прошедшие и будущие — целиком, текущий — по сегодняшний день.
+        final now = CenterTime.now();
+        final today = DateTime(now.year, now.month, now.day);
         final target = DateTime(_from.year, _from.month + direction, 1);
         _from = target;
-        _to = DateTime(target.year, target.month + 1, 0);
+        _to = target.year == today.year && target.month == today.month
+            ? today
+            : DateTime(target.year, target.month + 1, 0);
       } else {
         final days = _to.difference(_from).inDays + 1;
         _from = _from.add(Duration(days: days * direction));
@@ -916,8 +953,8 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({required this.title, required this.value});
+class _StatValue extends StatelessWidget {
+  const _StatValue({required this.title, required this.value});
 
   final String title;
   final String value;
@@ -925,35 +962,29 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SizedBox(
-      width: 118,
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
