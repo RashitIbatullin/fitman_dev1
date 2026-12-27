@@ -255,4 +255,60 @@ void main() {
     expect(queries.last.from, iso(previousMonth));
     expect(queries.last.to, iso(previousLastDay));
   });
+
+  testWidgets('назад из личного табеля возвращает к общему списку', (
+    tester,
+  ) async {
+    final queries = <TimesheetQuery>[];
+    await tester.binding.setSurfaceSize(const Size(900, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith((ref) {
+            final notifier = _TestAuthNotifier(ref);
+            notifier.signIn(_admin());
+            return notifier;
+          }),
+          timesheetProvider.overrideWith((ref, query) async {
+            queries.add(query);
+            return query.employeeId == null ? _groupData() : _singleData();
+          }),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TimesheetScreen(),
+                    ),
+                  ),
+                  child: const Text('Открыть табель'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Открыть табель'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Тренеров Тренер'));
+    await tester.pumpAndSettle();
+    expect(find.text('Табель: Тренеров Тренер'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Табели'), findsOneWidget);
+    expect(queries.last.employeeId, isNull);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Открыть табель'), findsOneWidget);
+  });
 }

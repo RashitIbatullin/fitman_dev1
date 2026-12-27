@@ -99,8 +99,15 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     final title = widget.personal || _selectedEmployeeId != null
         ? (employeeTitle == null ? 'Табель' : 'Табель: $employeeTitle')
         : 'Табели';
-    return Scaffold(
-      appBar: AppBar(
+    final backToGroup = canManage && _selectedEmployeeId != null;
+    return PopScope<Object?>(
+      canPop: !backToGroup,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || !backToGroup) return;
+        setState(() => _selectedEmployeeId = null);
+      },
+      child: Scaffold(
+        appBar: AppBar(
         title: Text(
           title,
           maxLines: 1,
@@ -146,6 +153,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
