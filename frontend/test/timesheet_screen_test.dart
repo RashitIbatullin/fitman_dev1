@@ -230,5 +230,13 @@ void main() {
     final today = DateTime(now.year, now.month, now.day);
     expect(queries.last.from, iso(currentMonth));
     expect(queries.last.to, iso(today));
+
+    await tester.tap(find.byTooltip('Предыдущий период'));
+    await tester.pumpAndSettle();
+
+    final previousMonth = DateTime(now.year, now.month - 1, 1);
+    final previousLastDay = DateTime(now.year, now.month, 0);
+    expect(queries.last.from, iso(previousMonth));
+    expect(queries.last.to, iso(previousLastDay));
   });
 }

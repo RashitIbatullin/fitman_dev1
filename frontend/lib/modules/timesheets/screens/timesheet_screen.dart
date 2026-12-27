@@ -832,7 +832,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
       final monthPeriod =
           _preset == 'month' ||
           _preset == 'prevMonth' ||
-          _isFullMonthRange(_from, _to);
+          _isMonthPeriodRange(_from, _to);
       if (monthPeriod) {
         // Для месячного периода двигаемся по календарным месяцам:
         // прошедшие и будущие — целиком, текущий — по сегодняшний день.
@@ -852,11 +852,17 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     });
   }
 
-  bool _isFullMonthRange(DateTime from, DateTime to) =>
-      from.day == 1 &&
-      from.year == to.year &&
-      from.month == to.month &&
-      to.day == DateTime(to.year, to.month + 1, 0).day;
+  /// Месячный период: полный календарный месяц или текущий месяц по сегодня.
+  bool _isMonthPeriodRange(DateTime from, DateTime to) {
+    if (from.day != 1 || from.year != to.year || from.month != to.month) {
+      return false;
+    }
+    final lastDay = DateTime(to.year, to.month + 1, 0).day;
+    if (to.day == lastDay) return true;
+    final now = CenterTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return to == today;
+  }
 
   DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
