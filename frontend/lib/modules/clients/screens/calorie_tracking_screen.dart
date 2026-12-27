@@ -38,13 +38,29 @@ final calorieLessonsProvider = FutureProvider.autoDispose
 enum _EntryAction { edit, delete }
 
 /// Экран учёта калорий: список записей и действия над ними.
-class CalorieTrackingScreen extends ConsumerWidget {
+class CalorieTrackingScreen extends ConsumerStatefulWidget {
   final String? clientId;
 
   const CalorieTrackingScreen({super.key, this.clientId});
 
+  @override
+  ConsumerState<CalorieTrackingScreen> createState() =>
+      _CalorieTrackingScreenState();
+}
+
+class _CalorieTrackingScreenState
+    extends ConsumerState<CalorieTrackingScreen> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   String? _targetClientId(WidgetRef ref) =>
-      clientId ?? ref.read(authProvider).value?.user?.id;
+      widget.clientId ?? ref.read(authProvider).value?.user?.id;
 
   Future<void> _openEntryDialog(
     BuildContext context,
@@ -67,7 +83,7 @@ class CalorieTrackingScreen extends ConsumerWidget {
           consumed: input.consumed,
           burned: input.burned,
           lessonId: input.lessonId,
-          clientId: clientId,
+          clientId: widget.clientId,
         );
       } else {
         await ApiService.updateCalorieTrackingEntry(
@@ -121,8 +137,9 @@ class CalorieTrackingScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final targetClientId = clientId ?? ref.watch(authProvider).value?.user?.id;
+  Widget build(BuildContext context) {
+    final targetClientId =
+        widget.clientId ?? ref.watch(authProvider).value?.user?.id;
     final calorieTrackingData = ref.watch(
       calorieTrackingProvider(targetClientId),
     );
@@ -134,51 +151,84 @@ class CalorieTrackingScreen extends ConsumerWidget {
 
     return Stack(
       children: [
-        calorieTrackingData.when(
-          data: (data) {
-            if (data.isEmpty) {
-              return _CaloriesEmptyState(canCreate: canCreate);
-            }
-            return RefreshIndicator(
-              onRefresh: () async {
-                ref.invalidate(calorieTrackingProvider(targetClientId));
-                await ref.read(calorieTrackingProvider(targetClientId).future);
+        Column(
+          children: [
+            _CalorieSearchField(
+              controller: _searchController,
+              showClear: _searchController.text.isNotEmpty,
+              onChanged: (value) {
+                setState(() => _query = value.trim().toLowerCase());
               },
-              child: ListView.builder(
-                padding: const EdgeInsets.only(top: 8, bottom: 96),
-                itemCount: data.length,
-                itemBuilder: (context, index) {
-                  final item = data[index];
-                  return _CalorieEntryTile(
-                    entry: item,
-                    sourceLabel: _sourceLabel(item, targetClientId),
-                    canEdit: canEdit,
-                    canDelete: canDelete,
-                    onEdit: () => _openEntryDialog(context, ref, entry: item),
-                    onDelete: () => _deleteEntry(context, ref, item),
+              onClear: () {
+                _searchController.clear();
+                setState(() => _query = '');
+              },
+            ),
+            Expanded(
+              child: calorieTrackingData.when(
+                data: (data) {
+                  if (data.isEmpty) {
+                    return _CaloriesEmptyState(canCreate: canCreate);
+                  }
+                  final filtered = _query.isEmpty
+                      ? data
+                      : data
+                            .where(
+                              (item) =>
+                                  _matches(item, targetClientId, _query),
+                            )
+                            .toList();
+                  if (filtered.isEmpty) {
+                    return _CaloriesNotFoundState(query: _query);
+                  }
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      ref.invalidate(calorieTrackingProvider(targetClientId));
+                      await ref.read(
+                        calorieTrackingProvider(targetClientId).future,
+                      );
+                    },
+                    child: ListView.builder(
+                      padding: const EdgeInsets.only(top: 4, bottom: 96),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final item = filtered[index];
+                        return _CalorieEntryTile(
+                          entry: item,
+                          sourceLabel: _sourceLabel(item, targetClientId),
+                          canEdit: canEdit,
+                          canDelete: canDelete,
+                          onEdit: () =>
+                              _openEntryDialog(context, ref, entry: item),
+                          onDelete: () => _deleteEntry(context, ref, item),
+                        );
+                      },
+                    ),
                   );
                 },
-              ),
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Ошибка: $error', textAlign: TextAlign.center),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () =>
-                        ref.invalidate(calorieTrackingProvider(targetClientId)),
-                    child: const Text('Повторить'),
+                loading: () =>
+                    const Center(child: CircularProgressIndicator()),
+                error: (error, stackTrace) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Ошибка: $error', textAlign: TextAlign.center),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: () => ref.invalidate(
+                            calorieTrackingProvider(targetClientId),
+                          ),
+                          child: const Text('Повторить'),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
         if (canCreate)
           Positioned(
@@ -200,6 +250,103 @@ class CalorieTrackingScreen extends ConsumerWidget {
     return item.createdBy == targetClientId
         ? 'Внесено клиентом'
         : 'Внесено сотрудником';
+  }
+
+  /// Ищет по видимому тексту записи: занятию, дате, источнику и калориям.
+  bool _matches(
+    CalorieTrackingData item,
+    String? targetClientId,
+    String query,
+  ) {
+    final dateLabel = CenterTime.format(
+      item.date,
+      'd MMM y, HH:mm',
+      locale: 'ru',
+    );
+    final sourceLabel = _sourceLabel(item, targetClientId) ?? '';
+    final balanceLabel =
+        '${item.balance > 0 ? '+' : ''}${item.balance} ккал';
+    final searchText = [
+      item.training,
+      dateLabel,
+      sourceLabel,
+      'Потреблено: ${item.consumed} ккал',
+      'Затрачено: ${item.burned} ккал',
+      balanceLabel,
+    ].join(' · ').toLowerCase();
+    return searchText.contains(query);
+  }
+}
+
+/// Поле поиска по списку записей учёта калорий.
+class _CalorieSearchField extends StatelessWidget {
+  const _CalorieSearchField({
+    required this.controller,
+    required this.showClear,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  final TextEditingController controller;
+  final bool showClear;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Поиск по записям',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: showClear
+              ? IconButton(
+                  tooltip: 'Очистить поиск',
+                  onPressed: onClear,
+                  icon: const Icon(Icons.clear),
+                )
+              : null,
+          isDense: true,
+        ),
+      ),
+    );
+  }
+}
+
+/// Состояние, когда по поисковому запросу ничего не найдено.
+class _CaloriesNotFoundState extends StatelessWidget {
+  const _CaloriesNotFoundState({required this.query});
+
+  final String query;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.search_off,
+              size: 48,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'По запросу «$query» ничего не найдено.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -266,52 +413,65 @@ class _CalorieEntryTile extends StatelessWidget {
         ? Colors.green.shade700
         : theme.colorScheme.onSurfaceVariant;
     final hasActions = canEdit || canDelete;
+    final dateLabel = CenterTime.format(
+      entry.date,
+      'd MMM y, HH:mm',
+      locale: 'ru',
+    );
+    final details = [
+      'Потреблено: ${entry.consumed} ккал',
+      'Затрачено: ${entry.burned} ккал',
+      ?sourceLabel,
+    ].join(' · ');
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CircleAvatar(
+              radius: 18,
               backgroundColor: theme.colorScheme.primaryContainer,
               child: Icon(
                 Icons.local_fire_department_outlined,
+                size: 20,
                 color: theme.colorScheme.onPrimaryContainer,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 4),
-                  Text(entry.training, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    CenterTime.format(
-                      entry.date,
-                      'd MMM y, HH:mm',
-                      locale: 'ru',
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: dateLabel,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const TextSpan(text: ' · '),
+                        TextSpan(
+                          text: entry.training,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ],
                     ),
-                    style: theme.textTheme.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 2),
                   Text(
-                    'Потреблено: ${entry.consumed} ккал · '
-                    'Затрачено: ${entry.burned} ккал',
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  if (sourceLabel != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      sourceLabel!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    details,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -320,9 +480,8 @@ class _CalorieEntryTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                const SizedBox(height: 4),
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(top: 1, right: 8),
                   child: Text(
                     '${balance > 0 ? '+' : ''}$balance ккал',
                     style: theme.textTheme.labelLarge?.copyWith(
@@ -333,6 +492,8 @@ class _CalorieEntryTile extends StatelessWidget {
                 if (hasActions)
                   PopupMenuButton<_EntryAction>(
                     tooltip: 'Действия',
+                    padding: const EdgeInsets.all(4),
+                    iconSize: 22,
                     onSelected: (action) {
                       switch (action) {
                         case _EntryAction.edit:
@@ -368,9 +529,7 @@ class _CalorieEntryTile extends StatelessWidget {
                           ),
                         ),
                     ],
-                  )
-                else
-                  const SizedBox(height: 48),
+                  ),
               ],
             ),
           ],
