@@ -49,6 +49,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
   late DateTime _to;
   String _grid = 'day';
   String _group = 'all';
+  String _preset = 'month';
   String? _selectedEmployeeId;
   bool _includeArchived = false;
   bool _exporting = false;
@@ -86,11 +87,21 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
       _currentEmployee = data.employee;
     }
 
-    final title = widget.personal
-        ? 'Табель'
-        : (_selectedEmployeeId == null ? 'Табели' : 'Табель сотрудника');
+    final employeeTitle = _employeeTitleFor(_selectedEmployeeId);
+    final title = widget.personal || _selectedEmployeeId != null
+        ? (employeeTitle == null ? 'Табель' : 'Табель: $employeeTitle')
+        : 'Табели';
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
       body: Column(
         children: [
           _buildControls(
@@ -102,7 +113,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
           ),
           Expanded(
             child: timesheetAsync.when(
-              data: (data) => _buildData(context, ref, data, canManage),
+              data: (data) => _buildData(context, ref, data),
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stackTrace) => Center(
                 child: Padding(
@@ -160,62 +171,33 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-        child: Column(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(
           children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Предыдущий период',
-                  onPressed: () => _shiftPeriod(-1),
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Expanded(
-                  child: TextButton.icon(
-                    onPressed: _pickRange,
-                    icon: const Icon(Icons.date_range, size: 18),
-                    label: Text(
-                      _rangeLabel(_from, _to),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Следующий период',
-                  onPressed: () => _shiftPeriod(1),
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
+            IconButton(
+              tooltip: 'Предыдущий период',
+              onPressed: () => _shiftPeriod(-1),
+              icon: const Icon(Icons.chevron_left),
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    _presetChip('Сегодня', 'today'),
-                    _presetChip('Неделя', 'week'),
-                    _presetChip('Месяц', 'month'),
-                    _presetChip('Прошлый месяц', 'prevMonth'),
-                  ],
+            Expanded(
+              child: TextButton.icon(
+                onPressed: _pickRange,
+                icon: const Icon(Icons.date_range, size: 18),
+                label: Text(
+                  _rangeLabel(_from, _to),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+            ),
+            IconButton(
+              tooltip: 'Следующий период',
+              onPressed: () => _shiftPeriod(1),
+              icon: const Icon(Icons.chevron_right),
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _presetChip(String label, String preset) {
-    return ActionChip(
-      label: Text(label),
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      onPressed: () => _applyPreset(preset),
     );
   }
 
@@ -232,6 +214,74 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        SizedBox(
+          width: 160,
+          child: DropdownButtonFormField<String>(
+            key: ValueKey('timesheet-preset-$_preset'),
+            initialValue: _preset,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Период',
+              border: OutlineInputBorder(),
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 10,
+              ),
+            ),
+            items: const [
+              DropdownMenuItem(
+                value: 'today',
+                child: Text(
+                  'Сегодня',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              DropdownMenuItem(
+                value: 'week',
+                child: Text(
+                  'Неделя',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              DropdownMenuItem(
+                value: 'month',
+                child: Text(
+                  'Месяц',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              DropdownMenuItem(
+                value: 'prevMonth',
+                child: Text(
+                  'Прошлый месяц',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              DropdownMenuItem(
+                value: 'custom',
+                child: Text(
+                  'Произвольный',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+            onChanged: (value) async {
+              if (value == null) return;
+              if (value == 'custom') {
+                setState(() => _preset = 'custom');
+                await _pickRange();
+              } else {
+                _applyPreset(value);
+              }
+            },
+          ),
+        ),
         SizedBox(
           width: 130,
           child: DropdownButtonFormField<String>(
@@ -403,11 +453,18 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     return result;
   }
 
+  String? _employeeTitleFor(String? id) {
+    if (id == null) return null;
+    for (final employee in _employeeOptions()) {
+      if (employee.id == id) return employee.title;
+    }
+    return null;
+  }
+
   Widget _buildData(
     BuildContext context,
     WidgetRef ref,
     TimesheetData data,
-    bool canManage,
   ) {
     return RefreshIndicator(
       onRefresh: () async {
@@ -418,8 +475,6 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
         children: [
-          if (data.mode == 'single' && data.employee != null)
-            _buildEmployeeHeader(context, data, canManage),
           _buildSummary(context, data),
           const SizedBox(height: 8),
           if (data.rows.isEmpty)
@@ -436,73 +491,6 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildEmployeeHeader(
-    BuildContext context,
-    TimesheetData data,
-    bool canManage,
-  ) {
-    final theme = Theme.of(context);
-    final employee = data.employee!;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  child: Icon(
-                    Icons.badge_outlined,
-                    color: theme.colorScheme.onPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        employee.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      if (employee.subtitle != null &&
-                          employee.subtitle!.isNotEmpty)
-                        Text(
-                          employee.subtitle!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                    ],
-                  ),
-                ),
-                if (employee.archived)
-                  const Chip(
-                    label: Text('Архив'),
-                    visualDensity: VisualDensity.compact,
-                  ),
-              ],
-            ),
-            if (canManage)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () =>
-                      setState(() => _selectedEmployeeId = null),
-                  icon: const Icon(Icons.arrow_back, size: 18),
-                  label: const Text('Все сотрудники'),
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }
@@ -775,6 +763,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     setState(() {
       _from = _dateOnly(picked.start);
       _to = _dateOnly(picked.end);
+      _preset = 'custom';
     });
   }
 
@@ -800,33 +789,36 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
           _to = DateTime(today.year, today.month, 0);
           _grid = 'month';
       }
+      _preset = preset;
     });
   }
 
   void _shiftPeriod(int direction) {
     setState(() {
-      switch (_grid) {
-        case 'month':
-          _from = _addMonths(_from, direction);
-          _to = _addMonths(_to, direction);
-        case 'week':
-          _from = _from.add(Duration(days: 7 * direction));
-          _to = _to.add(Duration(days: 7 * direction));
-        default:
-          _from = _from.add(Duration(days: direction));
-          _to = _to.add(Duration(days: direction));
+      final monthPeriod =
+          _preset == 'month' ||
+          _preset == 'prevMonth' ||
+          _isFullMonthRange(_from, _to);
+      if (monthPeriod) {
+        // Для месячного периода двигаемся по календарным месяцам:
+        // 1–27 декабря → январь целиком, а не 1–27 января.
+        final target = DateTime(_from.year, _from.month + direction, 1);
+        _from = target;
+        _to = DateTime(target.year, target.month + 1, 0);
+      } else {
+        final days = _to.difference(_from).inDays + 1;
+        _from = _from.add(Duration(days: days * direction));
+        _to = _to.add(Duration(days: days * direction));
       }
+      _preset = 'custom';
     });
   }
 
-  DateTime _addMonths(DateTime date, int delta) {
-    final totalMonths = date.year * 12 + (date.month - 1) + delta;
-    final year = totalMonths ~/ 12;
-    final month = totalMonths % 12 + 1;
-    final lastDay = DateTime(year, month + 1, 0).day;
-    final day = date.day > lastDay ? lastDay : date.day;
-    return DateTime(year, month, day);
-  }
+  bool _isFullMonthRange(DateTime from, DateTime to) =>
+      from.day == 1 &&
+      from.year == to.year &&
+      from.month == to.month &&
+      to.day == DateTime(to.year, to.month + 1, 0).day;
 
   DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
