@@ -2,6 +2,7 @@ import 'package:fitman_app/modules/catalogs/widgets/exercises_drawer_section.dar
 import 'package:fitman_app/modules/equipment/providers/equipment/equipment_provider.dart';
 import 'package:fitman_app/modules/equipment/providers/repair_time_standard_provider.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
+import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/standards/repair_time_standards_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/type/equipment_types_list_screen.dart';
 import 'package:fitman_app/modules/equipment/widgets/equipment_drawer_section.dart';
@@ -172,5 +173,53 @@ void main() {
     await tester.enterText(search, 'неизвестно');
     await tester.pump();
     expect(find.text('Типы оборудования не найдены'), findsOneWidget);
+  });
+
+  testWidgets('смартфон: ТО оборудования — компактная сводка и карточки', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final type = EquipmentType(
+      id: 'type-1',
+      name: 'Батут',
+      category: EquipmentCategory.functional,
+    );
+    final item = EquipmentItem(
+      id: 'item-1',
+      typeId: 'type-1',
+      inventoryNumber: 'БАТУТ-001',
+      typeName: 'Батут',
+      roomName: 'Зал групповых программ',
+      status: EquipmentStatus.available,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          allEquipmentItemsProvider.overrideWith((ref) async => [item]),
+          allEquipmentTypesIncludingArchivedProvider.overrideWith(
+            (ref) async => [type],
+          ),
+        ],
+        child: const MaterialApp(home: MaintenanceDashboardScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ТО оборудования'), findsOneWidget);
+    expect(find.text('Всего'), findsOneWidget);
+    expect(find.text('БАТУТ-001 (Батут)'), findsOneWidget);
+    expect(find.text('Зал групповых программ'), findsOneWidget);
+
+    final statsTop = tester.getTopLeft(find.text('Всего')).dy;
+    for (final label in ['Доступно', 'В работе', 'На ТО', 'Неисправно']) {
+      expect(tester.getTopLeft(find.text(label).first).dy, statsTop);
+    }
   });
 }

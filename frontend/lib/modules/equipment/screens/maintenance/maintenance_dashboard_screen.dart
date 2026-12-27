@@ -8,9 +8,17 @@ class MaintenanceDashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final compact = MediaQuery.sizeOf(context).width < 700;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ТО оборудования'),
+        title: Text(
+          'ТО оборудования',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -19,14 +27,19 @@ class MaintenanceDashboardScreen extends ConsumerWidget {
           // ref.invalidate(allMaintenanceHistoryProvider);
         },
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
+          padding: EdgeInsets.fromLTRB(
+            compact ? 8.0 : 16.0,
+            compact ? 12.0 : 16.0,
+            compact ? 8.0 : 16.0,
+            24.0,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: const [
-              EquipmentStatsCard(),
-              SizedBox(height: 24),
-              FilteredEquipmentList(),
-              SizedBox(height: 24),
+            children: [
+              const EquipmentStatsCard(),
+              SizedBox(height: compact ? 12 : 24),
+              const FilteredEquipmentList(),
+              const SizedBox(height: 24),
               // Other dashboard widgets will go here
             ],
           ),

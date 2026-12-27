@@ -16,6 +16,7 @@ class FilteredEquipmentList extends ConsumerWidget {
     final activeFilter = ref.watch(dashboardEquipmentFilterProvider);
     final allTypesAsync = ref.watch(allEquipmentTypesIncludingArchivedProvider);
     final textTheme = Theme.of(context).textTheme;
+    final compact = MediaQuery.sizeOf(context).width < 700;
 
     final String title;
     if (activeFilter == null) {
@@ -41,8 +42,13 @@ class FilteredEquipmentList extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: textTheme.titleLarge),
-            const SizedBox(height: 8),
+            Text(
+              title,
+              style: compact
+                  ? textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)
+                  : textTheme.titleLarge,
+            ),
+            SizedBox(height: compact ? 4 : 8),
             ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -52,6 +58,23 @@ class FilteredEquipmentList extends ConsumerWidget {
                 final type =
                     allTypes.firstWhereOrNull((t) => t.id == item.typeId);
                 final icon = getSchematicIcon(type?.schematicIcon);
+                void onTap() {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => EquipmentItemDetailScreen(
+                        itemId: item.id,
+                      ),
+                    ),
+                  );
+                }
+
+                if (compact) {
+                  return _CompactEquipmentCard(
+                    item: item,
+                    icon: icon,
+                    onTap: onTap,
+                  );
+                }
 
                 return Card(
                   margin: const EdgeInsets.symmetric(vertical: 4),
@@ -65,15 +88,7 @@ class FilteredEquipmentList extends ConsumerWidget {
                       backgroundColor:
                           item.status.color.withAlpha((255 * 0.2).round()),
                     ),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (context) => EquipmentItemDetailScreen(
-                            itemId: item.id,
-                          ),
-                        ),
-                      );
-                    },
+                    onTap: onTap,
                   ),
                 );
               },
@@ -81,6 +96,81 @@ class FilteredEquipmentList extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _CompactEquipmentCard extends StatelessWidget {
+  const _CompactEquipmentCard({
+    required this.item,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final EquipmentItem item;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${item.inventoryNumber} (${item.typeName ?? 'N/A'})',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.roomName ?? 'Помещение не назначено',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Chip(
+                          label: Text(item.status.displayName),
+                          labelStyle: theme.textTheme.labelSmall,
+                          backgroundColor: item.status.color
+                              .withAlpha((255 * 0.2).round()),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          labelPadding:
+                              const EdgeInsets.symmetric(horizontal: 2),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
