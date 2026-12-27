@@ -210,16 +210,32 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Следующий период'));
-    await tester.pumpAndSettle();
-
     final now = CenterTime.now();
-    final targetMonth = DateTime(now.year, now.month + 1, 1);
-    final lastDay = DateTime(targetMonth.year, targetMonth.month + 1, 0);
+    final today = DateTime(now.year, now.month, now.day);
     String iso(DateTime date) =>
         '${date.year.toString().padLeft(4, '0')}-'
         '${date.month.toString().padLeft(2, '0')}-'
         '${date.day.toString().padLeft(2, '0')}';
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+    expect(queries.last.from, iso(monday));
+    expect(queries.last.to, iso(monday.add(const Duration(days: 6))));
+
+    await tester.tap(find.byTooltip('Следующий период'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('timesheet-preset-week')), findsOneWidget);
+    expect(queries.last.from, iso(monday.add(const Duration(days: 7))));
+    expect(queries.last.to, iso(monday.add(const Duration(days: 13))));
+
+    await tester.tap(find.byKey(const ValueKey('timesheet-preset-week')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Месяц').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Следующий период'));
+    await tester.pumpAndSettle();
+
+    final targetMonth = DateTime(now.year, now.month + 1, 1);
+    final lastDay = DateTime(targetMonth.year, targetMonth.month + 1, 0);
     expect(queries.last.from, iso(targetMonth));
     expect(queries.last.to, iso(lastDay));
 
@@ -227,7 +243,6 @@ void main() {
     await tester.pumpAndSettle();
 
     final currentMonth = DateTime(now.year, now.month, 1);
-    final today = DateTime(now.year, now.month, now.day);
     expect(queries.last.from, iso(currentMonth));
     expect(queries.last.to, iso(today));
 

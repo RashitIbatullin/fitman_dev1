@@ -49,7 +49,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
   late DateTime _to;
   String _grid = 'day';
   String _group = 'all';
-  String _preset = 'month';
+  String _preset = 'week';
   String? _selectedEmployeeId;
   bool _includeArchived = false;
   bool _exporting = false;
@@ -61,8 +61,9 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
   void initState() {
     super.initState();
     final now = CenterTime.now();
-    _from = DateTime(now.year, now.month, 1);
-    _to = DateTime(now.year, now.month, now.day);
+    final today = DateTime(now.year, now.month, now.day);
+    _from = today.subtract(Duration(days: today.weekday - 1));
+    _to = _from.add(const Duration(days: 6));
     _selectedEmployeeId = widget.employeeId;
   }
 
@@ -793,11 +794,16 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
       lastDate: DateTime(now.year + 2, 12, 31),
       initialDateRange: DateTimeRange(start: _from, end: _to),
     );
-    if (picked == null) return;
+    if (picked == null) {
+      if (_preset == 'custom') {
+        setState(() => _preset = _presetForRange(_from, _to));
+      }
+      return;
+    }
     setState(() {
       _from = _dateOnly(picked.start);
       _to = _dateOnly(picked.end);
-      _preset = 'custom';
+      _preset = _presetForRange(_from, _to);
     });
   }
 
@@ -848,7 +854,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
         _from = _from.add(Duration(days: days * direction));
         _to = _to.add(Duration(days: days * direction));
       }
-      _preset = 'custom';
+      _preset = _presetForRange(_from, _to);
     });
   }
 
@@ -862,6 +868,26 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     final now = CenterTime.now();
     final today = DateTime(now.year, now.month, now.day);
     return to == today;
+  }
+
+  /// Подбирает подпись периода по выбранному диапазону, чтобы стрелки
+  /// не переключали комбобокс на «Произвольный» при обычном листании.
+  String _presetForRange(DateTime from, DateTime to) {
+    final now = CenterTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (from == today && to == today) return 'today';
+    if (from.weekday == 1 && to.difference(from).inDays == 6) {
+      return 'week';
+    }
+    if (_isMonthPeriodRange(from, to)) {
+      if (from.year == today.year && from.month == today.month) {
+        return 'month';
+      }
+      final previousMonth = DateTime(today.year, today.month - 1, 1);
+      if (from == previousMonth) return 'prevMonth';
+      return 'month';
+    }
+    return 'custom';
   }
 
   DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
