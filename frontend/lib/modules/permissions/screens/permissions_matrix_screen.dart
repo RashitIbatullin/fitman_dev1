@@ -22,6 +22,7 @@ class PermissionsMatrixScreen extends ConsumerStatefulWidget {
 class _PermissionsMatrixScreenState
     extends ConsumerState<PermissionsMatrixScreen> {
   String? _selectedUserId;
+  bool _clientsMode = false;
 
   @override
   Widget build(BuildContext context) {
@@ -41,9 +42,16 @@ class _PermissionsMatrixScreenState
           children: [
             const _RolesTab(),
             _PersonalTab(
+              clientMode: _clientsMode,
               selectedUserId: _selectedUserId,
               onUserSelected: (userId) {
                 setState(() => _selectedUserId = userId);
+              },
+              onModeChanged: (value) {
+                setState(() {
+                  _clientsMode = value;
+                  _selectedUserId = null;
+                });
               },
             ),
           ],
@@ -100,7 +108,7 @@ class _RolesTab extends ConsumerWidget {
       context,
       title: 'Сбросить права к исходным?',
       message: 'Права всех ролей вернутся к исходным значениям, личные '
-          'права всех сотрудников будут удалены. Отменить это действие '
+          'права всех пользователей будут удалены. Отменить это действие '
           'нельзя.',
     );
     if (!confirmed || !context.mounted) return;
@@ -140,7 +148,7 @@ class _FixedRightsCard extends StatelessWidget {
       child: ExpansionTile(
         leading: const Icon(Icons.lock_outline),
         title: const Text('Фиксированные права'),
-        subtitle: const Text('Исполнитель и клиент — не настраиваются'),
+        subtitle: const Text('Базовые права ролей вне матрицы'),
         children: [
           for (final entry in entries)
             Padding(
@@ -257,12 +265,16 @@ class _ResourceTile extends StatelessWidget {
 
 class _PersonalTab extends ConsumerWidget {
   const _PersonalTab({
+    required this.clientMode,
     required this.selectedUserId,
     required this.onUserSelected,
+    required this.onModeChanged,
   });
 
+  final bool clientMode;
   final String? selectedUserId;
   final ValueChanged<String?> onUserSelected;
+  final ValueChanged<bool> onModeChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -276,23 +288,51 @@ class _PersonalTab extends ConsumerWidget {
         onRetry: () => ref.invalidate(permissionUsersProvider),
       ),
       data: (users) {
-        // В матрице только сотрудники: клиенты и исполнители работают
-        // по фиксированным правилам и сюда не попадают.
-        final staffUsers = users.where(_hasStaffRole).toList();
-        final selected = _findUser(staffUsers, selectedUserId);
+        // Сотрудники настраиваются в матрице, клиенты — только персонально
+        // на изменение и удаление записей учёта калорий.
+        final candidates = clientMode
+            ? users.where(_isClientOnly).toList()
+            : users.where(_hasStaffRole).toList();
+        final selected = _findUser(candidates, selectedUserId);
         return Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment<bool>(
+                      value: false,
+                      icon: Icon(Icons.badge_outlined),
+                      label: Text('Сотрудники'),
+                    ),
+                    ButtonSegment<bool>(
+                      value: true,
+                      icon: Icon(Icons.person_outline),
+                      label: Text('Клиенты'),
+                    ),
+                  ],
+                  selected: {clientMode},
+                  onSelectionChanged: (selection) =>
+                      onModeChanged(selection.first),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
               child: DropdownButtonFormField<String>(
+                key: ValueKey(
+                  '${clientMode ? 'client' : 'staff'}-${selected?.id ?? 'none'}',
+                ),
                 initialValue: selected?.id,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Пользователь',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: clientMode ? 'Клиент' : 'Пользователь',
+                  border: const OutlineInputBorder(),
                 ),
                 items: [
-                  for (final user in staffUsers)
+                  for (final user in candidates)
                     DropdownMenuItem(
                       value: user.id,
                       child: Text(
@@ -320,15 +360,20 @@ class _PersonalTab extends ConsumerWidget {
               child: selected == null
                   ? Center(
                       child: Text(
-                        staffUsers.isEmpty
-                            ? 'Нет сотрудников с настраиваемыми правами'
-                            : 'Выберите пользователя',
+                        candidates.isEmpty
+                            ? (clientMode
+                                  ? 'Нет клиентов для настройки'
+                                  : 'Нет сотрудников с настраиваемыми правами')
+                            : (clientMode
+                                  ? 'Выберите клиента'
+                                  : 'Выберите пользователя'),
                         textAlign: TextAlign.center,
                       ),
                     )
                   : _UserResourcesList(
                       userId: selected.id,
                       userLabel: _userLabel(selected),
+                      clientMode: clientMode,
                     ),
             ),
           ],
@@ -368,10 +413,15 @@ class _PersonalTab extends ConsumerWidget {
 }
 
 class _UserResourcesList extends ConsumerWidget {
-  const _UserResourcesList({required this.userId, this.userLabel});
+  const _UserResourcesList({
+    required this.userId,
+    this.userLabel,
+    this.clientMode = false,
+  });
 
   final String userId;
   final String? userLabel;
+  final bool clientMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -389,6 +439,9 @@ class _UserResourcesList extends ConsumerWidget {
         if (matrix == null) {
           return const Center(child: CircularProgressIndicator());
         }
+        final calorieResource = clientMode
+            ? _findResource(matrix, 'calorie_tracking')
+            : null;
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
@@ -406,18 +459,34 @@ class _UserResourcesList extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 8),
-            const PermissionsHint(
-              'Личное право перекрывает роль: можно выдать недостающее '
-              'или отозвать лишнее.',
+            PermissionsHint(
+              clientMode
+                  ? 'Просмотр и создание своих записей учёта калорий '
+                        'доступны клиенту по умолчанию. Здесь можно '
+                        'дополнительно разрешить изменение и удаление.'
+                  : 'Личное право перекрывает роль: можно выдать '
+                        'недостающее или отозвать лишнее.',
             ),
-            for (final group in matrix.groups)
-              _UserGroupCard(
-                matrix: matrix,
-                group: group,
-                userId: userId,
-                userLabel: userLabel,
-                view: view,
-              ),
+            if (clientMode) ...[
+              if (calorieResource == null)
+                const Text('Сущность «Учёт калорий» не найдена')
+              else
+                _UserResourceTile(
+                  userId: userId,
+                  userLabel: userLabel,
+                  resource: calorieResource,
+                  view: view,
+                  clientMode: true,
+                ),
+            ] else
+              for (final group in matrix.groups)
+                _UserGroupCard(
+                  matrix: matrix,
+                  group: group,
+                  userId: userId,
+                  userLabel: userLabel,
+                  view: view,
+                ),
           ],
         );
       },
@@ -478,12 +547,14 @@ class _UserResourceTile extends StatelessWidget {
     required this.userLabel,
     required this.resource,
     required this.view,
+    this.clientMode = false,
   });
 
   final String userId;
   final String? userLabel;
   final PermissionResource resource;
   final UserPermissionView view;
+  final bool clientMode;
 
   @override
   Widget build(BuildContext context) {
@@ -509,6 +580,7 @@ class _UserResourceTile extends StatelessWidget {
               userId: userId,
               resourceCode: resource.code,
               userLabel: userLabel,
+              clientMode: clientMode,
             ),
           ),
         );
@@ -527,6 +599,17 @@ const Set<String> _staffRoleNames = {
 
 bool _hasStaffRole(User user) =>
     user.roles.any((role) => _staffRoleNames.contains(role.name));
+
+bool _isClientOnly(User user) =>
+    !_hasStaffRole(user) &&
+    user.roles.any((role) => role.name == 'client');
+
+PermissionResource? _findResource(PermissionMatrix matrix, String code) {
+  for (final resource in matrix.resources) {
+    if (resource.code == code) return resource;
+  }
+  return null;
+}
 
 User? _findUser(List<User> users, String? id) {
   if (id == null) return null;

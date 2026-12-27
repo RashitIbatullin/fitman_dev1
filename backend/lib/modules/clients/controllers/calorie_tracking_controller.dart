@@ -13,8 +13,9 @@ import 'package:shelf/shelf.dart';
 /// Учёт калорий клиента: список, создание, изменение и удаление записей.
 ///
 /// Сотрудник ведёт записи выбранного клиента по правам сущности
-/// `calorie_tracking`; клиент видит и создаёт только свои записи
-/// (фиксированные права `calorie_tracking.view` / `.create`).
+/// `calorie_tracking`; клиент видит и создаёт только свои записи,
+/// а изменение и удаление собственных записей доступно ему лишь после
+/// персонального разрешения (`edit` / `archive`).
 class CalorieTrackingController {
   const CalorieTrackingController._();
 
@@ -105,13 +106,14 @@ class CalorieTrackingController {
     }
   }
 
-  /// Изменяет запись. Доступно только сотрудникам по праву `edit`.
+  /// Изменяет запись. Доступно сотрудникам либо клиенту с личным правом
+  /// `calorie_tracking.edit` — только для собственных записей.
   static Future<Response> updateCalorieTrackingEntry(
     Request request,
     String id,
   ) async {
     try {
-      final user = _requireStaff(request);
+      final user = _requireUser(request);
       final body = await _readJsonObject(request);
       final database = Database();
       final audit = AuditContext.fromRequest(request, user: user);
@@ -119,12 +121,22 @@ class CalorieTrackingController {
       if (existing == null || existing['archived_at'] != null) {
         throw const NotFoundException('Запись учёта калорий не найдена.');
       }
+      _ensureCanModifyEntry(existing, user);
       final clientId = existing['user_id'] as String;
       final draft = await _validateEntry(
         user: user,
         clientId: clientId,
         data: body,
       );
+      // Клиент с личным правом изменения не вводит «Затрачено» вручную:
+      // если у занятия нулевой расчёт, сохраняем значение, уже внесённое
+      // сотрудником, а не обнуляем его.
+      final effectiveBurned =
+          !AccessPolicy.isStaff(user) &&
+              existing['lesson_id'] == draft.lessonId &&
+              draft.burned == 0
+          ? (existing['burned'] as num).toInt()
+          : draft.burned;
 
       await database.runTx((session) async {
         final old = await database.clients.getCalorieTrackingEntryById(
@@ -134,6 +146,7 @@ class CalorieTrackingController {
         if (old == null || old['archived_at'] != null) {
           throw const NotFoundException('Запись учёта калорий не найдена.');
         }
+        _ensureCanModifyEntry(old, user);
         await _ensureLessonIsNotUsed(
           session: session,
           clientId: clientId,
@@ -147,7 +160,7 @@ class CalorieTrackingController {
           date: draft.date,
           training: draft.training,
           consumed: draft.consumed,
-          burned: draft.burned,
+          burned: effectiveBurned,
           lessonId: draft.lessonId,
           session: session,
         );
@@ -176,12 +189,15 @@ class CalorieTrackingController {
   }
 
   /// Удаляет запись в архив с обязательным примечанием и аудитом.
+  ///
+  /// Доступно сотрудникам либо клиенту с личным правом
+  /// `calorie_tracking.archive` — только для собственных записей.
   static Future<Response> deleteCalorieTrackingEntry(
     Request request,
     String id,
   ) async {
     try {
-      final user = _requireStaff(request);
+      final user = _requireUser(request);
       final body = await _readJsonObject(request);
       final reason = (body['reason'] ?? '').toString().trim();
       if (reason.isEmpty) {
@@ -199,6 +215,7 @@ class CalorieTrackingController {
         if (old == null || old['archived_at'] != null) {
           throw const NotFoundException('Запись учёта калорий не найдена.');
         }
+        _ensureCanModifyEntry(old, user);
         await database.clients.archiveCalorieTrackingEntry(
           id: id,
           archivedBy: user.id,
@@ -238,14 +255,14 @@ class CalorieTrackingController {
     return user;
   }
 
-  static User _requireStaff(Request request) {
-    final user = _requireUser(request);
-    if (!AccessPolicy.isStaff(user)) {
+  /// Сотрудник может менять любую запись; клиент — только свою.
+  static void _ensureCanModifyEntry(Map<String, dynamic> entry, User user) {
+    if (AccessPolicy.isStaff(user)) return;
+    if (entry['user_id'] != user.id) {
       throw const ForbiddenException(
-        'Изменять и удалять записи учёта калорий могут только сотрудники.',
+        'Можно изменять и удалять только свои записи учёта калорий.',
       );
     }
-    return user;
   }
 
   static String _targetClientIdForRead(Request request, User user) {

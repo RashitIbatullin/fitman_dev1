@@ -128,12 +128,9 @@ class CalorieTrackingScreen extends ConsumerWidget {
     );
     final permissions =
         ref.watch(myPermissionsProvider).valueOrNull ?? const <String>{};
-    final selectedRole = ref.watch(authProvider).value?.selectedRole;
-    final isStaff = AppAccess.isStaffSelected(selectedRole);
     final canCreate = permissions.contains('calorie_tracking.create');
-    final canEdit = isStaff && permissions.contains('calorie_tracking.edit');
-    final canDelete =
-        isStaff && permissions.contains('calorie_tracking.archive');
+    final canEdit = permissions.contains('calorie_tracking.edit');
+    final canDelete = permissions.contains('calorie_tracking.archive');
 
     return Stack(
       children: [

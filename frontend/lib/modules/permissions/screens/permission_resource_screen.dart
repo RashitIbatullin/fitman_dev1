@@ -130,11 +130,13 @@ class PermissionResourceUserScreen extends ConsumerWidget {
     required this.userId,
     required this.resourceCode,
     this.userLabel,
+    this.clientMode = false,
   });
 
   final String userId;
   final String resourceCode;
   final String? userLabel;
+  final bool clientMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -187,17 +189,27 @@ class PermissionResourceUserScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              const PermissionsHint(
-                'Личное право перекрывает роль: можно выдать недостающее '
-                'или отозвать лишнее. Сброс возвращает права роли.',
+              PermissionsHint(
+                clientMode
+                    ? 'Просмотр и создание своих записей — базовые права '
+                          'клиента. Дополнительно можно разрешить изменение '
+                          'и удаление; сброс возвращает базовые права.'
+                    : 'Личное право перекрывает роль: можно выдать '
+                          'недостающее или отозвать лишнее. Сброс возвращает '
+                          'права роли.',
               ),
               const SizedBox(height: 4),
               for (final permission in resource.permissions)
-                _UserActionTile(
-                  userId: userId,
-                  permission: permission,
-                  view: view,
-                ),
+                if (clientMode &&
+                    !clientPersonalPermissionCodes.contains(permission.code))
+                  _FixedUserActionTile(permission: permission)
+                else
+                  _UserActionTile(
+                    userId: userId,
+                    permission: permission,
+                    view: view,
+                    clientMode: clientMode,
+                  ),
             ],
           );
         },
@@ -211,11 +223,13 @@ class _UserActionTile extends ConsumerWidget {
     required this.userId,
     required this.permission,
     required this.view,
+    this.clientMode = false,
   });
 
   final String userId;
   final PermissionInfo permission;
   final UserPermissionView view;
+  final bool clientMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -228,7 +242,7 @@ class _UserActionTile extends ConsumerWidget {
       child: ListTile(
         title: Text(capitalizeAction(permission.actionTitleText)),
         subtitle: override == null
-            ? const Text('Право роли')
+            ? Text(clientMode ? 'Не выдано' : 'Право роли')
             : Text(
                 override.allowed ? 'Личное разрешение' : 'Личный запрет',
                 style: TextStyle(
@@ -291,6 +305,29 @@ class _UserActionTile extends ConsumerWidget {
   void _showError(BuildContext context, Object error) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Не удалось сохранить право: $error')),
+    );
+  }
+}
+
+/// Базовое право клиента, которое нельзя менять персонально.
+class _FixedUserActionTile extends StatelessWidget {
+  const _FixedUserActionTile({required this.permission});
+
+  final PermissionInfo permission;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        title: Text(capitalizeAction(permission.actionTitleText)),
+        subtitle: const Text('Базовое право клиента'),
+        trailing: Icon(
+          Icons.lock_outline,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 }

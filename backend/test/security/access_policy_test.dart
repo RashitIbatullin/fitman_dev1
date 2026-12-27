@@ -401,6 +401,10 @@ void main() {
       expect(AccessPolicy.allows(client, 'calorie_tracking.edit'), isFalse);
       expect(AccessPolicy.allows(client, 'calorie_tracking.archive'), isFalse);
       expect(ResourceCatalog.byCode['calorie_tracking']?.group, 'Клиенты');
+      expect(AccessPolicy.clientPersonalPermissions, {
+        'calorie_tracking.edit',
+        'calorie_tracking.archive',
+      });
     });
   });
 }

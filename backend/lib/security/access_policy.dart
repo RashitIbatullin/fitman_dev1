@@ -261,6 +261,15 @@ abstract final class AccessPolicy {
     },
   };
 
+  /// Права, которые администратор может выдать клиенту персонально.
+  ///
+  /// Базовые права клиента фиксированы; индивидуально разрешаем только
+  /// изменение и удаление собственных записей учёта калорий.
+  static const Set<String> clientPersonalPermissions = {
+    'calorie_tracking.edit',
+    'calorie_tracking.archive',
+  };
+
   static Set<String> rolesOf(User user) {
     return user.roles.map((role) => role.name).toSet();
   }

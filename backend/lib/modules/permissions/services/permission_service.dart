@@ -283,9 +283,9 @@ class PermissionService {
     _validatePermission(permission);
 
     return _database.runTx((session) async {
-      // Матрица настраивает только сотрудников: у клиента и исполнителя
-      // права фиксированы кодом и личными исключениями не меняются.
-      await _ensureStaffUser(userId, session);
+      // Сотрудникам доступны любые персональные права; клиенту можно
+      // выдать только изменение и удаление записей учёта калорий.
+      await _ensureCanSetOverride(userId, permission, session);
 
       final before = await _repository.getOverridesForUser(
         userId,
@@ -644,8 +644,12 @@ class PermissionService {
     }
   }
 
-  /// Проверяет, что у пользователя есть роль сотрудника.
-  Future<void> _ensureStaffUser(String userId, Session session) async {
+  /// Проверяет, что пользователю можно выдать или отозвать это право.
+  Future<void> _ensureCanSetOverride(
+    String userId,
+    String permission,
+    Session session,
+  ) async {
     await _ensureUser(userId, session);
     final result = await session.execute(
       Sql.named('''
@@ -657,11 +661,21 @@ class PermissionService {
       parameters: {'userId': userId},
     );
     final roles = result.map((row) => row[0] as String).toSet();
-    if (!roles.any(RoleCatalog.isStaff)) {
+    if (roles.any(RoleCatalog.isStaff)) {
+      return;
+    }
+    if (roles.contains('client') &&
+        AccessPolicy.clientPersonalPermissions.contains(permission)) {
+      return;
+    }
+    if (roles.contains('client')) {
       throw const ValidationException(
-        'Личные права настраиваются только для сотрудников',
+        'Клиенту можно разрешить только изменение и удаление записей учёта калорий',
       );
     }
+    throw const ValidationException(
+      'Личные права недоступны для этой роли',
+    );
   }
 
   void _applyOverrides(Set<String> target, Map<String, bool> overrides) {
