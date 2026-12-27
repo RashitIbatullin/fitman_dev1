@@ -42,14 +42,45 @@ abstract class ClientRepository {
       String measurementId, String archivedBy, String archivedReason);
   Future<void> unarchiveAnthropometryMeasurement(String measurementId);
 
-  Future<List<Map<String, dynamic>>> getCalorieTrackingData(String clientId);
-  Future<void> addCalorieTrackingEntry({
+  Future<List<Map<String, dynamic>>> getCalorieTrackingData(
+    String clientId, {
+    Session? session,
+  });
+  Future<Map<String, dynamic>?> getCalorieTrackingEntryById(
+    String id, {
+    Session? session,
+  });
+  Future<bool> hasCalorieTrackingEntryForLesson({
+    required String clientId,
+    required String lessonId,
+    String? excludeId,
+    Session? session,
+  });
+  Future<String> addCalorieTrackingEntry({
     required String clientId,
     required String createdBy,
     required DateTime date,
     required String training,
     required int consumed,
     required int burned,
+    String? lessonId,
+    Session? session,
+  });
+  Future<void> updateCalorieTrackingEntry({
+    required String id,
+    required String updatedBy,
+    required DateTime date,
+    required String training,
+    required int consumed,
+    required int burned,
+    String? lessonId,
+    Session? session,
+  });
+  Future<void> archiveCalorieTrackingEntry({
+    required String id,
+    required String archivedBy,
+    required String reason,
+    Session? session,
   });
   Future<Map<String, dynamic>> getProgressData(String clientId);
   Future<Map<String, dynamic>> getBioimpedanceData(String clientId);
@@ -280,32 +311,68 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
 
   @override
   Future<List<Map<String, dynamic>>> getCalorieTrackingData(
-      String clientId) async {
+    String clientId, {
+    Session? session,
+  }) async {
     try {
-      final conn = await _connection;
+      final conn = session ?? await _connection;
       final result = await conn.execute(
         Sql.named('''
-          SELECT date, created_at, created_by, training, consumed, burned,
-                 consumed - burned AS balance
-            FROM calorie_tracking_entries
-           WHERE user_id = CAST(@clientId AS uuid)
-             AND archived_at IS NULL
-           ORDER BY date DESC, created_at DESC
+          SELECT e.id, e.user_id, e.date, e.created_at, e.created_by,
+                 e.lesson_id, e.training, e.consumed, e.burned,
+                 e.consumed - e.burned AS balance,
+                 COALESCE(l.format, ts.format) AS lesson_format,
+                 CASE
+                   WHEN COALESCE(l.format, ts.format) = 2 THEN 'Мини-группа'
+                   WHEN COALESCE(l.format, ts.format) = 3 THEN 'Групповое'
+                   WHEN COALESCE(l.format, ts.format) = 1
+                     THEN 'Индивидуальное'
+                   ELSE NULL
+                 END AS lesson_format_title,
+                 ts.id AS training_slot_id,
+                 CASE
+                   WHEN ts.id IS NULL THEN NULL
+                   ELSE CONCAT_WS(
+                     ' · ',
+                     COALESCE(
+                       g.name,
+                       tp.name,
+                       NULLIF(e.training, ''),
+                       'Слот'
+                     ),
+                     NULLIF(r.name, ''),
+                     NULLIF(
+                       TRIM(
+                         CONCAT_WS(
+                           ' ',
+                           NULLIF(tr.last_name, ''),
+                           CASE
+                             WHEN NULLIF(tr.first_name, '') IS NOT NULL
+                               THEN LEFT(tr.first_name, 1) || '.'
+                             ELSE NULL
+                           END
+                         )
+                       ),
+                       ''
+                     )
+                   )
+                 END AS training_slot_title
+            FROM calorie_tracking_entries e
+            LEFT JOIN lessons l ON l.id = e.lesson_id
+            LEFT JOIN training_slots ts ON ts.id = l.training_slot_id
+            LEFT JOIN training_plan_templates tp ON tp.id = ts.plan_id
+            LEFT JOIN training_groups g ON g.id = ts.group_id
+            LEFT JOIN rooms r ON r.id = ts.room_id
+            LEFT JOIN users tr ON tr.id = ts.trainer_id
+           WHERE e.user_id = CAST(@clientId AS uuid)
+             AND e.archived_at IS NULL
+           ORDER BY e.date DESC, e.created_at DESC
         '''),
         parameters: {'clientId': clientId},
       );
 
       return result.map((row) {
-        final map = row.toColumnMap();
-        return <String, dynamic>{
-          'date': (map['date'] as DateTime).toIso8601String(),
-          'created_at': (map['created_at'] as DateTime).toIso8601String(),
-          'created_by': map['created_by']?.toString(),
-          'training': map['training'] as String? ?? '',
-          'consumed': (map['consumed'] as num?)?.toInt() ?? 0,
-          'burned': (map['burned'] as num?)?.toInt() ?? 0,
-          'balance': (map['balance'] as num?)?.toInt() ?? 0,
-        };
+        return _calorieTrackingRowToMap(row.toColumnMap());
       }).toList();
     } catch (e) {
       appLog.error('❌ getCalorieTrackingData error: $e');
@@ -314,24 +381,88 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
   }
 
   @override
-  Future<void> addCalorieTrackingEntry({
+  Future<Map<String, dynamic>?> getCalorieTrackingEntryById(
+    String id, {
+    Session? session,
+  }) async {
+    try {
+      final conn = session ?? await _connection;
+      final result = await conn.execute(
+        Sql.named('''
+          SELECT id, user_id, date, created_at, created_by, lesson_id,
+                 training, consumed, burned,
+                 consumed - burned AS balance,
+                 archived_at, archived_by, archived_reason
+            FROM calorie_tracking_entries
+           WHERE id = CAST(@id AS uuid)
+        '''),
+        parameters: {'id': id},
+      );
+      if (result.isEmpty) return null;
+      return _calorieTrackingRowToMap(result.first.toColumnMap());
+    } catch (e) {
+      appLog.error('❌ getCalorieTrackingEntryById error: $e');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<bool> hasCalorieTrackingEntryForLesson({
+    required String clientId,
+    required String lessonId,
+    String? excludeId,
+    Session? session,
+  }) async {
+    try {
+      final conn = session ?? await _connection;
+      final result = await conn.execute(
+        Sql.named('''
+          SELECT 1
+            FROM calorie_tracking_entries
+           WHERE user_id = CAST(@clientId AS uuid)
+             AND lesson_id = CAST(@lessonId AS uuid)
+             AND archived_at IS NULL
+             AND (CAST(@excludeId AS uuid) IS NULL
+                  OR id <> CAST(@excludeId AS uuid))
+           LIMIT 1
+        '''),
+        parameters: {
+          'clientId': clientId,
+          'lessonId': lessonId,
+          'excludeId': excludeId,
+        },
+      );
+      return result.isNotEmpty;
+    } catch (e) {
+      appLog.error('❌ hasCalorieTrackingEntryForLesson error: $e');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<String> addCalorieTrackingEntry({
     required String clientId,
     required String createdBy,
     required DateTime date,
     required String training,
     required int consumed,
     required int burned,
+    String? lessonId,
+    Session? session,
   }) async {
     try {
-      final conn = await _connection;
-      await conn.execute(
+      final conn = session ?? await _connection;
+      final result = await conn.execute(
         Sql.named('''
           INSERT INTO calorie_tracking_entries (
-            user_id, date, training, consumed, burned, created_by, updated_by
+            user_id, date, training, consumed, burned, lesson_id,
+            created_by, updated_by
           ) VALUES (
             CAST(@clientId AS uuid), CAST(@date AS timestamptz), @training,
-            @consumed, @burned, CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
+            @consumed, @burned, CAST(@lessonId AS uuid),
+            CAST(@createdBy AS uuid), CAST(@createdBy AS uuid)
           )
+          RETURNING id
         '''),
         parameters: {
           'clientId': clientId,
@@ -340,12 +471,113 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
           'training': training,
           'consumed': consumed,
           'burned': burned,
+          'lessonId': lessonId,
         },
       );
+      return result.first[0].toString();
     } catch (e) {
       appLog.error('❌ addCalorieTrackingEntry error: $e');
       rethrow;
     }
+  }
+
+  @override
+  Future<void> updateCalorieTrackingEntry({
+    required String id,
+    required String updatedBy,
+    required DateTime date,
+    required String training,
+    required int consumed,
+    required int burned,
+    String? lessonId,
+    Session? session,
+  }) async {
+    try {
+      final conn = session ?? await _connection;
+      await conn.execute(
+        Sql.named('''
+          UPDATE calorie_tracking_entries
+             SET date = CAST(@date AS timestamptz),
+                 training = @training,
+                 consumed = @consumed,
+                 burned = @burned,
+                 lesson_id = CAST(@lessonId AS uuid),
+                 updated_at = NOW(),
+                 updated_by = CAST(@updatedBy AS uuid)
+           WHERE id = CAST(@id AS uuid)
+             AND archived_at IS NULL
+        '''),
+        parameters: {
+          'id': id,
+          'updatedBy': updatedBy,
+          'date': date,
+          'training': training,
+          'consumed': consumed,
+          'burned': burned,
+          'lessonId': lessonId,
+        },
+      );
+    } catch (e) {
+      appLog.error('❌ updateCalorieTrackingEntry error: $e');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> archiveCalorieTrackingEntry({
+    required String id,
+    required String archivedBy,
+    required String reason,
+    Session? session,
+  }) async {
+    try {
+      final conn = session ?? await _connection;
+      await conn.execute(
+        Sql.named('''
+          UPDATE calorie_tracking_entries
+             SET archived_at = NOW(),
+                 archived_by = CAST(@archivedBy AS uuid),
+                 archived_reason = @reason,
+                 updated_at = NOW(),
+                 updated_by = CAST(@archivedBy AS uuid)
+           WHERE id = CAST(@id AS uuid)
+             AND archived_at IS NULL
+        '''),
+        parameters: {
+          'id': id,
+          'archivedBy': archivedBy,
+          'reason': reason,
+        },
+      );
+    } catch (e) {
+      appLog.error('❌ archiveCalorieTrackingEntry error: $e');
+      rethrow;
+    }
+  }
+
+  /// Преобразует строку `calorie_tracking_entries` в JSON-контракт модели.
+  Map<String, dynamic> _calorieTrackingRowToMap(Map<String, dynamic> map) {
+    return <String, dynamic>{
+      'id': map['id']?.toString(),
+      'user_id': map['user_id']?.toString(),
+      'lesson_id': map['lesson_id']?.toString(),
+      'lesson_format': (map['lesson_format'] as num?)?.toInt(),
+      'lesson_format_title': map['lesson_format_title'] as String?,
+      'training_slot_id': map['training_slot_id']?.toString(),
+      'training_slot_title': map['training_slot_title'] as String?,
+      'date': (map['date'] as DateTime).toIso8601String(),
+      'created_at': (map['created_at'] as DateTime).toIso8601String(),
+      'created_by': map['created_by']?.toString(),
+      'training': map['training'] as String? ?? '',
+      'consumed': (map['consumed'] as num?)?.toInt() ?? 0,
+      'burned': (map['burned'] as num?)?.toInt() ?? 0,
+      'balance': (map['balance'] as num?)?.toInt() ?? 0,
+      'archived_at': map['archived_at'] == null
+          ? null
+          : (map['archived_at'] as DateTime).toIso8601String(),
+      'archived_by': map['archived_by']?.toString(),
+      'archived_reason': map['archived_reason'],
+    };
   }
 
   @override

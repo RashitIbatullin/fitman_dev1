@@ -263,7 +263,7 @@ class _DashboardBody extends StatelessWidget {
       items.add(
         _AttentionItem(
           icon: Icons.build_circle_outlined,
-          title: 'Открытые заявки ТО',
+          title: 'Открытые заявки на ТО оборудования',
           subtitle: 'Оборудование в работе',
           count: maintenance,
           onTap: () => _open(context, const MaintenanceDashboardScreen()),
@@ -686,7 +686,7 @@ List<_MetricCard> _adminMetricCards(
     ),
     _MetricCard(
       icon: Icons.build_outlined,
-      title: 'Заявки ТО',
+      title: 'ТО оборудования',
       value: summary.maintenance.openCount,
       caption: 'в работе',
       onTap: () => _open(context, const MaintenanceDashboardScreen()),
@@ -914,7 +914,7 @@ List<_QuickActionData> _managerQuickActions(String? managerId) {
     ),
     _QuickActionData(
       icon: Icons.build_circle_outlined,
-      label: 'Заявки ТО',
+      label: 'ТО оборудования',
       page: const MaintenanceDashboardScreen(),
     ),
   ];

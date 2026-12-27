@@ -100,7 +100,7 @@ void main() {
     expect(find.text('Быстрые действия'), findsNothing);
     expect(find.text('Оборудование'), findsOneWidget);
     expect(find.text('Чаты'), findsOneWidget);
-    expect(find.text('Заявки ТО'), findsNothing);
+    expect(find.text('ТО оборудования'), findsNothing);
     expect(find.text('Новые заявки'), findsNothing);
     expect(find.text('Требует внимания'), findsNothing);
     expect(find.text('Последние действия'), findsNothing);

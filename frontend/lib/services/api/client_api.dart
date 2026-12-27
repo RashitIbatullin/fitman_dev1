@@ -125,6 +125,35 @@ class ClientApiService extends BaseApiService {
     );
   }
 
+  /// Изменяет запись учёта калорий. Доступно сотрудникам с правом изменения.
+  Future<void> updateCalorieTrackingEntry({
+    required String id,
+    required DateTime date,
+    required String training,
+    required int consumed,
+    required int burned,
+    String? lessonId,
+  }) async {
+    await put(
+      '/api/client/calorie-tracking/$id',
+      body: {
+        'date': date.toUtc().toIso8601String(),
+        'training': training,
+        'consumed': consumed,
+        'burned': burned,
+        'lessonId': ?lessonId,
+      },
+    );
+  }
+
+  /// Удаляет запись учёта калорий в архив. Примечание обязательно.
+  Future<void> deleteCalorieTrackingEntry({
+    required String id,
+    required String reason,
+  }) async {
+    await delete('/api/client/calorie-tracking/$id', body: {'reason': reason});
+  }
+
   /// Предпочтения по времени.
   ///
   /// Без [clientId] возвращаются свои предпочтения (просмотр для клиента),

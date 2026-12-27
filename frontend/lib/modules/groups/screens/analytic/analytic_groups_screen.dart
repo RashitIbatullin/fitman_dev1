@@ -15,6 +15,7 @@ class AnalyticGroupsScreen extends ConsumerStatefulWidget {
 class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
   String _searchQuery = '';
   bool? _isArchivedFilter; // null for 'All', true for 'Archived', false for 'Not Archived'
+  AnalyticGroupType? _typeFilter;
   final _searchController = TextEditingController();
 
   @override
@@ -37,7 +38,14 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
 
   AppBar _buildAppBar() {
     return AppBar(
-      title: const Text('Аналитические группы'),
+      title: Text(
+        'Аналитические группы',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 
@@ -47,11 +55,10 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
       child: TextField(
         controller: _searchController,
         decoration: InputDecoration(
-          labelText: 'Поиск по названию',
+          hintText: 'Поиск по названию',
           prefixIcon: const Icon(Icons.search),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8.0),
-          ),
+          border: const OutlineInputBorder(),
+          isDense: true,
         ),
       ),
     );
@@ -60,17 +67,28 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
   Widget _buildFilterChips() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 8.0),
       child: Row(
         children: [
           ChoiceChip(
-            label: const Text('Все (Архив)'),
+            label: const Text('Все'),
             selected: _isArchivedFilter == null,
             onSelected: (selected) {
               setState(() {
                 _isArchivedFilter = null;
               });
             },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 8.0),
+            child: ChoiceChip(
+              label: const Text('Активные'),
+              selected: _isArchivedFilter == false,
+              onSelected: (selected) {
+                setState(() {
+                  _isArchivedFilter = selected ? false : null;
+                });
+              },
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(left: 8.0),
@@ -84,18 +102,61 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
               },
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(left: 8.0),
-            child: ChoiceChip(
-              label: const Text('Неархивные'),
-              selected: _isArchivedFilter == false,
-              onSelected: (selected) {
-                setState(() {
-                  _isArchivedFilter = selected ? false : null;
-                });
-              },
-            ),
+        ],
+      ),
+    );
+  }
+
+  String _typeLabel(AnalyticGroupType type) {
+    switch (type) {
+      case AnalyticGroupType.corporate:
+        return 'Корпоративная';
+      case AnalyticGroupType.demographic:
+        return 'Демографическая';
+      case AnalyticGroupType.financial:
+        return 'Финансовая';
+      case AnalyticGroupType.behavioral:
+        return 'Поведенческая';
+      case AnalyticGroupType.custom:
+        return 'Произвольная';
+    }
+  }
+
+  Widget _buildTypeFilter() {
+    return DropdownButtonFormField<AnalyticGroupType?>(
+      key: ValueKey('analytic-type-filter-${_typeFilter?.name ?? 'all'}'),
+      initialValue: _typeFilter,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Тип группы',
+        border: OutlineInputBorder(),
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      ),
+      items: [
+        const DropdownMenuItem<AnalyticGroupType?>(
+          value: null,
+          child: Text('Все типы'),
+        ),
+        for (final type in AnalyticGroupType.values)
+          DropdownMenuItem<AnalyticGroupType?>(
+            value: type,
+            child: Text(_typeLabel(type)),
           ),
+      ],
+      onChanged: (value) => setState(() => _typeFilter = value),
+    );
+  }
+
+  Widget _buildTypeAndArchiveFilters() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(flex: 2, child: _buildTypeFilter()),
+          const SizedBox(width: 8),
+          Flexible(flex: 3, child: _buildFilterChips()),
         ],
       ),
     );
@@ -105,24 +166,43 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
     return Expanded(
       child: groupsAsyncValue.when(
         data: (groups) {
-          if (groups.isEmpty) {
+          final filteredGroups = _typeFilter == null
+              ? groups
+              : groups.where((group) => group.type == _typeFilter).toList();
+          if (filteredGroups.isEmpty) {
             return const Center(child: Text('Нет аналитических групп, соответствующих фильтру.'));
           }
           return Padding(
             padding: const EdgeInsets.only(bottom: 80.0),
             child: ListView.builder(
-              itemCount: groups.length,
+              itemCount: filteredGroups.length,
               itemBuilder: (context, index) {
-                final group = groups[index];
+                final group = filteredGroups[index];
                 return AnalyticGroupCard(
                   group: group,
                   onTap: () async {
+                    if (group.id == null) return;
                     await Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (context) => AnalyticGroupEditScreen(groupId: group.id?.toString()),
+                        builder: (context) => AnalyticGroupViewScreen(
+                          groupId: group.id!,
+                        ),
                       ),
                     );
-                    // Refresh the list after editing
+                    // Обновляем список после возможного редактирования.
+                    ref.invalidate(analyticGroupsProvider(
+                      searchQuery: _searchQuery,
+                      isArchived: _isArchivedFilter,
+                    ));
+                  },
+                  onEdit: () async {
+                    if (group.id == null) return;
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            AnalyticGroupEditScreen(groupId: group.id),
+                      ),
+                    );
                     ref.invalidate(analyticGroupsProvider(
                       searchQuery: _searchQuery,
                       isArchived: _isArchivedFilter,
@@ -133,8 +213,10 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
                     final confirmed = await showDialog<bool>(
                       context: context,
                       builder: (context) => AlertDialog(
-                        title: const Text('Подтвердите удаление'),
-                        content: Text('Вы уверены, что хотите удалить группу "${group.name}"?'),
+                        title: const Text('Архивировать группу?'),
+                        content: Text(
+                          'Группа «${group.name}» будет перенесена в архив.',
+                        ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(false),
@@ -142,7 +224,7 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
                           ),
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(true),
-                            child: const Text('Удалить'),
+                            child: const Text('Архивировать'),
                           ),
                         ],
                       ),
@@ -196,7 +278,7 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
       body: Column(
         children: [
           _buildSearchBar(),
-          _buildFilterChips(),
+          _buildTypeAndArchiveFilters(),
           const Divider(),
           _buildGroupList(analyticGroupsAsyncValue),
         ],

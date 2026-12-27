@@ -24,6 +24,9 @@ import '../security/access_policy.dart';
 import '../modules/clients/controllers/dashboard_controller.dart';
 import '../modules/clients/controllers/anthropometry_controller.dart';
 import '../modules/clients/controllers/calorie_tracking_controller.dart';
+import '../modules/timesheets/controllers/timesheet_controller.dart';
+import '../modules/timesheets/repositories/timesheet_repository.dart';
+import '../modules/timesheets/services/timesheet_service.dart';
 import '../modules/clients/controllers/progress_controller.dart';
 import '../controllers/catalogs/work_schedule_controller.dart';
 import '../modules/clients/controllers/client_preference_controller.dart';
@@ -167,6 +170,9 @@ final _permissionController = PermissionController(_permissionService);
 final _catalogAdminRepository = CatalogAdminRepository(_db);
 final _catalogAdminService = CatalogAdminService(_catalogAdminRepository, _db);
 final _catalogAdminController = CatalogAdminController(_catalogAdminService);
+final _timesheetRepository = TimesheetRepository(_db);
+final _timesheetService = TimesheetService(_timesheetRepository);
+final _timesheetController = TimesheetController(_timesheetService);
 
 final _loginPageRepository = LoginPageRepositoryImpl(_db);
 final _loginPageService = LoginPageService(_loginPageRepository);
@@ -754,6 +760,11 @@ final Router router = Router()
     '/api/schedule',
     (Request request) => _guardByPath(ScheduleController.getSchedule)(request),
   )
+  ..get(
+    '/api/timesheets',
+    (Request request) =>
+        _guardByPath(_timesheetController.getTimesheet)(request),
+  )
   ..post(
     '/api/schedule',
     (Request request) =>
@@ -1184,14 +1195,28 @@ final Router router = Router()
   )
   ..get(
     '/api/client/calorie-tracking',
-    (Request request) => _protectedHandler(
+    (Request request) => _guardByPath(
       CalorieTrackingController.getCalorieTrackingDataForClient,
     )(request),
   )
   ..post(
     '/api/client/calorie-tracking',
-    (Request request) => _protectedHandler(
+    (Request request) => _guardByPath(
       CalorieTrackingController.addCalorieTrackingEntry,
+    )(request),
+  )
+  ..put(
+    '/api/client/calorie-tracking/<id>',
+    (Request request, String id) => _guardByPath(
+      (Request req) =>
+          CalorieTrackingController.updateCalorieTrackingEntry(req, id),
+    )(request),
+  )
+  ..delete(
+    '/api/client/calorie-tracking/<id>',
+    (Request request, String id) => _guardByPath(
+      (Request req) =>
+          CalorieTrackingController.deleteCalorieTrackingEntry(req, id),
     )(request),
   )
   ..get(

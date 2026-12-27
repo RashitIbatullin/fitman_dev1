@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 
+/// Права, которые администратор может выдать клиенту персонально.
+const Set<String> clientPersonalPermissionCodes = {
+  'calorie_tracking.edit',
+  'calorie_tracking.archive',
+};
+
 /// Подсказка под заголовком раздела.
 class PermissionsHint extends StatelessWidget {
   const PermissionsHint(this.text, {super.key});

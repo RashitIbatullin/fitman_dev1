@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../employees/screens/competency_screen.dart';
 import '../screens/dashboard/equipment_dashboard_screen.dart';
 import '../screens/maintenance/maintenance_dashboard_screen.dart';
+import '../screens/standards/repair_time_standards_screen.dart';
+import '../screens/type/equipment_types_list_screen.dart';
 
 /// Подменю «Оборудование» для бокового меню сотрудников.
 class EquipmentDrawerSection extends StatelessWidget {
@@ -31,8 +33,20 @@ class EquipmentDrawerSection extends StatelessWidget {
         ),
         _tile(
           context,
+          icon: Icons.category_outlined,
+          title: 'Типы оборудования',
+          page: const EquipmentTypesListScreen(),
+        ),
+        _tile(
+          context,
+          icon: Icons.timer_outlined,
+          title: 'Нормативы времени ремонта',
+          page: const RepairTimeStandardsScreen(),
+        ),
+        _tile(
+          context,
           icon: Icons.build_outlined,
-          title: 'Заявки ТО',
+          title: 'ТО оборудования',
           page: const MaintenanceDashboardScreen(),
         ),
         _tile(

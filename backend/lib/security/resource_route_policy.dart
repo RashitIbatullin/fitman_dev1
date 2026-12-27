@@ -135,6 +135,7 @@ abstract final class ResourceRoutePolicy {
     ResourceRouteRule(['api', 'analytic_groups'], 'analytic_groups'),
     ResourceRouteRule(['api', 'group_schedules'], 'group_schedules'),
     ResourceRouteRule(['api', 'schedule'], 'schedule'),
+    ResourceRouteRule(['api', 'timesheets'], 'timesheets'),
     ResourceRouteRule(['api', 'training-slots'], 'training_slots'),
     ResourceRouteRule(['api', 'lessons'], 'training_slots'),
     ResourceRouteRule(['api', 'center-closures'], 'catalog.work_schedule'),
@@ -176,6 +177,11 @@ abstract final class ResourceRoutePolicy {
 
     // Клиенты и связи сотрудников.
     ResourceRouteRule(['api', 'admin', 'clients'], 'anthropometry'),
+    ResourceRouteRule([
+      'api',
+      'client',
+      'calorie-tracking',
+    ], 'calorie_tracking'),
     ResourceRouteRule(['api', 'clients', '*', 'preferences'], 'clients'),
     ResourceRouteRule(['api', 'clients', '*', 'services'], 'service_purchases'),
     ResourceRouteRule(['api', 'manager', 'clients'], 'clients'),

@@ -1,6 +1,8 @@
 import 'package:fitman_app/modules/catalogs/configs/catalog_configs.dart';
+import 'package:fitman_app/modules/catalogs/ui/catalog_dashboard_screen.dart';
 import 'package:fitman_app/modules/catalogs/ui/catalog_form_screen.dart';
 import 'package:fitman_app/modules/catalogs/ui/catalog_screen_config.dart';
+import 'package:fitman_app/modules/permissions/providers/permissions_provider.dart';
 import 'package:fitman_app/modules/users/providers/auth_provider.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
@@ -134,6 +136,44 @@ final _item = ExerciseSet.fromJson({
   ],
 });
 
+final _filterLayoutProvider =
+    FutureProvider.family<List<ExerciseSet>, bool>((ref, archived) async {
+      if (archived) return const <ExerciseSet>[];
+      return [
+        ExerciseSet(
+          id: 'set-1',
+          name: 'Баланс и кор',
+          levelName: 'Опытный',
+          createdByName: 'Администратор',
+          exerciseQty: 3,
+        ),
+      ];
+    });
+
+final _filterLayoutConfig = CatalogScreenConfig<ExerciseSet>(
+  path: 'exercise-sets-filter-test',
+  resource: 'catalog.exercise_sets',
+  title: 'Наборы упражнений',
+  singular: 'Набор упражнений',
+  icon: Icons.assignment,
+  provider: _filterLayoutProvider,
+  parse: ExerciseSet.fromJson,
+  toJson: (item) => item.toJson(),
+  titleOf: (item) => item.name,
+  groupOf: (item) => item.levelName ?? '',
+  metricOf: (item) => 'Упражнений: ${item.exerciseQty}',
+  searchTextOf: (item) => item.name,
+  archivedAtOf: (item) => item.archivedAt,
+  createdByOf: (item) => item.createdBy,
+  groupLabel: 'Уровень подготовки',
+  groupHint: 'Длинная подсказка про уровень подготовки.',
+  groupOptions: (ref) => const ['Опытный'],
+  ownerOf: (item) => item.createdByName ?? '',
+  fields: const [],
+  extraStatLabel: 'Упражнений всего',
+  extraStatValue: (all) => all.length.toString(),
+);
+
 List<CatalogOption> _levelOptions(WidgetRef ref) {
   return const [CatalogOption('level-1', 'Новичок', calorieMultiplier: 0.5)];
 }
@@ -149,6 +189,43 @@ void main() {
       (item) => item.key == 'levelTrainingId',
     );
     expect(field.hint, isNotEmpty);
+  });
+
+  testWidgets('фильтры набора: без подсказки, поля и архив в одну строку', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(
+            (ref) => AuthNotifier(ref, loadStoredUser: false),
+          ),
+          myPermissionsProvider.overrideWith((ref) async => <String>{}),
+        ],
+        child: MaterialApp(
+          home: CatalogDashboardScreen<ExerciseSet>(config: _filterLayoutConfig),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Уровень подготовки'), findsOneWidget);
+    expect(find.text('Автор'), findsOneWidget);
+    expect(find.text('Архив'), findsOneWidget);
+    expect(find.textContaining('Длинная подсказка'), findsNothing);
+
+    final dropdowns = find.byType(DropdownButtonFormField<String>);
+    expect(dropdowns, findsNWidgets(2));
+    final rowY = tester.getCenter(dropdowns.first).dy;
+    expect(tester.getCenter(dropdowns.last).dy, rowY);
+    expect(tester.getCenter(find.byType(FilterChip)).dy, rowY);
   });
 
   test('доступность новых упражнений, типов, наборов и планов выключена', () {

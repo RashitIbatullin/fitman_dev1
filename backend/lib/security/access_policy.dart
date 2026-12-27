@@ -70,7 +70,21 @@ abstract final class AccessPolicy {
       'instructor': _v,
     },
     'anthropometry': {'admin': _all, 'manager': _v, 'instructor': _vce},
+    // Учёт калорий ведут сотрудники центра; клиент вносит свои записи
+    // по фиксированным правам ниже и не может их менять или удалять.
+    'calorie_tracking': {
+      'admin': _all,
+      'manager': _all,
+      'trainer': _all,
+      'instructor': _all,
+    },
     'staff': {'admin': _all, 'manager': _v, 'trainer': _v, 'instructor': _v},
+    'timesheets': {
+      'admin': _all,
+      'manager': _v,
+      'trainer': _v,
+      'instructor': _v,
+    },
     'competencies': {'admin': _all},
     'training_groups': {
       'admin': _all,
@@ -234,10 +248,12 @@ abstract final class AccessPolicy {
       'catalog.training_plans.view',
       'catalog.exercises.view',
     },
-    // Клиент: своя карточка и дневник калорий (self-service, без прав),
-    // плюс чтение справочников и каталогов, без которых не работают
-    // его экраны.
+    // Клиент: своя карточка и дневник калорий (свои записи — просмотр и
+    // создание), плюс чтение справочников и каталогов, без которых не
+    // работают его экраны.
     'client': {
+      'calorie_tracking.view',
+      'calorie_tracking.create',
       'catalog.goals_training.view',
       'catalog.levels_training.view',
       'catalog.work_schedule.view',
@@ -249,6 +265,15 @@ abstract final class AccessPolicy {
       'chats.view',
       'chats.create',
     },
+  };
+
+  /// Права, которые администратор может выдать клиенту персонально.
+  ///
+  /// Базовые права клиента фиксированы; индивидуально разрешаем только
+  /// изменение и удаление собственных записей учёта калорий.
+  static const Set<String> clientPersonalPermissions = {
+    'calorie_tracking.edit',
+    'calorie_tracking.archive',
   };
 
   static Set<String> rolesOf(User user) {

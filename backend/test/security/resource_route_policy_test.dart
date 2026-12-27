@@ -266,6 +266,37 @@ void main() {
       expect(_resolve('GET', '/api/client/club-cards/42/qr'), isNull);
     });
 
+    test('учёт калорий: список, создание, изменение и удаление', () {
+      expect(
+        _resolve('GET', '/api/client/calorie-tracking')?.resource,
+        'calorie_tracking',
+      );
+      expect(
+        _resolve('GET', '/api/client/calorie-tracking')?.action,
+        ResourceAction.view,
+      );
+      expect(
+        _resolve('POST', '/api/client/calorie-tracking')?.action,
+        ResourceAction.create,
+      );
+      expect(
+        _resolve('PUT', '/api/client/calorie-tracking/42')?.action,
+        ResourceAction.edit,
+      );
+      expect(
+        _resolve('DELETE', '/api/client/calorie-tracking/42')?.action,
+        ResourceAction.archive,
+      );
+    });
+
+    test('табели: маршрут привязан к сущности timesheets', () {
+      expect(_resolve('GET', '/api/timesheets')?.resource, 'timesheets');
+      expect(
+        _resolve('GET', '/api/timesheets')?.action,
+        ResourceAction.view,
+      );
+    });
+
     test('каждая сущность таблицы существует в каталоге', () {
       for (final rule in ResourceRoutePolicy.rules) {
         expect(

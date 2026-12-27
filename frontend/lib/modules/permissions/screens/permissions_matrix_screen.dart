@@ -22,6 +22,7 @@ class PermissionsMatrixScreen extends ConsumerStatefulWidget {
 class _PermissionsMatrixScreenState
     extends ConsumerState<PermissionsMatrixScreen> {
   String? _selectedUserId;
+  bool _clientsMode = false;
 
   @override
   Widget build(BuildContext context) {
@@ -41,9 +42,16 @@ class _PermissionsMatrixScreenState
           children: [
             const _RolesTab(),
             _PersonalTab(
+              clientMode: _clientsMode,
               selectedUserId: _selectedUserId,
               onUserSelected: (userId) {
                 setState(() => _selectedUserId = userId);
+              },
+              onModeChanged: (value) {
+                setState(() {
+                  _clientsMode = value;
+                  _selectedUserId = null;
+                });
               },
             ),
           ],
@@ -100,7 +108,7 @@ class _RolesTab extends ConsumerWidget {
       context,
       title: 'Сбросить права к исходным?',
       message: 'Права всех ролей вернутся к исходным значениям, личные '
-          'права всех сотрудников будут удалены. Отменить это действие '
+          'права всех пользователей будут удалены. Отменить это действие '
           'нельзя.',
     );
     if (!confirmed || !context.mounted) return;
@@ -140,7 +148,7 @@ class _FixedRightsCard extends StatelessWidget {
       child: ExpansionTile(
         leading: const Icon(Icons.lock_outline),
         title: const Text('Фиксированные права'),
-        subtitle: const Text('Исполнитель и клиент — не настраиваются'),
+        subtitle: const Text('Базовые права ролей вне матрицы'),
         children: [
           for (final entry in entries)
             Padding(
@@ -257,51 +265,73 @@ class _ResourceTile extends StatelessWidget {
 
 class _PersonalTab extends ConsumerWidget {
   const _PersonalTab({
+    required this.clientMode,
     required this.selectedUserId,
     required this.onUserSelected,
+    required this.onModeChanged,
   });
 
+  final bool clientMode;
   final String? selectedUserId;
   final ValueChanged<String?> onUserSelected;
+  final ValueChanged<bool> onModeChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final usersAsync = ref.watch(permissionUsersProvider);
+    final usersAsync = ref.watch(permissionUsersProvider(clientMode));
 
     return usersAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stackTrace) => PermissionsErrorView(
         message: 'Не удалось загрузить пользователей',
         details: error.toString(),
-        onRetry: () => ref.invalidate(permissionUsersProvider),
+        onRetry: () => ref.invalidate(permissionUsersProvider(clientMode)),
       ),
       data: (users) {
-        // В матрице только сотрудники: клиенты и исполнители работают
-        // по фиксированным правилам и сюда не попадают.
-        final staffUsers = users.where(_hasStaffRole).toList();
-        final selected = _findUser(staffUsers, selectedUserId);
+        // Сотрудники настраиваются в матрице, клиенты — только персонально
+        // на изменение и удаление записей учёта калорий.
+        final candidates = clientMode
+            ? users.where(_isClientOnly).toList()
+            : users.where(_hasStaffRole).toList();
+        final selected = _findUser(candidates, selectedUserId);
         return Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-              child: DropdownButtonFormField<String>(
-                initialValue: selected?.id,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Пользователь',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final user in staffUsers)
-                    DropdownMenuItem(
-                      value: user.id,
-                      child: Text(
-                        _userLabel(user),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment<bool>(
+                      value: false,
+                      icon: Icon(Icons.badge_outlined),
+                      label: Text('Сотрудники'),
                     ),
-                ],
-                onChanged: onUserSelected,
+                    ButtonSegment<bool>(
+                      value: true,
+                      icon: Icon(Icons.person_outline),
+                      label: Text('Клиенты'),
+                    ),
+                  ],
+                  selected: {clientMode},
+                  onSelectionChanged: (selection) =>
+                      onModeChanged(selection.first),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              child: _PermissionUserField(
+                label: clientMode ? 'Клиент' : 'Сотрудник',
+                value: selected != null
+                    ? _userLabel(selected)
+                    : candidates.isEmpty
+                    ? (clientMode
+                          ? 'Нет клиентов для настройки'
+                          : 'Нет сотрудников с настраиваемыми правами')
+                    : 'Не выбран — нажмите для поиска',
+                enabled: candidates.isNotEmpty,
+                onTap: () => _pickUser(context, candidates, selected),
               ),
             ),
             if (selected != null)
@@ -320,21 +350,40 @@ class _PersonalTab extends ConsumerWidget {
               child: selected == null
                   ? Center(
                       child: Text(
-                        staffUsers.isEmpty
-                            ? 'Нет сотрудников с настраиваемыми правами'
-                            : 'Выберите пользователя',
+                        candidates.isEmpty
+                            ? ''
+                            : (clientMode
+                                  ? 'Найдите клиента через поиск'
+                                  : 'Найдите сотрудника через поиск'),
                         textAlign: TextAlign.center,
                       ),
                     )
                   : _UserResourcesList(
                       userId: selected.id,
                       userLabel: _userLabel(selected),
+                      clientMode: clientMode,
                     ),
             ),
           ],
         );
       },
     );
+  }
+
+  Future<void> _pickUser(
+    BuildContext context,
+    List<User> candidates,
+    User? selected,
+  ) async {
+    final user = await showDialog<User>(
+      context: context,
+      builder: (context) => _PermissionUserPickerDialog(
+        title: clientMode ? 'Выбор клиента' : 'Выбор сотрудника',
+        users: candidates,
+        selectedUserId: selected?.id,
+      ),
+    );
+    if (user != null) onUserSelected(user.id);
   }
 
   /// Снимает все личные права выбранного сотрудника.
@@ -367,11 +416,194 @@ class _PersonalTab extends ConsumerWidget {
   }
 }
 
+/// Поле выбора пользователя для персональных прав.
+class _PermissionUserField extends StatelessWidget {
+  const _PermissionUserField({
+    required this.label,
+    required this.value,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(4),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          suffixIcon: const Icon(Icons.search),
+          enabled: enabled,
+        ),
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: enabled
+              ? null
+              : theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.disabledColor,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Диалог поиска сотрудника или клиента для персональных прав.
+class _PermissionUserPickerDialog extends StatefulWidget {
+  const _PermissionUserPickerDialog({
+    required this.title,
+    required this.users,
+    this.selectedUserId,
+  });
+
+  final String title;
+  final List<User> users;
+  final String? selectedUserId;
+
+  @override
+  State<_PermissionUserPickerDialog> createState() =>
+      _PermissionUserPickerDialogState();
+}
+
+class _PermissionUserPickerDialogState
+    extends State<_PermissionUserPickerDialog> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
+
+  String _initial(String fullName) {
+    final trimmed = fullName.trim();
+    return trimmed.isEmpty ? '?' : trimmed.substring(0, 1).toUpperCase();
+  }
+
+  String _searchText(User user) =>
+      '${user.fullName} ${user.phone ?? ''} ${user.email ?? ''}'.toLowerCase();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final query = _query.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? widget.users
+        : widget.users.where((user) => _searchText(user).contains(query)).toList();
+
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 460,
+        height: MediaQuery.sizeOf(context).height * 0.6,
+        child: Column(
+          children: [
+            TextField(
+              controller: _searchController,
+              autofocus: true,
+              onChanged: (value) => setState(() => _query = value),
+              decoration: InputDecoration(
+                labelText: 'Поиск по ФИО, телефону или email',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Очистить поиск',
+                        onPressed: _clearSearch,
+                        icon: const Icon(Icons.clear),
+                      ),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Найдено: ${filtered.length}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Expanded(
+              child: filtered.isEmpty
+                  ? const Center(child: Text('Пользователи не найдены'))
+                  : ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final user = filtered[index];
+                        final contacts = [
+                          if ((user.phone ?? '').trim().isNotEmpty)
+                            user.phone!.trim(),
+                          if ((user.email ?? '').trim().isNotEmpty)
+                            user.email!.trim(),
+                        ];
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            child: Text(_initial(user.fullName)),
+                          ),
+                          title: Text(
+                            user.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: contacts.isEmpty
+                              ? null
+                              : Text(
+                                  contacts.join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                          trailing: user.id == widget.selectedUserId
+                              ? const Icon(Icons.check_circle)
+                              : null,
+                          onTap: () => Navigator.of(context).pop(user),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Отмена'),
+        ),
+      ],
+    );
+  }
+}
+
 class _UserResourcesList extends ConsumerWidget {
-  const _UserResourcesList({required this.userId, this.userLabel});
+  const _UserResourcesList({
+    required this.userId,
+    this.userLabel,
+    this.clientMode = false,
+  });
 
   final String userId;
   final String? userLabel;
+  final bool clientMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -389,6 +621,9 @@ class _UserResourcesList extends ConsumerWidget {
         if (matrix == null) {
           return const Center(child: CircularProgressIndicator());
         }
+        final calorieResource = clientMode
+            ? _findResource(matrix, 'calorie_tracking')
+            : null;
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
@@ -406,18 +641,37 @@ class _UserResourcesList extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 8),
-            const PermissionsHint(
-              'Личное право перекрывает роль: можно выдать недостающее '
-              'или отозвать лишнее.',
+            PermissionsHint(
+              clientMode
+                  ? 'Права клиента на учёт калорий.'
+                  : 'Личное право перекрывает роль: можно выдать '
+                        'недостающее или отозвать лишнее.',
             ),
-            for (final group in matrix.groups)
-              _UserGroupCard(
-                matrix: matrix,
-                group: group,
-                userId: userId,
-                userLabel: userLabel,
-                view: view,
-              ),
+            if (clientMode) ...[
+              const SizedBox(height: 8),
+              if (calorieResource == null)
+                const Text('Сущность «Учёт калорий» не найдена')
+              else
+                Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: _UserResourceTile(
+                    userId: userId,
+                    userLabel: userLabel,
+                    resource: calorieResource,
+                    view: view,
+                    clientMode: true,
+                  ),
+                ),
+            ] else
+              for (final group in matrix.groups)
+                _UserGroupCard(
+                  matrix: matrix,
+                  group: group,
+                  userId: userId,
+                  userLabel: userLabel,
+                  view: view,
+                ),
           ],
         );
       },
@@ -478,12 +732,14 @@ class _UserResourceTile extends StatelessWidget {
     required this.userLabel,
     required this.resource,
     required this.view,
+    this.clientMode = false,
   });
 
   final String userId;
   final String? userLabel;
   final PermissionResource resource;
   final UserPermissionView view;
+  final bool clientMode;
 
   @override
   Widget build(BuildContext context) {
@@ -509,6 +765,7 @@ class _UserResourceTile extends StatelessWidget {
               userId: userId,
               resourceCode: resource.code,
               userLabel: userLabel,
+              clientMode: clientMode,
             ),
           ),
         );
@@ -528,6 +785,17 @@ const Set<String> _staffRoleNames = {
 bool _hasStaffRole(User user) =>
     user.roles.any((role) => _staffRoleNames.contains(role.name));
 
+bool _isClientOnly(User user) =>
+    !_hasStaffRole(user) &&
+    user.roles.any((role) => role.name == 'client');
+
+PermissionResource? _findResource(PermissionMatrix matrix, String code) {
+  for (final resource in matrix.resources) {
+    if (resource.code == code) return resource;
+  }
+  return null;
+}
+
 User? _findUser(List<User> users, String? id) {
   if (id == null) return null;
   for (final user in users) {
@@ -537,6 +805,8 @@ User? _findUser(List<User> users, String? id) {
 }
 
 String _userLabel(User user) {
-  final roles = user.roles.map((role) => role.name).join(', ');
-  return roles.isEmpty ? user.fullName : '${user.fullName} ($roles)';
+  final phone = user.phone?.trim() ?? '';
+  final email = user.email?.trim() ?? '';
+  final contact = phone.isNotEmpty ? phone : email;
+  return contact.isEmpty ? user.fullName : '${user.fullName} · $contact';
 }

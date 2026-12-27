@@ -13,11 +13,11 @@ import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import 'manager/user_list_page.dart';
 import 'manager/timesheet_page.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
+import 'package:fitman_app/modules/groups/screens/analytic/analytic_groups_screen.dart';
 import 'package:fitman_app/modules/catalogs/widgets/exercises_drawer_section.dart';
 import 'package:fitman_app/modules/equipment/widgets/equipment_drawer_section.dart';
 
 import 'package:fitman_app/modules/services/screens/services_dashboard_screen.dart';
-import 'package:fitman_app/modules/club_cards/screens/club_card_tariffs_screen.dart';
 import 'package:fitman_app/modules/club_cards/screens/club_cards_screen.dart';
 import 'package:fitman_app/theme/theme_mode_tile.dart';
 import 'package:fitman_app/modules/leads/screens/leads_admin_screen.dart';
@@ -142,8 +142,6 @@ class ManagerDashboard extends ConsumerWidget {
               onTap: () => handleDrawerTap(const ChatListScreen()),
             ),
             const Divider(),
-            const ThemeModeTile(),
-            const Divider(),
             ListTile(
               leading: const Icon(Icons.calendar_today),
               title: const Text('Занятия'),
@@ -153,16 +151,6 @@ class ManagerDashboard extends ConsumerWidget {
               leading: const Icon(Icons.event_available),
               title: const Text('Слоты расписания'),
               onTap: () => handleDrawerTap(const TrainingSlotsScreen()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.insights),
-              title: const Text('Загрузка центра'),
-              onTap: () => handleDrawerTap(const CenterLoadScreen()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.access_time),
-              title: const Text('Табели'),
-              onTap: () => handleDrawerTap(const TimesheetPage()),
             ),
             ListTile(
               leading: const Icon(Icons.group),
@@ -176,15 +164,31 @@ class ManagerDashboard extends ConsumerWidget {
               employeeName: user.shortName,
             ),
             const ExercisesDrawerSection(),
+            ExpansionTile(
+              leading: const Icon(Icons.bar_chart),
+              title: const Text('Аналитика'),
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.analytics),
+                  title: const Text('Группы анализа'),
+                  onTap: () => handleDrawerTap(const AnalyticGroupsScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.insights),
+                  title: const Text('Загрузка центра'),
+                  onTap: () => handleDrawerTap(const CenterLoadScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.access_time),
+                  title: const Text('Табели'),
+                  onTap: () => handleDrawerTap(const TimesheetPage()),
+                ),
+              ],
+            ),
             ListTile(
               leading: const Icon(Icons.spa_outlined),
               title: const Text('Услуги'),
               onTap: () => handleDrawerTap(const ServicesDashboardScreen()),
-            ),
-            ListTile(
-              leading: const Icon(Icons.card_membership),
-              title: const Text('Виды клубных карт'),
-              onTap: () => handleDrawerTap(const ClubCardTariffsScreen()),
             ),
             ListTile(
               leading: const Icon(Icons.credit_card),
@@ -206,6 +210,8 @@ class ManagerDashboard extends ConsumerWidget {
                 _showLogoutDialog(context, ref);
               },
             ),
+            const Divider(),
+            const ThemeModeTile(),
           ],
         ),
       ),

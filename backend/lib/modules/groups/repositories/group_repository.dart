@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:postgres/postgres.dart';
 import '../../../config/database.dart';
 import '../../../errors/app_exception.dart';
@@ -399,50 +401,48 @@ class GroupRepository {
 
   // --- Analytic Group Methods ---
 
-  // --- Analytic Group Methods ---
+  AnalyticGroup _analyticGroupFromRow(ResultRow row) {
+    final map = Map<String, dynamic>.from(row.toColumnMap());
+    // Колонка в БД называется client_ids_cache, а контракт JSON — client_ids.
+    map['client_ids'] = map['client_ids_cache'] ?? const <dynamic>[];
+    if (map['conditions'] is List) {
+      map['conditions'] = (map['conditions'] as List)
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+    }
+    if (map['metadata'] is Map) {
+      map['metadata'] = Map<String, dynamic>.from(map['metadata'] as Map);
+    }
+    return AnalyticGroup.fromJson(map);
+  }
 
   Future<List<AnalyticGroup>> getAllAnalyticGroups({bool? isArchived}) async {
     final conn = await _db.connection;
-    final List<String> whereClauses = [];
-    final Map<String, dynamic> parameters = {};
-
-    if (isArchived != null) {
-      if (isArchived) {
-        whereClauses.add('archived_at IS NOT NULL');
-      } else {
-        whereClauses.add('archived_at IS NULL');
-      }
+    final String whereString;
+    if (isArchived == true) {
+      whereString = 'WHERE archived_at IS NOT NULL';
+    } else if (isArchived == false) {
+      whereString = 'WHERE archived_at IS NULL';
     } else {
-      // By default, only show non-archived groups if isArchived is not specified
-      whereClauses.add('archived_at IS NULL');
+      whereString = '';
     }
-
-    final whereString = whereClauses.isNotEmpty
-        ? 'WHERE ${whereClauses.join(' AND ')}'
-        : '';
     final results = await conn.execute(
-      Sql.named('SELECT * FROM analytic_groups $whereString'),
-      parameters: parameters,
+      Sql.named(
+        'SELECT * FROM analytic_groups $whereString ORDER BY name, id',
+      ),
     );
-    return results.map((row) {
-      final map = row.toColumnMap();
-      // Тела записей, SQL и ПДн в лог не пишем.
-      // Тела записей, SQL и ПДн в лог не пишем.
-      // Тела записей, SQL и ПДн в лог не пишем.
-      return AnalyticGroup.fromJson(map);
-    }).toList();
+    return results.map(_analyticGroupFromRow).toList();
   }
 
   Future<AnalyticGroup?> getAnalyticGroupById(String id) async {
     final conn = await _db.connection;
     final results = await conn.execute(
-      Sql.named(
-        'SELECT * FROM analytic_groups WHERE id = @id AND archived_at IS NULL',
-      ),
+      Sql.named('SELECT * FROM analytic_groups WHERE id = @id'),
       parameters: {'id': id},
     );
     if (results.isEmpty) return null;
-    return AnalyticGroup.fromJson(results.first.toColumnMap());
+    return _analyticGroupFromRow(results.first);
   }
 
   Future<AnalyticGroup> createAnalyticGroup(
@@ -454,11 +454,13 @@ class GroupRepository {
       Sql.named('''
         INSERT INTO analytic_groups (
           name, description, type, is_auto_update, conditions, metadata,
-          client_ids_cache, created_by, updated_by
+          client_ids_cache, last_updated_at, created_by, updated_by
         )
         VALUES (
-          @name, @description, @type, @is_auto_update, @conditions, @metadata,
-          @client_ids_cache, @created_by, @updated_by
+          @name, @description, @type, @is_auto_update,
+          CAST(@conditions AS jsonb), CAST(@metadata AS jsonb),
+          CAST(@client_ids_cache AS jsonb), @last_updated_at,
+          @created_by, @updated_by
         )
         RETURNING *
       '''),
@@ -467,19 +469,24 @@ class GroupRepository {
         'description': group.description,
         'type': group.type.index,
         'is_auto_update': group.isAutoUpdate,
-        'conditions': group.conditions.map((e) => e.toJson()).toList(),
-        'metadata': group.metadata,
-        'client_ids_cache': group.clientIds,
+        'conditions': jsonEncode(
+          group.conditions.map((e) => e.toJson()).toList(),
+        ),
+        'metadata': group.metadata == null
+            ? null
+            : jsonEncode(group.metadata),
+        'client_ids_cache': jsonEncode(group.clientIds),
+        'last_updated_at': group.lastUpdatedAt,
         'created_by': creatorId,
         'updated_by': creatorId,
       },
     );
-    return AnalyticGroup.fromJson(result.first.toColumnMap());
+    return _analyticGroupFromRow(result.first);
   }
 
   Future<AnalyticGroup> updateAnalyticGroup(
     AnalyticGroup group,
-    String updaterId,
+    String? updaterId,
   ) async {
     final conn = await _db.connection;
     final result = await conn.execute(
@@ -490,9 +497,13 @@ class GroupRepository {
           description = @description,
           type = @type,
           is_auto_update = @is_auto_update,
-          conditions = @conditions,
-          metadata = @metadata,
-          updated_by = @updaterId,
+          conditions = CAST(@conditions AS jsonb),
+          metadata = CAST(@metadata AS jsonb),
+          client_ids_cache = CAST(@client_ids_cache AS jsonb),
+          last_updated_at = @last_updated_at,
+          archived_at = @archived_at,
+          archived_by = @archived_by,
+          updated_by = COALESCE(@updaterId, updated_by),
           updated_at = NOW()
         WHERE id = @id
         RETURNING *
@@ -503,24 +514,44 @@ class GroupRepository {
         'description': group.description,
         'type': group.type.index,
         'is_auto_update': group.isAutoUpdate,
-        'conditions': group.conditions.map((e) => e.toJson()).toList(),
-        'metadata': group.metadata,
+        'conditions': jsonEncode(
+          group.conditions.map((e) => e.toJson()).toList(),
+        ),
+        'metadata': group.metadata == null
+            ? null
+            : jsonEncode(group.metadata),
+        'client_ids_cache': jsonEncode(group.clientIds),
+        'last_updated_at': group.lastUpdatedAt,
+        'archived_at': group.archivedAt,
+        'archived_by': group.archivedAt == null
+            ? null
+            : (group.archivedBy ?? updaterId),
         'updaterId': updaterId,
       },
     );
-    return AnalyticGroup.fromJson(result.first.toColumnMap());
+    if (result.isEmpty) {
+      throw NotFoundException('Аналитическая группа не найдена');
+    }
+    return _analyticGroupFromRow(result.first);
   }
 
   Future<void> deleteAnalyticGroup(String id, String archiverId) async {
     final conn = await _db.connection;
-    await conn.execute(
+    final updated = await conn.execute(
       Sql.named('''
         UPDATE analytic_groups
-        SET archived_at = NOW(), archived_by = @archiverId
+        SET archived_at = COALESCE(archived_at, NOW()),
+            archived_by = COALESCE(archived_by, @archiverId),
+            updated_by = @archiverId,
+            updated_at = NOW()
         WHERE id = @id
+        RETURNING id
       '''),
       parameters: {'id': id, 'archiverId': archiverId},
     );
+    if (updated.isEmpty) {
+      throw NotFoundException('Аналитическая группа не найдена');
+    }
   }
 
   // --- Training Group Member Methods ---

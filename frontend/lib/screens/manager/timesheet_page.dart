@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../modules/timesheets/screens/timesheet_screen.dart';
+
 class TimesheetPage extends StatelessWidget {
-  const TimesheetPage({super.key});
+  final bool personal;
+  final String? employeeId;
+
+  const TimesheetPage({super.key, this.personal = false, this.employeeId});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Табели'),
-      ),
-      body: const Center(
-        child: Text('Табели - в разработке'),
-      ),
-    );
+    return TimesheetScreen(personal: personal, employeeId: employeeId);
   }
 }

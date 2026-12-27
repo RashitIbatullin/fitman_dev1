@@ -16,51 +16,79 @@ class EquipmentStatsCard extends ConsumerWidget {
       ref.read(dashboardEquipmentFilterProvider.notifier).state = status;
     }
 
+    List<Widget> buildTiles({required bool compact}) => [
+      _StatTile(
+        title: 'Всего',
+        value: stats.total.toString(),
+        color: theme.colorScheme.secondary,
+        isActive: activeFilter == null,
+        onTap: () => setFilter(null),
+        compact: compact,
+      ),
+      _StatTile(
+        title: 'Доступно',
+        value: stats.available.toString(),
+        color: Colors.green,
+        isActive: activeFilter == EquipmentStatus.available,
+        onTap: () => setFilter(EquipmentStatus.available),
+        compact: compact,
+      ),
+      _StatTile(
+        title: 'В работе',
+        value: stats.inUse.toString(),
+        color: Colors.blue,
+        isActive: activeFilter == EquipmentStatus.inUse,
+        onTap: () => setFilter(EquipmentStatus.inUse),
+        compact: compact,
+      ),
+      _StatTile(
+        title: 'На ТО',
+        value: stats.inMaintenance.toString(),
+        color: Colors.orange,
+        isActive: activeFilter == EquipmentStatus.maintenance,
+        onTap: () => setFilter(EquipmentStatus.maintenance),
+        compact: compact,
+      ),
+      _StatTile(
+        title: 'Неисправно',
+        value: stats.outOfOrder.toString(),
+        color: theme.colorScheme.error,
+        isActive: activeFilter == EquipmentStatus.outOfOrder,
+        onTap: () => setFilter(EquipmentStatus.outOfOrder),
+        compact: compact,
+      ),
+    ];
+
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Wrap(
-          spacing: 16.0,
-          runSpacing: 16.0,
-          alignment: WrapAlignment.spaceAround,
-          children: [
-            _StatTile(
-              title: 'Всего',
-              value: stats.total.toString(),
-              color: theme.colorScheme.secondary,
-              isActive: activeFilter == null,
-              onTap: () => setFilter(null),
+      margin: EdgeInsets.zero,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 600;
+          final tiles = buildTiles(compact: compact);
+          if (!compact) {
+            return Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Wrap(
+                spacing: 16.0,
+                runSpacing: 16.0,
+                alignment: WrapAlignment.spaceAround,
+                children: tiles,
+              ),
+            );
+          }
+          return Padding(
+            padding: const EdgeInsets.all(6.0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < tiles.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 4.0),
+                  Expanded(child: tiles[i]),
+                ],
+              ],
             ),
-            _StatTile(
-              title: 'Доступно',
-              value: stats.available.toString(),
-              color: Colors.green,
-              isActive: activeFilter == EquipmentStatus.available,
-              onTap: () => setFilter(EquipmentStatus.available),
-            ),
-            _StatTile(
-              title: 'В работе',
-              value: stats.inUse.toString(),
-              color: Colors.blue,
-              isActive: activeFilter == EquipmentStatus.inUse,
-              onTap: () => setFilter(EquipmentStatus.inUse),
-            ),
-            _StatTile(
-              title: 'На ТО',
-              value: stats.inMaintenance.toString(),
-              color: Colors.orange,
-              isActive: activeFilter == EquipmentStatus.maintenance,
-              onTap: () => setFilter(EquipmentStatus.maintenance),
-            ),
-            _StatTile(
-              title: 'Неисправно',
-              value: stats.outOfOrder.toString(),
-              color: theme.colorScheme.error,
-              isActive: activeFilter == EquipmentStatus.outOfOrder,
-              onTap: () => setFilter(EquipmentStatus.outOfOrder),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -73,6 +101,7 @@ class _StatTile extends StatelessWidget {
     this.color,
     required this.isActive,
     required this.onTap,
+    this.compact = false,
   });
 
   final String title;
@@ -80,6 +109,7 @@ class _StatTile extends StatelessWidget {
   final Color? color;
   final bool isActive;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -90,9 +120,13 @@ class _StatTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: compact
+            ? const EdgeInsets.symmetric(horizontal: 2, vertical: 6)
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: isActive ? colorScheme.primary.withAlpha((255 * 0.1).round()) : null,
+          color: isActive
+              ? colorScheme.primary.withAlpha((255 * 0.1).round())
+              : null,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: isActive ? colorScheme.primary : Colors.transparent,
@@ -100,17 +134,30 @@ class _StatTile extends StatelessWidget {
           ),
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              value,
-              style: textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: color,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: (compact
+                        ? textTheme.titleLarge
+                        : textTheme.headlineMedium)
+                    ?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                    ),
               ),
             ),
-            Text(
-              title,
-              style: textTheme.bodyMedium,
+            if (compact) const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                title,
+                maxLines: 1,
+                style: compact ? textTheme.labelSmall : textTheme.bodyMedium,
+              ),
             ),
           ],
         ),

@@ -87,7 +87,14 @@ class RepairTimeStandardsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Нормативы времени ремонта'),
+        title: Text(
+          'Нормативы времени ремонта',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         actions: [
           Row(
             children: [

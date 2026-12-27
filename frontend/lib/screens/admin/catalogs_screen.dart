@@ -2,6 +2,8 @@ import 'package:fitman_app/modules/employees/screens/competency_employee_list_sc
 import 'package:fitman_app/modules/club_cards/screens/club_card_tariffs_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/maintenance/maintenance_dashboard_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/dashboard/equipment_dashboard_screen.dart';
+import 'package:fitman_app/modules/equipment/screens/standards/repair_time_standards_screen.dart';
+import 'package:fitman_app/modules/equipment/screens/type/equipment_types_list_screen.dart';
 import 'package:fitman_app/modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import 'package:fitman_app/modules/support_staff/screens/support_staff_list_screen.dart';
 import 'package:flutter/material.dart';
@@ -39,8 +41,20 @@ class CatalogsScreen extends StatelessWidget {
               ),
               _tile(
                 context,
+                icon: Icons.category_outlined,
+                title: 'Типы оборудования',
+                builder: (_) => const EquipmentTypesListScreen(),
+              ),
+              _tile(
+                context,
+                icon: Icons.timer_outlined,
+                title: 'Нормативы времени ремонта',
+                builder: (_) => const RepairTimeStandardsScreen(),
+              ),
+              _tile(
+                context,
                 icon: Icons.build_outlined,
-                title: 'Заявки ТО',
+                title: 'ТО оборудования',
                 builder: (_) => const MaintenanceDashboardScreen(),
               ),
               _tile(

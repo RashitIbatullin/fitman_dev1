@@ -48,7 +48,13 @@ final userPermissionsProvider =
   return ref.read(permissionsApiProvider).getUserPermissions(userId);
 });
 
-/// Список пользователей для выбора в персональных правах.
-final permissionUsersProvider = FutureProvider<List<User>>((ref) {
-  return AuthApiService().getUsers();
+/// Пользователи для персональных прав: сотрудники или клиенты.
+///
+/// Сервер отдаёт только нужную группу, чтобы не загружать всех клиентов
+/// при работе с правами сотрудников.
+final permissionUsersProvider = FutureProvider.family<List<User>, bool>((
+  ref,
+  clientsOnly,
+) {
+  return AuthApiService().getUsers(role: clientsOnly ? 'client' : 'staff');
 });
