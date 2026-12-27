@@ -152,6 +152,18 @@ class ManagerDashboard extends ConsumerWidget {
               title: const Text('Слоты расписания'),
               onTap: () => handleDrawerTap(const TrainingSlotsScreen()),
             ),
+            ListTile(
+              leading: const Icon(Icons.group),
+              title: const Text('Группы тренинга'),
+              onTap: () => handleDrawerTap(
+                TrainingGroupsScreen(userId: user.id, userRole: 'manager'),
+              ),
+            ),
+            EquipmentDrawerSection(
+              employeeId: user.id,
+              employeeName: user.shortName,
+            ),
+            const ExercisesDrawerSection(),
             ExpansionTile(
               leading: const Icon(Icons.bar_chart),
               title: const Text('Аналитика'),
@@ -173,18 +185,6 @@ class ManagerDashboard extends ConsumerWidget {
                 ),
               ],
             ),
-            ListTile(
-              leading: const Icon(Icons.group),
-              title: const Text('Группы тренинга'),
-              onTap: () => handleDrawerTap(
-                TrainingGroupsScreen(userId: user.id, userRole: 'manager'),
-              ),
-            ),
-            EquipmentDrawerSection(
-              employeeId: user.id,
-              employeeName: user.shortName,
-            ),
-            const ExercisesDrawerSection(),
             ListTile(
               leading: const Icon(Icons.spa_outlined),
               title: const Text('Услуги'),
