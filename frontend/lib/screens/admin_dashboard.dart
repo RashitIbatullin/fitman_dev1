@@ -166,19 +166,6 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.access_time),
-            title: const Text('Табели'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const TimesheetPage(),
-                ),
-              );
-            },
-          ),
-          ListTile(
             leading: const Icon(Icons.credit_card),
             title: const Text('Клубные карты'),
             onTap: () {
@@ -250,6 +237,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                     context,
                     MaterialPageRoute(
                       builder: (context) => const CenterLoadScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.access_time),
+                title: const Text('Табели'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const TimesheetPage(),
                     ),
                   );
                 },
