@@ -159,6 +159,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildPeriodCard(context),
           const SizedBox(height: 8),
