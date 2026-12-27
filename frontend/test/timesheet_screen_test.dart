@@ -157,6 +157,8 @@ void main() {
     expect(find.text('Табели'), findsOneWidget);
     expect(find.text('Тренеров Тренер'), findsOneWidget);
     expect(find.text('Всего'), findsOneWidget);
+    expect(find.text('Архивные'), findsOneWidget);
+    expect(find.byTooltip('Обновить'), findsOneWidget);
     expect(find.text('Часов'), findsOneWidget);
     expect(find.text('Занятий'), findsOneWidget);
     expect(find.text('Сотрудников'), findsOneWidget);
@@ -311,6 +313,56 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Открыть табель'), findsOneWidget);
+  });
+
+  testWidgets('смартфон: компактная шапка без Архивных и Обновить', (
+    tester,
+  ) async {
+    final queries = <TimesheetQuery>[];
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith((ref) {
+            final notifier = _TestAuthNotifier(ref);
+            notifier.signIn(_admin());
+            return notifier;
+          }),
+          timesheetProvider.overrideWith((ref, query) async {
+            queries.add(query);
+            return _groupData();
+          }),
+        ],
+        child: const MaterialApp(home: TimesheetScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Фильтры'), findsOneWidget);
+    expect(find.byTooltip('Экспорт CSV'), findsOneWidget);
+    expect(find.byTooltip('Обновить'), findsNothing);
+    expect(find.text('Архивные'), findsNothing);
+    expect(find.textContaining('Часов:'), findsOneWidget);
+    expect(find.byKey(const ValueKey('timesheet-grid-day')), findsNothing);
+
+    await tester.tap(find.byTooltip('Фильтры'));
+    await tester.pumpAndSettle();
+    expect(find.text('Фильтры табеля'), findsOneWidget);
+    expect(find.text('Архивные'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('sheet-Вид сетки-day')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Месяц').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Применить'));
+    await tester.pumpAndSettle();
+    expect(queries.last.grid, 'month');
   });
 
   group('CSV табеля', () {

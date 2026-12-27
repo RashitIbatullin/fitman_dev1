@@ -54,6 +54,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
   String? _selectedEmployeeId;
   bool _includeArchived = false;
   bool _exporting = false;
+  bool _compact = false;
   List<TimesheetEmployee> _employees = const [];
   TimesheetEmployee? _currentEmployee;
   final ScrollController _tableHorizontalController = ScrollController();
@@ -80,7 +81,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     grid: _grid,
     group: _group,
     employeeId: _selectedEmployeeId,
-    includeArchived: _includeArchived,
+    includeArchived: _includeArchived && !_compact,
   );
 
   @override
@@ -88,6 +89,8 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     final user = ref.watch(authProvider).value?.user;
     final isAdmin = AppAccess.isAdmin(user);
     final canManage = !widget.personal && AppAccess.isManagerOrAdmin(user);
+    final compact = MediaQuery.sizeOf(context).width < 700;
+    _compact = compact;
     final query = _query;
     final timesheetAsync = ref.watch(timesheetProvider(query));
     final data = timesheetAsync.valueOrNull;
@@ -101,6 +104,8 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
         ? (employeeTitle == null ? 'Табель' : 'Табель: $employeeTitle')
         : 'Табели';
     final backToGroup = canManage && _selectedEmployeeId != null;
+    final exportData = timesheetAsync.isLoading ? null : data;
+    final activeFilters = _activeFilterCount(canManage);
     return PopScope<Object?>(
       canPop: !backToGroup,
       onPopInvokedWithResult: (didPop, result) {
@@ -109,51 +114,78 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
+          title: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
+          actions: [
+            if (compact) ...[
+              IconButton(
+                tooltip: 'Фильтры',
+                onPressed: () => _openFiltersSheet(canManage: canManage),
+                icon: Badge.count(
+                  count: activeFilters,
+                  isLabelVisible: activeFilters > 0,
+                  child: const Icon(Icons.tune),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Экспорт CSV',
+                onPressed: exportData == null || _exporting
+                    ? null
+                    : () => _exportCsv(exportData),
+                icon: const Icon(Icons.download_outlined),
+              ),
+            ],
+          ],
         ),
-      ),
-      body: Column(
-        children: [
-          _buildControls(
-            context,
-            ref,
-            canManage: canManage,
-            isAdmin: isAdmin,
-            exportData: timesheetAsync.isLoading ? null : data,
-          ),
-          Expanded(
-            child: timesheetAsync.when(
-              data: (data) => _buildData(context, ref, data),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, stackTrace) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Не удалось загрузить табель: $error',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () =>
-                            ref.invalidate(timesheetProvider(query)),
-                        child: const Text('Повторить'),
-                      ),
-                    ],
+        body: Column(
+          children: [
+            if (compact)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                child: _buildPeriodCard(context),
+              )
+            else
+              _buildControls(
+                context,
+                ref,
+                canManage: canManage,
+                isAdmin: isAdmin,
+                exportData: exportData,
+              ),
+            Expanded(
+              child: timesheetAsync.when(
+                data: (data) =>
+                    _buildData(context, ref, data, compact: compact),
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, stackTrace) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Не удалось загрузить табель: $error',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: () =>
+                              ref.invalidate(timesheetProvider(query)),
+                          child: const Text('Повторить'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
         ),
       ),
     );
@@ -462,6 +494,196 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     );
   }
 
+  int _activeFilterCount(bool canManage) {
+    var count = 0;
+    if (_grid != 'day') count++;
+    if (canManage && _selectedEmployeeId == null && _group != 'all') count++;
+    if (canManage && _selectedEmployeeId != null) count++;
+    return count;
+  }
+
+  Future<void> _openFiltersSheet({required bool canManage}) async {
+    final employeeOptions = _employeeOptions();
+    var preset = _preset;
+    var grid = _grid;
+    var group = _group;
+    var employeeId = _selectedEmployeeId;
+    final result = await showModalBottomSheet<_TimesheetFiltersSelection>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  0,
+                  16,
+                  16 + MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Фильтры табеля',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 16),
+                    _buildSheetDropdown<String>(
+                      label: 'Период',
+                      value: preset,
+                      items: [
+                        if (preset == 'custom')
+                          const DropdownMenuItem(
+                            value: 'custom',
+                            child: Text('Произвольный'),
+                          ),
+                        const DropdownMenuItem(
+                          value: 'today',
+                          child: Text('Сегодня'),
+                        ),
+                        const DropdownMenuItem(
+                          value: 'week',
+                          child: Text('Неделя'),
+                        ),
+                        const DropdownMenuItem(
+                          value: 'month',
+                          child: Text('Месяц'),
+                        ),
+                        const DropdownMenuItem(
+                          value: 'prevMonth',
+                          child: Text('Прошлый месяц'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setSheetState(() => preset = value);
+                        }
+                      },
+                    ),
+                    _buildSheetDropdown<String>(
+                      label: 'Вид сетки',
+                      value: grid,
+                      items: const [
+                        DropdownMenuItem(value: 'day', child: Text('День')),
+                        DropdownMenuItem(value: 'week', child: Text('Неделя')),
+                        DropdownMenuItem(value: 'month', child: Text('Месяц')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setSheetState(() => grid = value);
+                        }
+                      },
+                    ),
+                    if (canManage && employeeId == null)
+                      _buildSheetDropdown<String>(
+                        label: 'Сотрудники',
+                        value: group,
+                        items: const [
+                          DropdownMenuItem(value: 'all', child: Text('Все')),
+                          DropdownMenuItem(
+                            value: 'trainers',
+                            child: Text('Тренеры'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'instructors',
+                            child: Text('Инструкторы'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            setSheetState(() => group = value);
+                          }
+                        },
+                      ),
+                    if (canManage)
+                      _buildSheetDropdown<String>(
+                        label: 'Сотрудник',
+                        value: employeeId ?? '',
+                        items: [
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('Все сотрудники'),
+                          ),
+                          for (final employee in employeeOptions)
+                            DropdownMenuItem(
+                              value: employee.id,
+                              child: Text(
+                                employee.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setSheetState(() {
+                            employeeId = value.isEmpty ? null : value;
+                          });
+                        },
+                      ),
+                    const SizedBox(height: 4),
+                    FilledButton(
+                      onPressed: () => Navigator.of(sheetContext).pop(
+                        _TimesheetFiltersSelection(
+                          preset: preset,
+                          grid: grid,
+                          group: group,
+                          employeeId: employeeId,
+                        ),
+                      ),
+                      child: const Text('Применить'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (!mounted || result == null) return;
+    if (result.preset != _preset && result.preset != 'custom') {
+      _applyPreset(result.preset);
+    }
+    setState(() {
+      _grid = result.grid;
+      _group = result.group;
+      _selectedEmployeeId = result.employeeId;
+      if (_compact) _includeArchived = false;
+    });
+  }
+
+  Widget _buildSheetDropdown<T>({
+    required String label,
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DropdownButtonFormField<T>(
+        key: ValueKey('sheet-$label-$value'),
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 10,
+          ),
+        ),
+        items: items,
+        onChanged: onChanged,
+      ),
+    );
+  }
+
   List<TimesheetEmployee> _employeeOptions() {
     final result = [..._employees];
     final current = _currentEmployee;
@@ -482,8 +704,9 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
   Widget _buildData(
     BuildContext context,
     WidgetRef ref,
-    TimesheetData data,
-  ) {
+    TimesheetData data, {
+    required bool compact,
+  }) {
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(timesheetProvider(_query));
@@ -491,9 +714,9 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+        padding: EdgeInsets.fromLTRB(12, compact ? 4 : 8, 12, 24),
         children: [
-          _buildSummary(context, data),
+          _buildSummary(context, data, compact: compact),
           const SizedBox(height: 8),
           if (data.rows.isEmpty)
             _buildEmptyState(context, data)
@@ -513,8 +736,28 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     );
   }
 
-  Widget _buildSummary(BuildContext context, TimesheetData data) {
+  Widget _buildSummary(
+    BuildContext context,
+    TimesheetData data, {
+    required bool compact,
+  }) {
     final theme = Theme.of(context);
+    if (compact) {
+      final rowsLabel = data.mode == 'group' ? 'Сотрудников' : 'Клиентов';
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Text(
+          'Часов: ${_formatMinutes(data.totalMinutes)} · '
+          'Занятий: ${data.totalLessons} · '
+          '$rowsLabel: ${data.rows.length}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
     final divider = Container(
       width: 1,
       height: 32,
@@ -993,4 +1236,18 @@ class _StatValue extends StatelessWidget {
       ),
     );
   }
+}
+
+class _TimesheetFiltersSelection {
+  const _TimesheetFiltersSelection({
+    required this.preset,
+    required this.grid,
+    required this.group,
+    required this.employeeId,
+  });
+
+  final String preset;
+  final String grid;
+  final String group;
+  final String? employeeId;
 }
