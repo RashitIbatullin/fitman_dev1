@@ -37,6 +37,9 @@ final calorieLessonsProvider = FutureProvider.autoDispose
 /// Действия над записью в меню-кебабе.
 enum _EntryAction { edit, delete }
 
+const int _calorieAllFormats = -1;
+const String _calorieAllSlots = '';
+
 /// Экран учёта калорий: список записей и действия над ними.
 class CalorieTrackingScreen extends ConsumerStatefulWidget {
   final String? clientId;
@@ -52,6 +55,8 @@ class _CalorieTrackingScreenState
     extends ConsumerState<CalorieTrackingScreen> {
   final _searchController = TextEditingController();
   String _query = '';
+  int _selectedFormat = _calorieAllFormats;
+  String _selectedSlotId = _calorieAllSlots;
 
   @override
   void dispose() {
@@ -148,6 +153,31 @@ class _CalorieTrackingScreenState
     final canCreate = permissions.contains('calorie_tracking.create');
     final canEdit = permissions.contains('calorie_tracking.edit');
     final canDelete = permissions.contains('calorie_tracking.archive');
+    final data =
+        calorieTrackingData.valueOrNull ?? const <CalorieTrackingData>[];
+    final formatOptions = <int, String>{};
+    final slotOptions = <String, String>{};
+    for (final item in data) {
+      final format = item.lessonFormat;
+      if (format != null) {
+        formatOptions[format] =
+            item.lessonFormatTitle ?? _formatTitle(format);
+      }
+      final slotId = item.trainingSlotId;
+      if (slotId != null) {
+        slotOptions[slotId] = item.trainingSlotTitle ?? 'Слот';
+      }
+    }
+    final formatEntries = formatOptions.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    final slotEntries = slotOptions.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    final activeFormat = formatOptions.containsKey(_selectedFormat)
+        ? _selectedFormat
+        : _calorieAllFormats;
+    final activeSlotId = slotOptions.containsKey(_selectedSlotId)
+        ? _selectedSlotId
+        : _calorieAllSlots;
 
     return Stack(
       children: [
@@ -164,20 +194,36 @@ class _CalorieTrackingScreenState
                 setState(() => _query = '');
               },
             ),
+            _CalorieFiltersBar(
+              formatOptions: formatEntries,
+              slotOptions: slotEntries,
+              selectedFormat: activeFormat,
+              selectedSlotId: activeSlotId,
+              onFormatChanged: (value) {
+                setState(() => _selectedFormat = value);
+              },
+              onSlotChanged: (value) {
+                setState(() => _selectedSlotId = value);
+              },
+            ),
             Expanded(
               child: calorieTrackingData.when(
                 data: (data) {
                   if (data.isEmpty) {
                     return _CaloriesEmptyState(canCreate: canCreate);
                   }
-                  final filtered = _query.isEmpty
-                      ? data
-                      : data
-                            .where(
-                              (item) =>
-                                  _matches(item, targetClientId, _query),
-                            )
-                            .toList();
+                  final filtered = data.where((item) {
+                    if (activeFormat != _calorieAllFormats &&
+                        item.lessonFormat != activeFormat) {
+                      return false;
+                    }
+                    if (activeSlotId != _calorieAllSlots &&
+                        item.trainingSlotId != activeSlotId) {
+                      return false;
+                    }
+                    return _query.isEmpty ||
+                        _matches(item, targetClientId, _query);
+                  }).toList();
                   if (filtered.isEmpty) {
                     return _CaloriesNotFoundState(query: _query);
                   }
@@ -252,6 +298,12 @@ class _CalorieTrackingScreenState
         : 'Внесено сотрудником';
   }
 
+  String _formatTitle(int format) => switch (format) {
+    2 => 'Мини-группа',
+    3 => 'Групповое',
+    _ => 'Индивидуальное',
+  };
+
   /// Ищет по видимому тексту записи: занятию, дате, источнику и калориям.
   bool _matches(
     CalorieTrackingData item,
@@ -317,6 +369,117 @@ class _CalorieSearchField extends StatelessWidget {
   }
 }
 
+/// Фильтры списка по типу занятия и слоту расписания.
+class _CalorieFiltersBar extends StatelessWidget {
+  const _CalorieFiltersBar({
+    required this.formatOptions,
+    required this.slotOptions,
+    required this.selectedFormat,
+    required this.selectedSlotId,
+    required this.onFormatChanged,
+    required this.onSlotChanged,
+  });
+
+  final List<MapEntry<int, String>> formatOptions;
+  final List<MapEntry<String, String>> slotOptions;
+  final int selectedFormat;
+  final String selectedSlotId;
+  final ValueChanged<int> onFormatChanged;
+  final ValueChanged<String> onSlotChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: DropdownButtonFormField<int>(
+              key: ValueKey(
+                'calorie-format-$selectedFormat-${formatOptions.length}',
+              ),
+              initialValue: selectedFormat,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Тип занятия',
+                border: OutlineInputBorder(),
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+              ),
+              items: [
+                const DropdownMenuItem<int>(
+                  value: _calorieAllFormats,
+                  child: Text(
+                    'Все типы',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                for (final entry in formatOptions)
+                  DropdownMenuItem<int>(
+                    value: entry.key,
+                    child: Text(
+                      entry.value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) onFormatChanged(value);
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              key: ValueKey(
+                'calorie-slot-$selectedSlotId-${slotOptions.length}',
+              ),
+              initialValue: selectedSlotId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Слот',
+                border: OutlineInputBorder(),
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+              ),
+              items: [
+                const DropdownMenuItem<String>(
+                  value: _calorieAllSlots,
+                  child: Text(
+                    'Все слоты',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                for (final entry in slotOptions)
+                  DropdownMenuItem<String>(
+                    value: entry.key,
+                    child: Text(
+                      entry.value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) onSlotChanged(value);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Состояние, когда по поисковому запросу ничего не найдено.
 class _CaloriesNotFoundState extends StatelessWidget {
   const _CaloriesNotFoundState({required this.query});
@@ -339,7 +502,9 @@ class _CaloriesNotFoundState extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'По запросу «$query» ничего не найдено.',
+              query.isEmpty
+                  ? 'По выбранным фильтрам ничего не найдено.'
+                  : 'По запросу «$query» ничего не найдено.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge,
             ),

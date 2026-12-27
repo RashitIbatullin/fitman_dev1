@@ -318,13 +318,55 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
       final conn = session ?? await _connection;
       final result = await conn.execute(
         Sql.named('''
-          SELECT id, user_id, date, created_at, created_by, lesson_id,
-                 training, consumed, burned,
-                 consumed - burned AS balance
-            FROM calorie_tracking_entries
-           WHERE user_id = CAST(@clientId AS uuid)
-             AND archived_at IS NULL
-           ORDER BY date DESC, created_at DESC
+          SELECT e.id, e.user_id, e.date, e.created_at, e.created_by,
+                 e.lesson_id, e.training, e.consumed, e.burned,
+                 e.consumed - e.burned AS balance,
+                 COALESCE(l.format, ts.format) AS lesson_format,
+                 CASE
+                   WHEN COALESCE(l.format, ts.format) = 2 THEN 'Мини-группа'
+                   WHEN COALESCE(l.format, ts.format) = 3 THEN 'Групповое'
+                   WHEN COALESCE(l.format, ts.format) = 1
+                     THEN 'Индивидуальное'
+                   ELSE NULL
+                 END AS lesson_format_title,
+                 ts.id AS training_slot_id,
+                 CASE
+                   WHEN ts.id IS NULL THEN NULL
+                   ELSE CONCAT_WS(
+                     ' · ',
+                     COALESCE(
+                       g.name,
+                       tp.name,
+                       NULLIF(e.training, ''),
+                       'Слот'
+                     ),
+                     NULLIF(r.name, ''),
+                     NULLIF(
+                       TRIM(
+                         CONCAT_WS(
+                           ' ',
+                           NULLIF(tr.last_name, ''),
+                           CASE
+                             WHEN NULLIF(tr.first_name, '') IS NOT NULL
+                               THEN LEFT(tr.first_name, 1) || '.'
+                             ELSE NULL
+                           END
+                         )
+                       ),
+                       ''
+                     )
+                   )
+                 END AS training_slot_title
+            FROM calorie_tracking_entries e
+            LEFT JOIN lessons l ON l.id = e.lesson_id
+            LEFT JOIN training_slots ts ON ts.id = l.training_slot_id
+            LEFT JOIN training_plan_templates tp ON tp.id = ts.plan_id
+            LEFT JOIN training_groups g ON g.id = ts.group_id
+            LEFT JOIN rooms r ON r.id = ts.room_id
+            LEFT JOIN users tr ON tr.id = ts.trainer_id
+           WHERE e.user_id = CAST(@clientId AS uuid)
+             AND e.archived_at IS NULL
+           ORDER BY e.date DESC, e.created_at DESC
         '''),
         parameters: {'clientId': clientId},
       );
@@ -519,6 +561,10 @@ class ClientRepositoryImpl implements ClientRepository {  ClientRepositoryImpl(t
       'id': map['id']?.toString(),
       'user_id': map['user_id']?.toString(),
       'lesson_id': map['lesson_id']?.toString(),
+      'lesson_format': (map['lesson_format'] as num?)?.toInt(),
+      'lesson_format_title': map['lesson_format_title'] as String?,
+      'training_slot_id': map['training_slot_id']?.toString(),
+      'training_slot_title': map['training_slot_title'] as String?,
       'date': (map['date'] as DateTime).toIso8601String(),
       'created_at': (map['created_at'] as DateTime).toIso8601String(),
       'created_by': map['created_by']?.toString(),
