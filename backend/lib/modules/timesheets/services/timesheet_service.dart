@@ -67,21 +67,26 @@ class TimesheetService {
 
     // Администратору нужен полный список для перехода в личный табель
     // даже при выключенном переключателе архивных сотрудников.
-    final allEmployeesRaw = await _repository.getEmployees(
+    final columns = _buildColumns(from, to, grid);
+    final employeesFuture = _repository.getEmployees(
       includeArchived: isAdmin,
     );
+    // Участники занятия нужны только для личного табеля с диалогом занятий;
+    // в групповом табеле не тратим время на коррелированный подзапрос.
+    final factsFuture = _repository.getCompletedLessons(
+      fromDate: _formatDate(from),
+      toDate: _formatDate(to),
+      timezone: timezone,
+      includeParticipants: targetEmployeeId != null,
+    );
+    final allEmployeesRaw = await employeesFuture;
     final allEmployees = allEmployeesRaw
         .map(_employeeFromRow)
         .toList(growable: false);
     final pickerEmployees = withArchived
         ? allEmployees
         : allEmployees.where((employee) => !employee.archived).toList();
-    final columns = _buildColumns(from, to, grid);
-    final facts = await _repository.getCompletedLessons(
-      fromDate: _formatDate(from),
-      toDate: _formatDate(to),
-      timezone: timezone,
-    );
+    final facts = await factsFuture;
 
     if (targetEmployeeId == null) {
       return _buildGroup(

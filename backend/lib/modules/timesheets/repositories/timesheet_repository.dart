@@ -87,9 +87,19 @@ class TimesheetRepository {
     required String fromDate,
     required String toDate,
     required String timezone,
+    bool includeParticipants = true,
   }) async {
     try {
       final conn = await _connection;
+      final participantsSelect = includeParticipants
+          ? ''',
+            ARRAY(
+              SELECT lp.client_id::text
+              FROM lesson_participants lp
+              WHERE lp.lesson_id = l.id
+                AND COALESCE(lp.status, 0) <> 3
+            ) AS participant_ids'''
+          : ', NULL::text[] AS participant_ids';
       final result = await conn.execute(
         Sql.named('''
           SELECT
@@ -114,13 +124,8 @@ class TimesheetRepository {
               )::int,
               0
             ) AS minutes,
-            COALESCE(tpt.name, g.name, tspt.name, 'Занятие') AS lesson_title,
-            ARRAY(
-              SELECT lp.client_id::text
-              FROM lesson_participants lp
-              WHERE lp.lesson_id = l.id
-                AND COALESCE(lp.status, 0) <> 3
-            ) AS participant_ids
+            COALESCE(tpt.name, g.name, tspt.name, 'Занятие') AS lesson_title
+            $participantsSelect
           FROM lessons l
           LEFT JOIN client_training_plans ctp
             ON ctp.id = l.client_training_plan_id
@@ -131,8 +136,12 @@ class TimesheetRepository {
           LEFT JOIN training_groups g ON g.id = l.group_id
           WHERE l.archived_at IS NULL
             AND l.complete = 1
-            AND (l.start_plan_at AT TIME ZONE @zone)::date
-              BETWEEN CAST(@fromDate AS date) AND CAST(@toDate AS date)
+            AND l.start_plan_at >= (
+              CAST(@fromDate AS date)::timestamp AT TIME ZONE @zone
+            )
+            AND l.start_plan_at < (
+              (CAST(@toDate AS date) + 1)::timestamp AT TIME ZONE @zone
+            )
           ORDER BY l.start_plan_at, l.id
         '''),
         parameters: {
@@ -179,7 +188,7 @@ class TimesheetRepository {
           SELECT u.id::text AS id, u.last_name, u.first_name, u.middle_name,
                  u.phone
           FROM users u
-          WHERE u.id::text = ANY(CAST(@ids AS text[]))
+          WHERE u.id = ANY(CAST(@ids AS uuid[]))
         '''),
         parameters: {'ids': ids},
       );
