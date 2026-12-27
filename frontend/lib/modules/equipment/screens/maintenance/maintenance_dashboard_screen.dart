@@ -46,6 +46,11 @@ class MaintenanceDashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final compact = MediaQuery.sizeOf(context).width < 700;
+    final newRequestButton = FilledButton.icon(
+      onPressed: () => _openNewRequest(context, ref),
+      icon: const Icon(Icons.build_circle_outlined),
+      label: const Text('Подать заявку'),
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -75,17 +80,20 @@ class MaintenanceDashboardScreen extends ConsumerWidget {
             children: [
               const EquipmentStatsCard(),
               SizedBox(height: compact ? 12 : 24),
+              if (compact)
+                SizedBox(width: double.infinity, child: newRequestButton)
+              else
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: newRequestButton,
+                ),
+              SizedBox(height: compact ? 8 : 12),
               const FilteredEquipmentList(),
               const SizedBox(height: 24),
               // Other dashboard widgets will go here
             ],
           ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openNewRequest(context, ref),
-        icon: const Icon(Icons.build_circle_outlined),
-        label: const Text('Подать заявку'),
       ),
     );
   }
