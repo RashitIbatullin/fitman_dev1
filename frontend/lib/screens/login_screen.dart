@@ -69,7 +69,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ).showSnackBar(SnackBar(content: Text('Ошибка входа: ${state.error}')));
       }
       if (state.valueOrNull?.user != null) {
-        Navigator.of(context).maybePop();
+        // После успешного входа убираем прежнюю подсказку о выходе.
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        // Закрываем шторку входа или экран регистрации, открытые поверх
+        // страницы входа. На широком экране она сама — корневой маршрут:
+        // maybePop() попал бы в PopScope и показал подсказку о выходе
+        // после успешного входа.
+        final route = ModalRoute.of(context);
+        if (route != null && !route.isCurrent) {
+          Navigator.of(context).maybePop();
+        }
       }
     });
     ref.listen<String?>(loginErrorProvider, (previous, next) {

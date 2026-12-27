@@ -26,12 +26,17 @@ PublicScheduleLesson _lesson() {
 Future<void> _pumpLogin(
   WidgetTester tester, {
   required List<PublicScheduleLesson> upcoming,
+  void Function(_TestAuthNotifier notifier)? onNotifier,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         authProvider.overrideWith(
-          (ref) => AuthNotifier(ref, loadStoredUser: false),
+          (ref) {
+            final notifier = _TestAuthNotifier(ref);
+            onNotifier?.call(notifier);
+            return notifier;
+          },
         ),
         publicLoginPageProvider.overrideWith(
           (ref) async =>
@@ -54,6 +59,30 @@ Future<void> _pumpLogin(
     ),
   );
   await tester.pumpAndSettle();
+}
+
+class _TestAuthNotifier extends AuthNotifier {
+  // ignore: use_super_parameters
+  _TestAuthNotifier(Ref ref) : super(ref, loadStoredUser: false);
+
+  void signIn(User user) {
+    state = AsyncValue.data(
+      AuthState(user: user, selectedRole: user.roles.first),
+    );
+  }
+}
+
+User _testUser() {
+  final now = DateTime.utc(2026, 12, 27);
+  return User(
+    id: 'user-1',
+    passwordHash: '',
+    firstName: 'Тестовый',
+    lastName: 'Пользователь',
+    roles: [Role(id: 'role-admin', name: 'admin', title: 'Администратор')],
+    createdAt: now,
+    updatedAt: now,
+  );
 }
 
 void main() {
@@ -80,5 +109,24 @@ void main() {
     expect(find.text('Открыт до 21:00'), findsOneWidget);
     expect(find.text('42%'), findsOneWidget);
     expect(find.text('Ближайшие занятия'), findsOneWidget);
+  });
+
+  testWidgets('после успешного входа подсказка о выходе не показывается', (
+    tester,
+  ) async {
+    _TestAuthNotifier? auth;
+    await _pumpLogin(
+      tester,
+      upcoming: const <PublicScheduleLesson>[],
+      onNotifier: (notifier) => auth = notifier,
+    );
+
+    auth!.signIn(_testUser());
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Для выхода нажмите кнопку «назад» ещё раз'),
+      findsNothing,
+    );
   });
 }
