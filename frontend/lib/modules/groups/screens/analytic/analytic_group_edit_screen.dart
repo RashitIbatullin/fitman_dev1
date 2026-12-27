@@ -716,3 +716,264 @@ class _AnalyticClientPickerSheetState
     );
   }
 }
+
+/// Карточка просмотра аналитической группы.
+class AnalyticGroupViewScreen extends ConsumerStatefulWidget {
+  const AnalyticGroupViewScreen({super.key, required this.groupId});
+
+  final String groupId;
+
+  @override
+  ConsumerState<AnalyticGroupViewScreen> createState() =>
+      _AnalyticGroupViewScreenState();
+}
+
+class _AnalyticGroupViewScreenState
+    extends ConsumerState<AnalyticGroupViewScreen> {
+  AnalyticGroup? _group;
+  String? _error;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGroup();
+  }
+
+  Future<void> _loadGroup() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final group = await ApiService.getAnalyticGroupById(widget.groupId);
+      if (!mounted) return;
+      setState(() => _group = group);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _openEdit() async {
+    final group = _group;
+    if (group == null) return;
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AnalyticGroupEditScreen(groupId: group.id),
+      ),
+    );
+    if (changed == true && mounted) {
+      await _loadGroup();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final group = _group;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          group?.name ?? 'Аналитическая группа',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        actions: [
+          if (group != null)
+            IconButton(
+              tooltip: 'Редактировать',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _openEdit,
+            ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Не удалось загрузить группу: $_error',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: _loadGroup,
+                      child: const Text('Повторить'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : _buildContent(group!),
+    );
+  }
+
+  Widget _buildContent(AnalyticGroup group) {
+    final theme = Theme.of(context);
+    final clientsAsync = ref.watch(allClientsProvider);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            group.name,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (group.description != null && group.description!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(group.description!, style: theme.textTheme.bodyMedium),
+          ],
+          const SizedBox(height: 12),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  _buildDetailRow('Тип', _analyticGroupTypeToString(group.type)),
+                  _buildDetailRow(
+                    'Автообновление',
+                    group.isAutoUpdate ? 'Да' : 'Нет',
+                  ),
+                  _buildDetailRow('Участников', '${group.clientIds.length}'),
+                  if (group.lastUpdatedAt != null)
+                    _buildDetailRow(
+                      'Последнее обновление',
+                      DateFormat('dd.MM.yyyy HH:mm')
+                          .format(group.lastUpdatedAt!),
+                    ),
+                  if (group.archivedAt != null)
+                    _buildDetailRow(
+                      'В архиве с',
+                      DateFormat('dd.MM.yyyy HH:mm').format(group.archivedAt!),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (group.isAutoUpdate) ...[
+            const SizedBox(height: 16),
+            Text('Условия', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            if (group.conditions.isEmpty)
+              const Text('Условия не заданы')
+            else
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final condition in group.conditions)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Text('• ${_conditionText(condition)}'),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+          const SizedBox(height: 16),
+          Text('Состав группы', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 6),
+          clientsAsync.when(
+            loading: () => const Text('Загрузка участников...'),
+            error: (error, stack) => Text(
+              'Не удалось загрузить имена участников '
+              '(в группе ${group.clientIds.length})',
+            ),
+            data: (clients) {
+              final byId = {for (final client in clients) client.id: client};
+              if (group.clientIds.isEmpty) {
+                return const Text('Участников нет');
+              }
+              return Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final id in group.clientIds)
+                    Chip(
+                      label: Text(byId[id]?.fullName ?? id),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 150,
+            child: Text(
+              '$label:',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+
+  String _analyticGroupTypeToString(AnalyticGroupType type) {
+    switch (type) {
+      case AnalyticGroupType.corporate:
+        return 'Корпоративная';
+      case AnalyticGroupType.demographic:
+        return 'Демографическая';
+      case AnalyticGroupType.financial:
+        return 'Финансовая';
+      case AnalyticGroupType.behavioral:
+        return 'Поведенческая';
+      case AnalyticGroupType.custom:
+        return 'Произвольная';
+    }
+  }
+
+  String _conditionText(GroupCondition condition) {
+    final field = const {
+          'age': 'Возраст',
+          'gender': 'Пол',
+          'subscription_type': 'Тип абонемента',
+          'last_visit_date': 'Дата последнего визита',
+        }[condition.field] ??
+        condition.field;
+    final operator = const {
+          'equals': '=',
+          'greater_than': '>',
+          'less_than': '<',
+          'contains': 'содержит',
+        }[condition.operator] ??
+        condition.operator;
+    var value = condition.value;
+    if (condition.field == 'last_visit_date') {
+      final date = DateTime.tryParse(condition.value);
+      if (date != null) value = DateFormat('dd.MM.yyyy').format(date);
+    }
+    return '$field $operator $value';
+  }
+}

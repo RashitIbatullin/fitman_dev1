@@ -123,12 +123,28 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
                 return AnalyticGroupCard(
                   group: group,
                   onTap: () async {
+                    if (group.id == null) return;
                     await Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (context) => AnalyticGroupEditScreen(groupId: group.id?.toString()),
+                        builder: (context) => AnalyticGroupViewScreen(
+                          groupId: group.id!,
+                        ),
                       ),
                     );
-                    // Refresh the list after editing
+                    // Обновляем список после возможного редактирования.
+                    ref.invalidate(analyticGroupsProvider(
+                      searchQuery: _searchQuery,
+                      isArchived: _isArchivedFilter,
+                    ));
+                  },
+                  onEdit: () async {
+                    if (group.id == null) return;
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            AnalyticGroupEditScreen(groupId: group.id),
+                      ),
+                    );
                     ref.invalidate(analyticGroupsProvider(
                       searchQuery: _searchQuery,
                       isArchived: _isArchivedFilter,

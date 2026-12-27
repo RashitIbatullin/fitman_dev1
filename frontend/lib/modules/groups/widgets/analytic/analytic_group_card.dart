@@ -5,12 +5,14 @@ import 'package:intl/intl.dart';
 class AnalyticGroupCard extends StatelessWidget {
   final AnalyticGroup group;
   final VoidCallback onTap;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const AnalyticGroupCard({
     super.key,
     required this.group,
     required this.onTap,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -38,7 +40,7 @@ class AnalyticGroupCard extends StatelessWidget {
                   PopupMenuButton<String>(
                     onSelected: (value) {
                       if (value == 'edit') {
-                        onTap();
+                        onEdit();
                       } else if (value == 'delete') {
                         onDelete();
                       }
