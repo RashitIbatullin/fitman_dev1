@@ -289,6 +289,14 @@ void main() {
       );
     });
 
+    test('табели: маршрут привязан к сущности timesheets', () {
+      expect(_resolve('GET', '/api/timesheets')?.resource, 'timesheets');
+      expect(
+        _resolve('GET', '/api/timesheets')?.action,
+        ResourceAction.view,
+      );
+    });
+
     test('каждая сущность таблицы существует в каталоге', () {
       for (final rule in ResourceRoutePolicy.rules) {
         expect(

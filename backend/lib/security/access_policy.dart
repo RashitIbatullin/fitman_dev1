@@ -79,6 +79,12 @@ abstract final class AccessPolicy {
       'instructor': _all,
     },
     'staff': {'admin': _all, 'manager': _v, 'trainer': _v, 'instructor': _v},
+    'timesheets': {
+      'admin': _all,
+      'manager': _v,
+      'trainer': _v,
+      'instructor': _v,
+    },
     'competencies': {'admin': _all},
     'training_groups': {
       'admin': _all,

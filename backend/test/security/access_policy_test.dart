@@ -406,5 +406,22 @@ void main() {
         'calorie_tracking.archive',
       });
     });
+
+    test('табели: просмотр сотрудникам, изменение только у администратора', () {
+      final admin = _user(['admin']);
+      final manager = _user(['manager']);
+      final trainer = _user(['trainer']);
+      final instructor = _user(['instructor']);
+      final client = _user(['client']);
+
+      for (final role in [manager, trainer, instructor]) {
+        expect(AccessPolicy.allows(role, 'timesheets.view'), isTrue);
+        expect(AccessPolicy.allows(role, 'timesheets.edit'), isFalse);
+        expect(AccessPolicy.allows(role, 'timesheets.archive'), isFalse);
+      }
+      expect(AccessPolicy.allows(admin, 'timesheets.view'), isTrue);
+      expect(AccessPolicy.allows(admin, 'timesheets.edit'), isTrue);
+      expect(AccessPolicy.allows(client, 'timesheets.view'), isFalse);
+    });
   });
 }

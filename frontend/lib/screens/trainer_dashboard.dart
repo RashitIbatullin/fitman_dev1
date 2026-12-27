@@ -9,6 +9,7 @@ import 'package:fitman_app/theme/theme_mode_tile.dart';
 import '../modules/users/providers/auth_provider.dart';
 import '../modules/roles/widgets/role_dialog_manager.dart';
 import 'manager/schedule_page.dart';
+import 'manager/timesheet_page.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
 import 'manager/user_list_page.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
@@ -140,6 +141,13 @@ class TrainerDashboard extends ConsumerWidget {
               title: const Text('Занятия'),
               onTap: () => handleDrawerTap(
                 SchedulePage(userId: trainerId, title: 'Мои занятия'),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.access_time),
+              title: const Text('Табель'),
+              onTap: () => handleDrawerTap(
+                TimesheetPage(personal: true, employeeId: trainerId),
               ),
             ),
             ListTile(

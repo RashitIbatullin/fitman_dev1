@@ -24,6 +24,7 @@ import '../modules/leads/screens/leads_admin_screen.dart';
 import '../theme/theme_mode_tile.dart';
 import '../modules/chat/screens/chat_list_screen.dart';
 import 'manager/user_list_page.dart';
+import 'manager/timesheet_page.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
   final bool showBackButton;
@@ -160,6 +161,19 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const TrainingSlotsScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.access_time),
+            title: const Text('Табели'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const TimesheetPage(),
                 ),
               );
             },

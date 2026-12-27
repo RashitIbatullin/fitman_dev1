@@ -1,0 +1,968 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:fitman_common/fitman_common.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../utils/center_time.dart';
+import '../../users/access_policy.dart';
+import '../../users/providers/auth_provider.dart';
+import '../providers/timesheet_providers.dart';
+
+/// Дашборд «Табели»: сводный табель сотрудников или личный табель.
+class TimesheetScreen extends ConsumerStatefulWidget {
+  /// Личный табель тренера/инструктора: выбор сотрудника скрыт.
+  final bool personal;
+
+  /// Сотрудник для личного табеля или начального одиночного режима.
+  final String? employeeId;
+
+  const TimesheetScreen({
+    super.key,
+    this.personal = false,
+    this.employeeId,
+  });
+
+  @override
+  ConsumerState<TimesheetScreen> createState() => _TimesheetScreenState();
+}
+
+class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
+  static const List<String> _monthShort = [
+    'янв',
+    'фев',
+    'мар',
+    'апр',
+    'май',
+    'июн',
+    'июл',
+    'авг',
+    'сен',
+    'окт',
+    'ноя',
+    'дек',
+  ];
+
+  late DateTime _from;
+  late DateTime _to;
+  String _grid = 'day';
+  String _group = 'all';
+  String? _selectedEmployeeId;
+  bool _includeArchived = false;
+  bool _exporting = false;
+  List<TimesheetEmployee> _employees = const [];
+  TimesheetEmployee? _currentEmployee;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = CenterTime.now();
+    _from = DateTime(now.year, now.month, 1);
+    _to = DateTime(now.year, now.month, now.day);
+    _selectedEmployeeId = widget.employeeId;
+  }
+
+  TimesheetQuery get _query => TimesheetQuery(
+    from: _isoDate(_from),
+    to: _isoDate(_to),
+    grid: _grid,
+    group: _group,
+    employeeId: _selectedEmployeeId,
+    includeArchived: _includeArchived,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(authProvider).value?.user;
+    final isAdmin = AppAccess.isAdmin(user);
+    final canManage = !widget.personal && AppAccess.isManagerOrAdmin(user);
+    final query = _query;
+    final timesheetAsync = ref.watch(timesheetProvider(query));
+    final data = timesheetAsync.valueOrNull;
+    if (data != null) {
+      _employees = data.employees;
+      _currentEmployee = data.employee;
+    }
+
+    final title = widget.personal
+        ? 'Табель'
+        : (_selectedEmployeeId == null ? 'Табели' : 'Табель сотрудника');
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Column(
+        children: [
+          _buildControls(
+            context,
+            ref,
+            canManage: canManage,
+            isAdmin: isAdmin,
+            exportData: timesheetAsync.isLoading ? null : data,
+          ),
+          Expanded(
+            child: timesheetAsync.when(
+              data: (data) => _buildData(context, ref, data, canManage),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Не удалось загрузить табель: $error',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () =>
+                            ref.invalidate(timesheetProvider(query)),
+                        child: const Text('Повторить'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildControls(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool canManage,
+    required bool isAdmin,
+    required TimesheetData? exportData,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      child: Column(
+        children: [
+          _buildPeriodCard(context),
+          const SizedBox(height: 8),
+          _buildFilterControls(
+            context,
+            ref,
+            canManage: canManage,
+            isAdmin: isAdmin,
+            exportData: exportData,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPeriodCard(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Предыдущий период',
+                  onPressed: () => _shiftPeriod(-1),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: _pickRange,
+                    icon: const Icon(Icons.date_range, size: 18),
+                    label: Text(
+                      _rangeLabel(_from, _to),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Следующий период',
+                  onPressed: () => _shiftPeriod(1),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    _presetChip('Сегодня', 'today'),
+                    _presetChip('Неделя', 'week'),
+                    _presetChip('Месяц', 'month'),
+                    _presetChip('Прошлый месяц', 'prevMonth'),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _presetChip(String label, String preset) {
+    return ActionChip(
+      label: Text(label),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      onPressed: () => _applyPreset(preset),
+    );
+  }
+
+  Widget _buildFilterControls(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool canManage,
+    required bool isAdmin,
+    required TimesheetData? exportData,
+  }) {
+    final employeeOptions = _employeeOptions();
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SizedBox(
+          width: 130,
+          child: DropdownButtonFormField<String>(
+            key: ValueKey('timesheet-grid-$_grid'),
+            initialValue: _grid,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Вид сетки',
+              border: OutlineInputBorder(),
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 10,
+              ),
+            ),
+            items: const [
+              DropdownMenuItem(
+                value: 'day',
+                child: Text('День', maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+              DropdownMenuItem(
+                value: 'week',
+                child: Text(
+                  'Неделя',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              DropdownMenuItem(
+                value: 'month',
+                child: Text(
+                  'Месяц',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _grid = value);
+            },
+          ),
+        ),
+        if (canManage && _selectedEmployeeId == null)
+          SizedBox(
+            width: 160,
+            child: DropdownButtonFormField<String>(
+              key: ValueKey('timesheet-group-$_group'),
+              initialValue: _group,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Сотрудники',
+                border: OutlineInputBorder(),
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'all',
+                  child: Text(
+                    'Все',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                DropdownMenuItem(
+                  value: 'trainers',
+                  child: Text(
+                    'Тренеры',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                DropdownMenuItem(
+                  value: 'instructors',
+                  child: Text(
+                    'Инструкторы',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _group = value);
+              },
+            ),
+          ),
+        if (canManage)
+          SizedBox(
+            width: 190,
+            child: DropdownButtonFormField<String>(
+              key: ValueKey(
+                'timesheet-employee-${_selectedEmployeeId ?? ''}-'
+                '${employeeOptions.length}',
+              ),
+              initialValue: _selectedEmployeeId ?? '',
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Сотрудник',
+                border: OutlineInputBorder(),
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 10,
+                ),
+              ),
+              items: [
+                const DropdownMenuItem(
+                  value: '',
+                  child: Text(
+                    'Все сотрудники',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                for (final employee in employeeOptions)
+                  DropdownMenuItem(
+                    value: employee.id,
+                    child: Text(
+                      employee.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (value) {
+                setState(() {
+                  _selectedEmployeeId = value == null || value.isEmpty
+                      ? null
+                      : value;
+                });
+              },
+            ),
+          ),
+        if (isAdmin && canManage && _selectedEmployeeId == null)
+          FilterChip(
+            label: const Text('Архивные'),
+            selected: _includeArchived,
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            avatar: const Icon(Icons.archive_outlined, size: 16),
+            onSelected: (value) =>
+                setState(() => _includeArchived = value),
+          ),
+        OutlinedButton.icon(
+          onPressed: _exporting || exportData == null
+              ? null
+              : () => _exportCsv(exportData),
+          icon: const Icon(Icons.download_outlined, size: 18),
+          label: const Text('Экспорт CSV'),
+        ),
+        IconButton(
+          tooltip: 'Обновить',
+          onPressed: () => ref.invalidate(timesheetProvider(_query)),
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    );
+  }
+
+  List<TimesheetEmployee> _employeeOptions() {
+    final result = [..._employees];
+    final current = _currentEmployee;
+    if (current != null && !result.any((item) => item.id == current.id)) {
+      result.add(current);
+    }
+    return result;
+  }
+
+  Widget _buildData(
+    BuildContext context,
+    WidgetRef ref,
+    TimesheetData data,
+    bool canManage,
+  ) {
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(timesheetProvider(_query));
+        await ref.read(timesheetProvider(_query).future);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+        children: [
+          if (data.mode == 'single' && data.employee != null)
+            _buildEmployeeHeader(context, data, canManage),
+          _buildSummary(context, data),
+          const SizedBox(height: 8),
+          if (data.rows.isEmpty)
+            _buildEmptyState(context, data)
+          else
+            _buildTable(context, data),
+          const SizedBox(height: 8),
+          Text(
+            data.mode == 'group'
+                ? 'Нажмите на сотрудника, чтобы открыть его личный табель.'
+                : 'Нажмите на клиента, чтобы увидеть его занятия за период.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmployeeHeader(
+    BuildContext context,
+    TimesheetData data,
+    bool canManage,
+  ) {
+    final theme = Theme.of(context);
+    final employee = data.employee!;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  child: Icon(
+                    Icons.badge_outlined,
+                    color: theme.colorScheme.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        employee.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      if (employee.subtitle != null &&
+                          employee.subtitle!.isNotEmpty)
+                        Text(
+                          employee.subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+                if (employee.archived)
+                  const Chip(
+                    label: Text('Архив'),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+            if (canManage)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () =>
+                      setState(() => _selectedEmployeeId = null),
+                  icon: const Icon(Icons.arrow_back, size: 18),
+                  label: const Text('Все сотрудники'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSummary(BuildContext context, TimesheetData data) {
+    final averageMinutes = data.totalLessons == 0
+        ? 0
+        : (data.totalMinutes / data.totalLessons).round();
+    final items = [
+      _StatCard(
+        title: 'Часов',
+        value: _formatMinutes(data.totalMinutes),
+      ),
+      _StatCard(title: 'Занятий', value: '${data.totalLessons}'),
+      _StatCard(
+        title: data.mode == 'group' ? 'Сотрудников' : 'Клиентов',
+        value: '${data.rows.length}',
+      ),
+      _StatCard(
+        title: 'Среднее занятие',
+        value: _formatMinutes(averageMinutes),
+      ),
+    ];
+    return Wrap(spacing: 8, runSpacing: 8, children: items);
+  }
+
+  Widget _buildEmptyState(BuildContext context, TimesheetData data) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Center(
+          child: Column(
+            children: [
+              Icon(
+                Icons.access_time_filled,
+                size: 40,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                data.mode == 'single'
+                    ? 'За выбранный период завершённых занятий нет'
+                    : 'Нет сотрудников для отображения',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTable(BuildContext context, TimesheetData data) {
+    final theme = Theme.of(context);
+    final nameColumnTitle = data.mode == 'single' ? 'Клиент' : 'Сотрудник';
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          showCheckboxColumn: false,
+          columnSpacing: 18,
+          horizontalMargin: 12,
+          headingRowHeight: 44,
+          dataRowMinHeight: 46,
+          dataRowMaxHeight: 64,
+          columns: [
+            DataColumn(
+              label: SizedBox(width: 185, child: Text(nameColumnTitle)),
+            ),
+            for (final column in data.columns)
+              DataColumn(label: Text(column.label), numeric: true),
+            const DataColumn(label: Text('Итого'), numeric: true),
+          ],
+          rows: [
+            for (final row in data.rows)
+              DataRow(
+                onSelectChanged: (_) => _onRowTap(context, data, row),
+                cells: [
+                  DataCell(
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 185),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            row.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (row.subtitle != null &&
+                              row.subtitle!.isNotEmpty)
+                            Text(
+                              row.archived
+                                  ? '${row.subtitle!} · Архив'
+                                  : row.subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  for (final column in data.columns)
+                    DataCell(_cellText(row.cells[column.key] ?? 0)),
+                  DataCell(
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          _formatMinutes(row.totalMinutes),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        if (row.lessonCount > 0)
+                          Text(
+                            '${row.lessonCount} зан.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            DataRow(
+              cells: [
+                const DataCell(
+                  Text(
+                    'Всего',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                for (final column in data.columns)
+                  DataCell(
+                    _cellText(data.columnTotals[column.key] ?? 0, bold: true),
+                  ),
+                DataCell(
+                  Text(
+                    _formatMinutes(data.totalMinutes),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cellText(int minutes, {bool bold = false}) {
+    final theme = Theme.of(context);
+    if (minutes == 0) {
+      return Text(
+        '—',
+        style: TextStyle(color: theme.colorScheme.outline),
+      );
+    }
+    return Text(
+      _formatMinutes(minutes),
+      textAlign: TextAlign.right,
+      style: bold ? const TextStyle(fontWeight: FontWeight.bold) : null,
+    );
+  }
+
+  void _onRowTap(
+    BuildContext context,
+    TimesheetData data,
+    TimesheetRow row,
+  ) {
+    if (data.mode == 'group') {
+      setState(() => _selectedEmployeeId = row.id);
+      return;
+    }
+    _showClientLessons(context, data, row);
+  }
+
+  Future<void> _showClientLessons(
+    BuildContext context,
+    TimesheetData data,
+    TimesheetRow row,
+  ) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          row.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        content: SizedBox(
+          width: 440,
+          height: MediaQuery.sizeOf(context).height * 0.5,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Занятия за период ${_rangeLabel(DateTime.parse(data.from), DateTime.parse(data.to))}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: row.lessons.isEmpty
+                    ? const Center(child: Text('Занятий нет'))
+                    : ListView.separated(
+                        itemCount: row.lessons.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final lesson = row.lessons[index];
+                          final start = DateTime.tryParse(lesson.startAt);
+                          final startLabel = start == null
+                              ? lesson.startAt
+                              : CenterTime.format(
+                                  start,
+                                  'd MMM y, HH:mm',
+                                  locale: 'ru',
+                                );
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.fitness_center),
+                            title: Text(
+                              lesson.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(startLabel),
+                            trailing: Text(_formatMinutes(lesson.minutes)),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Закрыть'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickRange() async {
+    final now = CenterTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      locale: const Locale('ru'),
+      helpText: 'Период табеля',
+      cancelText: 'Отмена',
+      confirmText: 'Выбрать',
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 2, 12, 31),
+      initialDateRange: DateTimeRange(start: _from, end: _to),
+    );
+    if (picked == null) return;
+    setState(() {
+      _from = _dateOnly(picked.start);
+      _to = _dateOnly(picked.end);
+    });
+  }
+
+  void _applyPreset(String preset) {
+    final now = CenterTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    setState(() {
+      switch (preset) {
+        case 'today':
+          _from = today;
+          _to = today;
+          _grid = 'day';
+        case 'week':
+          _from = today.subtract(Duration(days: today.weekday - 1));
+          _to = _from.add(const Duration(days: 6));
+          _grid = 'week';
+        case 'month':
+          _from = DateTime(today.year, today.month, 1);
+          _to = today;
+          _grid = 'month';
+        case 'prevMonth':
+          _from = DateTime(today.year, today.month - 1, 1);
+          _to = DateTime(today.year, today.month, 0);
+          _grid = 'month';
+      }
+    });
+  }
+
+  void _shiftPeriod(int direction) {
+    setState(() {
+      switch (_grid) {
+        case 'month':
+          _from = _addMonths(_from, direction);
+          _to = _addMonths(_to, direction);
+        case 'week':
+          _from = _from.add(Duration(days: 7 * direction));
+          _to = _to.add(Duration(days: 7 * direction));
+        default:
+          _from = _from.add(Duration(days: direction));
+          _to = _to.add(Duration(days: direction));
+      }
+    });
+  }
+
+  DateTime _addMonths(DateTime date, int delta) {
+    final totalMonths = date.year * 12 + (date.month - 1) + delta;
+    final year = totalMonths ~/ 12;
+    final month = totalMonths % 12 + 1;
+    final lastDay = DateTime(year, month + 1, 0).day;
+    final day = date.day > lastDay ? lastDay : date.day;
+    return DateTime(year, month, day);
+  }
+
+  DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
+
+  String _isoDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  String _rangeLabel(DateTime from, DateTime to) {
+    if (from.year == to.year && from.month == to.month) {
+      if (from.day == to.day) {
+        return '${from.day} ${_monthShort[from.month - 1]} ${from.year}';
+      }
+      return '${from.day}–${to.day} ${_monthShort[from.month - 1]} ${from.year}';
+    }
+    if (from.year == to.year) {
+      return '${from.day} ${_monthShort[from.month - 1]} – '
+          '${to.day} ${_monthShort[to.month - 1]} ${from.year}';
+    }
+    return '${from.day} ${_monthShort[from.month - 1]} ${from.year} – '
+        '${to.day} ${_monthShort[to.month - 1]} ${to.year}';
+  }
+
+  String _formatMinutes(int minutes) {
+    if (minutes <= 0) return '0 ч';
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    if (hours == 0) return '$rest мин';
+    if (rest == 0) return '$hours ч';
+    return '$hours ч $rest мин';
+  }
+
+  Future<void> _exportCsv(TimesheetData data) async {
+    setState(() => _exporting = true);
+    try {
+      final csv = _buildCsv(data);
+      final bytes = Uint8List.fromList(utf8.encode('\uFEFF$csv'));
+      final uri = await FilePicker.saveFile(
+        fileName: 'tabel_${data.mode}_${data.from}_${data.to}.csv',
+        bytes: bytes,
+        mimeType: 'text/csv',
+        dialogTitle: 'Экспорт табеля в CSV',
+      );
+      if (!mounted) return;
+      if (uri != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Табель экспортирован')));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось экспортировать табель: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  String _buildCsv(TimesheetData data) {
+    final nameHeader = data.mode == 'single' ? 'Клиент' : 'Сотрудник';
+    final rows = <List<Object?>>[
+      [
+        nameHeader,
+        data.mode == 'single' ? 'Телефон' : 'Роль',
+        for (final column in data.columns) column.label,
+        'Итого, мин',
+        'Занятий',
+      ],
+      for (final row in data.rows)
+        [
+          row.title,
+          row.subtitle ?? '',
+          for (final column in data.columns) row.cells[column.key] ?? 0,
+          row.totalMinutes,
+          row.lessonCount,
+        ],
+      [
+        'Всего',
+        '',
+        for (final column in data.columns) data.columnTotals[column.key] ?? 0,
+        data.totalMinutes,
+        data.totalLessons,
+      ],
+    ];
+    return rows.map((row) => row.map(_csvCell).join(';')).join('\r\n');
+  }
+
+  String _csvCell(Object? value) {
+    final text = value?.toString() ?? '';
+    if (text.contains(';') || text.contains('"') || text.contains('\n')) {
+      return '"${text.replaceAll('"', '""')}"';
+    }
+    return text;
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({required this.title, required this.value});
+
+  final String title;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: 118,
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

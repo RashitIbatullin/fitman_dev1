@@ -1,0 +1,173 @@
+import 'package:fitman_app/modules/timesheets/providers/timesheet_providers.dart';
+import 'package:fitman_app/modules/timesheets/screens/timesheet_screen.dart';
+import 'package:fitman_app/modules/users/providers/auth_provider.dart';
+import 'package:fitman_app/utils/center_time.dart';
+import 'package:fitman_common/fitman_common.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+class _TestAuthNotifier extends AuthNotifier {
+  // ignore: use_super_parameters
+  _TestAuthNotifier(Ref ref) : super(ref, loadStoredUser: false);
+
+  void signIn(User user) {
+    state = AsyncValue.data(
+      AuthState(user: user, selectedRole: user.roles.first),
+    );
+  }
+}
+
+User _admin() {
+  final now = DateTime.utc(2026, 12, 27);
+  return User(
+    id: 'admin-1',
+    passwordHash: '',
+    firstName: 'Администратор',
+    lastName: 'Тестов',
+    roles: [Role(id: 'role-admin', name: 'admin', title: 'Администратор')],
+    createdAt: now,
+    updatedAt: now,
+  );
+}
+
+TimesheetData _groupData() {
+  return const TimesheetData(
+    mode: 'group',
+    from: '2026-12-01',
+    to: '2026-12-27',
+    grid: 'day',
+    timezone: 'Asia/Yekaterinburg',
+    columns: [
+      TimesheetColumn(
+        key: '2026-12-25',
+        label: '25 дек',
+        startDate: '2026-12-25',
+        endDate: '2026-12-25',
+      ),
+    ],
+    rows: [
+      TimesheetRow(
+        id: 'trainer-1',
+        title: 'Тренеров Тренер',
+        subtitle: 'Тренер',
+        totalMinutes: 60,
+        lessonCount: 1,
+        cells: {'2026-12-25': 60},
+      ),
+    ],
+    totalMinutes: 60,
+    totalLessons: 1,
+    columnTotals: {'2026-12-25': 60},
+    employees: [
+      TimesheetEmployee(
+        id: 'trainer-1',
+        title: 'Тренеров Тренер',
+        subtitle: 'Тренер',
+      ),
+    ],
+  );
+}
+
+TimesheetData _singleData() {
+  return const TimesheetData(
+    mode: 'single',
+    from: '2026-12-01',
+    to: '2026-12-27',
+    grid: 'day',
+    timezone: 'Asia/Yekaterinburg',
+    columns: [
+      TimesheetColumn(
+        key: '2026-12-25',
+        label: '25 дек',
+        startDate: '2026-12-25',
+        endDate: '2026-12-25',
+      ),
+    ],
+    rows: [
+      TimesheetRow(
+        id: 'client-1',
+        title: 'Алексеева Элина',
+        subtitle: '+79000000098',
+        totalMinutes: 60,
+        lessonCount: 1,
+        cells: {'2026-12-25': 60},
+        lessons: [
+          TimesheetLesson(
+            id: 'lesson-1',
+            title: 'K-pop фитнес',
+            startAt: '2026-12-25T13:00:00Z',
+            endAt: '2026-12-25T14:00:00Z',
+            minutes: 60,
+          ),
+        ],
+      ),
+    ],
+    totalMinutes: 60,
+    totalLessons: 1,
+    columnTotals: {'2026-12-25': 60},
+    employees: [
+      TimesheetEmployee(
+        id: 'trainer-1',
+        title: 'Тренеров Тренер',
+        subtitle: 'Тренер',
+      ),
+    ],
+    employee: TimesheetEmployee(
+      id: 'trainer-1',
+      title: 'Тренеров Тренер',
+      subtitle: 'Тренер',
+    ),
+  );
+}
+
+void main() {
+  setUpAll(() async {
+    CenterTime.configure('Asia/Yekaterinburg');
+    await initializeDateFormatting('ru');
+  });
+
+  testWidgets('табель: группа, переход к сотруднику и занятия клиента', (
+    tester,
+  ) async {
+    final queries = <TimesheetQuery>[];
+    await tester.binding.setSurfaceSize(const Size(900, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith((ref) {
+            final notifier = _TestAuthNotifier(ref);
+            notifier.signIn(_admin());
+            return notifier;
+          }),
+          timesheetProvider.overrideWith((ref, query) async {
+            queries.add(query);
+            return query.employeeId == null ? _groupData() : _singleData();
+          }),
+        ],
+        child: const MaterialApp(home: TimesheetScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Табели'), findsOneWidget);
+    expect(find.text('Тренеров Тренер'), findsOneWidget);
+    expect(find.text('Всего'), findsOneWidget);
+
+    await tester.tap(find.text('Тренеров Тренер'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Табель сотрудника'), findsOneWidget);
+    expect(find.text('Алексеева Элина'), findsOneWidget);
+    expect(queries.last.employeeId, 'trainer-1');
+
+    await tester.tap(find.text('Алексеева Элина'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('K-pop фитнес'), findsOneWidget);
+    expect(find.text('Закрыть'), findsOneWidget);
+  });
+}

@@ -18,6 +18,7 @@ import 'api/recommendation_api.dart';
 import 'api/room_schedule_api.dart';
 import 'api/schedule_api.dart';
 import 'api/training_slot_api.dart';
+import 'api/timesheets_api.dart';
 import 'api/center_closure_api.dart';
 import 'api/room_closure_api.dart';
 import 'api/support_staff_api.dart';
@@ -57,6 +58,7 @@ class ApiService {
       RoomScheduleApiService();
   static final EmployeeApiService _employeeApi = EmployeeApiService();
   static final TrainingSlotApi _trainingSlotApi = TrainingSlotApi();
+  static final TimesheetsApiService _timesheetsApi = TimesheetsApiService();
   static final CenterClosureApi _centerClosureApi = CenterClosureApi();
   static final RoomClosureApi _roomClosureApi = RoomClosureApi();
   static final CenterApiService _centerApi = CenterApiService();
@@ -994,6 +996,21 @@ class ApiService {
     to: to,
     userId: userId,
     managerId: managerId,
+  );
+  static Future<TimesheetData> getTimesheet({
+    required String from,
+    required String to,
+    required String grid,
+    String group = 'all',
+    String? employeeId,
+    bool includeArchived = false,
+  }) => _timesheetsApi.getTimesheet(
+    from: from,
+    to: to,
+    grid: grid,
+    group: group,
+    employeeId: employeeId,
+    includeArchived: includeArchived,
   );
   static Future<List<dynamic>> getWorkSchedules() =>
       _scheduleApi.getWorkSchedules();
