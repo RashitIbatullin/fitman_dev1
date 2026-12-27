@@ -278,14 +278,14 @@ class _PersonalTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final usersAsync = ref.watch(permissionUsersProvider);
+    final usersAsync = ref.watch(permissionUsersProvider(clientMode));
 
     return usersAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stackTrace) => PermissionsErrorView(
         message: 'Не удалось загрузить пользователей',
         details: error.toString(),
-        onRetry: () => ref.invalidate(permissionUsersProvider),
+        onRetry: () => ref.invalidate(permissionUsersProvider(clientMode)),
       ),
       data: (users) {
         // Сотрудники настраиваются в матрице, клиенты — только персонально
@@ -321,27 +321,17 @@ class _PersonalTab extends ConsumerWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: DropdownButtonFormField<String>(
-                key: ValueKey(
-                  '${clientMode ? 'client' : 'staff'}-${selected?.id ?? 'none'}',
-                ),
-                initialValue: selected?.id,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: clientMode ? 'Клиент' : 'Пользователь',
-                  border: const OutlineInputBorder(),
-                ),
-                items: [
-                  for (final user in candidates)
-                    DropdownMenuItem(
-                      value: user.id,
-                      child: Text(
-                        _userLabel(user),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: onUserSelected,
+              child: _PermissionUserField(
+                label: clientMode ? 'Клиент' : 'Сотрудник',
+                value: selected != null
+                    ? _userLabel(selected)
+                    : candidates.isEmpty
+                    ? (clientMode
+                          ? 'Нет клиентов для настройки'
+                          : 'Нет сотрудников с настраиваемыми правами')
+                    : 'Не выбран — нажмите для поиска',
+                enabled: candidates.isNotEmpty,
+                onTap: () => _pickUser(context, candidates, selected),
               ),
             ),
             if (selected != null)
@@ -361,12 +351,10 @@ class _PersonalTab extends ConsumerWidget {
                   ? Center(
                       child: Text(
                         candidates.isEmpty
-                            ? (clientMode
-                                  ? 'Нет клиентов для настройки'
-                                  : 'Нет сотрудников с настраиваемыми правами')
+                            ? ''
                             : (clientMode
-                                  ? 'Выберите клиента'
-                                  : 'Выберите пользователя'),
+                                  ? 'Найдите клиента через поиск'
+                                  : 'Найдите сотрудника через поиск'),
                         textAlign: TextAlign.center,
                       ),
                     )
@@ -380,6 +368,22 @@ class _PersonalTab extends ConsumerWidget {
         );
       },
     );
+  }
+
+  Future<void> _pickUser(
+    BuildContext context,
+    List<User> candidates,
+    User? selected,
+  ) async {
+    final user = await showDialog<User>(
+      context: context,
+      builder: (context) => _PermissionUserPickerDialog(
+        title: clientMode ? 'Выбор клиента' : 'Выбор сотрудника',
+        users: candidates,
+        selectedUserId: selected?.id,
+      ),
+    );
+    if (user != null) onUserSelected(user.id);
   }
 
   /// Снимает все личные права выбранного сотрудника.
@@ -409,6 +413,184 @@ class _PersonalTab extends ConsumerWidget {
         SnackBar(content: Text('Не удалось снять личные права: $error')),
       );
     }
+  }
+}
+
+/// Поле выбора пользователя для персональных прав.
+class _PermissionUserField extends StatelessWidget {
+  const _PermissionUserField({
+    required this.label,
+    required this.value,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(4),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          suffixIcon: const Icon(Icons.search),
+          enabled: enabled,
+        ),
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: enabled
+              ? null
+              : theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.disabledColor,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Диалог поиска сотрудника или клиента для персональных прав.
+class _PermissionUserPickerDialog extends StatefulWidget {
+  const _PermissionUserPickerDialog({
+    required this.title,
+    required this.users,
+    this.selectedUserId,
+  });
+
+  final String title;
+  final List<User> users;
+  final String? selectedUserId;
+
+  @override
+  State<_PermissionUserPickerDialog> createState() =>
+      _PermissionUserPickerDialogState();
+}
+
+class _PermissionUserPickerDialogState
+    extends State<_PermissionUserPickerDialog> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
+
+  String _initial(String fullName) {
+    final trimmed = fullName.trim();
+    return trimmed.isEmpty ? '?' : trimmed.substring(0, 1).toUpperCase();
+  }
+
+  String _searchText(User user) =>
+      '${user.fullName} ${user.phone ?? ''} ${user.email ?? ''}'.toLowerCase();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final query = _query.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? widget.users
+        : widget.users.where((user) => _searchText(user).contains(query)).toList();
+
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 460,
+        height: MediaQuery.sizeOf(context).height * 0.6,
+        child: Column(
+          children: [
+            TextField(
+              controller: _searchController,
+              autofocus: true,
+              onChanged: (value) => setState(() => _query = value),
+              decoration: InputDecoration(
+                labelText: 'Поиск по ФИО, телефону или email',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Очистить поиск',
+                        onPressed: _clearSearch,
+                        icon: const Icon(Icons.clear),
+                      ),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Найдено: ${filtered.length}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Expanded(
+              child: filtered.isEmpty
+                  ? const Center(child: Text('Пользователи не найдены'))
+                  : ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final user = filtered[index];
+                        final contacts = [
+                          if ((user.phone ?? '').trim().isNotEmpty)
+                            user.phone!.trim(),
+                          if ((user.email ?? '').trim().isNotEmpty)
+                            user.email!.trim(),
+                        ];
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            child: Text(_initial(user.fullName)),
+                          ),
+                          title: Text(
+                            user.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: contacts.isEmpty
+                              ? null
+                              : Text(
+                                  contacts.join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                          trailing: user.id == widget.selectedUserId
+                              ? const Icon(Icons.check_circle)
+                              : null,
+                          onTap: () => Navigator.of(context).pop(user),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Отмена'),
+        ),
+      ],
+    );
   }
 }
 
@@ -620,6 +802,8 @@ User? _findUser(List<User> users, String? id) {
 }
 
 String _userLabel(User user) {
-  final roles = user.roles.map((role) => role.name).join(', ');
-  return roles.isEmpty ? user.fullName : '${user.fullName} ($roles)';
+  final phone = user.phone?.trim() ?? '';
+  final email = user.email?.trim() ?? '';
+  final contact = phone.isNotEmpty ? phone : email;
+  return contact.isEmpty ? user.fullName : '${user.fullName} · $contact';
 }
