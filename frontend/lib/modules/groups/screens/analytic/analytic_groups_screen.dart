@@ -67,7 +67,6 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
   Widget _buildFilterChips() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 8.0),
       child: Row(
         children: [
           ChoiceChip(
@@ -124,29 +123,41 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
   }
 
   Widget _buildTypeFilter() {
+    return DropdownButtonFormField<AnalyticGroupType?>(
+      key: ValueKey('analytic-type-filter-${_typeFilter?.name ?? 'all'}'),
+      initialValue: _typeFilter,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Тип группы',
+        border: OutlineInputBorder(),
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      ),
+      items: [
+        const DropdownMenuItem<AnalyticGroupType?>(
+          value: null,
+          child: Text('Все типы'),
+        ),
+        for (final type in AnalyticGroupType.values)
+          DropdownMenuItem<AnalyticGroupType?>(
+            value: type,
+            child: Text(_typeLabel(type)),
+          ),
+      ],
+      onChanged: (value) => setState(() => _typeFilter = value),
+    );
+  }
+
+  Widget _buildTypeAndArchiveFilters() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      child: DropdownButtonFormField<AnalyticGroupType?>(
-        key: ValueKey('analytic-type-filter-${_typeFilter?.name ?? 'all'}'),
-        initialValue: _typeFilter,
-        isExpanded: true,
-        decoration: const InputDecoration(
-          labelText: 'Тип группы',
-          border: OutlineInputBorder(),
-          isDense: true,
-        ),
-        items: [
-          const DropdownMenuItem<AnalyticGroupType?>(
-            value: null,
-            child: Text('Все типы'),
-          ),
-          for (final type in AnalyticGroupType.values)
-            DropdownMenuItem<AnalyticGroupType?>(
-              value: type,
-              child: Text(_typeLabel(type)),
-            ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(flex: 2, child: _buildTypeFilter()),
+          const SizedBox(width: 8),
+          Flexible(flex: 3, child: _buildFilterChips()),
         ],
-        onChanged: (value) => setState(() => _typeFilter = value),
       ),
     );
   }
@@ -267,8 +278,7 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
       body: Column(
         children: [
           _buildSearchBar(),
-          _buildTypeFilter(),
-          _buildFilterChips(),
+          _buildTypeAndArchiveFilters(),
           const Divider(),
           _buildGroupList(analyticGroupsAsyncValue),
         ],
