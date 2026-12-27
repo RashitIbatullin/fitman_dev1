@@ -349,6 +349,10 @@ void main() {
     expect(find.byTooltip('Обновить'), findsNothing);
     expect(find.text('Архивные'), findsNothing);
     expect(find.textContaining('Часов:'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.textContaining('Часов:')).style?.fontWeight,
+      FontWeight.w700,
+    );
     expect(find.byKey(const ValueKey('timesheet-grid-day')), findsNothing);
 
     await tester.tap(find.byTooltip('Фильтры'));

@@ -754,6 +754,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
           ),
         ),
       );
