@@ -221,5 +221,11 @@ void main() {
     for (final label in ['Доступно', 'В работе', 'На ТО', 'Неисправно']) {
       expect(tester.getTopLeft(find.text(label).first).dy, statsTop);
     }
+
+    expect(find.text('Подать заявку'), findsOneWidget);
+    await tester.tap(find.text('Подать заявку'));
+    await tester.pumpAndSettle();
+    expect(find.text('Подать заявку на ТО'), findsOneWidget);
+    expect(find.text('Поиск по номеру, типу или помещению'), findsOneWidget);
   });
 }
