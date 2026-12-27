@@ -650,15 +650,20 @@ class _UserResourcesList extends ConsumerWidget {
                         'недостающее или отозвать лишнее.',
             ),
             if (clientMode) ...[
+              const SizedBox(height: 8),
               if (calorieResource == null)
                 const Text('Сущность «Учёт калорий» не найдена')
               else
-                _UserResourceTile(
-                  userId: userId,
-                  userLabel: userLabel,
-                  resource: calorieResource,
-                  view: view,
-                  clientMode: true,
+                Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: _UserResourceTile(
+                    userId: userId,
+                    userLabel: userLabel,
+                    resource: calorieResource,
+                    view: view,
+                    clientMode: true,
+                  ),
                 ),
             ] else
               for (final group in matrix.groups)
