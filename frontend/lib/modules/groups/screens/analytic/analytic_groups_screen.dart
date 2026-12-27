@@ -15,6 +15,7 @@ class AnalyticGroupsScreen extends ConsumerStatefulWidget {
 class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
   String _searchQuery = '';
   bool? _isArchivedFilter; // null for 'All', true for 'Archived', false for 'Not Archived'
+  AnalyticGroupType? _typeFilter;
   final _searchController = TextEditingController();
 
   @override
@@ -107,19 +108,65 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
     );
   }
 
+  String _typeLabel(AnalyticGroupType type) {
+    switch (type) {
+      case AnalyticGroupType.corporate:
+        return 'Корпоративная';
+      case AnalyticGroupType.demographic:
+        return 'Демографическая';
+      case AnalyticGroupType.financial:
+        return 'Финансовая';
+      case AnalyticGroupType.behavioral:
+        return 'Поведенческая';
+      case AnalyticGroupType.custom:
+        return 'Произвольная';
+    }
+  }
+
+  Widget _buildTypeFilter() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: DropdownButtonFormField<AnalyticGroupType?>(
+        key: ValueKey('analytic-type-filter-${_typeFilter?.name ?? 'all'}'),
+        initialValue: _typeFilter,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Тип группы',
+          border: OutlineInputBorder(),
+          isDense: true,
+        ),
+        items: [
+          const DropdownMenuItem<AnalyticGroupType?>(
+            value: null,
+            child: Text('Все типы'),
+          ),
+          for (final type in AnalyticGroupType.values)
+            DropdownMenuItem<AnalyticGroupType?>(
+              value: type,
+              child: Text(_typeLabel(type)),
+            ),
+        ],
+        onChanged: (value) => setState(() => _typeFilter = value),
+      ),
+    );
+  }
+
   Widget _buildGroupList(AsyncValue<List<AnalyticGroup>> groupsAsyncValue) {
     return Expanded(
       child: groupsAsyncValue.when(
         data: (groups) {
-          if (groups.isEmpty) {
+          final filteredGroups = _typeFilter == null
+              ? groups
+              : groups.where((group) => group.type == _typeFilter).toList();
+          if (filteredGroups.isEmpty) {
             return const Center(child: Text('Нет аналитических групп, соответствующих фильтру.'));
           }
           return Padding(
             padding: const EdgeInsets.only(bottom: 80.0),
             child: ListView.builder(
-              itemCount: groups.length,
+              itemCount: filteredGroups.length,
               itemBuilder: (context, index) {
-                final group = groups[index];
+                final group = filteredGroups[index];
                 return AnalyticGroupCard(
                   group: group,
                   onTap: () async {
@@ -220,6 +267,7 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
       body: Column(
         children: [
           _buildSearchBar(),
+          _buildTypeFilter(),
           _buildFilterChips(),
           const Divider(),
           _buildGroupList(analyticGroupsAsyncValue),
