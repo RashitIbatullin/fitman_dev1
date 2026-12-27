@@ -815,19 +815,15 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
         case 'today':
           _from = today;
           _to = today;
-          _grid = 'day';
         case 'week':
           _from = today.subtract(Duration(days: today.weekday - 1));
           _to = _from.add(const Duration(days: 6));
-          _grid = 'week';
         case 'month':
           _from = DateTime(today.year, today.month, 1);
           _to = today;
-          _grid = 'month';
         case 'prevMonth':
           _from = DateTime(today.year, today.month - 1, 1);
           _to = DateTime(today.year, today.month, 0);
-          _grid = 'month';
       }
       _preset = preset;
     });

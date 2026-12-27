@@ -230,6 +230,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Месяц').last);
     await tester.pumpAndSettle();
+    expect(queries.last.grid, 'day');
 
     await tester.tap(find.byTooltip('Следующий период'));
     await tester.pumpAndSettle();
