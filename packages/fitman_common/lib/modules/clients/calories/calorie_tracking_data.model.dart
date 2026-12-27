@@ -6,6 +6,7 @@ part 'calorie_tracking_data.model.g.dart';
 @freezed
 class CalorieTrackingData with _$CalorieTrackingData {
   const factory CalorieTrackingData({
+    required String id,
     required DateTime date,
     DateTime? createdAt,
     String? createdBy,

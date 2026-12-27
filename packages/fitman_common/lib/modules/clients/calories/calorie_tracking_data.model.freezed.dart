@@ -21,6 +21,7 @@ CalorieTrackingData _$CalorieTrackingDataFromJson(Map<String, dynamic> json) {
 
 /// @nodoc
 mixin _$CalorieTrackingData {
+  String get id => throw _privateConstructorUsedError;
   DateTime get date => throw _privateConstructorUsedError;
   DateTime? get createdAt => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
@@ -48,6 +49,7 @@ abstract class $CalorieTrackingDataCopyWith<$Res> {
   ) = _$CalorieTrackingDataCopyWithImpl<$Res, CalorieTrackingData>;
   @useResult
   $Res call({
+    String id,
     DateTime date,
     DateTime? createdAt,
     String? createdBy,
@@ -74,6 +76,7 @@ class _$CalorieTrackingDataCopyWithImpl<$Res, $Val extends CalorieTrackingData>
   @pragma('vm:prefer-inline')
   @override
   $Res call({
+    Object? id = null,
     Object? date = null,
     Object? createdAt = freezed,
     Object? createdBy = freezed,
@@ -85,6 +88,10 @@ class _$CalorieTrackingDataCopyWithImpl<$Res, $Val extends CalorieTrackingData>
   }) {
     return _then(
       _value.copyWith(
+            id: null == id
+                ? _value.id
+                : id // ignore: cast_nullable_to_non_nullable
+                      as String,
             date: null == date
                 ? _value.date
                 : date // ignore: cast_nullable_to_non_nullable
@@ -133,6 +140,7 @@ abstract class _$$CalorieTrackingDataImplCopyWith<$Res>
   @override
   @useResult
   $Res call({
+    String id,
     DateTime date,
     DateTime? createdAt,
     String? createdBy,
@@ -158,6 +166,7 @@ class __$$CalorieTrackingDataImplCopyWithImpl<$Res>
   @pragma('vm:prefer-inline')
   @override
   $Res call({
+    Object? id = null,
     Object? date = null,
     Object? createdAt = freezed,
     Object? createdBy = freezed,
@@ -169,6 +178,10 @@ class __$$CalorieTrackingDataImplCopyWithImpl<$Res>
   }) {
     return _then(
       _$CalorieTrackingDataImpl(
+        id: null == id
+            ? _value.id
+            : id // ignore: cast_nullable_to_non_nullable
+                  as String,
         date: null == date
             ? _value.date
             : date // ignore: cast_nullable_to_non_nullable
@@ -210,6 +223,7 @@ class __$$CalorieTrackingDataImplCopyWithImpl<$Res>
 @JsonSerializable()
 class _$CalorieTrackingDataImpl implements _CalorieTrackingData {
   const _$CalorieTrackingDataImpl({
+    required this.id,
     required this.date,
     this.createdAt,
     this.createdBy,
@@ -223,6 +237,8 @@ class _$CalorieTrackingDataImpl implements _CalorieTrackingData {
   factory _$CalorieTrackingDataImpl.fromJson(Map<String, dynamic> json) =>
       _$$CalorieTrackingDataImplFromJson(json);
 
+  @override
+  final String id;
   @override
   final DateTime date;
   @override
@@ -242,7 +258,7 @@ class _$CalorieTrackingDataImpl implements _CalorieTrackingData {
 
   @override
   String toString() {
-    return 'CalorieTrackingData(date: $date, createdAt: $createdAt, createdBy: $createdBy, lessonId: $lessonId, training: $training, consumed: $consumed, burned: $burned, balance: $balance)';
+    return 'CalorieTrackingData(id: $id, date: $date, createdAt: $createdAt, createdBy: $createdBy, lessonId: $lessonId, training: $training, consumed: $consumed, burned: $burned, balance: $balance)';
   }
 
   @override
@@ -250,6 +266,7 @@ class _$CalorieTrackingDataImpl implements _CalorieTrackingData {
     return identical(this, other) ||
         (other.runtimeType == runtimeType &&
             other is _$CalorieTrackingDataImpl &&
+            (identical(other.id, id) || other.id == id) &&
             (identical(other.date, date) || other.date == date) &&
             (identical(other.createdAt, createdAt) ||
                 other.createdAt == createdAt) &&
@@ -269,6 +286,7 @@ class _$CalorieTrackingDataImpl implements _CalorieTrackingData {
   @override
   int get hashCode => Object.hash(
     runtimeType,
+    id,
     date,
     createdAt,
     createdBy,
@@ -298,6 +316,7 @@ class _$CalorieTrackingDataImpl implements _CalorieTrackingData {
 
 abstract class _CalorieTrackingData implements CalorieTrackingData {
   const factory _CalorieTrackingData({
+    required final String id,
     required final DateTime date,
     final DateTime? createdAt,
     final String? createdBy,
@@ -311,6 +330,8 @@ abstract class _CalorieTrackingData implements CalorieTrackingData {
   factory _CalorieTrackingData.fromJson(Map<String, dynamic> json) =
       _$CalorieTrackingDataImpl.fromJson;
 
+  @override
+  String get id;
   @override
   DateTime get date;
   @override

@@ -77,6 +77,11 @@ abstract final class ResourceCatalog {
       group: 'Клиенты',
     ),
     ResourceInfo(
+      code: 'calorie_tracking',
+      title: 'Учёт калорий',
+      group: 'Клиенты',
+    ),
+    ResourceInfo(
       code: 'catalog.goals_training',
       title: 'Цели тренировок',
       group: 'Клиенты',

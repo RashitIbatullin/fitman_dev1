@@ -1184,14 +1184,28 @@ final Router router = Router()
   )
   ..get(
     '/api/client/calorie-tracking',
-    (Request request) => _protectedHandler(
+    (Request request) => _guardByPath(
       CalorieTrackingController.getCalorieTrackingDataForClient,
     )(request),
   )
   ..post(
     '/api/client/calorie-tracking',
-    (Request request) => _protectedHandler(
+    (Request request) => _guardByPath(
       CalorieTrackingController.addCalorieTrackingEntry,
+    )(request),
+  )
+  ..put(
+    '/api/client/calorie-tracking/<id>',
+    (Request request, String id) => _guardByPath(
+      (Request req) =>
+          CalorieTrackingController.updateCalorieTrackingEntry(req, id),
+    )(request),
+  )
+  ..delete(
+    '/api/client/calorie-tracking/<id>',
+    (Request request, String id) => _guardByPath(
+      (Request req) =>
+          CalorieTrackingController.deleteCalorieTrackingEntry(req, id),
     )(request),
   )
   ..get(

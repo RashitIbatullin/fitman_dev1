@@ -176,6 +176,11 @@ abstract final class ResourceRoutePolicy {
 
     // Клиенты и связи сотрудников.
     ResourceRouteRule(['api', 'admin', 'clients'], 'anthropometry'),
+    ResourceRouteRule([
+      'api',
+      'client',
+      'calorie-tracking',
+    ], 'calorie_tracking'),
     ResourceRouteRule(['api', 'clients', '*', 'preferences'], 'clients'),
     ResourceRouteRule(['api', 'clients', '*', 'services'], 'service_purchases'),
     ResourceRouteRule(['api', 'manager', 'clients'], 'clients'),

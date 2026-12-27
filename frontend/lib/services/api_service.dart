@@ -944,6 +944,25 @@ class ApiService {
     lessonId: lessonId,
     clientId: clientId,
   );
+  static Future<void> updateCalorieTrackingEntry({
+    required String id,
+    required DateTime date,
+    required String training,
+    required int consumed,
+    required int burned,
+    String? lessonId,
+  }) => _clientApi.updateCalorieTrackingEntry(
+    id: id,
+    date: date,
+    training: training,
+    consumed: consumed,
+    burned: burned,
+    lessonId: lessonId,
+  );
+  static Future<void> deleteCalorieTrackingEntry({
+    required String id,
+    required String reason,
+  }) => _clientApi.deleteCalorieTrackingEntry(id: id, reason: reason);
   static Future<Map<String, dynamic>> getClientPreferences({
     String? clientId,
   }) => _clientApi.getClientPreferences(clientId: clientId);

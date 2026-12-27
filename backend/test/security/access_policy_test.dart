@@ -383,5 +383,24 @@ void main() {
       expect(json['isCatalog'], isTrue);
       expect(json['group'], 'Система');
     });
+
+    test('учёт калорий: сотрудники ведут записи, клиент — только свои', () {
+      final admin = _user(['admin']);
+      final manager = _user(['manager']);
+      final trainer = _user(['trainer']);
+      final instructor = _user(['instructor']);
+      final client = _user(['client']);
+
+      for (final role in [admin, manager, trainer, instructor]) {
+        for (final action in const ['view', 'create', 'edit', 'archive']) {
+          expect(AccessPolicy.allows(role, 'calorie_tracking.$action'), isTrue);
+        }
+      }
+      expect(AccessPolicy.allows(client, 'calorie_tracking.view'), isTrue);
+      expect(AccessPolicy.allows(client, 'calorie_tracking.create'), isTrue);
+      expect(AccessPolicy.allows(client, 'calorie_tracking.edit'), isFalse);
+      expect(AccessPolicy.allows(client, 'calorie_tracking.archive'), isFalse);
+      expect(ResourceCatalog.byCode['calorie_tracking']?.group, 'Клиенты');
+    });
   });
 }

@@ -4,13 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../utils/center_time.dart';
+import '../../permissions/providers/permissions_provider.dart';
+import '../../users/access_policy.dart';
 import '../../users/providers/auth_provider.dart';
 
-final calorieTrackingProvider =
-    FutureProvider.autoDispose.family<List<CalorieTrackingData>, String?>((
-      ref,
-      clientId,
-    ) async {
+final calorieTrackingProvider = FutureProvider.autoDispose
+    .family<List<CalorieTrackingData>, String?>((ref, clientId) async {
       final data = await ApiService.getCalorieTrackingData(clientId: clientId);
       return data
           .map(
@@ -21,11 +20,8 @@ final calorieTrackingProvider =
     });
 
 /// Занятия клиента для выбора в записи калорий: только завершённые.
-final calorieLessonsProvider =
-    FutureProvider.autoDispose.family<List<ScheduleItem>, String?>((
-      ref,
-      clientId,
-    ) async {
+final calorieLessonsProvider = FutureProvider.autoDispose
+    .family<List<ScheduleItem>, String?>((ref, clientId) async {
       final now = DateTime.now();
       final lessons = await ApiService.getSchedule(
         userId: clientId,
@@ -33,43 +29,63 @@ final calorieLessonsProvider =
         to: now.add(const Duration(minutes: 1)),
       );
       return lessons
-          .where(
-            (lesson) =>
-                !lesson.isDraft && lesson.status == 'completed',
-          )
+          .where((lesson) => !lesson.isDraft && lesson.status == 'completed')
           .toList()
         ..sort((a, b) => b.startTime.compareTo(a.startTime));
     });
 
+/// Действия над записью в меню-кебабе.
+enum _EntryAction { edit, delete }
+
+/// Экран учёта калорий: список записей и действия над ними.
 class CalorieTrackingScreen extends ConsumerWidget {
   final String? clientId;
 
   const CalorieTrackingScreen({super.key, this.clientId});
 
-  Future<void> _openAddDialog(BuildContext context, WidgetRef ref) async {
-    final lessonUserId =
-        clientId ?? ref.read(authProvider).value?.user?.id;
-    final entry = await showDialog<CalorieTrackingData>(
+  String? _targetClientId(WidgetRef ref) =>
+      clientId ?? ref.read(authProvider).value?.user?.id;
+
+  Future<void> _openEntryDialog(
+    BuildContext context,
+    WidgetRef ref, {
+    CalorieTrackingData? entry,
+  }) async {
+    final targetClientId = _targetClientId(ref);
+    final input = await showDialog<_CalorieEntryInput>(
       context: context,
       builder: (context) =>
-          _AddCalorieEntryDialog(lessonUserId: lessonUserId),
+          _CalorieEntryDialog(clientId: targetClientId, entry: entry),
     );
-    if (entry == null || !context.mounted) return;
+    if (input == null || !context.mounted) return;
 
     try {
-      await ApiService.addCalorieTrackingEntry(
-        date: entry.date,
-        training: entry.training,
-        consumed: entry.consumed,
-        burned: entry.burned,
-        lessonId: entry.lessonId,
-        clientId: clientId,
-      );
+      if (entry == null) {
+        await ApiService.addCalorieTrackingEntry(
+          date: input.date,
+          training: input.training,
+          consumed: input.consumed,
+          burned: input.burned,
+          lessonId: input.lessonId,
+          clientId: clientId,
+        );
+      } else {
+        await ApiService.updateCalorieTrackingEntry(
+          id: entry.id,
+          date: input.date,
+          training: input.training,
+          consumed: input.consumed,
+          burned: input.burned,
+          lessonId: input.lessonId,
+        );
+      }
       if (!context.mounted) return;
-      ref.invalidate(calorieTrackingProvider(clientId));
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Запись добавлена')));
+      ref.invalidate(calorieTrackingProvider(targetClientId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(entry == null ? 'Запись добавлена' : 'Запись изменена'),
+        ),
+      );
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -78,91 +94,353 @@ class CalorieTrackingScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _deleteEntry(
+    BuildContext context,
+    WidgetRef ref,
+    CalorieTrackingData entry,
+  ) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => _DeleteCalorieEntryDialog(entry: entry),
+    );
+    if (reason == null || !context.mounted) return;
+
+    try {
+      await ApiService.deleteCalorieTrackingEntry(id: entry.id, reason: reason);
+      if (!context.mounted) return;
+      ref.invalidate(calorieTrackingProvider(_targetClientId(ref)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Запись удалена')));
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось удалить запись: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final calorieTrackingData = ref.watch(calorieTrackingProvider(clientId));
-    final targetClientId =
-        clientId ?? ref.watch(authProvider).value?.user?.id;
+    final targetClientId = clientId ?? ref.watch(authProvider).value?.user?.id;
+    final calorieTrackingData = ref.watch(
+      calorieTrackingProvider(targetClientId),
+    );
+    final permissions =
+        ref.watch(myPermissionsProvider).valueOrNull ?? const <String>{};
+    final selectedRole = ref.watch(authProvider).value?.selectedRole;
+    final isStaff = AppAccess.isStaffSelected(selectedRole);
+    final canCreate = permissions.contains('calorie_tracking.create');
+    final canEdit = isStaff && permissions.contains('calorie_tracking.edit');
+    final canDelete =
+        isStaff && permissions.contains('calorie_tracking.archive');
 
     return Stack(
       children: [
         calorieTrackingData.when(
           data: (data) {
             if (data.isEmpty) {
-              return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24.0),
-                  child: Text(
-                    'Записей пока нет. Нажмите «+», чтобы добавить.',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              );
+              return _CaloriesEmptyState(canCreate: canCreate);
             }
-            return ListView.builder(
-              padding: const EdgeInsets.only(bottom: 88.0),
-              itemCount: data.length,
-              itemBuilder: (context, index) {
-                final item = data[index];
-                final sourceLabel = item.createdBy == null
-                    ? ''
-                    : item.createdBy == targetClientId
-                        ? ' · Внесено клиентом'
-                        : ' · Внесено сотрудником';
-                return ListTile(
-                  title: Text(
-                    '${item.training} - '
-                    '${CenterTime.format(item.date, 'd MMM y', locale: 'ru')}',
-                  ),
-                  subtitle: Text(
-                    'Потреблено: ${item.consumed} ккал, '
-                    'Затрачено: ${item.burned} ккал$sourceLabel',
-                  ),
-                  trailing: Text(
-                    '${item.balance > 0 ? '+' : ''}${item.balance} ккал',
-                    style: TextStyle(
-                      color: item.balance > 0 ? Colors.red : Colors.green,
-                    ),
-                  ),
-                );
+            return RefreshIndicator(
+              onRefresh: () async {
+                ref.invalidate(calorieTrackingProvider(targetClientId));
+                await ref.read(calorieTrackingProvider(targetClientId).future);
               },
+              child: ListView.builder(
+                padding: const EdgeInsets.only(top: 8, bottom: 96),
+                itemCount: data.length,
+                itemBuilder: (context, index) {
+                  final item = data[index];
+                  return _CalorieEntryTile(
+                    entry: item,
+                    sourceLabel: _sourceLabel(item, targetClientId),
+                    canEdit: canEdit,
+                    canDelete: canDelete,
+                    onEdit: () => _openEntryDialog(context, ref, entry: item),
+                    onDelete: () => _deleteEntry(context, ref, item),
+                  );
+                },
+              ),
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) => Center(child: Text('Ошибка: $error')),
-        ),
-        Positioned(
-          bottom: 16.0,
-          right: 16.0,
-          child: FloatingActionButton(
-            heroTag: 'calorie_tracking_fab',
-            tooltip: 'Добавить запись',
-            onPressed: () => _openAddDialog(context, ref),
-            child: const Icon(Icons.add),
+          error: (error, stackTrace) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Ошибка: $error', textAlign: TextAlign.center),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () =>
+                        ref.invalidate(calorieTrackingProvider(targetClientId)),
+                    child: const Text('Повторить'),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
+        if (canCreate)
+          Positioned(
+            bottom: 16.0,
+            right: 16.0,
+            child: FloatingActionButton(
+              heroTag: 'calorie_tracking_fab',
+              tooltip: 'Добавить запись',
+              onPressed: () => _openEntryDialog(context, ref),
+              child: const Icon(Icons.add),
+            ),
+          ),
       ],
+    );
+  }
+
+  String? _sourceLabel(CalorieTrackingData item, String? targetClientId) {
+    if (item.createdBy == null) return null;
+    return item.createdBy == targetClientId
+        ? 'Внесено клиентом'
+        : 'Внесено сотрудником';
+  }
+}
+
+/// Пустое состояние списка записей учёта калорий.
+class _CaloriesEmptyState extends StatelessWidget {
+  const _CaloriesEmptyState({required this.canCreate});
+
+  final bool canCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.local_fire_department_outlined,
+              size: 48,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              canCreate
+                  ? 'Записей пока нет. Нажмите «+», чтобы добавить.'
+                  : 'Записей пока нет.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-/// Диалог добавления записи учёта калорий.
-class _AddCalorieEntryDialog extends ConsumerStatefulWidget {
-  final String? lessonUserId;
+/// Карточка одной записи учёта калорий.
+class _CalorieEntryTile extends StatelessWidget {
+  const _CalorieEntryTile({
+    required this.entry,
+    required this.sourceLabel,
+    required this.canEdit,
+    required this.canDelete,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
-  const _AddCalorieEntryDialog({required this.lessonUserId});
+  final CalorieTrackingData entry;
+  final String? sourceLabel;
+  final bool canEdit;
+  final bool canDelete;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
-  ConsumerState<_AddCalorieEntryDialog> createState() =>
-      _AddCalorieEntryDialogState();
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final balance = entry.balance;
+    final balanceColor = balance > 0
+        ? theme.colorScheme.error
+        : balance < 0
+        ? Colors.green.shade700
+        : theme.colorScheme.onSurfaceVariant;
+    final hasActions = canEdit || canDelete;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+              backgroundColor: theme.colorScheme.primaryContainer,
+              child: Icon(
+                Icons.local_fire_department_outlined,
+                color: theme.colorScheme.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 4),
+                  Text(entry.training, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(
+                    CenterTime.format(
+                      entry.date,
+                      'd MMM y, HH:mm',
+                      locale: 'ru',
+                    ),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Потреблено: ${entry.consumed} ккал · '
+                    'Затрачено: ${entry.burned} ккал',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  if (sourceLabel != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      sourceLabel!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(
+                    '${balance > 0 ? '+' : ''}$balance ккал',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: balanceColor,
+                    ),
+                  ),
+                ),
+                if (hasActions)
+                  PopupMenuButton<_EntryAction>(
+                    tooltip: 'Действия',
+                    onSelected: (action) {
+                      switch (action) {
+                        case _EntryAction.edit:
+                          onEdit();
+                        case _EntryAction.delete:
+                          onDelete();
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      if (canEdit)
+                        const PopupMenuItem<_EntryAction>(
+                          value: _EntryAction.edit,
+                          child: Row(
+                            children: [
+                              Icon(Icons.edit_outlined),
+                              SizedBox(width: 8),
+                              Text('Изменить'),
+                            ],
+                          ),
+                        ),
+                      if (canDelete)
+                        PopupMenuItem<_EntryAction>(
+                          value: _EntryAction.delete,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.delete_outline,
+                                color: theme.colorScheme.error,
+                              ),
+                              const SizedBox(width: 8),
+                              const Text('Удалить'),
+                            ],
+                          ),
+                        ),
+                    ],
+                  )
+                else
+                  const SizedBox(height: 48),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _AddCalorieEntryDialogState
-    extends ConsumerState<_AddCalorieEntryDialog> {
+/// Введённые в диалоге значения записи учёта калорий.
+class _CalorieEntryInput {
+  const _CalorieEntryInput({
+    required this.date,
+    required this.training,
+    required this.consumed,
+    required this.burned,
+    required this.lessonId,
+  });
+
+  final DateTime date;
+  final String training;
+  final int consumed;
+  final int burned;
+  final String? lessonId;
+}
+
+/// Диалог добавления или изменения записи учёта калорий.
+class _CalorieEntryDialog extends ConsumerStatefulWidget {
+  final String? clientId;
+  final CalorieTrackingData? entry;
+
+  const _CalorieEntryDialog({required this.clientId, this.entry});
+
+  @override
+  ConsumerState<_CalorieEntryDialog> createState() =>
+      _CalorieEntryDialogState();
+}
+
+class _CalorieEntryDialogState extends ConsumerState<_CalorieEntryDialog> {
   final _formKey = GlobalKey<FormState>();
   final _consumedController = TextEditingController();
   final _burnedController = TextEditingController();
   ScheduleItem? _selectedLesson;
+  bool _initialLessonApplied = false;
+
+  bool get _isEditing => widget.entry != null;
+
+  /// У старых записей не сохранена связь с занятием: сотрудник может
+  /// изменить такие калории, не выбирая занятие заново.
+  bool get _isLegacyEntry => _isEditing && widget.entry!.lessonId == null;
+
+  bool get _isStaff {
+    final selectedRole = ref.read(authProvider).value?.selectedRole;
+    return AppAccess.isStaffSelected(selectedRole);
+  }
+
+  bool get _canSaveWithoutLesson => _isLegacyEntry && _isStaff;
+
+  @override
+  void initState() {
+    super.initState();
+    final entry = widget.entry;
+    if (entry != null) {
+      _consumedController.text = entry.consumed.toString();
+      _burnedController.text = entry.burned.toString();
+    }
+  }
 
   @override
   void dispose() {
@@ -179,30 +457,24 @@ class _AddCalorieEntryDialogState
     return null;
   }
 
-  bool get _isStaff {
-    final selectedRoleName = ref.read(authProvider).value?.selectedRole?.name;
-    return const {'admin', 'manager', 'trainer', 'instructor'}
-        .contains(selectedRoleName);
-  }
-
-  void _submit(ScheduleItem lesson) {
-    if (!_formKey.currentState!.validate()) return;
-    final consumed = int.parse(_consumedController.text.trim());
-    final burned = lesson.caloriesOut > 0
-        ? lesson.caloriesOut
-        : _isStaff
-            ? int.parse(_burnedController.text.trim())
-            : 0;
-    Navigator.of(context).pop(
-      CalorieTrackingData(
-        date: lesson.startTime,
-        training: lesson.trainingPlanName,
-        consumed: consumed,
-        burned: burned,
-        balance: consumed - burned,
-        lessonId: lesson.id,
-      ),
-    );
+  /// Подставляет занятие изменяемой записи после загрузки списка занятий.
+  void _applyInitialLesson(List<ScheduleItem> availableLessons) {
+    if (_initialLessonApplied) return;
+    final entry = widget.entry;
+    if (entry == null || entry.lessonId == null) {
+      _initialLessonApplied = true;
+      return;
+    }
+    for (final lesson in availableLessons) {
+      if (lesson.id == entry.lessonId) {
+        _selectedLesson = lesson;
+        break;
+      }
+    }
+    _initialLessonApplied = true;
+    if (_selectedLesson != null && _selectedLesson!.caloriesOut > 0) {
+      _burnedController.text = _selectedLesson!.caloriesOut.toString();
+    }
   }
 
   String _lessonLabel(ScheduleItem lesson) {
@@ -214,17 +486,93 @@ class _AddCalorieEntryDialogState
     return '$date · ${lesson.trainingPlanName}';
   }
 
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    final selectedLesson = _selectedLesson;
+    final entry = widget.entry;
+    if (selectedLesson == null && !_canSaveWithoutLesson) {
+      return;
+    }
+
+    final consumed = int.parse(_consumedController.text.trim());
+    if (selectedLesson == null) {
+      Navigator.of(context).pop(
+        _CalorieEntryInput(
+          date: entry!.date,
+          training: entry.training,
+          consumed: consumed,
+          burned: int.parse(_burnedController.text.trim()),
+          lessonId: null,
+        ),
+      );
+      return;
+    }
+
+    final burned = selectedLesson.caloriesOut > 0
+        ? selectedLesson.caloriesOut
+        : _isStaff
+        ? int.parse(_burnedController.text.trim())
+        : 0;
+    Navigator.of(context).pop(
+      _CalorieEntryInput(
+        date: selectedLesson.startTime,
+        training: selectedLesson.trainingPlanName,
+        consumed: consumed,
+        burned: burned,
+        lessonId: selectedLesson.id,
+      ),
+    );
+  }
+
+  String _burnedHelperText(ScheduleItem? selectedLesson) {
+    if (selectedLesson == null) {
+      return _canSaveWithoutLesson
+          ? 'Занятие не указано — можно изменить затраченные калории'
+          : 'Калории появятся после выбора занятия';
+    }
+    if (selectedLesson.caloriesOut > 0) {
+      return 'Калории выбранного занятия';
+    }
+    return _isStaff
+        ? 'У занятия нет плана — укажите калории вручную'
+        : 'Калории занятия не заданы — затрачено внесёт сотрудник центра';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final lessonsAsync = ref.watch(
-      calorieLessonsProvider(widget.lessonUserId),
-    );
-    final lessons = lessonsAsync.valueOrNull ?? const <ScheduleItem>[];
+    final lessonsAsync = ref.watch(calorieLessonsProvider(widget.clientId));
+    final entriesAsync = ref.watch(calorieTrackingProvider(widget.clientId));
+    final allLessons = lessonsAsync.valueOrNull ?? const <ScheduleItem>[];
+    final entries = entriesAsync.valueOrNull ?? const <CalorieTrackingData>[];
+    final usedLessonIds = entries
+        .where((item) => item.id != widget.entry?.id)
+        .map((item) => item.lessonId)
+        .whereType<String>()
+        .toSet();
+    final availableLessons = allLessons
+        .where((lesson) => !usedLessonIds.contains(lesson.id))
+        .toList();
+    if (lessonsAsync.hasValue && entriesAsync.hasValue) {
+      _applyInitialLesson(availableLessons);
+    }
+
     final selectedLesson = _selectedLesson;
     final canEditManualBurned = _isStaff;
+    final canSave = availableLessons.isNotEmpty || _canSaveWithoutLesson;
+    final burnedReadOnly = selectedLesson != null
+        ? selectedLesson.caloriesOut > 0 || !canEditManualBurned
+        : !_canSaveWithoutLesson;
+    final burnedValidator = selectedLesson == null
+        ? (_canSaveWithoutLesson ? _validateCalories : null)
+        : selectedLesson.caloriesOut == 0 && canEditManualBurned
+        ? _validateCalories
+        : null;
+    final shownDate =
+        selectedLesson?.startTime ??
+        (_isLegacyEntry ? widget.entry!.date : null);
 
     return AlertDialog(
-      title: const Text('Новая запись'),
+      title: Text(_isEditing ? 'Изменить запись' : 'Новая запись'),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -232,41 +580,57 @@ class _AddCalorieEntryDialogState
             mainAxisSize: MainAxisSize.min,
             children: [
               lessonsAsync.when(
-                data: (lessons) => lessons.isEmpty
-                    ? const Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text('Занятий пока нет — выбирать не из чего.'),
-                      )
-                    : DropdownButtonFormField<String>(
-                        initialValue: selectedLesson?.id,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Занятие',
-                        ),
-                        items: [
-                          for (final lesson in lessons)
-                            DropdownMenuItem<String>(
-                              value: lesson.id,
-                              child: Text(
-                                _lessonLabel(lesson),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                        onChanged: (id) {
-                          setState(() {
-                            _selectedLesson = id == null
-                                ? null
-                                : lessons.firstWhere(
-                                    (lesson) => lesson.id == id,
-                                  );
-                            _burnedController.text =
-                                _selectedLesson?.caloriesOut.toString() ?? '';
-                          });
-                        },
-                        validator: (value) =>
-                            value == null ? 'Выберите занятие' : null,
+                data: (lessons) {
+                  final completedLessons = lessons;
+                  if (completedLessons.isEmpty) {
+                    return const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Завершённых занятий пока нет — выбирать не из чего.',
                       ),
+                    );
+                  }
+                  if (availableLessons.isEmpty && !_canSaveWithoutLesson) {
+                    return const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Все завершённые занятия уже внесены в учёт калорий.',
+                      ),
+                    );
+                  }
+                  return DropdownButtonFormField<String>(
+                    key: ValueKey('lesson-${selectedLesson?.id ?? 'none'}'),
+                    initialValue: selectedLesson?.id,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Занятие'),
+                    items: [
+                      for (final lesson in availableLessons)
+                        DropdownMenuItem<String>(
+                          value: lesson.id,
+                          child: Text(
+                            _lessonLabel(lesson),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (id) {
+                      setState(() {
+                        _selectedLesson = id == null
+                            ? null
+                            : availableLessons.firstWhere(
+                                (lesson) => lesson.id == id,
+                              );
+                        _burnedController.text =
+                            _selectedLesson?.caloriesOut.toString() ?? '';
+                      });
+                    },
+                    validator: (value) =>
+                        value == null && !_canSaveWithoutLesson
+                        ? 'Выберите занятие'
+                        : null,
+                  );
+                },
                 loading: () => const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Center(child: CircularProgressIndicator()),
@@ -277,14 +641,14 @@ class _AddCalorieEntryDialogState
                     Text('Не удалось загрузить занятия: $error'),
                     TextButton(
                       onPressed: () => ref.invalidate(
-                        calorieLessonsProvider(widget.lessonUserId),
+                        calorieLessonsProvider(widget.clientId),
                       ),
                       child: const Text('Повторить'),
                     ),
                   ],
                 ),
               ),
-              if (selectedLesson != null) ...[
+              if (shownDate != null) ...[
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -293,7 +657,7 @@ class _AddCalorieEntryDialogState
                     Expanded(
                       child: Text(
                         CenterTime.format(
-                          selectedLesson.startTime,
+                          shownDate,
                           'd MMM y, HH:mm',
                           locale: 'ru',
                         ),
@@ -306,34 +670,21 @@ class _AddCalorieEntryDialogState
               TextFormField(
                 controller: _consumedController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Потреблено, ккал'),
+                decoration: const InputDecoration(
+                  labelText: 'Потреблено, ккал',
+                ),
                 validator: _validateCalories,
               ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _burnedController,
-                readOnly: selectedLesson == null ||
-                    selectedLesson.caloriesOut > 0 ||
-                    !canEditManualBurned,
+                readOnly: burnedReadOnly,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: 'Затрачено, ккал',
-                  helperText: selectedLesson == null
-                      ? 'Калории появятся после выбора занятия'
-                      : selectedLesson.caloriesOut > 0
-                      ? 'Калории выбранного занятия'
-                      : canEditManualBurned
-                      ? 'У занятия нет плана — укажите калории вручную'
-                      : 'Калории занятия не заданы — затрачено внесёт сотрудник центра',
+                  helperText: _burnedHelperText(selectedLesson),
                 ),
-                validator: (value) {
-                  if (selectedLesson == null ||
-                      selectedLesson.caloriesOut > 0 ||
-                      !canEditManualBurned) {
-                    return null;
-                  }
-                  return _validateCalories(value);
-                },
+                validator: burnedValidator,
               ),
             ],
           ),
@@ -345,18 +696,83 @@ class _AddCalorieEntryDialogState
           child: const Text('Отмена'),
         ),
         FilledButton(
-          onPressed: lessons.isEmpty
-              ? null
-              : () {
-                  final lesson = _selectedLesson;
-                  if (lesson == null) {
-                    // Валидатор поля «Занятие» покажет ошибку.
-                    _formKey.currentState!.validate();
-                    return;
-                  }
-                  _submit(lesson);
-                },
+          onPressed: canSave ? _submit : null,
           child: const Text('Сохранить'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Диалог удаления записи с обязательным примечанием.
+class _DeleteCalorieEntryDialog extends StatefulWidget {
+  final CalorieTrackingData entry;
+
+  const _DeleteCalorieEntryDialog({required this.entry});
+
+  @override
+  State<_DeleteCalorieEntryDialog> createState() =>
+      _DeleteCalorieEntryDialogState();
+}
+
+class _DeleteCalorieEntryDialogState extends State<_DeleteCalorieEntryDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _reasonController = TextEditingController();
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.of(context).pop(_reasonController.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('Удалить запись?'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '«${widget.entry.training}» будет удалена из учёта калорий. '
+              'Примечание сохранится в журнале аудита.',
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _reasonController,
+              autofocus: true,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Примечание',
+                hintText: 'Укажите причину удаления',
+              ),
+              validator: (value) =>
+                  (value ?? '').trim().isEmpty ? 'Укажите примечание' : null,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Отмена'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: theme.colorScheme.error,
+            foregroundColor: theme.colorScheme.onError,
+          ),
+          onPressed: _confirm,
+          child: const Text('Удалить'),
         ),
       ],
     );

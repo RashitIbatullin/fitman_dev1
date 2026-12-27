@@ -9,6 +9,7 @@ part of 'calorie_tracking_data.model.dart';
 _$CalorieTrackingDataImpl _$$CalorieTrackingDataImplFromJson(
   Map<String, dynamic> json,
 ) => _$CalorieTrackingDataImpl(
+  id: json['id'] as String,
   date: DateTime.parse(json['date'] as String),
   createdAt: json['created_at'] == null
       ? null
@@ -24,6 +25,7 @@ _$CalorieTrackingDataImpl _$$CalorieTrackingDataImplFromJson(
 Map<String, dynamic> _$$CalorieTrackingDataImplToJson(
   _$CalorieTrackingDataImpl instance,
 ) => <String, dynamic>{
+  'id': instance.id,
   'date': instance.date.toIso8601String(),
   'created_at': instance.createdAt?.toIso8601String(),
   'created_by': instance.createdBy,
