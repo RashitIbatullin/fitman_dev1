@@ -225,6 +225,7 @@ class _CatalogDashboardScreenState<T>
     String? effectiveOwner,
   ) {
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 700;
     final groupDropdown = groups.isEmpty
         ? null
         : DropdownButtonFormField<String>(
@@ -233,10 +234,12 @@ class _CatalogDashboardScreenState<T>
             isExpanded: true,
             decoration: InputDecoration(
               labelText: _config.groupLabel,
-              helperText: _config.groupHint,
-              helperMaxLines: 4,
               border: const OutlineInputBorder(),
               isDense: true,
+              labelStyle: compact ? theme.textTheme.labelSmall : null,
+              contentPadding: compact
+                  ? const EdgeInsets.symmetric(horizontal: 8, vertical: 10)
+                  : null,
             ),
             items: [
               const DropdownMenuItem(value: '', child: Text('Все')),
@@ -256,10 +259,14 @@ class _CatalogDashboardScreenState<T>
             key: ValueKey('catalog-owner-${_config.path}'),
             value: effectiveOwner ?? '',
             isExpanded: true,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Автор',
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
               isDense: true,
+              labelStyle: compact ? theme.textTheme.labelSmall : null,
+              contentPadding: compact
+                  ? const EdgeInsets.symmetric(horizontal: 8, vertical: 10)
+                  : null,
             ),
             items: [
               const DropdownMenuItem(value: '', child: Text('Все')),
@@ -311,31 +318,32 @@ class _CatalogDashboardScreenState<T>
             ),
           ),
           const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final narrowWidth = groupDropdown != null && ownerDropdown != null
-                  ? 700
-                  : 480;
-              if (constraints.maxWidth < narrowWidth) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ?groupDropdown,
-                    if (ownerDropdown != null) ...[
-                      if (groupDropdown != null) const SizedBox(height: 8),
-                      ownerDropdown,
-                    ],
-                    if (groupDropdown != null || ownerDropdown != null)
-                      const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: archiveSwitch,
-                    ),
-                  ],
-                );
-              }
-              return Row(
-                children: [
+          if (compact)
+            Row(
+              children: [
+                if (groupDropdown != null) Expanded(child: groupDropdown),
+                if (groupDropdown != null && ownerDropdown != null)
+                  const SizedBox(width: 6),
+                if (ownerDropdown != null) Expanded(child: ownerDropdown),
+                if (groupDropdown != null || ownerDropdown != null)
+                  const SizedBox(width: 6),
+                FilterChip(
+                  label: const Text('Архив'),
+                  labelStyle: theme.textTheme.labelSmall,
+                  selected: _showArchived,
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  onSelected: (value) => setState(() {
+                    _showArchived = value;
+                    _groupFilter = null;
+                    _ownerFilter = null;
+                  }),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
                   if (groupDropdown != null) Expanded(child: groupDropdown),
                   if (ownerDropdown != null) ...[
                     if (groupDropdown != null) const SizedBox(width: 12),
@@ -344,10 +352,8 @@ class _CatalogDashboardScreenState<T>
                   if (groupDropdown != null || ownerDropdown != null)
                     const SizedBox(width: 12),
                   archiveSwitch,
-                ],
-              );
-            },
-          ),
+              ],
+            ),
         ],
       ),
     );
