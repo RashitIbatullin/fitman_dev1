@@ -8,6 +8,7 @@ import 'package:fitman_app/modules/equipment/widgets/equipment_drawer_section.da
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fitman_common/fitman_common.dart';
 
 void main() {
   testWidgets('подменю «Упражнения» показывает все разделы', (tester) async {
@@ -118,5 +119,58 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Нормативы времени ремонта'), findsOneWidget);
+  });
+
+  testWidgets('типы оборудования: поиск по названию, описанию и категории', (
+    tester,
+  ) async {
+    final types = [
+      EquipmentType(
+        id: 'type-1',
+        name: 'Беговая дорожка',
+        description: 'Кардиотренажёр',
+        category: EquipmentCategory.cardio,
+      ),
+      EquipmentType(
+        id: 'type-2',
+        name: 'Штанга',
+        description: 'Олимпийский гриф',
+        category: EquipmentCategory.freeWeights,
+      ),
+      EquipmentType(
+        id: 'type-3',
+        name: 'Кроссовер',
+        description: 'Силовой тренажёр',
+        category: EquipmentCategory.strength,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          allEquipmentTypesProvider.overrideWith((ref) async => types),
+        ],
+        child: const MaterialApp(home: EquipmentTypesListScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final search = find.byKey(const ValueKey('equipment-types-search'));
+    expect(find.text('Беговая дорожка'), findsOneWidget);
+    expect(find.text('Штанга'), findsOneWidget);
+
+    await tester.enterText(search, 'олимп');
+    await tester.pump();
+    expect(find.text('Штанга'), findsOneWidget);
+    expect(find.text('Беговая дорожка'), findsNothing);
+
+    await tester.enterText(search, 'кардио');
+    await tester.pump();
+    expect(find.text('Беговая дорожка'), findsOneWidget);
+    expect(find.text('Штанга'), findsNothing);
+
+    await tester.enterText(search, 'неизвестно');
+    await tester.pump();
+    expect(find.text('Типы оборудования не найдены'), findsOneWidget);
   });
 }

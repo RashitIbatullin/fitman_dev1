@@ -21,6 +21,13 @@ class EquipmentTypesListScreen extends ConsumerStatefulWidget {
 class _EquipmentTypesListScreenState
     extends ConsumerState<EquipmentTypesListScreen> {
   String _selectedCategory = '';
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   void _showArchiveDialog(
     BuildContext context,
@@ -145,17 +152,50 @@ class _EquipmentTypesListScreenState
       ),
       body: equipmentTypesAsyncValue.when(
         data: (equipmentTypes) {
-          final filtered = _selectedCategory.isEmpty
-              ? equipmentTypes
-              : equipmentTypes
-                    .where(
-                      (type) => type.category.name == _selectedCategory,
-                    )
-                    .toList();
+          final query = _searchController.text.trim().toLowerCase();
+          final filtered = equipmentTypes.where((type) {
+            final matchesCategory = _selectedCategory.isEmpty ||
+                type.category.name == _selectedCategory;
+            if (!matchesCategory) return false;
+            if (query.isEmpty) return true;
+            final searchText = [
+              type.name,
+              type.description ?? '',
+              type.category.displayName,
+              type.weightRange ?? '',
+              type.dimensions ?? '',
+            ].join(' ').toLowerCase();
+            return searchText.contains(query);
+          }).toList();
           return Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                child: TextField(
+                  key: const ValueKey('equipment-types-search'),
+                  controller: _searchController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: 'Поиск по типам оборудования',
+                    hintText: 'Название, описание, категория',
+                    prefixIcon: const Icon(Icons.search),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: _searchController.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Очистить поиск',
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {});
+                            },
+                          ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                 child: DropdownButtonFormField<String>(
                   initialValue: _selectedCategory,
                   isExpanded: true,
@@ -183,7 +223,13 @@ class _EquipmentTypesListScreenState
               ),
               Expanded(
                 child: filtered.isEmpty
-                    ? const Center(child: Text('Нет типов оборудования'))
+                    ? Center(
+                        child: Text(
+                          equipmentTypes.isEmpty
+                              ? 'Нет типов оборудования'
+                              : 'Типы оборудования не найдены',
+                        ),
+                      )
                     : ListView.builder(
                         padding: const EdgeInsets.only(bottom: 120.0),
                         itemCount: filtered.length,
