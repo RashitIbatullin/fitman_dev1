@@ -25,6 +25,7 @@ import '../theme/theme_mode_tile.dart';
 import '../modules/chat/screens/chat_list_screen.dart';
 import 'manager/user_list_page.dart';
 import 'manager/timesheet_page.dart';
+import '../modules/reports/screens/trainer_load_report_screen.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
   final bool showBackButton;
@@ -250,6 +251,21 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                     context,
                     MaterialPageRoute(
                       builder: (context) => const TimesheetPage(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.query_stats),
+                title: const Text('Загрузка тренеров'),
+                subtitle: const Text('Проведённые занятия и выручка по месяцам'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          const TrainerLoadReportScreen(),
                     ),
                   );
                 },

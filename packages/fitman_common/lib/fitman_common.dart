@@ -70,3 +70,4 @@ export 'modules/public_info/public_direction.model.dart';
 export 'modules/public_info/public_staff_member.model.dart';
 export 'modules/public_info/center_photo.model.dart';
 export 'modules/timesheets/timesheet_models.dart';
+export 'modules/reports/trainer_load_report.dart';

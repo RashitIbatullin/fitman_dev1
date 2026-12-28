@@ -19,6 +19,7 @@ import 'api/room_schedule_api.dart';
 import 'api/schedule_api.dart';
 import 'api/training_slot_api.dart';
 import 'api/timesheets_api.dart';
+import 'api/reports_api.dart';
 import 'api/center_closure_api.dart';
 import 'api/room_closure_api.dart';
 import 'api/support_staff_api.dart';
@@ -59,6 +60,7 @@ class ApiService {
   static final EmployeeApiService _employeeApi = EmployeeApiService();
   static final TrainingSlotApi _trainingSlotApi = TrainingSlotApi();
   static final TimesheetsApiService _timesheetsApi = TimesheetsApiService();
+  static final ReportsApiService _reportsApi = ReportsApiService();
   static final CenterClosureApi _centerClosureApi = CenterClosureApi();
   static final RoomClosureApi _roomClosureApi = RoomClosureApi();
   static final CenterApiService _centerApi = CenterApiService();
@@ -1012,6 +1014,16 @@ class ApiService {
     employeeId: employeeId,
     includeArchived: includeArchived,
   );
+
+  static Future<TrainerLoadReport> getTrainerLoadReport({
+    required String month,
+    String? trainerId,
+  }) => _reportsApi.getTrainerLoad(month: month, trainerId: trainerId);
+
+  static Future<TrainerLoadReport> rebuildTrainerLoadReport({
+    required String month,
+  }) => _reportsApi.rebuildTrainerLoad(month: month);
+
   static Future<List<dynamic>> getWorkSchedules() =>
       _scheduleApi.getWorkSchedules();
   static Future<void> updateWorkSchedule(Map<String, dynamic> schedule) =>

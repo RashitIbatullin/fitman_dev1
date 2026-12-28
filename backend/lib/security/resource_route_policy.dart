@@ -136,6 +136,9 @@ abstract final class ResourceRoutePolicy {
     ResourceRouteRule(['api', 'group_schedules'], 'group_schedules'),
     ResourceRouteRule(['api', 'schedule'], 'schedule'),
     ResourceRouteRule(['api', 'timesheets'], 'timesheets'),
+    // Коллекция отчёта: GET — просмотр, POST — создание (пересчёт снимка).
+    ResourceRouteRule(['api', 'reports', 'trainer-load'], 'reports'),
+    ResourceRouteRule(['api', 'reports'], 'reports'),
     ResourceRouteRule(['api', 'training-slots'], 'training_slots'),
     ResourceRouteRule(['api', 'lessons'], 'training_slots'),
     ResourceRouteRule(['api', 'center-closures'], 'catalog.work_schedule'),

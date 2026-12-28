@@ -100,6 +100,7 @@ abstract final class ResourceCatalog {
     // Сотрудники.
     ResourceInfo(code: 'staff', title: 'Сотрудники', group: 'Сотрудники'),
     ResourceInfo(code: 'timesheets', title: 'Табели', group: 'Сотрудники'),
+    ResourceInfo(code: 'reports', title: 'Отчёты', group: 'Аналитика'),
     ResourceInfo(
       code: 'competencies',
       title: 'Компетенции сотрудников',

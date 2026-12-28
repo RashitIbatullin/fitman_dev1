@@ -9,6 +9,8 @@ import 'package:fitman_backend/middleware/cors_middleware.dart';
 import 'package:fitman_backend/middleware/error_handler_middleware.dart';
 import 'package:fitman_backend/middleware/request_id_middleware.dart';
 import 'package:fitman_backend/modules/notifications/services/lesson_reminder_service.dart';
+import 'package:fitman_backend/modules/reports/repositories/report_repository.dart';
+import 'package:fitman_backend/modules/reports/services/report_service.dart';
 import 'package:fitman_backend/modules/services/repositories/service_purchase_repository.dart';
 import 'package:fitman_backend/modules/services/services/service_purchase_maintenance.dart';
 import 'package:fitman_backend/routes/router.dart';
@@ -146,11 +148,41 @@ Future<void> main(List<String> args) async {
     (_) => runGroupSync(),
   );
 
+  // Месячные снимки отчётности: при старте и раз в сутки закрываем
+  // предыдущий месяц. Текущий месяц строится предварительно по запросу.
+  final reportService = ReportService(
+    ReportRepositoryImpl(Database()),
+    Database(),
+  );
+  var reportSnapshotRunning = false;
+  Future<void> runReportSnapshots() async {
+    if (reportSnapshotRunning) return;
+    reportSnapshotRunning = true;
+    try {
+      await reportService.ensurePreviousMonthSnapshot();
+    } catch (error, stackTrace) {
+      appLog.error(
+        'Ошибка построения месячного снимка отчёта',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      reportSnapshotRunning = false;
+    }
+  }
+
+  unawaited(runReportSnapshots());
+  final reportSnapshotTimer = Timer.periodic(
+    const Duration(hours: 24),
+    (_) => runReportSnapshots(),
+  );
+
   // Обработка graceful shutdown
   ProcessSignal.sigint.watch().listen((_) async {
     maintenanceTimer.cancel();
     reminderTimer.cancel();
     groupSyncTimer.cancel();
+    reportSnapshotTimer.cancel();
     appLog.info('Остановка сервера');
     await server.close();
     await Database().disconnect();
