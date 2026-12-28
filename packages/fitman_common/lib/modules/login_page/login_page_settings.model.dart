@@ -20,7 +20,7 @@ class LoginPageSettings extends Equatable {
   const LoginPageSettings({
     this.id = 1,
     this.isEnabled = true,
-    this.headline = 'Фитнес менеджер',
+    this.headline = 'Фитнес-центр',
     this.contactPhone = '',
     this.contactAddress = '',
     this.contactHours = '',

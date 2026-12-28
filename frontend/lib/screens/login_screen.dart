@@ -111,28 +111,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ? _buildMobileNav(context, settings)
             : null,
         body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth >= 900) {
-              return _buildWide(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= 900) {
+                return _buildWide(
+                  context,
+                  settings,
+                  slides,
+                  authState,
+                  centerLoad,
+                  hasUpcomingLessons,
+                );
+              }
+              return _buildNarrow(
                 context,
+                constraints,
                 settings,
                 slides,
-                authState,
                 centerLoad,
                 hasUpcomingLessons,
               );
-            }
-            return _buildNarrow(
-              context,
-              constraints,
-              settings,
-              slides,
-              centerLoad,
-              hasUpcomingLessons,
-            );
-          },
-        ),
+            },
+          ),
         ),
       ),
     );
@@ -177,7 +177,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   children: [
                     Text(
                       settings.headline.isEmpty
-                          ? 'Фитнес менеджер'
+                          ? 'Фитнес-центр'
                           : settings.headline,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
@@ -278,7 +278,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Text(
-              settings.headline.isEmpty ? 'Фитнес менеджер' : settings.headline,
+              settings.headline.isEmpty ? 'Фитнес-центр' : settings.headline,
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),

@@ -27,6 +27,9 @@ import '../modules/clients/controllers/calorie_tracking_controller.dart';
 import '../modules/timesheets/controllers/timesheet_controller.dart';
 import '../modules/timesheets/repositories/timesheet_repository.dart';
 import '../modules/timesheets/services/timesheet_service.dart';
+import '../modules/reports/controllers/report_controller.dart';
+import '../modules/reports/repositories/report_repository.dart';
+import '../modules/reports/services/report_service.dart';
 import '../modules/clients/controllers/progress_controller.dart';
 import '../controllers/catalogs/work_schedule_controller.dart';
 import '../modules/clients/controllers/client_preference_controller.dart';
@@ -173,6 +176,9 @@ final _catalogAdminController = CatalogAdminController(_catalogAdminService);
 final _timesheetRepository = TimesheetRepository(_db);
 final _timesheetService = TimesheetService(_timesheetRepository);
 final _timesheetController = TimesheetController(_timesheetService);
+final _reportRepository = ReportRepositoryImpl(_db);
+final _reportService = ReportService(_reportRepository, _db);
+final _reportController = ReportController(_reportService, _permissionService);
 
 final _loginPageRepository = LoginPageRepositoryImpl(_db);
 final _loginPageService = LoginPageService(_loginPageRepository);
@@ -764,6 +770,16 @@ final Router router = Router()
     '/api/timesheets',
     (Request request) =>
         _guardByPath(_timesheetController.getTimesheet)(request),
+  )
+  ..get(
+    '/api/reports/trainer-load',
+    (Request request) =>
+        _guardByPath(_reportController.getTrainerLoad)(request),
+  )
+  ..post(
+    '/api/reports/trainer-load',
+    (Request request) =>
+        _guardByPath(_reportController.rebuildTrainerLoad)(request),
   )
   ..post(
     '/api/schedule',

@@ -31,13 +31,11 @@ Future<void> _pumpLogin(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        authProvider.overrideWith(
-          (ref) {
-            final notifier = _TestAuthNotifier(ref);
-            onNotifier?.call(notifier);
-            return notifier;
-          },
-        ),
+        authProvider.overrideWith((ref) {
+          final notifier = _TestAuthNotifier(ref);
+          onNotifier?.call(notifier);
+          return notifier;
+        }),
         publicLoginPageProvider.overrideWith(
           (ref) async =>
               const PublicLoginPageData(settings: LoginPageSettings()),
@@ -97,7 +95,7 @@ void main() {
     expect(find.text('Центр'), findsNothing);
     expect(find.text('Открыт до 21:00'), findsNothing);
     expect(find.text('Ближайшие занятия'), findsNothing);
-    expect(find.text('Фитнес менеджер'), findsWidgets);
+    expect(find.text('Фитнес-центр'), findsWidgets);
   });
 
   testWidgets('при наличии занятий плашка загрузки показывается', (

@@ -125,6 +125,22 @@ void main() {
       );
     });
 
+    test('отчёты: чтение — просмотр, пересчёт снимка — создание', () {
+      expect(_resolve('GET', '/api/reports/trainer-load')?.resource, 'reports');
+      expect(
+        _resolve('GET', '/api/reports/trainer-load')?.action,
+        ResourceAction.view,
+      );
+      expect(
+        _resolve('POST', '/api/reports/trainer-load')?.resource,
+        'reports',
+      );
+      expect(
+        _resolve('POST', '/api/reports/trainer-load')?.action,
+        ResourceAction.create,
+      );
+    });
+
     test('частные маршруты важнее общих', () {
       expect(
         _resolve('GET', '/api/users/42/permissions')?.resource,

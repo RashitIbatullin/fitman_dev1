@@ -85,6 +85,9 @@ abstract final class AccessPolicy {
       'trainer': _v,
       'instructor': _v,
     },
+    // Отчёты: просмотр — администратор и менеджер; ручной пересчёт снимка —
+    // только администратор. Менеджер видит лишь закреплённых за ним тренеров.
+    'reports': {'admin': _all, 'manager': _v},
     'competencies': {'admin': _all},
     'training_groups': {
       'admin': _all,

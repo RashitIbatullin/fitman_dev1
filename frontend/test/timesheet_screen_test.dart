@@ -1,7 +1,12 @@
+import 'dart:convert';
+
+import 'package:excel/excel.dart';
 import 'package:fitman_app/modules/timesheets/providers/timesheet_providers.dart';
 import 'package:fitman_app/modules/timesheets/screens/timesheet_screen.dart';
 import 'package:fitman_app/modules/timesheets/timesheet_csv.dart';
+import 'package:fitman_app/modules/timesheets/timesheet_export.dart';
 import 'package:fitman_app/modules/users/providers/auth_provider.dart';
+import 'package:fitman_app/utils/export_file_format.dart';
 import 'package:fitman_app/utils/center_time.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
@@ -124,6 +129,8 @@ TimesheetData _singleData() {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUpAll(() async {
     CenterTime.configure('Asia/Yekaterinburg');
     await initializeDateFormatting('ru');
@@ -345,7 +352,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Фильтры'), findsOneWidget);
-    expect(find.byTooltip('Экспорт CSV'), findsOneWidget);
+    expect(find.byTooltip('Экспорт'), findsOneWidget);
     expect(find.byTooltip('Обновить'), findsNothing);
     expect(find.text('Архивные'), findsNothing);
     expect(find.textContaining('Часов:'), findsOneWidget);
@@ -354,6 +361,17 @@ void main() {
       FontWeight.w700,
     );
     expect(find.byKey(const ValueKey('timesheet-grid-day')), findsNothing);
+
+    await tester.tap(find.byTooltip('Экспорт'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('timesheet-export-pdf')), findsOneWidget);
+    expect(find.byKey(const ValueKey('timesheet-export-xlsx')), findsOneWidget);
+    expect(find.byKey(const ValueKey('timesheet-export-csv')), findsOneWidget);
+    expect(find.text('PDF'), findsWidgets);
+    expect(find.text('XLSX'), findsWidgets);
+    expect(find.text('CSV'), findsWidgets);
+    await tester.tapAt(const Offset(5, 790));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Фильтры'));
     await tester.pumpAndSettle();
@@ -386,6 +404,70 @@ void main() {
       );
 
       expect(buildTimesheetCsv(changed), contains('"Клиент ""А""; Б"'));
+    });
+  });
+
+  group('Экспорт табеля', () {
+    test('CSV отдаётся байтами с BOM', () {
+      final bytes = buildTimesheetCsvBytes(_groupData());
+
+      expect(bytes.take(3), [0xEF, 0xBB, 0xBF]);
+      expect(
+        utf8.decode(bytes.sublist(3)),
+        contains('Тренеров Тренер;Тренер;60;60;1'),
+      );
+    });
+
+    test('XLSX содержит лист «Табель», данные и итог', () {
+      final book = Excel.decodeBytes(buildTimesheetXlsx(_groupData()));
+      final sheet = book['Табель'];
+
+      final title =
+          sheet
+                  .cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0))
+                  .value
+              as TextCellValue;
+      expect(title.value.text, 'Табели сотрудников');
+      final header =
+          sheet
+                  .cell(CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: 3))
+                  .value
+              as TextCellValue;
+      expect(header.value.text, '25 дек');
+      final trainer =
+          sheet
+                  .cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 4))
+                  .value
+              as TextCellValue;
+      expect(trainer.value.text, 'Тренеров Тренер');
+      final minutes =
+          sheet
+                  .cell(CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: 4))
+                  .value
+              as IntCellValue;
+      expect(minutes.value, 60);
+      expect(book.sheets.keys, ['Табель']);
+    });
+
+    test('PDF формируется для группового и одиночного табеля', () async {
+      final groupPdf = await buildTimesheetPdf(_groupData());
+      final singlePdf = await buildTimesheetPdf(_singleData());
+
+      expect(String.fromCharCodes(groupPdf.take(5)), '%PDF-');
+      expect(String.fromCharCodes(singlePdf.take(5)), '%PDF-');
+      expect(groupPdf.length, greaterThan(1000));
+      expect(singlePdf.length, greaterThan(1000));
+    });
+
+    test('имя файла содержит период и отметку времени', () {
+      expect(
+        timesheetExportFileName(
+          _groupData(),
+          ExportFileFormat.xlsx,
+          DateTime(2026, 12, 28, 10, 30, 0),
+        ),
+        'Табель 2026-12-01_2026-12-27 2026-12-28 10-30-00.xlsx',
+      );
     });
   });
 }

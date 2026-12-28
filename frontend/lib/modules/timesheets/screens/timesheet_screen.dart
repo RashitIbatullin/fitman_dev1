@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/foundation.dart';
@@ -7,9 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../utils/center_time.dart';
+import '../../../utils/export_actions.dart';
+import '../../../utils/export_file_format.dart';
+import '../../../widgets/export_menu_button.dart';
 import '../../users/access_policy.dart';
 import '../../users/providers/auth_provider.dart';
-import '../timesheet_csv.dart';
+import '../timesheet_export.dart';
 import '../providers/timesheet_providers.dart';
 
 /// Дашборд «Табели»: сводный табель сотрудников или личный табель.
@@ -20,11 +21,7 @@ class TimesheetScreen extends ConsumerStatefulWidget {
   /// Сотрудник для личного табеля или начального одиночного режима.
   final String? employeeId;
 
-  const TimesheetScreen({
-    super.key,
-    this.personal = false,
-    this.employeeId,
-  });
+  const TimesheetScreen({super.key, this.personal = false, this.employeeId});
 
   @override
   ConsumerState<TimesheetScreen> createState() => _TimesheetScreenState();
@@ -118,9 +115,9 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           actions: [
             if (compact) ...[
@@ -133,12 +130,14 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
                   child: const Icon(Icons.tune),
                 ),
               ),
-              IconButton(
-                tooltip: 'Экспорт CSV',
-                onPressed: exportData == null || _exporting
-                    ? null
-                    : () => _exportCsv(exportData),
-                icon: const Icon(Icons.download_outlined),
+              ExportMenuButton(
+                key: const ValueKey('timesheet-export-compact'),
+                enabled: exportData != null && !_exporting,
+                itemKeyPrefix: 'timesheet',
+                onSelected: (format) {
+                  final current = exportData;
+                  if (current != null) _exportTimesheet(current, format);
+                },
               ),
             ],
           ],
@@ -350,7 +349,11 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
             items: const [
               DropdownMenuItem(
                 value: 'day',
-                child: Text('День', maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(
+                  'День',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               DropdownMenuItem(
                 value: 'week',
@@ -475,15 +478,17 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
             visualDensity: VisualDensity.compact,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             avatar: const Icon(Icons.archive_outlined, size: 16),
-            onSelected: (value) =>
-                setState(() => _includeArchived = value),
+            onSelected: (value) => setState(() => _includeArchived = value),
           ),
-        OutlinedButton.icon(
-          onPressed: _exporting || exportData == null
-              ? null
-              : () => _exportCsv(exportData),
-          icon: const Icon(Icons.download_outlined, size: 18),
-          label: const Text('Экспорт CSV'),
+        ExportMenuButton(
+          key: const ValueKey('timesheet-export-wide'),
+          enabled: !_exporting && exportData != null,
+          compact: false,
+          itemKeyPrefix: 'timesheet',
+          onSelected: (format) {
+            final current = exportData;
+            if (current != null) _exportTimesheet(current, format);
+          },
         ),
         IconButton(
           tooltip: 'Обновить',
@@ -840,99 +845,104 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
             controller: _tableHorizontalController,
             scrollDirection: Axis.horizontal,
             child: DataTable(
-          showCheckboxColumn: false,
-          columnSpacing: 18,
-          horizontalMargin: 12,
-          headingRowHeight: 44,
-          dataRowMinHeight: 46,
-          dataRowMaxHeight: 64,
-          columns: [
-            DataColumn(
-              label: SizedBox(width: 185, child: Text(nameColumnTitle)),
-            ),
-            for (final column in data.columns)
-              DataColumn(label: Text(column.label), numeric: true),
-            const DataColumn(label: Text('Итого'), numeric: true),
-          ],
-          rows: [
-            for (final row in data.rows)
-              DataRow(
-                onSelectChanged: (_) => _onRowTap(context, data, row),
-                cells: [
-                  DataCell(
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 185),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            row.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (row.subtitle != null &&
-                              row.subtitle!.isNotEmpty)
-                            Text(
-                              row.archived
-                                  ? '${row.subtitle!} · Архив'
-                                  : row.subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  for (final column in data.columns)
-                    DataCell(_cellText(row.cells[column.key] ?? 0)),
-                  DataCell(
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          _formatMinutes(row.totalMinutes),
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        if (row.lessonCount > 0)
-                          Text(
-                            '${row.lessonCount} зан.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            DataRow(
-              cells: [
-                const DataCell(
-                  Text(
-                    'Всего',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
+              showCheckboxColumn: false,
+              columnSpacing: 18,
+              horizontalMargin: 12,
+              headingRowHeight: 44,
+              dataRowMinHeight: 46,
+              dataRowMaxHeight: 64,
+              columns: [
+                DataColumn(
+                  label: SizedBox(width: 185, child: Text(nameColumnTitle)),
                 ),
                 for (final column in data.columns)
-                  DataCell(
-                    _cellText(data.columnTotals[column.key] ?? 0, bold: true),
-                  ),
-                DataCell(
-                  Text(
-                    _formatMinutes(data.totalMinutes),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
+                  DataColumn(label: Text(column.label), numeric: true),
+                const DataColumn(label: Text('Итого'), numeric: true),
               ],
-            ),
+              rows: [
+                for (final row in data.rows)
+                  DataRow(
+                    onSelectChanged: (_) => _onRowTap(context, data, row),
+                    cells: [
+                      DataCell(
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 185),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                row.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (row.subtitle != null &&
+                                  row.subtitle!.isNotEmpty)
+                                Text(
+                                  row.archived
+                                      ? '${row.subtitle!} · Архив'
+                                      : row.subtitle!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      for (final column in data.columns)
+                        DataCell(_cellText(row.cells[column.key] ?? 0)),
+                      DataCell(
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              _formatMinutes(row.totalMinutes),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (row.lessonCount > 0)
+                              Text(
+                                '${row.lessonCount} зан.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                DataRow(
+                  cells: [
+                    const DataCell(
+                      Text(
+                        'Всего',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    for (final column in data.columns)
+                      DataCell(
+                        _cellText(
+                          data.columnTotals[column.key] ?? 0,
+                          bold: true,
+                        ),
+                      ),
+                    DataCell(
+                      Text(
+                        _formatMinutes(data.totalMinutes),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -944,10 +954,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
   Widget _cellText(int minutes, {bool bold = false}) {
     final theme = Theme.of(context);
     if (minutes == 0) {
-      return Text(
-        '—',
-        style: TextStyle(color: theme.colorScheme.outline),
-      );
+      return Text('—', style: TextStyle(color: theme.colorScheme.outline));
     }
     return Text(
       _formatMinutes(minutes),
@@ -956,11 +963,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     );
   }
 
-  void _onRowTap(
-    BuildContext context,
-    TimesheetData data,
-    TimesheetRow row,
-  ) {
+  void _onRowTap(BuildContext context, TimesheetData data, TimesheetRow row) {
     if (data.mode == 'group') {
       setState(() => _selectedEmployeeId = row.id);
       return;
@@ -976,11 +979,7 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          row.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text(row.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         content: SizedBox(
           width: 440,
           height: MediaQuery.sizeOf(context).height * 0.5,
@@ -1139,7 +1138,8 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     return 'custom';
   }
 
-  DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
+  DateTime _dateOnly(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
 
   String _isoDate(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-'
@@ -1170,24 +1170,28 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     return '$hours ч $rest мин';
   }
 
-  Future<void> _exportCsv(TimesheetData data) async {
+  Future<void> _exportTimesheet(
+    TimesheetData data,
+    ExportFileFormat format,
+  ) async {
     setState(() => _exporting = true);
     try {
-      final csv = buildTimesheetCsv(data);
-      final bytes = Uint8List.fromList(utf8.encode('\uFEFF$csv'));
+      final exportedAt = CenterTime.now();
+      final fileName = timesheetExportFileName(data, format, exportedAt);
+      final bytes = await buildTimesheetExport(data, format);
       final uri = await FilePicker.saveFile(
-        fileName: 'tabel_${data.mode}_${data.from}_${data.to}.csv',
+        fileName: fileName,
         bytes: bytes,
-        mimeType: 'text/csv',
-        dialogTitle: 'Экспорт табеля в CSV',
+        mimeType: format.mimeType,
+        dialogTitle: 'Экспорт табеля в ${format.label}',
       );
       if (!mounted) return;
       // На web сохранение идёт через скачивание браузером и возвращает null.
       if (kIsWeb || uri != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
-          const SnackBar(content: Text('Табель экспортирован в CSV')),
+        showExportSavedSnackBar(
+          context: context,
+          formatLabel: format.label,
+          onShare: () => _shareTimesheet(data, format, bytes, fileName),
         );
       }
     } catch (error) {
@@ -1200,6 +1204,29 @@ class _TimesheetScreenState extends ConsumerState<TimesheetScreen> {
     }
   }
 
+  Future<void> _shareTimesheet(
+    TimesheetData data,
+    ExportFileFormat format,
+    Uint8List bytes,
+    String fileName,
+  ) async {
+    try {
+      await shareExportedFile(
+        context: context,
+        bytes: bytes,
+        format: format,
+        fileName: fileName,
+        title: 'Табель ${data.from} — ${data.to}',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Не удалось открыть или поделиться табелем: $error'),
+        ),
+      );
+    }
+  }
 }
 
 class _StatValue extends StatelessWidget {
