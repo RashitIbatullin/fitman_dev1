@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fitman_common/fitman_common.dart';
+import 'package:fitman_common/modules/groups/training_group.model.dart';
 import '../../../services/api_service.dart';
 import '../../employees/screens/create_employee_screen.dart';
 import '../../clients/screens/client_dashboard.dart';
@@ -40,6 +41,7 @@ final userRoleFilterProvider = StateProvider<String?>((ref) => 'all');
 final userIsArchivedFilterProvider = StateProvider<bool>((ref) => false);
 final userManagerFilterProvider = StateProvider<String?>((ref) => null);
 final userTrainerFilterProvider = StateProvider<String?>((ref) => null);
+final userGroupFilterProvider = StateProvider<String?>((ref) => null);
 
 // Constants for pagination
 const int _usersLimit = 20; // Number of users to fetch per page
@@ -72,12 +74,14 @@ class EmployeesNotifier extends AsyncNotifier<List<User>> {
       final isArchived = ref.watch(userIsArchivedFilterProvider);
       final managerId = ref.watch(userManagerFilterProvider);
       final trainerId = ref.watch(userTrainerFilterProvider);
+      final groupId = ref.watch(userGroupFilterProvider);
 
       final newUsers = await ApiService.getUsers(
         role: (role == 'all' || role == null) ? null : role,
         isArchived: isArchived,
         managerId: managerId,
         trainerId: trainerId,
+        groupId: groupId,
         offset: _offset,
         limit: _usersLimit,
       );
@@ -140,6 +144,7 @@ class UserListScreen extends ConsumerStatefulWidget {
   final String? initialFilter;
   final String? managerId;
   final String? trainerId;
+  final String? groupId;
   final ScrollController? scrollController;
   final bool showToolbar;
 
@@ -148,6 +153,7 @@ class UserListScreen extends ConsumerStatefulWidget {
     this.initialFilter,
     this.managerId,
     this.trainerId,
+    this.groupId,
     this.scrollController,
     required this.showToolbar,
   });
@@ -161,6 +167,8 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
   final TextEditingController _archiveReasonController =
       TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  List<TrainingGroup> _trainingGroups = const [];
+  List<User> _trainers = const [];
 
   late final ScrollController _scrollController;
 
@@ -175,8 +183,26 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
           widget.initialFilter ?? 'all';
       ref.read(userManagerFilterProvider.notifier).state = widget.managerId;
       ref.read(userTrainerFilterProvider.notifier).state = widget.trainerId;
+      ref.read(userGroupFilterProvider.notifier).state = widget.groupId;
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadFilterOptions());
     _searchController.addListener(() => setState(() {}));
+  }
+
+  Future<void> _loadFilterOptions() async {
+    try {
+      final results = await Future.wait<Object>([
+        ApiService.getAllTrainingGroups(isArchived: false),
+        ApiService.getUsers(role: 'trainer', isArchived: false, limit: 1000),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _trainingGroups = results[0] as List<TrainingGroup>;
+        _trainers = results[1] as List<User>;
+      });
+    } catch (_) {
+      // Фильтры необязательны: список пользователей продолжает работать.
+    }
   }
 
   @override
@@ -572,6 +598,59 @@ class _UserListScreenState extends ConsumerState<UserListScreen> {
                                   avatar: const Icon(
                                     Icons.person_search_outlined,
                                   ),
+                                ),
+                                const SizedBox(width: 8),
+                                FilterPopupMenuButton<String>(
+                                  key: const ValueKey('user-group-filter'),
+                                  tooltip: 'Фильтр по группе',
+                                  initialValue: ref.watch(
+                                    userGroupFilterProvider,
+                                  ),
+                                  onSelected: (value) =>
+                                      ref
+                                              .read(
+                                                userGroupFilterProvider
+                                                    .notifier,
+                                              )
+                                              .state =
+                                          value,
+                                  allOptionText: 'Все группы',
+                                  options: _trainingGroups
+                                      .where((group) => group.id != null)
+                                      .map(
+                                        (group) => FilterOption(
+                                          label: group.name,
+                                          value: group.id!,
+                                        ),
+                                      )
+                                      .toList(),
+                                  avatar: const Icon(Icons.groups_outlined),
+                                ),
+                                const SizedBox(width: 8),
+                                FilterPopupMenuButton<String>(
+                                  key: const ValueKey('user-trainer-filter'),
+                                  tooltip: 'Фильтр по тренеру',
+                                  initialValue: ref.watch(
+                                    userTrainerFilterProvider,
+                                  ),
+                                  onSelected: (value) =>
+                                      ref
+                                              .read(
+                                                userTrainerFilterProvider
+                                                    .notifier,
+                                              )
+                                              .state =
+                                          value,
+                                  allOptionText: 'Все тренеры',
+                                  options: _trainers
+                                      .map(
+                                        (trainer) => FilterOption(
+                                          label: trainer.fullName,
+                                          value: trainer.id,
+                                        ),
+                                      )
+                                      .toList(),
+                                  avatar: const Icon(Icons.person_outline),
                                 ),
                                 const SizedBox(width: 8),
                                 Row(

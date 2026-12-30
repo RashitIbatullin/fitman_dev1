@@ -3,18 +3,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/group_providers.dart';
 import './analytic_group_edit_screen.dart';
 import '../../widgets/analytic/analytic_group_card.dart';
+import '../../widgets/analytic/analytic_group_mailing_dialog.dart';
 import 'package:fitman_common/modules/groups/analytic_group.model.dart'; // Import for AnalyticGroup
 
 class AnalyticGroupsScreen extends ConsumerStatefulWidget {
   const AnalyticGroupsScreen({super.key});
 
   @override
-  ConsumerState<AnalyticGroupsScreen> createState() => _AnalyticGroupsScreenState();
+  ConsumerState<AnalyticGroupsScreen> createState() =>
+      _AnalyticGroupsScreenState();
 }
 
 class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
   String _searchQuery = '';
-  bool? _isArchivedFilter; // null for 'All', true for 'Archived', false for 'Not Archived'
+  bool?
+  _isArchivedFilter; // null for 'All', true for 'Archived', false for 'Not Archived'
   AnalyticGroupType? _typeFilter;
   final _searchController = TextEditingController();
 
@@ -42,9 +45,9 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
         'Аналитические группы',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -170,7 +173,9 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
               ? groups
               : groups.where((group) => group.type == _typeFilter).toList();
           if (filteredGroups.isEmpty) {
-            return const Center(child: Text('Нет аналитических групп, соответствующих фильтру.'));
+            return const Center(
+              child: Text('Нет аналитических групп, соответствующих фильтру.'),
+            );
           }
           return Padding(
             padding: const EdgeInsets.only(bottom: 80.0),
@@ -184,16 +189,17 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
                     if (group.id == null) return;
                     await Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (context) => AnalyticGroupViewScreen(
-                          groupId: group.id!,
-                        ),
+                        builder: (context) =>
+                            AnalyticGroupViewScreen(groupId: group.id!),
                       ),
                     );
                     // Обновляем список после возможного редактирования.
-                    ref.invalidate(analyticGroupsProvider(
-                      searchQuery: _searchQuery,
-                      isArchived: _isArchivedFilter,
-                    ));
+                    ref.invalidate(
+                      analyticGroupsProvider(
+                        searchQuery: _searchQuery,
+                        isArchived: _isArchivedFilter,
+                      ),
+                    );
                   },
                   onEdit: () async {
                     if (group.id == null) return;
@@ -203,10 +209,21 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
                             AnalyticGroupEditScreen(groupId: group.id),
                       ),
                     );
-                    ref.invalidate(analyticGroupsProvider(
-                      searchQuery: _searchQuery,
-                      isArchived: _isArchivedFilter,
-                    ));
+                    ref.invalidate(
+                      analyticGroupsProvider(
+                        searchQuery: _searchQuery,
+                        isArchived: _isArchivedFilter,
+                      ),
+                    );
+                  },
+                  onNotify: () async {
+                    await showAnalyticGroupMailingDialog(context, ref, group);
+                    ref.invalidate(
+                      analyticGroupsProvider(
+                        searchQuery: _searchQuery,
+                        isArchived: _isArchivedFilter,
+                      ),
+                    );
                   },
                   onDelete: () async {
                     if (group.id == null) return;
@@ -230,10 +247,14 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
                       ),
                     );
                     if (confirmed == true) {
-                      await ref.read(analyticGroupsProvider(
-                        searchQuery: _searchQuery,
-                        isArchived: _isArchivedFilter,
-                      ).notifier).deleteAnalyticGroup(group.id!);
+                      await ref
+                          .read(
+                            analyticGroupsProvider(
+                              searchQuery: _searchQuery,
+                              isArchived: _isArchivedFilter,
+                            ).notifier,
+                          )
+                          .deleteAnalyticGroup(group.id!);
                     }
                   },
                 );
@@ -257,10 +278,12 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
           ),
         );
         // Refresh the list after creating
-        ref.invalidate(analyticGroupsProvider(
-          searchQuery: _searchQuery,
-          isArchived: _isArchivedFilter,
-        ));
+        ref.invalidate(
+          analyticGroupsProvider(
+            searchQuery: _searchQuery,
+            isArchived: _isArchivedFilter,
+          ),
+        );
       },
       child: const Icon(Icons.add),
     );
@@ -268,10 +291,12 @@ class _AnalyticGroupsScreenState extends ConsumerState<AnalyticGroupsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final analyticGroupsAsyncValue = ref.watch(analyticGroupsProvider(
-      searchQuery: _searchQuery,
-      isArchived: _isArchivedFilter,
-    ));
+    final analyticGroupsAsyncValue = ref.watch(
+      analyticGroupsProvider(
+        searchQuery: _searchQuery,
+        isArchived: _isArchivedFilter,
+      ),
+    );
 
     return Scaffold(
       appBar: _buildAppBar(),

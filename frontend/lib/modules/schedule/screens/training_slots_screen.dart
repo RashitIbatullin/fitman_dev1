@@ -2752,6 +2752,9 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                 'closure' => conflict['name']?.toString() ?? 'Центр закрыт',
                 'room_closure' =>
                   conflict['name']?.toString() ?? 'Помещение закрыто',
+                'corporate_booking' =>
+                  'Корпоративная бронь'
+                      '${conflict['title'] == null ? '' : ': ${conflict['title']}'}',
                 _ => kind ?? 'занятие',
               };
               final start = _conflictMoment(conflict['start_at']);
@@ -2777,6 +2780,7 @@ class _ScheduleSeriesDialogState extends State<_ScheduleSeriesDialog> {
                   'medical' => Icons.medical_information_outlined,
                   'closure' => Icons.event_busy,
                   'room_closure' => Icons.meeting_room_outlined,
+                  'corporate_booking' => Icons.business_outlined,
                   _ => Icons.fitness_center,
                 }, color: Colors.redAccent),
                 title: Text(who),

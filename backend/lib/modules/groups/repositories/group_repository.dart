@@ -428,9 +428,7 @@ class GroupRepository {
       whereString = '';
     }
     final results = await conn.execute(
-      Sql.named(
-        'SELECT * FROM analytic_groups $whereString ORDER BY name, id',
-      ),
+      Sql.named('SELECT * FROM analytic_groups $whereString ORDER BY name, id'),
     );
     return results.map(_analyticGroupFromRow).toList();
   }
@@ -454,12 +452,13 @@ class GroupRepository {
       Sql.named('''
         INSERT INTO analytic_groups (
           name, description, type, is_auto_update, conditions, metadata,
-          client_ids_cache, last_updated_at, created_by, updated_by
+          condition_logic, client_ids_cache, last_updated_at,
+          created_by, updated_by
         )
         VALUES (
           @name, @description, @type, @is_auto_update,
           CAST(@conditions AS jsonb), CAST(@metadata AS jsonb),
-          CAST(@client_ids_cache AS jsonb), @last_updated_at,
+          @condition_logic, CAST(@client_ids_cache AS jsonb), @last_updated_at,
           @created_by, @updated_by
         )
         RETURNING *
@@ -472,9 +471,8 @@ class GroupRepository {
         'conditions': jsonEncode(
           group.conditions.map((e) => e.toJson()).toList(),
         ),
-        'metadata': group.metadata == null
-            ? null
-            : jsonEncode(group.metadata),
+        'condition_logic': group.conditionLogic,
+        'metadata': group.metadata == null ? null : jsonEncode(group.metadata),
         'client_ids_cache': jsonEncode(group.clientIds),
         'last_updated_at': group.lastUpdatedAt,
         'created_by': creatorId,
@@ -498,6 +496,7 @@ class GroupRepository {
           type = @type,
           is_auto_update = @is_auto_update,
           conditions = CAST(@conditions AS jsonb),
+          condition_logic = @condition_logic,
           metadata = CAST(@metadata AS jsonb),
           client_ids_cache = CAST(@client_ids_cache AS jsonb),
           last_updated_at = @last_updated_at,
@@ -517,9 +516,8 @@ class GroupRepository {
         'conditions': jsonEncode(
           group.conditions.map((e) => e.toJson()).toList(),
         ),
-        'metadata': group.metadata == null
-            ? null
-            : jsonEncode(group.metadata),
+        'condition_logic': group.conditionLogic,
+        'metadata': group.metadata == null ? null : jsonEncode(group.metadata),
         'client_ids_cache': jsonEncode(group.clientIds),
         'last_updated_at': group.lastUpdatedAt,
         'archived_at': group.archivedAt,

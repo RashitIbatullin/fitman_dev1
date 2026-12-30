@@ -570,8 +570,8 @@ class RoomDetailScreen extends ConsumerWidget {
           ),
           _buildInfoRow(
             context,
-            'Загрузка центра:',
-            room.isLoadTracked ? 'Учитывается' : 'Не учитывается',
+            'Предназначено для занятий:',
+            room.isLoadTracked ? 'Да' : 'Нет',
           ),
 
           // Дата, Кто (from archive)

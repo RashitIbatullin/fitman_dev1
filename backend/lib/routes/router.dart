@@ -28,7 +28,29 @@ import '../modules/timesheets/controllers/timesheet_controller.dart';
 import '../modules/timesheets/repositories/timesheet_repository.dart';
 import '../modules/timesheets/services/timesheet_service.dart';
 import '../modules/reports/controllers/report_controller.dart';
+import '../modules/reports/controllers/client_dynamics_controller.dart';
+import '../modules/reports/controllers/client_progress_controller.dart';
+import '../modules/reports/controllers/lesson_stats_controller.dart';
+import '../modules/reports/controllers/revenue_controller.dart';
+import '../modules/reports/controllers/room_load_controller.dart';
+import '../modules/reports/controllers/payroll_controller.dart';
+import '../modules/reports/controllers/equipment_usage_controller.dart';
+import '../modules/reports/controllers/maintenance_controller.dart';
+import '../modules/reports/controllers/club_card_sales_controller.dart';
+import '../modules/reports/controllers/service_sales_controller.dart';
+import '../modules/reports/controllers/group_activity_controller.dart';
 import '../modules/reports/repositories/report_repository.dart';
+import '../modules/reports/services/client_dynamics_service.dart';
+import '../modules/reports/services/client_progress_service.dart';
+import '../modules/reports/services/lesson_stats_service.dart';
+import '../modules/reports/services/revenue_service.dart';
+import '../modules/reports/services/room_load_service.dart';
+import '../modules/reports/services/payroll_service.dart';
+import '../modules/reports/services/equipment_usage_service.dart';
+import '../modules/reports/services/maintenance_service.dart';
+import '../modules/reports/services/club_card_sales_service.dart';
+import '../modules/reports/services/service_sales_service.dart';
+import '../modules/reports/services/group_activity_service.dart';
 import '../modules/reports/services/report_service.dart';
 import '../modules/clients/controllers/progress_controller.dart';
 import '../controllers/catalogs/work_schedule_controller.dart';
@@ -45,6 +67,9 @@ import '../modules/groups/controllers/training_group_controller.dart';
 import '../modules/groups/services/group_service.dart';
 import '../modules/groups/services/group_announcement_service.dart';
 import '../modules/groups/controllers/analytic_group_controller.dart';
+import '../modules/groups/controllers/partner_company_controller.dart';
+import '../modules/groups/controllers/corporate_booking_controller.dart';
+import '../modules/groups/services/corporate_booking_service.dart';
 import '../modules/groups/controllers/group_schedule_controller.dart';
 import '../modules/groups/services/group_schedule_rule_service.dart';
 import '../modules/groups/controllers/training_group_types_controller.dart';
@@ -179,6 +204,64 @@ final _timesheetController = TimesheetController(_timesheetService);
 final _reportRepository = ReportRepositoryImpl(_db);
 final _reportService = ReportService(_reportRepository, _db);
 final _reportController = ReportController(_reportService, _permissionService);
+final _clientDynamicsService = ClientDynamicsService(_reportRepository, _db);
+final _clientDynamicsController = ClientDynamicsController(
+  _clientDynamicsService,
+  _permissionService,
+);
+final _clientProgressService = ClientProgressService(_reportRepository, _db);
+final _clientProgressController = ClientProgressController(
+  _clientProgressService,
+  _permissionService,
+);
+final _lessonStatsService = LessonStatsService(_reportRepository, _db);
+final _lessonStatsController = LessonStatsController(
+  _lessonStatsService,
+  _permissionService,
+);
+final _revenueService = RevenueService(_reportRepository, _db);
+final _revenueController = RevenueController(
+  _revenueService,
+  _permissionService,
+);
+final _roomLoadService = RoomLoadService(_reportRepository, _db);
+final _roomLoadController = RoomLoadController(
+  _roomLoadService,
+  _permissionService,
+);
+final _payrollService = PayrollService(_reportRepository, _db);
+final _payrollController = PayrollController(
+  _payrollService,
+  _permissionService,
+);
+final _equipmentUsageService = EquipmentUsageService(_reportRepository, _db);
+final _equipmentUsageController = EquipmentUsageController(
+  _equipmentUsageService,
+  _permissionService,
+);
+final _maintenanceReportService = MaintenanceReportService(
+  _reportRepository,
+  _db,
+);
+final _maintenanceReportController = MaintenanceReportController(
+  _maintenanceReportService,
+  _permissionService,
+);
+final _clubCardSalesService = ClubCardSalesService(_reportRepository, _db);
+final _clubCardSalesController = ClubCardSalesController(
+  _clubCardSalesService,
+  _permissionService,
+);
+final _serviceSalesService = ServiceSalesService(_reportRepository, _db);
+final _serviceSalesController = ServiceSalesController(
+  _serviceSalesService,
+  _permissionService,
+);
+final _groupActivityService = GroupActivityService(_reportRepository, _db);
+final _groupActivityController = GroupActivityController(
+  _groupActivityService,
+  _permissionService,
+);
 
 final _loginPageRepository = LoginPageRepositoryImpl(_db);
 final _loginPageService = LoginPageService(_loginPageRepository);
@@ -294,7 +377,15 @@ final _trainingGroupsController = TrainingGroupsController(
   _groupService,
   _groupAnnouncementService,
 );
-final _analyticGroupsController = AnalyticGroupsController(_db);
+final _analyticGroupsController = AnalyticGroupsController(
+  _db,
+  notifications: _notificationService,
+);
+final _partnerCompaniesController = PartnerCompanyController(_db);
+final _corporateBookingService = CorporateBookingService(_db);
+final _corporateBookingController = CorporateBookingController(
+  _corporateBookingService,
+);
 final _groupScheduleRuleService = GroupScheduleRuleService(
   _db.groups,
   _trainingSlotService,
@@ -780,6 +871,163 @@ final Router router = Router()
     '/api/reports/trainer-load',
     (Request request) =>
         _guardByPath(_reportController.rebuildTrainerLoad)(request),
+  )
+  ..get(
+    '/api/reports/client-dynamics',
+    (Request request) =>
+        _guardByPath(_clientDynamicsController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/client-dynamics',
+    (Request request) =>
+        _guardByPath(_clientDynamicsController.rebuildReport)(request),
+  )
+  // Алиас из примера ТЗ: /api/reports/client_dynamics.
+  ..get(
+    '/api/reports/client_dynamics',
+    (Request request) =>
+        _guardByPath(_clientDynamicsController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/client_dynamics',
+    (Request request) =>
+        _guardByPath(_clientDynamicsController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/client-progress',
+    (Request request) =>
+        _guardByPath(_clientProgressController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/client-progress',
+    (Request request) =>
+        _guardByPath(_clientProgressController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/client_progress',
+    (Request request) =>
+        _guardByPath(_clientProgressController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/client_progress',
+    (Request request) =>
+        _guardByPath(_clientProgressController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/lesson-stats',
+    (Request request) =>
+        _guardByPath(_lessonStatsController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/lesson-stats',
+    (Request request) =>
+        _guardByPath(_lessonStatsController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/lesson_stats',
+    (Request request) =>
+        _guardByPath(_lessonStatsController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/lesson_stats',
+    (Request request) =>
+        _guardByPath(_lessonStatsController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/revenue',
+    (Request request) => _guardByPath(_revenueController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/revenue',
+    (Request request) =>
+        _guardByPath(_revenueController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/room-load',
+    (Request request) => _guardByPath(_roomLoadController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/room-load',
+    (Request request) =>
+        _guardByPath(_roomLoadController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/room_load',
+    (Request request) => _guardByPath(_roomLoadController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/room_load',
+    (Request request) =>
+        _guardByPath(_roomLoadController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/payroll',
+    (Request request) => _guardByPath(_payrollController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/payroll',
+    (Request request) =>
+        _guardByPath(_payrollController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/equipment-usage',
+    (Request request) =>
+        _guardByPath(_equipmentUsageController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/equipment-usage',
+    (Request request) =>
+        _guardByPath(_equipmentUsageController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/equipment_usage',
+    (Request request) =>
+        _guardByPath(_equipmentUsageController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/equipment_usage',
+    (Request request) =>
+        _guardByPath(_equipmentUsageController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/maintenance',
+    (Request request) =>
+        _guardByPath(_maintenanceReportController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/maintenance',
+    (Request request) =>
+        _guardByPath(_maintenanceReportController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/club-card-sales',
+    (Request request) =>
+        _guardByPath(_clubCardSalesController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/club-card-sales',
+    (Request request) =>
+        _guardByPath(_clubCardSalesController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/service-sales',
+    (Request request) =>
+        _guardByPath(_serviceSalesController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/service-sales',
+    (Request request) =>
+        _guardByPath(_serviceSalesController.rebuildReport)(request),
+  )
+  ..get(
+    '/api/reports/group-activity',
+    (Request request) =>
+        _guardByPath(_groupActivityController.getReport)(request),
+  )
+  ..post(
+    '/api/reports/group-activity',
+    (Request request) =>
+        _guardByPath(_groupActivityController.rebuildReport)(request),
   )
   ..post(
     '/api/schedule',
@@ -1400,6 +1648,14 @@ final Router router = Router()
   ..mount(
     '/api/analytic_groups',
     _adminHandler(_analyticGroupsController.router.call),
+  )
+  ..mount(
+    '/api/partner_companies',
+    _adminHandler(_partnerCompaniesController.router.call),
+  )
+  ..mount(
+    '/api/corporate_slot_bookings',
+    _adminHandler(_corporateBookingController.router.call),
   )
   // Group Schedule routes (Admin access)
   ..mount(

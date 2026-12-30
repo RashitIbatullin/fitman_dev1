@@ -7,6 +7,7 @@ class AnalyticGroupCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onNotify;
 
   const AnalyticGroupCard({
     super.key,
@@ -14,6 +15,7 @@ class AnalyticGroupCard extends StatelessWidget {
     required this.onTap,
     required this.onEdit,
     required this.onDelete,
+    required this.onNotify,
   });
 
   @override
@@ -76,6 +78,8 @@ class AnalyticGroupCard extends StatelessWidget {
                     onSelected: (value) {
                       if (value == 'edit') {
                         onEdit();
+                      } else if (value == 'notify') {
+                        onNotify();
                       } else if (value == 'delete') {
                         onDelete();
                       }
@@ -86,6 +90,11 @@ class AnalyticGroupCard extends StatelessWidget {
                             value: 'edit',
                             child: Text('Редактировать'),
                           ),
+                          if (group.archivedAt == null)
+                            const PopupMenuItem<String>(
+                              value: 'notify',
+                              child: Text('Рассылка участникам'),
+                            ),
                           if (group.archivedAt == null)
                             const PopupMenuItem<String>(
                               value: 'delete',
@@ -103,8 +112,7 @@ class AnalyticGroupCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (group.description != null &&
-                  group.description!.isNotEmpty)
+              if (group.description != null && group.description!.isNotEmpty)
                 Text(
                   group.description!,
                   maxLines: 1,
@@ -114,11 +122,7 @@ class AnalyticGroupCard extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 4),
-              Wrap(
-                spacing: 12,
-                runSpacing: 2,
-                children: infoItems,
-              ),
+              Wrap(spacing: 12, runSpacing: 2, children: infoItems),
             ],
           ),
         ),

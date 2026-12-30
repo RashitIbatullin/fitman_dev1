@@ -25,11 +25,17 @@ class ServiceSeeder {
       name: 'Кабинет массажа',
       buildingId: buildingId,
       floor: 2,
+      maxCapacity: 3,
+      area: 18,
+      isLoadTracked: false,
     );
     final beautyRoomId = await _createRoom(
       name: 'Кабинет косметологии',
       buildingId: buildingId,
       floor: 3,
+      maxCapacity: 3,
+      area: 16,
+      isLoadTracked: false,
     );
     await _createZone(name: 'СПА-зона', roomId: massageRoomId);
     await _createZone(name: 'Косметология', roomId: beautyRoomId);
@@ -622,14 +628,28 @@ class ServiceSeeder {
     required String name,
     required String buildingId,
     required int floor,
+    int maxCapacity = 30,
+    double? area,
+    bool isLoadTracked = true,
   }) async {
     final result = await _connection.execute(
       Sql.named('''
-        INSERT INTO rooms (name, building_id, type, floor)
-        VALUES (@name, @building_id, 4, @floor)
+        INSERT INTO rooms (
+          name, building_id, type, floor, max_capacity, area, is_load_tracked
+        )
+        VALUES (
+          @name, @building_id, 4, @floor, @max_capacity, @area, @is_load_tracked
+        )
         RETURNING id
       '''),
-      parameters: {'name': name, 'building_id': buildingId, 'floor': floor},
+      parameters: {
+        'name': name,
+        'building_id': buildingId,
+        'floor': floor,
+        'max_capacity': maxCapacity,
+        'area': area,
+        'is_load_tracked': isLoadTracked,
+      },
     );
     return result.first[0].toString();
   }

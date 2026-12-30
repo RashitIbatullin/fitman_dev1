@@ -13,6 +13,7 @@ abstract class UserRepository {
     String? role,
     String? managerId,
     String? trainerId,
+    String? groupId,
     Session? session,
   });
   Future<User?> getUserByEmail(String email, {Session? session});
@@ -216,6 +217,7 @@ class UserRepositoryImpl implements UserRepository {
     String? role,
     String? managerId,
     String? trainerId,
+    String? groupId,
     Session? session,
   }) async {
     try {
@@ -286,6 +288,21 @@ class UserRepositoryImpl implements UserRepository {
           )
         ''');
         parameters['trainerId'] = trainerId;
+      }
+      if (groupId != null) {
+        whereClauses.add('''
+          EXISTS (
+            SELECT 1
+            FROM training_group_members tgm
+            JOIN training_groups tg ON tg.id = tgm.training_group_id
+            WHERE tgm.user_id = u.id
+              AND tgm.training_group_id = CAST(@groupId AS uuid)
+              AND tgm.left_at IS NULL
+              AND tg.archived_at IS NULL
+              AND COALESCE(tg.is_active, TRUE)
+          )
+        ''');
+        parameters['groupId'] = groupId;
       }
 
       final whereString = whereClauses.isNotEmpty

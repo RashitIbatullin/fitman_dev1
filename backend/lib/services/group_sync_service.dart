@@ -14,10 +14,23 @@ class GroupSyncService {
     'gender': {'equals'},
     'subscription_type': {'equals', 'contains'},
     'last_visit_date': {'equals', 'greater_than', 'less_than'},
+    'payment_status': {'equals'},
+    'partner_company': {'equals'},
+    'visits_count': {'equals', 'greater_than', 'less_than'},
   };
 
-  /// Проверяет условия до сохранения группы. Условия объединяются по «И».
-  void validateConditions(List<GroupCondition> conditions) {
+  /// Проверяет условия до сохранения группы.
+  ///
+  /// [logic] — `all` (И) или `any` (ИЛИ).
+  void validateConditions(
+    List<GroupCondition> conditions, {
+    String logic = 'all',
+  }) {
+    if (logic != 'all' && logic != 'any') {
+      throw const ValidationException(
+        'Логика объединения условий должна быть «И» или «ИЛИ»',
+      );
+    }
     if (conditions.isEmpty) {
       throw const ValidationException(
         'Для автоматической группы добавьте хотя бы одно условие',
@@ -61,6 +74,32 @@ class GroupSyncService {
           if (value.isEmpty) {
             throw const ValidationException('Укажите тип абонемента');
           }
+        case 'payment_status':
+          if (!const {'paid', 'debt', 'none'}.contains(value)) {
+            throw const ValidationException(
+              'Статус оплаты должен быть «оплачено», «долг» или «нет оплат»',
+            );
+          }
+        case 'partner_company':
+          if (value != 'any' &&
+              !RegExp(
+                r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-'
+                r'[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+              ).hasMatch(value)) {
+            throw const ValidationException('Выберите компанию-партнёра');
+          }
+        case 'visits_count':
+          final visits = int.tryParse(value);
+          if (visits == null || visits < 0) {
+            throw const ValidationException(
+              'Количество посещений должно быть неотрицательным целым числом',
+            );
+          }
+          if (condition.periodDays < 1 || condition.periodDays > 3650) {
+            throw const ValidationException(
+              'Период активности должен быть от 1 до 3650 дней',
+            );
+          }
       }
     }
   }
@@ -69,17 +108,16 @@ class GroupSyncService {
   Future<void> syncAnalyticGroups() async {
     appLog.info('Starting analytic group synchronization...');
     try {
-      final allGroups = await _db.groups.getAllAnalyticGroups(isArchived: false);
+      final allGroups = await _db.groups.getAllAnalyticGroups(
+        isArchived: false,
+      );
       for (final group in allGroups.where((g) => g.isAutoUpdate)) {
         try {
-          validateConditions(group.conditions);
-          final matchingClientIds = await resolveClients(group.conditions);
-          if (matchingClientIds.isEmpty) {
-            appLog.info(
-              'Analytic group has no matching clients, skipped: ${group.id}',
-            );
-            continue;
-          }
+          validateConditions(group.conditions, logic: group.conditionLogic);
+          final matchingClientIds = await resolveClients(
+            group.conditions,
+            logic: group.conditionLogic,
+          );
           final updatedGroup = group.copyWith(
             clientIds: matchingClientIds,
             lastUpdatedAt: DateTime.now(),
@@ -110,9 +148,14 @@ class GroupSyncService {
     }
   }
 
-  /// Возвращает ID клиентов, подходящих под все условия (логическое «И»).
-  Future<List<String>> resolveClients(List<GroupCondition> conditions) async {
-    validateConditions(conditions);
+  /// Возвращает ID клиентов, подходящих под условия.
+  ///
+  /// [logic] — `all` (И) или `any` (ИЛИ).
+  Future<List<String>> resolveClients(
+    List<GroupCondition> conditions, {
+    String logic = 'all',
+  }) async {
+    validateConditions(conditions, logic: logic);
     final conn = await _db.connection;
     final results = await conn.execute(
       Sql.named('''
@@ -133,7 +176,45 @@ class GroupSyncService {
             WHERE l.client_id = u.id
               AND l.archived_at IS NULL
               AND l.complete = 1
-          ) AS last_visit_date
+          ) AS last_visit_date,
+          CASE
+            WHEN EXISTS (
+              SELECT 1 FROM client_club_cards c
+              WHERE c.client_id = u.id
+                AND c.archived_at IS NULL
+                AND c.status <> 6
+                AND c.payment_status = 2
+            ) OR EXISTS (
+              SELECT 1 FROM service_purchases p
+              WHERE p.client_id = u.id
+                AND p.archived_at IS NULL
+                AND p.status NOT IN (0, 5, 6)
+                AND p.payment_status = 2
+            ) THEN 'debt'
+            WHEN EXISTS (
+              SELECT 1 FROM client_club_cards c
+              WHERE c.client_id = u.id
+                AND c.archived_at IS NULL
+                AND c.status <> 6
+                AND c.payment_status = 1
+            ) OR EXISTS (
+              SELECT 1 FROM service_purchases p
+              WHERE p.client_id = u.id
+                AND p.archived_at IS NULL
+                AND p.status NOT IN (0, 5, 6)
+                AND p.payment_status = 1
+            ) THEN 'paid'
+            ELSE 'none'
+          END AS payment_status,
+          COALESCE(
+            (
+              SELECT ARRAY_AGG(pcc.partner_company_id::text)
+              FROM partner_company_clients pcc
+              JOIN partner_companies pc ON pc.id = pcc.partner_company_id
+              WHERE pcc.client_id = u.id AND pc.archived_at IS NULL
+            ),
+            ARRAY[]::text[]
+          ) AS partner_company_ids
         FROM users u
         WHERE u.archived_at IS NULL
           AND EXISTS (
@@ -147,14 +228,88 @@ class GroupSyncService {
     );
 
     final now = DateTime.now();
+    final visitsByPeriod = await _loadVisitCounts(
+      conditions.where((c) => c.field == 'visits_count').toSet(),
+      now,
+    );
     final matchedIds = <String>[];
     for (final row in results) {
       final map = row.toColumnMap();
-      if (conditions.every((condition) => _matches(condition, map, now))) {
+      for (final entry in visitsByPeriod.entries) {
+        map['visits_${entry.key}'] = entry.value[map['id']] ?? 0;
+      }
+      final matches = matchesClient(conditions, map, now: now, logic: logic);
+      if (matches) {
         matchedIds.add(map['id'] as String);
       }
     }
     return matchedIds;
+  }
+
+  /// Проверяет, подходит ли клиент под условия с учётом логики объединения.
+  ///
+  /// Вынесено отдельно, чтобы правила И/ИЛИ и составные критерии проверялись
+  /// без подключения к БД.
+  bool matchesClient(
+    List<GroupCondition> conditions,
+    Map<String, dynamic> client, {
+    DateTime? now,
+    String logic = 'all',
+  }) {
+    final moment = now ?? DateTime.now();
+    return logic == 'any'
+        ? conditions.any((condition) => _matches(condition, client, moment))
+        : conditions.every((condition) => _matches(condition, client, moment));
+  }
+
+  /// Считает посещения за период по каждому клиенту.
+  ///
+  /// Учитываются завершённые неархивные занятия: индивидуальные без строки
+  /// участника и групповые/индивидуальные со статусом «пришёл» или «пробный».
+  Future<Map<int, Map<String, int>>> _loadVisitCounts(
+    Iterable<GroupCondition> conditions,
+    DateTime now,
+  ) async {
+    final result = <int, Map<String, int>>{};
+    if (conditions.isEmpty) return result;
+    final conn = await _db.connection;
+    for (final days in {for (final c in conditions) c.periodDays}) {
+      final rows = await conn.execute(
+        Sql.named('''
+          SELECT visits.client_id, COUNT(*)::int
+          FROM (
+            SELECT l.id, l.client_id, l.start_plan_at
+            FROM lessons l
+            WHERE l.client_id IS NOT NULL
+              AND l.complete = 1
+              AND l.archived_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM lesson_participants lp
+                WHERE lp.lesson_id = l.id
+                  AND lp.client_id = l.client_id
+              )
+            UNION
+            SELECT l.id, lp.client_id, l.start_plan_at
+            FROM lesson_participants lp
+            JOIN lessons l ON l.id = lp.lesson_id
+            WHERE lp.status IN (1, 4)
+              AND l.complete = 1
+              AND l.archived_at IS NULL
+          ) visits
+          WHERE visits.start_plan_at >= @from
+            AND visits.start_plan_at <= @to
+          GROUP BY visits.client_id
+        '''),
+        parameters: {
+          'from': now.subtract(Duration(days: days)),
+          'to': now,
+        },
+      );
+      result[days] = {
+        for (final row in rows) row[0].toString(): (row[1] as num).toInt(),
+      };
+    }
+    return result;
   }
 
   bool _matches(
@@ -186,7 +341,24 @@ class GroupSyncService {
         if (visit == null || wanted == null) return false;
         final actualDay = DateTime(visit.year, visit.month, visit.day);
         final wantedDay = DateTime(wanted.year, wanted.month, wanted.day);
-        return _compareInt(actualDay.compareTo(wantedDay), condition.operator, 0);
+        return _compareInt(
+          actualDay.compareTo(wantedDay),
+          condition.operator,
+          0,
+        );
+      case 'payment_status':
+        return client['payment_status']?.toString() == expected;
+      case 'partner_company':
+        final companies = (client['partner_company_ids'] as List? ?? const [])
+            .map((id) => id.toString())
+            .toList();
+        if (expected == 'any') return companies.isNotEmpty;
+        return companies.contains(expected);
+      case 'visits_count':
+        final wanted = int.tryParse(expected);
+        final actual = client['visits_${condition.periodDays}'];
+        if (actual is! num || wanted == null) return false;
+        return _compareInt(actual.toInt(), condition.operator, wanted);
     }
     return false;
   }
@@ -231,5 +403,4 @@ class GroupSyncService {
     }
     return age;
   }
-
 }
