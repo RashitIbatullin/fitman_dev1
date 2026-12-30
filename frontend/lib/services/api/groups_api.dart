@@ -1,6 +1,7 @@
 import 'package:fitman_common/modules/groups/training_group_replacement_employee.model.dart';
 import 'package:fitman_common/modules/groups/training_group_user_remove.model.dart';
 import 'package:fitman_common/modules/groups/analytic_group.model.dart';
+import 'package:fitman_common/modules/groups/partner_company.model.dart';
 import 'package:fitman_common/modules/groups/group_schedule.model.dart';
 import 'package:fitman_common/modules/groups/group_schedule_rule.model.dart';
 import 'package:fitman_common/modules/groups/training_group.model.dart';
@@ -102,6 +103,94 @@ class GroupsApiService extends BaseApiService {
 
   Future<void> deleteAnalyticGroup(String id) async {
     await delete('/api/analytic_groups/$id');
+  }
+
+  Future<List<AnalyticGroupMailing>> getAnalyticGroupMailings(
+    String groupId,
+  ) async {
+    final data = await get('/api/analytic_groups/$groupId/mailings');
+    return (data as List)
+        .map((json) => AnalyticGroupMailing.fromJson(json))
+        .toList();
+  }
+
+  Future<AnalyticGroupMailing> sendAnalyticGroupMailing(
+    String groupId, {
+    required String title,
+    required String body,
+  }) async {
+    final data = await post(
+      '/api/analytic_groups/$groupId/mailings',
+      body: {'title': title, 'body': body},
+    );
+    return AnalyticGroupMailing.fromJson(data);
+  }
+
+  Future<List<PartnerCompany>> getPartnerCompanies({bool? isArchived}) async {
+    final data = await get(
+      '/api/partner_companies',
+      queryParams: isArchived == null
+          ? null
+          : {'isArchived': isArchived.toString()},
+    );
+    return (data as List).map((json) => PartnerCompany.fromJson(json)).toList();
+  }
+
+  Future<PartnerCompany> createPartnerCompany(PartnerCompany company) async {
+    final data = await post('/api/partner_companies', body: company.toJson());
+    return PartnerCompany.fromJson(data);
+  }
+
+  Future<PartnerCompany> updatePartnerCompany(PartnerCompany company) async {
+    final data = await put(
+      '/api/partner_companies/${company.id}',
+      body: company.toJson(),
+    );
+    return PartnerCompany.fromJson(data);
+  }
+
+  Future<void> archivePartnerCompany(String id) async {
+    await delete('/api/partner_companies/$id');
+  }
+
+  Future<List<CorporateSlotBooking>> getCorporateBookings(
+    String partnerCompanyId,
+  ) async {
+    final data = await get(
+      '/api/corporate_slot_bookings',
+      queryParams: {'company_id': partnerCompanyId},
+    );
+    return (data as List)
+        .map((json) => CorporateSlotBooking.fromJson(json))
+        .toList();
+  }
+
+  Future<CorporateSlotBooking> createCorporateBooking(
+    CorporateSlotBooking booking,
+  ) async {
+    final data = await post(
+      '/api/corporate_slot_bookings',
+      body: booking.toJson(),
+    );
+    return CorporateSlotBooking.fromJson(data);
+  }
+
+  Future<CorporateSlotBooking> updateCorporateBooking(
+    CorporateSlotBooking booking,
+  ) async {
+    final data = await put(
+      '/api/corporate_slot_bookings/${booking.id}',
+      body: booking.toJson(),
+    );
+    return CorporateSlotBooking.fromJson(data);
+  }
+
+  Future<CorporateSlotBooking> cancelCorporateBooking(String id) async {
+    final data = await post(
+      '/api/corporate_slot_bookings/$id/cancel',
+      body: const {},
+    );
+    return CorporateSlotBooking.fromJson(data);
   }
 
   // --- Group Schedule Methods ---

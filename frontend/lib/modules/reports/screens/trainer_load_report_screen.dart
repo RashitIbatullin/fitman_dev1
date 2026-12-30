@@ -4,14 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/services.dart';
 
 import '../../../services/api_service.dart';
 import '../../../utils/center_time.dart';
 import '../../../utils/export_actions.dart';
 import '../../../widgets/export_menu_button.dart';
+import '../../../widgets/report_info_dialog.dart';
 import '../providers/report_providers.dart';
 import '../reports_export.dart';
+import '../trainer_load_info.dart';
 
 /// Отчёт «Загрузка тренеров по месяцам»: KPI, сравнение и таблица.
 class TrainerLoadReportScreen extends ConsumerStatefulWidget {
@@ -96,10 +97,9 @@ class _TrainerLoadReportScreenState
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
         actions: [
-          IconButton(
-            tooltip: 'О отчёте',
-            onPressed: () => _showInfo(context),
-            icon: const _ReportInfoIcon(),
+          ReportInfoButton(
+            title: trainerLoadInfoTitle,
+            sections: trainerLoadInfoSections,
           ),
           if (!compact)
             IconButton(
@@ -576,13 +576,6 @@ class _TrainerLoadReportScreenState
   Widget _bold(String text) =>
       Text(text, style: const TextStyle(fontWeight: FontWeight.w700));
 
-  void _showInfo(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => const _ReportInfoDialog(),
-    );
-  }
-
   void _showDetails(BuildContext context, TrainerLoadRow row) {
     final theme = Theme.of(context);
     final items = <(String, String)>[
@@ -832,234 +825,6 @@ class _KpiCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Синяя круглая кнопка «I» — справка по отчёту.
-class _ReportInfoIcon extends StatelessWidget {
-  const _ReportInfoIcon({this.size = 24});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: Color(0xFF1976D2),
-        shape: BoxShape.circle,
-      ),
-      child: Text(
-        'i',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: size * 0.62,
-          fontWeight: FontWeight.w800,
-          height: 1,
-        ),
-      ),
-    );
-  }
-}
-
-/// Попап с описанием и разъяснениями отчёта «Загрузка тренеров».
-class _ReportInfoDialog extends StatelessWidget {
-  const _ReportInfoDialog();
-
-  Future<void> _copy(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: _ReportInfoContent.plainText));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Описание отчёта скопировано в буфер обмена'),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Row(
-        children: [
-          const _ReportInfoIcon(size: 28),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              _ReportInfoContent.title,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: SelectionArea(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final section in _ReportInfoContent.sections)
-                  _ReportInfoSection(
-                    title: section.title,
-                    bullets: section.bullets,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton.icon(
-          key: const ValueKey('report-info-copy'),
-          onPressed: () => _copy(context),
-          icon: const Icon(Icons.copy_outlined, size: 18),
-          label: const Text('Копировать'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Закрыть'),
-        ),
-      ],
-    );
-  }
-}
-
-class _ReportInfoSectionData {
-  const _ReportInfoSectionData({required this.title, required this.bullets});
-
-  final String title;
-  final List<String> bullets;
-}
-
-/// Единый текст справки: из него строится и попап, и буфер обмена.
-abstract final class _ReportInfoContent {
-  static const String title = 'О отчёте «Загрузка тренеров»';
-
-  static const List<_ReportInfoSectionData> sections = [
-    _ReportInfoSectionData(
-      title: 'Как устроен отчёт',
-      bullets: [
-        'Снимок строится по данным из базы данных на момент, указанный внизу '
-            'экрана. Закрытый месяц фиксируется, текущий месяц показывается '
-            'предварительно и обновляется кнопкой «Пересчитать снимок».',
-        'Администратор видит всех тренеров, менеджер — только закреплённых '
-            'за ним.',
-      ],
-    ),
-    _ReportInfoSectionData(
-      title: 'Занятия и часы',
-      bullets: [
-        'Проведено занятий — занятия со статусом «выполнено» (complete = 1), '
-            'не в архиве, начавшиеся в выбранном месяце по часовому поясу '
-            'центра.',
-        'Часов по табелю — сумма плановой длительности проведённых занятий. '
-            'Если время окончания не заполнено, занятие считается часовым.',
-        'План — неотменённые занятия месяца; отмены — занятия со статусом '
-            '«отменено» или заполненной датой отмены.',
-        'Инд./групп. — проведённые занятия без группы и в составе группы.',
-      ],
-    ),
-    _ReportInfoSectionData(
-      title: 'Клиенты',
-      bullets: [
-        'Клиенты нач./кон. — клиенты, явно прикреплённые к тренеру в профиле '
-            'клиента, на начало и конец месяца. Это не все, кто был на '
-            'занятии.',
-        'Активных — уникальные клиенты проведённых занятий, включая '
-            'участников групповых занятий. Групповое занятие на 10 человек '
-            'даёт 10 активных клиентов.',
-      ],
-    ),
-    _ReportInfoSectionData(
-      title: 'Выручка от продаж',
-      bullets: [
-        'Это оплаченные продажи месяца по дате продажи: оформленные услуги '
-            '(service_purchases) и клубные карты (client_club_cards), '
-            'payment_status = 1 (оплачено), без архива. У услуг не входят '
-            'статусы 0 (черновик), 5 (отменена) и 6 (возвращена).',
-        'Услуга относится к тренеру по явному trainer_id, а если он не '
-            'заполнен — по прикреплению клиента к тренеру на дату продажи. '
-            'Клубная карта — так же по прикреплению на дату продажи.',
-        'Пакет тренировок учитывается всей суммой в месяц продажи. Отмена '
-            'отдельного занятия не уменьшает выручку от продаж: для этого '
-            'нужна отмена или возврат самой продажи. Это выручка от продаж, '
-            'а не заработанный доход за фактически проведённые занятия.',
-        'Выручка услуг и выручка клубных карт — слагаемые; «Выручка от '
-            'продаж» — их сумма.',
-        'Средний доход с клиента — выручка от продаж, делённая на число '
-            'прикреплённых клиентов на конец месяца.',
-      ],
-    ),
-    _ReportInfoSectionData(
-      title: 'Загрузка',
-      bullets: [
-        'Загрузка — доля проведённых занятий от неотменённых плановых: '
-            'проведено / план × 100%.',
-      ],
-    ),
-  ];
-
-  /// Полный текст справки для буфера обмена.
-  static String get plainText {
-    final buffer = StringBuffer()
-      ..writeln(title)
-      ..writeln();
-    for (final section in sections) {
-      buffer.writeln(section.title);
-      for (final bullet in section.bullets) {
-        buffer.writeln('• $bullet');
-      }
-      buffer.writeln();
-    }
-    return buffer.toString().trimRight();
-  }
-}
-
-class _ReportInfoSection extends StatelessWidget {
-  const _ReportInfoSection({required this.title, required this.bullets});
-
-  final String title;
-  final List<String> bullets;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          for (final bullet in bullets)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('•  ', style: theme.textTheme.bodyMedium),
-                  Expanded(
-                    child: Text(
-                      bullet,
-                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
       ),
     );
   }

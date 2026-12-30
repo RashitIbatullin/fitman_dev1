@@ -415,10 +415,11 @@ class _RoomEditScreenState extends ConsumerState<RoomEditScreen> {
             contentPadding: const EdgeInsets.symmetric(horizontal: 4.0),
           ),
           SwitchListTile(
-            title: const Text('Учитывать в загрузке центра'),
+            title: const Text('Предназначено для занятий'),
             subtitle: const Text(
-              'Выключите для ресепшена, офиса, раздевалки и других '
-              'непроизводственных помещений',
+              'Выключите для ресепшена, кабинетов массажа и косметологии, '
+              'офиса, раздевалки и других помещений, не предназначенных '
+              'для занятий',
             ),
             value: _isLoadTracked,
             onChanged: (value) => setState(() => _isLoadTracked = value),

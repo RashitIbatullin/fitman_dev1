@@ -58,6 +58,10 @@ class AnalyticGroup extends Equatable {
   @JsonKey(fromJson: _conditionsFromJson)
   final List<GroupCondition> conditions;
 
+  /// Логика объединения условий: `all` — И, `any` — ИЛИ.
+  @JsonKey(defaultValue: 'all')
+  final String conditionLogic;
+
   @JsonKey(fromJson: _clientIdsFromJson)
   final List<String> clientIds;
 
@@ -85,6 +89,7 @@ class AnalyticGroup extends Equatable {
     required this.type,
     this.isAutoUpdate = false,
     this.conditions = const [],
+    this.conditionLogic = 'all',
     this.clientIds = const [],
     this.lastUpdatedAt,
     this.metadata,
@@ -109,6 +114,7 @@ class AnalyticGroup extends Equatable {
         type,
         isAutoUpdate,
         conditions,
+        conditionLogic,
         clientIds,
         lastUpdatedAt,
         metadata,
@@ -128,6 +134,7 @@ class AnalyticGroup extends Equatable {
     AnalyticGroupType? type,
     bool? isAutoUpdate,
     List<GroupCondition>? conditions,
+    String? conditionLogic,
     List<String>? clientIds,
     DateTime? lastUpdatedAt,
     Map<String, dynamic>? metadata,
@@ -146,6 +153,7 @@ class AnalyticGroup extends Equatable {
       type: type ?? this.type,
       isAutoUpdate: isAutoUpdate ?? this.isAutoUpdate,
       conditions: conditions ?? this.conditions,
+      conditionLogic: conditionLogic ?? this.conditionLogic,
       clientIds: clientIds ?? this.clientIds,
       lastUpdatedAt: lastUpdatedAt ?? this.lastUpdatedAt,
       metadata: metadata ?? this.metadata,

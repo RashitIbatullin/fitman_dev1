@@ -1,5 +1,6 @@
 import 'package:fitman_app/modules/club_cards/providers/club_card_providers.dart';
 import 'package:fitman_app/modules/groups/providers/group_providers.dart';
+import 'package:fitman_app/modules/groups/widgets/analytic/analytic_group_mailing_dialog.dart';
 import 'package:fitman_app/modules/users/screens/assign_clients_screen.dart';
 import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:fitman_app/services/api_service.dart';
@@ -11,11 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 Future<void> _openClientCard(BuildContext context, User client) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => ProfileScreen(user: client),
-    ),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => ProfileScreen(user: client)));
 }
 
 class AnalyticGroupEditScreen extends ConsumerStatefulWidget {
@@ -41,6 +40,7 @@ class _AnalyticGroupEditScreenState
   bool _isSaving = false;
   List<GroupCondition> _conditions = [];
   List<String> _clientIds = [];
+  String _conditionLogic = 'all';
   AnalyticGroup? _initialGroup;
 
   @override
@@ -71,6 +71,7 @@ class _AnalyticGroupEditScreenState
         _selectedType = group.type;
         _isAutoUpdate = group.isAutoUpdate;
         _conditions = List.from(group.conditions);
+        _conditionLogic = group.conditionLogic;
         _clientIds = List.from(group.clientIds);
         _isArchived = group.archivedAt != null;
       });
@@ -108,10 +109,13 @@ class _AnalyticGroupEditScreenState
       type: selectedType,
       isAutoUpdate: _isAutoUpdate,
       conditions: _isAutoUpdate ? List.from(_conditions) : const [],
+      conditionLogic: _conditionLogic,
       clientIds: _isAutoUpdate ? const [] : List.from(_clientIds),
       lastUpdatedAt: _initialGroup?.lastUpdatedAt,
       metadata: _initialGroup?.metadata,
-      archivedAt: _isArchived ? (_initialGroup?.archivedAt ?? DateTime.now()) : null,
+      archivedAt: _isArchived
+          ? (_initialGroup?.archivedAt ?? DateTime.now())
+          : null,
     );
 
     setState(() => _isSaving = true);
@@ -123,15 +127,15 @@ class _AnalyticGroupEditScreenState
       }
       ref.invalidate(analyticGroupsProvider);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Группа сохранена')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Группа сохранена')));
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ошибка сохранения группы: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Ошибка сохранения группы: $e')));
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -156,15 +160,16 @@ class _AnalyticGroupEditScreenState
     switch (field) {
       case 'age':
       case 'last_visit_date':
+      case 'visits_count':
         return const [
           DropdownMenuItem(value: 'equals', child: Text('=')),
           DropdownMenuItem(value: 'greater_than', child: Text('>')),
           DropdownMenuItem(value: 'less_than', child: Text('<')),
         ];
       case 'gender':
-        return const [
-          DropdownMenuItem(value: 'equals', child: Text('=')),
-        ];
+      case 'payment_status':
+      case 'partner_company':
+        return const [DropdownMenuItem(value: 'equals', child: Text('='))];
       default:
         return const [
           DropdownMenuItem(value: 'equals', child: Text('=')),
@@ -251,8 +256,7 @@ class _AnalyticGroupEditScreenState
                         if (value == null) return;
                         setState(() {
                           _selectedType = value;
-                          _isAutoUpdate =
-                              value != AnalyticGroupType.custom;
+                          _isAutoUpdate = value != AnalyticGroupType.custom;
                         });
                       },
                       validator: (value) => value == null
@@ -317,14 +321,32 @@ class _AnalyticGroupEditScreenState
       ),
       const SizedBox(height: 4),
       Text(
-        'Все условия объединяются по «И». Нужен хотя бы один подходящий клиент.',
+        'Выберите, как объединять условия. Нужен хотя бы один подходящий '
+        'клиент.',
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
       const SizedBox(height: 8),
-      for (var i = 0; i < _conditions.length; i++)
-        _buildConditionRow(i),
+      DropdownButtonFormField<String>(
+        key: ValueKey('condition-logic-$_conditionLogic'),
+        initialValue: _conditionLogic,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Объединение условий',
+          border: OutlineInputBorder(),
+        ),
+        items: const [
+          DropdownMenuItem(value: 'all', child: Text('Все условия (И)')),
+          DropdownMenuItem(value: 'any', child: Text('Любое условие (ИЛИ)')),
+        ],
+        onChanged: (value) {
+          if (value == null) return;
+          setState(() => _conditionLogic = value);
+        },
+      ),
+      const SizedBox(height: 8),
+      for (var i = 0; i < _conditions.length; i++) _buildConditionRow(i),
       Align(
         alignment: Alignment.centerRight,
         child: TextButton.icon(
@@ -333,7 +355,11 @@ class _AnalyticGroupEditScreenState
           onPressed: () {
             setState(() {
               _conditions.add(
-                const GroupCondition(field: 'age', operator: 'equals', value: ''),
+                const GroupCondition(
+                  field: 'age',
+                  operator: 'equals',
+                  value: '',
+                ),
               );
             });
           },
@@ -361,6 +387,15 @@ class _AnalyticGroupEditScreenState
           value: 'last_visit_date',
           child: Text('Дата посл. визита'),
         ),
+        DropdownMenuItem(value: 'payment_status', child: Text('Статус оплаты')),
+        DropdownMenuItem(
+          value: 'partner_company',
+          child: Text('Компания-партнёр'),
+        ),
+        DropdownMenuItem(
+          value: 'visits_count',
+          child: Text('Посещений за период'),
+        ),
       ],
       onChanged: (value) {
         if (value == null) return;
@@ -387,8 +422,7 @@ class _AnalyticGroupEditScreenState
       onChanged: (value) {
         if (value == null) return;
         setState(() {
-          _conditions[index] =
-              _conditions[index].copyWith(operator: value);
+          _conditions[index] = _conditions[index].copyWith(operator: value);
         });
       },
     );
@@ -468,12 +502,13 @@ class _AnalyticGroupEditScreenState
         if (tariffsAsync.isLoading && !tariffsAsync.hasValue) {
           return const LinearProgressIndicator();
         }
-        final names = (tariffsAsync.valueOrNull ?? const [])
-            .map((tariff) => tariff.name)
-            .where((name) => name.isNotEmpty)
-            .toSet()
-            .toList()
-          ..sort();
+        final names =
+            (tariffsAsync.valueOrNull ?? const [])
+                .map((tariff) => tariff.name)
+                .where((name) => name.isNotEmpty)
+                .toSet()
+                .toList()
+              ..sort();
         if (condition.value.isNotEmpty && !names.contains(condition.value)) {
           names.add(condition.value);
         }
@@ -532,6 +567,114 @@ class _AnalyticGroupEditScreenState
             ),
           ),
         );
+      case 'payment_status':
+        return DropdownButtonFormField<String>(
+          key: ValueKey('condition-value-$index-payment'),
+          isExpanded: true,
+          initialValue: condition.value.isEmpty ? null : condition.value,
+          decoration: const InputDecoration(labelText: 'Значение'),
+          items: const [
+            DropdownMenuItem(value: 'debt', child: Text('Есть задолженность')),
+            DropdownMenuItem(
+              value: 'paid',
+              child: Text('Оплачено, задолженности нет'),
+            ),
+            DropdownMenuItem(value: 'none', child: Text('Нет оплат')),
+          ],
+          onChanged: (value) {
+            if (value == null) return;
+            setState(() {
+              _conditions[index] = _conditions[index].copyWith(value: value);
+            });
+          },
+          validator: (value) =>
+              value == null || value.isEmpty ? 'Выберите значение' : null,
+        );
+      case 'partner_company':
+        final companiesAsync = ref.watch(partnerCompaniesProvider(false));
+        if (companiesAsync.isLoading && !companiesAsync.hasValue) {
+          return const LinearProgressIndicator();
+        }
+        final companies =
+            companiesAsync.valueOrNull ?? const <PartnerCompany>[];
+        final items = <DropdownMenuItem<String>>[
+          const DropdownMenuItem(
+            value: 'any',
+            child: Text('Любая компания-партнёр'),
+          ),
+          for (final company in companies)
+            DropdownMenuItem(value: company.id!, child: Text(company.name)),
+        ];
+        final selected = condition.value.isEmpty ? null : condition.value;
+        if (selected != null && !items.any((item) => item.value == selected)) {
+          items.add(
+            DropdownMenuItem(
+              value: selected,
+              child: const Text('Компания недоступна'),
+            ),
+          );
+        }
+        return DropdownButtonFormField<String>(
+          key: ValueKey('condition-value-$index-partner'),
+          isExpanded: true,
+          initialValue: selected,
+          decoration: const InputDecoration(labelText: 'Значение'),
+          items: items,
+          onChanged: (value) {
+            if (value == null) return;
+            setState(() {
+              _conditions[index] = _conditions[index].copyWith(value: value);
+            });
+          },
+          validator: (value) =>
+              value == null || value.isEmpty ? 'Выберите компанию' : null,
+        );
+      case 'visits_count':
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              key: ValueKey('condition-value-$index-visits'),
+              initialValue: condition.value,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Посещений'),
+              onChanged: (value) {
+                _conditions[index] = _conditions[index].copyWith(value: value);
+              },
+              validator: (value) {
+                final parsed = int.tryParse(value?.trim() ?? '');
+                if (parsed == null || parsed < 0) {
+                  return 'Укажите целое число';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 6),
+            TextFormField(
+              key: ValueKey('condition-period-$index'),
+              initialValue: condition.periodDays.toString(),
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'За последние, дней',
+              ),
+              onChanged: (value) {
+                final parsed = int.tryParse(value.trim());
+                if (parsed != null) {
+                  _conditions[index] = _conditions[index].copyWith(
+                    periodDays: parsed,
+                  );
+                }
+              },
+              validator: (value) {
+                final parsed = int.tryParse(value?.trim() ?? '');
+                if (parsed == null || parsed < 1 || parsed > 3650) {
+                  return 'От 1 до 3650 дней';
+                }
+                return null;
+              },
+            ),
+          ],
+        );
       default:
         return TextFormField(
           key: ValueKey('condition-value-$index-${condition.field}'),
@@ -547,7 +690,8 @@ class _AnalyticGroupEditScreenState
             if (value == null || value.trim().isEmpty) {
               return 'Укажите значение';
             }
-            if (condition.field == 'age' && int.tryParse(value.trim()) == null) {
+            if (condition.field == 'age' &&
+                int.tryParse(value.trim()) == null) {
               return 'Укажите целое число';
             }
             return null;
@@ -573,7 +717,8 @@ class _AnalyticGroupEditScreenState
         const SizedBox(height: 8),
         clientsAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stack) => Text('Не удалось загрузить клиентов: $error'),
+          error: (error, stack) =>
+              Text('Не удалось загрузить клиентов: $error'),
           data: (clients) {
             final selected = clients
                 .where((client) => _clientIds.contains(client.id))
@@ -619,9 +764,7 @@ class _AnalyticGroupEditScreenState
                                   size: 20,
                                 ),
                                 onPressed: () {
-                                  setState(
-                                    () => _clientIds.remove(client.id),
-                                  );
+                                  setState(() => _clientIds.remove(client.id));
                                 },
                               ),
                             ],
@@ -716,9 +859,9 @@ class _AnalyticClientPickerSheetState
             children: [
               Text(
                 'Участники группы',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -754,8 +897,7 @@ class _AnalyticClientPickerSheetState
                             subtitle: client.phone == null
                                 ? null
                                 : Text(client.phone!),
-                            controlAffinity:
-                                ListTileControlAffinity.leading,
+                            controlAffinity: ListTileControlAffinity.leading,
                             contentPadding: EdgeInsets.zero,
                             dense: true,
                           );
@@ -837,11 +979,18 @@ class _AnalyticGroupViewScreenState
           group?.name ?? 'Аналитическая группа',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
         actions: [
+          if (group != null && group.archivedAt == null && group.id != null)
+            IconButton(
+              tooltip: 'Рассылка участникам',
+              icon: const Icon(Icons.campaign_outlined),
+              onPressed: () =>
+                  showAnalyticGroupMailingDialog(context, ref, group),
+            ),
           if (group != null)
             IconButton(
               tooltip: 'Редактировать',
@@ -879,6 +1028,12 @@ class _AnalyticGroupViewScreenState
   Widget _buildContent(AnalyticGroup group) {
     final theme = Theme.of(context);
     final clientsAsync = ref.watch(allClientsProvider);
+    final partnerNames = {
+      for (final company
+          in ref.watch(partnerCompaniesProvider(false)).valueOrNull ??
+              const <PartnerCompany>[])
+        if (company.id != null) company.id!: company.name,
+    };
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -911,7 +1066,10 @@ class _AnalyticGroupViewScreenState
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
-                  _buildDetailRow('Тип', _analyticGroupTypeToString(group.type)),
+                  _buildDetailRow(
+                    'Тип',
+                    _analyticGroupTypeToString(group.type),
+                  ),
                   _buildDetailRow(
                     'Автообновление',
                     group.isAutoUpdate ? 'Да' : 'Нет',
@@ -920,8 +1078,9 @@ class _AnalyticGroupViewScreenState
                   if (group.lastUpdatedAt != null)
                     _buildDetailRow(
                       'Последнее обновление',
-                      DateFormat('dd.MM.yyyy HH:mm')
-                          .format(group.lastUpdatedAt!),
+                      DateFormat(
+                        'dd.MM.yyyy HH:mm',
+                      ).format(group.lastUpdatedAt!),
                     ),
                   if (group.archivedAt != null)
                     _buildDetailRow(
@@ -946,15 +1105,73 @@ class _AnalyticGroupViewScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Text(
+                          group.conditionLogic == 'any'
+                              ? 'Условия объединены по «ИЛИ»'
+                              : 'Условия объединены по «И»',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                       for (final condition in group.conditions)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Text('• ${_conditionText(condition)}'),
+                          child: Text(
+                            '• ${_conditionText(condition, partnerNames)}',
+                          ),
                         ),
                     ],
                   ),
                 ),
               ),
+          ],
+          if (group.id != null) ...[
+            const SizedBox(height: 16),
+            Text('Рассылки', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            ref
+                .watch(analyticGroupMailingsProvider(group.id!))
+                .when(
+                  loading: () => const Text('Загрузка рассылок...'),
+                  error: (error, stack) =>
+                      Text('Не удалось загрузить рассылки: $error'),
+                  data: (mailings) {
+                    if (mailings.isEmpty) {
+                      return const Text('Рассылок ещё не было');
+                    }
+                    return Card(
+                      margin: EdgeInsets.zero,
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: mailings.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final mailing = mailings[index];
+                          final date = mailing.createdAt == null
+                              ? ''
+                              : DateFormat(
+                                  'dd.MM.yyyy HH:mm',
+                                ).format(mailing.createdAt!.toLocal());
+                          return ListTile(
+                            dense: true,
+                            title: Text(mailing.title),
+                            subtitle: Text(
+                              [
+                                if (date.isNotEmpty) date,
+                                'получателей: ${mailing.recipientsCount}',
+                                mailing.body,
+                              ].join(' · '),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
           ],
           const SizedBox(height: 16),
           Text('Состав группы', style: theme.textTheme.titleMedium),
@@ -1053,15 +1270,23 @@ class _AnalyticGroupViewScreenState
     }
   }
 
-  String _conditionText(GroupCondition condition) {
-    final field = const {
+  String _conditionText(
+    GroupCondition condition,
+    Map<String, String> partnerNames,
+  ) {
+    final field =
+        const {
           'age': 'Возраст',
           'gender': 'Пол',
           'subscription_type': 'Тип абонемента',
           'last_visit_date': 'Дата последнего визита',
+          'payment_status': 'Статус оплаты',
+          'partner_company': 'Компания-партнёр',
+          'visits_count': 'Посещений за период',
         }[condition.field] ??
         condition.field;
-    final operator = const {
+    final operator =
+        const {
           'equals': '=',
           'greater_than': '>',
           'less_than': '<',
@@ -1072,6 +1297,23 @@ class _AnalyticGroupViewScreenState
     if (condition.field == 'last_visit_date') {
       final date = DateTime.tryParse(condition.value);
       if (date != null) value = DateFormat('dd.MM.yyyy').format(date);
+    }
+    if (condition.field == 'payment_status') {
+      value =
+          const {
+            'debt': 'есть задолженность',
+            'paid': 'оплачено, задолженности нет',
+            'none': 'нет оплат',
+          }[condition.value] ??
+          condition.value;
+    }
+    if (condition.field == 'visits_count') {
+      value = '${condition.value} за ${condition.periodDays} дн.';
+    }
+    if (condition.field == 'partner_company') {
+      value = condition.value == 'any'
+          ? 'любая компания-партнёр'
+          : partnerNames[condition.value] ?? condition.value;
     }
     return '$field $operator $value';
   }

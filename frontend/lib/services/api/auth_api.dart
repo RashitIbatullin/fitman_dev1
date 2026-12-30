@@ -91,6 +91,7 @@ class AuthApiService extends BaseApiService {
     bool? isArchived,
     String? managerId,
     String? trainerId,
+    String? groupId,
   }) async {
     final queryParams = <String, String>{};
     if (role != null) queryParams['role'] = role;
@@ -99,6 +100,7 @@ class AuthApiService extends BaseApiService {
     if (limit != null) queryParams['limit'] = limit.toString();
     if (managerId != null) queryParams['manager_id'] = managerId;
     if (trainerId != null) queryParams['trainer_id'] = trainerId;
+    if (groupId != null) queryParams['group_id'] = groupId;
 
     final data = await get(
       '/api/users',

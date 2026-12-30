@@ -1055,6 +1055,7 @@ class TrainingSlotRepository {
     required DateTime end,
     required List<String> clientIds,
     String? excludeLessonId,
+    String? excludeCorporateBookingId,
   }) async {
     final conflicts = <Map<String, dynamic>>[];
     final trainerId = slot['trainer_id']?.toString();
@@ -1158,7 +1159,110 @@ class TrainingSlotRepository {
     conflicts.addAll(
       await _availabilityConflicts(session, slot: slot, start: start, end: end),
     );
+    conflicts.addAll(
+      await _corporateBookingConflicts(
+        session,
+        slot: slot,
+        start: start,
+        end: end,
+        excludeBookingId: excludeCorporateBookingId,
+      ),
+    );
     return conflicts;
+  }
+
+  /// Конфликты с корпоративными бронями зала/зоны и персонала.
+  ///
+  /// Бронь считается занятой на всё своё время и блокирует выбранный ресурс:
+  /// зал целиком, конкретную зону или тренера/инструктора.
+  Future<List<Map<String, dynamic>>> _corporateBookingConflicts(
+    Session session, {
+    required Map<String, dynamic> slot,
+    required DateTime start,
+    required DateTime end,
+    String? excludeBookingId,
+  }) async {
+    final trainerId = slot['trainer_id']?.toString();
+    final instructorId = slot['instructor_id']?.toString();
+    final roomId = slot['room_id']?.toString();
+    if (trainerId == null && instructorId == null && roomId == null) {
+      return const [];
+    }
+    final exclude = excludeBookingId == null
+        ? ''
+        : 'AND b.id <> CAST(@excludeBookingId AS uuid)';
+    final rows = await session.execute(
+      Sql.named('''
+        WITH cfg AS (
+          SELECT COALESCE(
+            (SELECT timezone FROM center_settings LIMIT 1),
+            'Asia/Yekaterinburg'
+          ) AS zone
+        ),
+        local AS (
+          SELECT (CAST(@startAt AS timestamptz) AT TIME ZONE cfg.zone)::date
+            AS lesson_date
+          FROM cfg
+        )
+        SELECT b.id, b.title, pc.name AS company_name,
+               ((local.lesson_date + b.start_time) AT TIME ZONE cfg.zone)
+                 AS booking_start,
+               ((local.lesson_date + b.start_time
+                  + make_interval(mins => b.duration_minutes))
+                 AT TIME ZONE cfg.zone) AS booking_end
+        FROM corporate_slot_bookings b
+        JOIN partner_companies pc ON pc.id = b.partner_company_id
+        CROSS JOIN cfg
+        CROSS JOIN local
+        WHERE b.archived_at IS NULL
+          AND b.status = 1
+          $exclude
+          AND local.lesson_date BETWEEN b.period_start AND b.period_end
+          AND EXTRACT(ISODOW FROM local.lesson_date)::int
+            = ANY(b.weekdays::int[])
+          AND tstzrange(
+                (local.lesson_date + b.start_time) AT TIME ZONE cfg.zone,
+                (local.lesson_date + b.start_time
+                  + make_interval(mins => b.duration_minutes))
+                  AT TIME ZONE cfg.zone,
+                '[)'
+              ) && tstzrange(
+                CAST(@startAt AS timestamptz),
+                CAST(@finishAt AS timestamptz),
+                '[)'
+              )
+          AND (
+            (b.trainer_id IS NOT NULL
+              AND b.trainer_id = CAST(@trainerId AS uuid))
+            OR (b.instructor_id IS NOT NULL
+              AND b.instructor_id = CAST(@instructorId AS uuid))
+            OR (
+              b.room_id IS NOT NULL
+              AND b.room_id = CAST(@roomId AS uuid)
+            )
+          )
+        ORDER BY booking_start
+      '''),
+      parameters: {
+        'startAt': start,
+        'finishAt': end,
+        'trainerId': trainerId,
+        'instructorId': instructorId,
+        'roomId': roomId,
+        if (excludeBookingId != null) 'excludeBookingId': excludeBookingId,
+      },
+    );
+    return [
+      for (final row in rows)
+        {
+          'kind': 'corporate_booking',
+          'booking_id': row[0].toString(),
+          'title': row[1]?.toString(),
+          'company_name': row[2]?.toString(),
+          'start_at': (row[3] as DateTime).toUtc().toIso8601String(),
+          'finish_at': (row[4] as DateTime).toUtc().toIso8601String(),
+        },
+    ];
   }
 
   void _addLessonConflicts(

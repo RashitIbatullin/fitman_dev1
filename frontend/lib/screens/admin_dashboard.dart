@@ -26,6 +26,17 @@ import '../modules/chat/screens/chat_list_screen.dart';
 import 'manager/user_list_page.dart';
 import 'manager/timesheet_page.dart';
 import '../modules/reports/screens/trainer_load_report_screen.dart';
+import '../modules/reports/screens/client_dynamics_report_screen.dart';
+import '../modules/reports/screens/client_progress_report_screen.dart';
+import '../modules/reports/screens/lesson_stats_report_screen.dart';
+import '../modules/reports/screens/revenue_report_screen.dart';
+import '../modules/reports/screens/room_load_report_screen.dart';
+import '../modules/reports/screens/payroll_report_screen.dart';
+import '../modules/reports/screens/equipment_usage_report_screen.dart';
+import '../modules/reports/screens/maintenance_report_screen.dart';
+import '../modules/reports/screens/club_card_sales_report_screen.dart';
+import '../modules/reports/screens/service_sales_report_screen.dart';
+import '../modules/reports/screens/group_activity_report_screen.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
   final bool showBackButton;
@@ -123,9 +134,7 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               Navigator.pop(context);
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const ChatListScreen(),
-                ),
+                MaterialPageRoute(builder: (context) => const ChatListScreen()),
               );
             },
           ),
@@ -258,14 +267,155 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
               ListTile(
                 leading: const Icon(Icons.query_stats),
                 title: const Text('Загрузка тренеров'),
-                subtitle: const Text('Проведённые занятия и выручка по месяцам'),
                 onTap: () {
                   Navigator.pop(context);
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) =>
-                          const TrainerLoadReportScreen(),
+                      builder: (context) => const TrainerLoadReportScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.groups_outlined),
+                title: const Text('Динамика клиентов'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ClientDynamicsReportScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.fact_check_outlined),
+                title: const Text('Посещаемость и прогресс'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ClientProgressReportScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.insights_outlined),
+                title: const Text('Статистика занятий'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const LessonStatsReportScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.payments_outlined),
+                title: const Text('Выручка и платежи'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const RevenueReportScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.meeting_room_outlined),
+                title: const Text('Загрузка залов'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const RoomLoadReportScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('Табель для зарплаты'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const PayrollReportScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.fitness_center_outlined),
+                title: const Text('Использование оборудования'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const EquipmentUsageReportScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.build_outlined),
+                title: const Text('Обслуживание оборудования'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const MaintenanceReportScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.credit_card_outlined),
+                title: const Text('Продажи клубных карт'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ClubCardSalesReportScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.sell_outlined),
+                title: const Text('Услуги и пакеты'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ServiceSalesReportScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.groups_2_outlined),
+                title: const Text('Группы: состав и посещаемость'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const GroupActivityReportScreen(),
                     ),
                   );
                 },

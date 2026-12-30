@@ -10,6 +10,17 @@ import 'package:fitman_backend/middleware/error_handler_middleware.dart';
 import 'package:fitman_backend/middleware/request_id_middleware.dart';
 import 'package:fitman_backend/modules/notifications/services/lesson_reminder_service.dart';
 import 'package:fitman_backend/modules/reports/repositories/report_repository.dart';
+import 'package:fitman_backend/modules/reports/services/client_dynamics_service.dart';
+import 'package:fitman_backend/modules/reports/services/client_progress_service.dart';
+import 'package:fitman_backend/modules/reports/services/lesson_stats_service.dart';
+import 'package:fitman_backend/modules/reports/services/revenue_service.dart';
+import 'package:fitman_backend/modules/reports/services/room_load_service.dart';
+import 'package:fitman_backend/modules/reports/services/payroll_service.dart';
+import 'package:fitman_backend/modules/reports/services/equipment_usage_service.dart';
+import 'package:fitman_backend/modules/reports/services/maintenance_service.dart';
+import 'package:fitman_backend/modules/reports/services/club_card_sales_service.dart';
+import 'package:fitman_backend/modules/reports/services/service_sales_service.dart';
+import 'package:fitman_backend/modules/reports/services/group_activity_service.dart';
 import 'package:fitman_backend/modules/reports/services/report_service.dart';
 import 'package:fitman_backend/modules/services/repositories/service_purchase_repository.dart';
 import 'package:fitman_backend/modules/services/services/service_purchase_maintenance.dart';
@@ -150,8 +161,35 @@ Future<void> main(List<String> args) async {
 
   // Месячные снимки отчётности: при старте и раз в сутки закрываем
   // предыдущий месяц. Текущий месяц строится предварительно по запросу.
-  final reportService = ReportService(
-    ReportRepositoryImpl(Database()),
+  final reportRepository = ReportRepositoryImpl(Database());
+  final reportService = ReportService(reportRepository, Database());
+  final clientDynamicsService = ClientDynamicsService(
+    reportRepository,
+    Database(),
+  );
+  final clientProgressService = ClientProgressService(
+    reportRepository,
+    Database(),
+  );
+  final lessonStatsService = LessonStatsService(reportRepository, Database());
+  final revenueService = RevenueService(reportRepository, Database());
+  final roomLoadService = RoomLoadService(reportRepository, Database());
+  final payrollService = PayrollService(reportRepository, Database());
+  final equipmentUsageService = EquipmentUsageService(
+    reportRepository,
+    Database(),
+  );
+  final maintenanceService = MaintenanceReportService(
+    reportRepository,
+    Database(),
+  );
+  final clubCardSalesService = ClubCardSalesService(
+    reportRepository,
+    Database(),
+  );
+  final serviceSalesService = ServiceSalesService(reportRepository, Database());
+  final groupActivityService = GroupActivityService(
+    reportRepository,
     Database(),
   );
   var reportSnapshotRunning = false;
@@ -160,6 +198,17 @@ Future<void> main(List<String> args) async {
     reportSnapshotRunning = true;
     try {
       await reportService.ensurePreviousMonthSnapshot();
+      await clientDynamicsService.ensurePreviousMonthSnapshot();
+      await clientProgressService.ensurePreviousMonthSnapshot();
+      await lessonStatsService.ensurePreviousMonthSnapshot();
+      await revenueService.ensurePreviousMonthSnapshot();
+      await roomLoadService.ensurePreviousMonthSnapshot();
+      await payrollService.ensurePreviousMonthSnapshot();
+      await equipmentUsageService.ensurePreviousMonthSnapshot();
+      await maintenanceService.ensurePreviousMonthSnapshot();
+      await clubCardSalesService.ensurePreviousMonthSnapshot();
+      await serviceSalesService.ensurePreviousMonthSnapshot();
+      await groupActivityService.ensurePreviousMonthSnapshot();
     } catch (error, stackTrace) {
       appLog.error(
         'Ошибка построения месячного снимка отчёта',

@@ -458,3 +458,22 @@ final clientGroupScheduleProvider = FutureProvider.autoDispose
       );
       return GroupScheduleRuleView.fromJson(data);
     });
+
+/// Активные компании-партнёры для условий и управления составом.
+final partnerCompaniesProvider = FutureProvider.autoDispose
+    .family<List<PartnerCompany>, bool?>(
+      (ref, isArchived) =>
+          ApiService.getPartnerCompanies(isArchived: isArchived),
+    );
+
+/// История рассылок участникам аналитической группы.
+final analyticGroupMailingsProvider = FutureProvider.autoDispose
+    .family<List<AnalyticGroupMailing>, String>(
+      (ref, groupId) => ApiService.getAnalyticGroupMailings(groupId),
+    );
+
+/// Корпоративные брони слотов компании-партнёра.
+final corporateBookingsProvider = FutureProvider.autoDispose
+    .family<List<CorporateSlotBooking>, String>(
+      (ref, companyId) => ApiService.getCorporateBookings(companyId),
+    );

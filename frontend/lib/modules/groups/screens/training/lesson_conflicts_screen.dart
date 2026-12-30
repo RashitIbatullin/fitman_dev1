@@ -176,6 +176,7 @@ class _LessonConflictsScreenState extends State<LessonConflictsScreen> {
         'capacity' => 'Нет мест',
         'closure' => 'Центр закрыт',
         'room_closure' => 'Помещение закрыто',
+        'corporate_booking' => 'Корпоративная бронь',
         _ => 'Конфликт расписания',
       };
 

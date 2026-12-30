@@ -139,6 +139,41 @@ void main() {
         _resolve('POST', '/api/reports/trainer-load')?.action,
         ResourceAction.create,
       );
+      for (final path in [
+        '/api/reports/client-dynamics',
+        '/api/reports/client_dynamics',
+        '/api/reports/client-progress',
+        '/api/reports/client_progress',
+        '/api/reports/lesson-stats',
+        '/api/reports/lesson_stats',
+        '/api/reports/revenue',
+        '/api/reports/room-load',
+        '/api/reports/room_load',
+        '/api/reports/payroll',
+        '/api/reports/equipment-usage',
+        '/api/reports/equipment_usage',
+        '/api/reports/maintenance',
+        '/api/reports/club-card-sales',
+        '/api/reports/service-sales',
+        '/api/reports/group-activity',
+      ]) {
+        expect(_resolve('GET', path)?.resource, 'reports');
+        expect(_resolve('GET', path)?.action, ResourceAction.view);
+        expect(_resolve('POST', path)?.resource, 'reports');
+        expect(_resolve('POST', path)?.action, ResourceAction.create);
+      }
+    });
+
+    test('компании-партнёры относятся к аналитическим группам', () {
+      final resolved = _resolve('GET', '/api/partner_companies');
+      expect(resolved?.resource, 'analytic_groups');
+      expect(resolved?.action, ResourceAction.view);
+    });
+
+    test('корпоративные брони относятся к аналитическим группам', () {
+      final resolved = _resolve('GET', '/api/corporate_slot_bookings');
+      expect(resolved?.resource, 'analytic_groups');
+      expect(resolved?.action, ResourceAction.view);
     });
 
     test('частные маршруты важнее общих', () {
@@ -307,10 +342,7 @@ void main() {
 
     test('табели: маршрут привязан к сущности timesheets', () {
       expect(_resolve('GET', '/api/timesheets')?.resource, 'timesheets');
-      expect(
-        _resolve('GET', '/api/timesheets')?.action,
-        ResourceAction.view,
-      );
+      expect(_resolve('GET', '/api/timesheets')?.action, ResourceAction.view);
     });
 
     test('каждая сущность таблицы существует в каталоге', () {

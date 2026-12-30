@@ -18,6 +18,7 @@ AnalyticGroup _$AnalyticGroupFromJson(Map<String, dynamic> json) =>
       conditions: json['conditions'] == null
           ? const []
           : _conditionsFromJson(json['conditions']),
+      conditionLogic: json['condition_logic'] as String? ?? 'all',
       clientIds: json['client_ids'] == null
           ? const []
           : _clientIdsFromJson(json['client_ids']),
@@ -40,6 +41,7 @@ Map<String, dynamic> _$AnalyticGroupToJson(AnalyticGroup instance) =>
       'type': const AnalyticGroupTypeConverter().toJson(instance.type),
       'is_auto_update': instance.isAutoUpdate,
       'conditions': instance.conditions,
+      'condition_logic': instance.conditionLogic,
       'client_ids': instance.clientIds,
       'last_updated_at': instance.lastUpdatedAt?.toIso8601String(),
       'metadata': instance.metadata,

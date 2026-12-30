@@ -13,6 +13,17 @@ import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import 'manager/user_list_page.dart';
 import 'manager/timesheet_page.dart';
 import 'package:fitman_app/modules/reports/screens/trainer_load_report_screen.dart';
+import 'package:fitman_app/modules/reports/screens/client_dynamics_report_screen.dart';
+import 'package:fitman_app/modules/reports/screens/client_progress_report_screen.dart';
+import 'package:fitman_app/modules/reports/screens/lesson_stats_report_screen.dart';
+import 'package:fitman_app/modules/reports/screens/revenue_report_screen.dart';
+import 'package:fitman_app/modules/reports/screens/room_load_report_screen.dart';
+import 'package:fitman_app/modules/reports/screens/payroll_report_screen.dart';
+import 'package:fitman_app/modules/reports/screens/equipment_usage_report_screen.dart';
+import 'package:fitman_app/modules/reports/screens/maintenance_report_screen.dart';
+import 'package:fitman_app/modules/reports/screens/club_card_sales_report_screen.dart';
+import 'package:fitman_app/modules/reports/screens/service_sales_report_screen.dart';
+import 'package:fitman_app/modules/reports/screens/group_activity_report_screen.dart';
 import 'package:fitman_app/modules/groups/screens/training/training_groups_screen.dart';
 import 'package:fitman_app/modules/groups/screens/analytic/analytic_groups_screen.dart';
 import 'package:fitman_app/modules/catalogs/widgets/exercises_drawer_section.dart';
@@ -187,9 +198,68 @@ class ManagerDashboard extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.query_stats),
                   title: const Text('Загрузка тренеров'),
-                  onTap: () => handleDrawerTap(
-                    const TrainerLoadReportScreen(),
-                  ),
+                  onTap: () => handleDrawerTap(const TrainerLoadReportScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.groups_outlined),
+                  title: const Text('Динамика клиентов'),
+                  onTap: () =>
+                      handleDrawerTap(const ClientDynamicsReportScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.fact_check_outlined),
+                  title: const Text('Посещаемость и прогресс'),
+                  onTap: () =>
+                      handleDrawerTap(const ClientProgressReportScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.insights_outlined),
+                  title: const Text('Статистика занятий'),
+                  onTap: () => handleDrawerTap(const LessonStatsReportScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.payments_outlined),
+                  title: const Text('Выручка и платежи'),
+                  onTap: () => handleDrawerTap(const RevenueReportScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.meeting_room_outlined),
+                  title: const Text('Загрузка залов'),
+                  onTap: () => handleDrawerTap(const RoomLoadReportScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.badge_outlined),
+                  title: const Text('Табель для зарплаты'),
+                  onTap: () => handleDrawerTap(const PayrollReportScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.fitness_center_outlined),
+                  title: const Text('Использование оборудования'),
+                  onTap: () =>
+                      handleDrawerTap(const EquipmentUsageReportScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.build_outlined),
+                  title: const Text('Обслуживание оборудования'),
+                  onTap: () => handleDrawerTap(const MaintenanceReportScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.credit_card_outlined),
+                  title: const Text('Продажи клубных карт'),
+                  onTap: () =>
+                      handleDrawerTap(const ClubCardSalesReportScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.sell_outlined),
+                  title: const Text('Услуги и пакеты'),
+                  onTap: () =>
+                      handleDrawerTap(const ServiceSalesReportScreen()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.groups_2_outlined),
+                  title: const Text('Группы: состав и посещаемость'),
+                  onTap: () =>
+                      handleDrawerTap(const GroupActivityReportScreen()),
                 ),
               ],
             ),

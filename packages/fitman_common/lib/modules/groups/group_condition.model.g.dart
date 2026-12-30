@@ -11,6 +11,7 @@ GroupCondition _$GroupConditionFromJson(Map<String, dynamic> json) =>
       field: json['field'] as String,
       operator: json['operator'] as String,
       value: json['value'] as String,
+      periodDays: (json['period_days'] as num?)?.toInt() ?? 30,
     );
 
 Map<String, dynamic> _$GroupConditionToJson(GroupCondition instance) =>
@@ -18,4 +19,5 @@ Map<String, dynamic> _$GroupConditionToJson(GroupCondition instance) =>
       'field': instance.field,
       'operator': instance.operator,
       'value': instance.value,
+      'period_days': instance.periodDays,
     };

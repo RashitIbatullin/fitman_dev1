@@ -276,6 +276,7 @@ class ApiService {
     bool? isArchived,
     String? managerId,
     String? trainerId,
+    String? groupId,
   }) => _authApi.getUsers(
     role: role,
     offset: offset,
@@ -283,6 +284,7 @@ class ApiService {
     isArchived: isArchived,
     managerId: managerId,
     trainerId: trainerId,
+    groupId: groupId,
   );
   static Future<User> getUserById(String userId) =>
       _authApi.getUserById(userId);
@@ -656,6 +658,43 @@ class ApiService {
   static Future<void> deleteAnalyticGroup(String id) =>
       _groupsApi.deleteAnalyticGroup(id);
 
+  static Future<List<AnalyticGroupMailing>> getAnalyticGroupMailings(
+    String groupId,
+  ) => _groupsApi.getAnalyticGroupMailings(groupId);
+
+  static Future<AnalyticGroupMailing> sendAnalyticGroupMailing(
+    String groupId, {
+    required String title,
+    required String body,
+  }) => _groupsApi.sendAnalyticGroupMailing(groupId, title: title, body: body);
+
+  static Future<List<PartnerCompany>> getPartnerCompanies({bool? isArchived}) =>
+      _groupsApi.getPartnerCompanies(isArchived: isArchived);
+
+  static Future<PartnerCompany> createPartnerCompany(PartnerCompany company) =>
+      _groupsApi.createPartnerCompany(company);
+
+  static Future<PartnerCompany> updatePartnerCompany(PartnerCompany company) =>
+      _groupsApi.updatePartnerCompany(company);
+
+  static Future<void> archivePartnerCompany(String id) =>
+      _groupsApi.archivePartnerCompany(id);
+
+  static Future<List<CorporateSlotBooking>> getCorporateBookings(
+    String partnerCompanyId,
+  ) => _groupsApi.getCorporateBookings(partnerCompanyId);
+
+  static Future<CorporateSlotBooking> createCorporateBooking(
+    CorporateSlotBooking booking,
+  ) => _groupsApi.createCorporateBooking(booking);
+
+  static Future<CorporateSlotBooking> updateCorporateBooking(
+    CorporateSlotBooking booking,
+  ) => _groupsApi.updateCorporateBooking(booking);
+
+  static Future<CorporateSlotBooking> cancelCorporateBooking(String id) =>
+      _groupsApi.cancelCorporateBooking(id);
+
   static Future<List<GroupSchedule>> getGroupSchedules(String groupId) =>
       _groupsApi.getGroupSchedules(groupId);
   static Future<GroupSchedule> createGroupSchedule(
@@ -1023,6 +1062,167 @@ class ApiService {
   static Future<TrainerLoadReport> rebuildTrainerLoadReport({
     required String month,
   }) => _reportsApi.rebuildTrainerLoad(month: month);
+
+  static Future<ClientDynamicsReport> getClientDynamicsReport({
+    required String startDate,
+    required String endDate,
+  }) => _reportsApi.getClientDynamics(startDate: startDate, endDate: endDate);
+
+  static Future<ClientDynamicsReport> rebuildClientDynamicsReport({
+    required String startDate,
+    required String endDate,
+  }) =>
+      _reportsApi.rebuildClientDynamics(startDate: startDate, endDate: endDate);
+
+  static Future<ClientProgressReport> getClientProgressReport({
+    required String startDate,
+    required String endDate,
+    String? clientId,
+    String? trainerId,
+  }) => _reportsApi.getClientProgress(
+    startDate: startDate,
+    endDate: endDate,
+    clientId: clientId,
+    trainerId: trainerId,
+  );
+
+  static Future<ClientProgressReport> rebuildClientProgressReport({
+    required String startDate,
+    required String endDate,
+    String? clientId,
+    String? trainerId,
+  }) => _reportsApi.rebuildClientProgress(
+    startDate: startDate,
+    endDate: endDate,
+    clientId: clientId,
+    trainerId: trainerId,
+  );
+
+  static Future<LessonStatsReport> getLessonStatsReport({
+    required String startDate,
+    required String endDate,
+    int? format,
+    String? roomId,
+  }) => _reportsApi.getLessonStats(
+    startDate: startDate,
+    endDate: endDate,
+    format: format,
+    roomId: roomId,
+  );
+
+  static Future<LessonStatsReport> rebuildLessonStatsReport({
+    required String startDate,
+    required String endDate,
+    int? format,
+    String? roomId,
+  }) => _reportsApi.rebuildLessonStats(
+    startDate: startDate,
+    endDate: endDate,
+    format: format,
+    roomId: roomId,
+  );
+
+  static Future<RevenueReport> getRevenueReport({
+    required String startDate,
+    required String endDate,
+  }) => _reportsApi.getRevenue(startDate: startDate, endDate: endDate);
+
+  static Future<RevenueReport> rebuildRevenueReport({
+    required String startDate,
+    required String endDate,
+  }) => _reportsApi.rebuildRevenue(startDate: startDate, endDate: endDate);
+
+  static Future<RoomLoadReport> getRoomLoadReport({
+    required String startDate,
+    required String endDate,
+    String? roomId,
+  }) => _reportsApi.getRoomLoad(
+    startDate: startDate,
+    endDate: endDate,
+    roomId: roomId,
+  );
+
+  static Future<RoomLoadReport> rebuildRoomLoadReport({
+    required String startDate,
+    required String endDate,
+    String? roomId,
+  }) => _reportsApi.rebuildRoomLoad(
+    startDate: startDate,
+    endDate: endDate,
+    roomId: roomId,
+  );
+
+  static Future<PayrollReport> getPayrollReport({
+    required String startDate,
+    required String endDate,
+  }) => _reportsApi.getPayroll(startDate: startDate, endDate: endDate);
+
+  static Future<PayrollReport> rebuildPayrollReport({
+    required String startDate,
+    required String endDate,
+  }) => _reportsApi.rebuildPayroll(startDate: startDate, endDate: endDate);
+
+  static Future<EquipmentUsageReport> getEquipmentUsageReport({
+    required String startDate,
+    required String endDate,
+    String? typeId,
+  }) => _reportsApi.getEquipmentUsage(
+    startDate: startDate,
+    endDate: endDate,
+    typeId: typeId,
+  );
+
+  static Future<EquipmentUsageReport> rebuildEquipmentUsageReport({
+    required String startDate,
+    required String endDate,
+    String? typeId,
+  }) => _reportsApi.rebuildEquipmentUsage(
+    startDate: startDate,
+    endDate: endDate,
+    typeId: typeId,
+  );
+
+  static Future<MaintenanceReport> getMaintenanceReport({
+    required String startDate,
+    required String endDate,
+  }) => _reportsApi.getMaintenance(startDate: startDate, endDate: endDate);
+
+  static Future<MaintenanceReport> rebuildMaintenanceReport({
+    required String startDate,
+    required String endDate,
+  }) => _reportsApi.rebuildMaintenance(startDate: startDate, endDate: endDate);
+
+  static Future<ClubCardSalesReport> getClubCardSalesReport({
+    required String startDate,
+    required String endDate,
+  }) => _reportsApi.getClubCardSales(startDate: startDate, endDate: endDate);
+
+  static Future<ClubCardSalesReport> rebuildClubCardSalesReport({
+    required String startDate,
+    required String endDate,
+  }) =>
+      _reportsApi.rebuildClubCardSales(startDate: startDate, endDate: endDate);
+
+  static Future<ServiceSalesReport> getServiceSalesReport({
+    required String startDate,
+    required String endDate,
+  }) => _reportsApi.getServiceSales(startDate: startDate, endDate: endDate);
+
+  static Future<ServiceSalesReport> rebuildServiceSalesReport({
+    required String startDate,
+    required String endDate,
+  }) => _reportsApi.rebuildServiceSales(startDate: startDate, endDate: endDate);
+
+  static Future<GroupActivityReport> getGroupActivityReport({
+    required String startDate,
+    required String endDate,
+  }) => _reportsApi.getGroupActivity(startDate: startDate, endDate: endDate);
+
+  static Future<GroupActivityReport> rebuildGroupActivityReport({
+    required String startDate,
+    required String endDate,
+  }) =>
+      _reportsApi.rebuildGroupActivity(startDate: startDate, endDate: endDate);
 
   static Future<List<dynamic>> getWorkSchedules() =>
       _scheduleApi.getWorkSchedules();

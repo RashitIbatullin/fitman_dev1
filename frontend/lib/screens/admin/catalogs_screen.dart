@@ -6,6 +6,7 @@ import 'package:fitman_app/modules/equipment/screens/standards/repair_time_stand
 import 'package:fitman_app/modules/equipment/screens/type/equipment_types_list_screen.dart';
 import 'package:fitman_app/modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import 'package:fitman_app/modules/support_staff/screens/support_staff_list_screen.dart';
+import 'package:fitman_app/modules/groups/screens/analytic/partner_companies_screen.dart';
 import 'package:flutter/material.dart';
 
 import '../../modules/catalogs/configs/catalog_configs.dart';
@@ -127,6 +128,12 @@ class CatalogsScreen extends StatelessWidget {
             icon: Icons.card_membership,
             title: 'Виды клубных карт',
             builder: (_) => const ClubCardTariffsScreen(),
+          ),
+          _tile(
+            context,
+            icon: Icons.business_outlined,
+            title: 'Компании-партнёры',
+            builder: (_) => const PartnerCompaniesScreen(),
           ),
           _tile(
             context,
