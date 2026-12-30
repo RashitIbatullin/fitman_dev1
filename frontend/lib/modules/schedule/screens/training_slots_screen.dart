@@ -22,6 +22,7 @@ import 'slot_lessons_screen.dart';
 import 'lesson_reschedules_screen.dart';
 import '../../groups/screens/training/lesson_conflicts_screen.dart';
 import '../utils/training_slot_status_ui.dart';
+import '../widgets/auto_schedule_dialog.dart';
 
 /// Список обобщённых слотов расписания.
 class TrainingSlotsScreen extends ConsumerStatefulWidget {
@@ -262,6 +263,99 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
         SnackBar(content: Text('Не удалось сохранить слот: $error')),
       );
     }
+  }
+
+  Future<void> _openAutoSchedule() async {
+    final result = await showAutoScheduleDialog(context);
+    if (!mounted || result == null) return;
+    await _load();
+    if (!mounted) return;
+    await _showAutoScheduleResult(result);
+  }
+
+  Future<void> _showAutoScheduleResult(AutoScheduleResult result) {
+    final theme = Theme.of(context);
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Расписание составлено'),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${result.periodStart} — ${result.periodEnd} · '
+                '${result.sessionsPerWeek} в неделю · '
+                '${result.durationMinutes} мин',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              _autoScheduleSummaryRow(
+                'Обработано клиентов',
+                result.clientsConsidered,
+              ),
+              _autoScheduleSummaryRow('Запланировано', result.clientsScheduled),
+              _autoScheduleSummaryRow('Пропущено', result.clientsSkipped),
+              _autoScheduleSummaryRow('Создано слотов', result.slotsCreated),
+              _autoScheduleSummaryRow('Создано занятий', result.lessonsCreated),
+              if (!result.publish && result.slotsCreated > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Слоты созданы черновиками. Проверьте их и опубликуйте '
+                    'в списке слотов.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              if (result.issues.isNotEmpty) ...[
+                const Divider(height: 24),
+                Text('Замечания', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 4),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 180),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: result.issues.length,
+                    itemBuilder: (context, index) {
+                      final issue = result.issues[index];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '${issue.clientName}: ${issue.message}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Закрыть'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _autoScheduleSummaryRow(String label, int value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(child: Text(label)),
+          Text('$value', style: const TextStyle(fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
   }
 
   Future<void> _cancelAllLessons(Map<String, dynamic> slot) async {
@@ -650,6 +744,12 @@ class _TrainingSlotsScreenState extends ConsumerState<TrainingSlotsScreen> {
       appBar: AppBar(
         title: const Text('Слоты расписания'),
         actions: [
+          if (canEdit)
+            IconButton(
+              tooltip: 'Автоматическое расписание',
+              icon: const Icon(Icons.auto_awesome_outlined),
+              onPressed: _openAutoSchedule,
+            ),
           IconButton(
             tooltip: 'Переносы занятий',
             icon: const Icon(Icons.history),

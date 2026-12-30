@@ -10,6 +10,7 @@ import 'package:fitman_app/modules/equipment/providers/maintenance_provider.dart
 import 'package:fitman_app/modules/rooms/providers/room/room_provider.dart';
 import 'package:fitman_app/modules/users/providers/users_provider.dart';
 import 'maintenance_details_screen.dart';
+import 'package:fitman_app/modules/equipment/screens/booking/equipment_bookings_screen.dart';
 import 'package:fitman_app/modules/equipment/screens/type/equipment_type_detail_screen.dart';
 import 'package:fitman_app/modules/rooms/screens/room/room_detail_screen.dart';
 
@@ -54,6 +55,19 @@ class _EquipmentItemDetailScreenState
           error: (error, stack) => const Text('Ошибка'),
         ),
         actions: [
+          itemAsync.when(
+            data: (item) => IconButton(
+              tooltip: 'Брони оборудования',
+              icon: const Icon(Icons.calendar_month_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => EquipmentBookingsScreen(item: item),
+                ),
+              ),
+            ),
+            loading: () => const SizedBox.shrink(),
+            error: (error, stack) => const SizedBox.shrink(),
+          ),
           itemAsync.when(
             data: (item) => IconButton(
               icon: const Icon(Icons.edit),

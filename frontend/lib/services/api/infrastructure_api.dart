@@ -322,6 +322,78 @@ class InfrastructureApiService extends BaseApiService {
     return EquipmentItem.fromJson(data);
   }
 
+  // --- Equipment bookings ---
+
+  Future<List<EquipmentBooking>> getEquipmentBookings({
+    String? equipmentItemId,
+  }) async {
+    final data = await get(
+      '/api/bookings/equipment',
+      queryParams: equipmentItemId == null
+          ? null
+          : {'equipment_item_id': equipmentItemId},
+    );
+    return (data as List)
+        .map((json) => EquipmentBooking.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<EquipmentBookingAvailability> checkEquipmentBookingAvailability({
+    required String equipmentItemId,
+    required DateTime startTime,
+    required DateTime endTime,
+    String? excludeBookingId,
+  }) async {
+    final data = await get(
+      '/api/bookings/equipment/availability',
+      queryParams: {
+        'equipment_item_id': equipmentItemId,
+        'start': startTime.toUtc().toIso8601String(),
+        'end': endTime.toUtc().toIso8601String(),
+        'exclude_booking_id': ?excludeBookingId,
+      },
+    );
+    return EquipmentBookingAvailability.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<EquipmentBooking> createEquipmentBooking(
+    EquipmentBooking booking, {
+    bool allowQueue = false,
+  }) async {
+    final data = await post(
+      '/api/bookings/equipment',
+      body: {...booking.toJson(), 'allow_queue': allowQueue},
+    );
+    return EquipmentBooking.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<EquipmentBooking> updateEquipmentBooking(
+    EquipmentBooking booking, {
+    bool allowQueue = false,
+  }) async {
+    final data = await put(
+      '/api/bookings/equipment/${booking.id}',
+      body: {...booking.toJson(), 'allow_queue': allowQueue},
+    );
+    return EquipmentBooking.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<EquipmentBooking> cancelEquipmentBooking(String id) async {
+    final data = await post(
+      '/api/bookings/equipment/$id/cancel',
+      body: const {},
+    );
+    return EquipmentBooking.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<EquipmentBooking> completeEquipmentBooking(String id) async {
+    final data = await post(
+      '/api/bookings/equipment/$id/complete',
+      body: const {},
+    );
+    return EquipmentBooking.fromJson(data as Map<String, dynamic>);
+  }
+
   // --- Equipment Type Methods ---
 
   Future<List<EquipmentType>> getAllEquipmentTypes({

@@ -176,6 +176,22 @@ void main() {
       expect(resolved?.action, ResourceAction.view);
     });
 
+    test('брони оборудования относятся к сущности equipment', () {
+      final resolved = _resolve('GET', '/api/bookings/equipment');
+      expect(resolved?.resource, 'equipment');
+      expect(resolved?.action, ResourceAction.view);
+      expect(
+        _resolve('POST', '/api/bookings/equipment')?.action,
+        ResourceAction.create,
+      );
+    });
+
+    test('авторасписание относится к сущности training_slots', () {
+      final resolved = _resolve('POST', '/api/auto-schedule');
+      expect(resolved?.resource, 'training_slots');
+      expect(resolved?.action, ResourceAction.create);
+    });
+
     test('частные маршруты важнее общих', () {
       expect(
         _resolve('GET', '/api/users/42/permissions')?.resource,

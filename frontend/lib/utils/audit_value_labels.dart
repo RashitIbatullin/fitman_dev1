@@ -199,6 +199,7 @@ abstract final class AuditValueLabels {
         1: 'Активна',
         2: 'Завершена',
         3: 'Отменена',
+        4: 'В очереди',
       },
     },
     'equipment_maintenance_history': {

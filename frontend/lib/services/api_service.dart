@@ -481,6 +481,46 @@ class ApiService {
     EquipmentItem equipmentItem,
   ) => _infrastructureApi.updateEquipmentItem(id, equipmentItem);
 
+  static Future<List<EquipmentBooking>> getEquipmentBookings({
+    String? equipmentItemId,
+  }) =>
+      _infrastructureApi.getEquipmentBookings(equipmentItemId: equipmentItemId);
+
+  static Future<EquipmentBookingAvailability>
+  checkEquipmentBookingAvailability({
+    required String equipmentItemId,
+    required DateTime startTime,
+    required DateTime endTime,
+    String? excludeBookingId,
+  }) => _infrastructureApi.checkEquipmentBookingAvailability(
+    equipmentItemId: equipmentItemId,
+    startTime: startTime,
+    endTime: endTime,
+    excludeBookingId: excludeBookingId,
+  );
+
+  static Future<EquipmentBooking> createEquipmentBooking(
+    EquipmentBooking booking, {
+    bool allowQueue = false,
+  }) => _infrastructureApi.createEquipmentBooking(
+    booking,
+    allowQueue: allowQueue,
+  );
+
+  static Future<EquipmentBooking> updateEquipmentBooking(
+    EquipmentBooking booking, {
+    bool allowQueue = false,
+  }) => _infrastructureApi.updateEquipmentBooking(
+    booking,
+    allowQueue: allowQueue,
+  );
+
+  static Future<EquipmentBooking> cancelEquipmentBooking(String id) =>
+      _infrastructureApi.cancelEquipmentBooking(id);
+
+  static Future<EquipmentBooking> completeEquipmentBooking(String id) =>
+      _infrastructureApi.completeEquipmentBooking(id);
+
   static Future<List<EquipmentType>> getAllEquipmentTypes({
     EquipmentCategory? category,
     bool? isArchived,
@@ -723,6 +763,24 @@ class ApiService {
     to: to,
     dates: dates,
     moves: moves,
+  );
+
+  static Future<AutoScheduleResult> buildAutoSchedule({
+    required String startDate,
+    required String endDate,
+    required int sessionsPerWeek,
+    required int durationMinutes,
+    required bool onlyUnscheduled,
+    required bool publish,
+    List<String>? clientIds,
+  }) => _trainingSlotApi.buildAutoSchedule(
+    startDate: startDate,
+    endDate: endDate,
+    sessionsPerWeek: sessionsPerWeek,
+    durationMinutes: durationMinutes,
+    onlyUnscheduled: onlyUnscheduled,
+    publish: publish,
+    clientIds: clientIds,
   );
 
   static Future<List<String>> getTrainingGroupMembers(String groupId) =>

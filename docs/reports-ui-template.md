@@ -10,7 +10,7 @@
 
 Связанные документы:
 [ТЗ part-2/07](tz-split/part-2/07-podsistema-otchetnosti-reporting-analytics.md),
-[месячные снимки](reporting-monthly-snapshots.md),
+[месячные снимки](reporting.md#report-trainer-load),
 [backend-модуль](module-template.md),
 [UI каталога](ui-catalog-template.md).
 

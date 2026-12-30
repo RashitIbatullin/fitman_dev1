@@ -7,6 +7,8 @@ import 'package:fitman_app/modules/equipment/providers/equipment/equipment_provi
 import 'package:fitman_common/fitman_common.dart';
 import '../item/equipment_item_detail_screen.dart';
 import '../item/equipment_item_edit_screen.dart';
+import '../booking/equipment_booking_dialog.dart';
+import '../booking/equipment_bookings_screen.dart';
 import 'package:collection/collection.dart';
 import 'package:fitman_app/modules/equipment/utils/schematic_icons.dart';
 
@@ -96,6 +98,17 @@ class _EquipmentDashboardScreenState
             fontWeight: FontWeight.w600,
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Брони оборудования',
+            icon: const Icon(Icons.calendar_month_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const EquipmentBookingsScreen(),
+              ),
+            ),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -511,7 +524,11 @@ class EquipmentItemCard extends ConsumerWidget {
                     // TODO: Implement mark maintenance logic
                     break;
                   case 'book':
-                    // TODO: Implement booking logic
+                    await showEquipmentBookingDialog(
+                      context,
+                      ref,
+                      item: item,
+                    );
                     break;
                 }
               },
@@ -525,10 +542,14 @@ class EquipmentItemCard extends ConsumerWidget {
                     value: 'maintenance',
                     child: Text('Отметить ТО'),
                   ),
-                  const PopupMenuItem<String>(
-                    value: 'book',
-                    child: Text('Бронировать'),
-                  ),
+                  if (item.bookable &&
+                      item.status != EquipmentStatus.maintenance &&
+                      item.status != EquipmentStatus.outOfOrder &&
+                      item.status != EquipmentStatus.storage)
+                    const PopupMenuItem<String>(
+                      value: 'book',
+                      child: Text('Бронировать'),
+                    ),
                   const PopupMenuItem<String>(
                     value: 'archive',
                     child: Text('Архивировать'),
