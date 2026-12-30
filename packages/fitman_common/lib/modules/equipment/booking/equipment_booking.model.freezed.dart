@@ -31,6 +31,8 @@ mixin _$EquipmentBooking {
   String get purpose => throw _privateConstructorUsedError;
   BookingStatus get status => throw _privateConstructorUsedError;
   String? get notes => throw _privateConstructorUsedError;
+  DateTime? get createdAt => throw _privateConstructorUsedError;
+  DateTime? get updatedAt => throw _privateConstructorUsedError;
 
   /// Serializes this EquipmentBooking to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -60,6 +62,8 @@ abstract class $EquipmentBookingCopyWith<$Res> {
     String purpose,
     BookingStatus status,
     String? notes,
+    DateTime? createdAt,
+    DateTime? updatedAt,
   });
 }
 
@@ -88,6 +92,8 @@ class _$EquipmentBookingCopyWithImpl<$Res, $Val extends EquipmentBooking>
     Object? purpose = null,
     Object? status = null,
     Object? notes = freezed,
+    Object? createdAt = freezed,
+    Object? updatedAt = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -131,6 +137,14 @@ class _$EquipmentBookingCopyWithImpl<$Res, $Val extends EquipmentBooking>
                 ? _value.notes
                 : notes // ignore: cast_nullable_to_non_nullable
                       as String?,
+            createdAt: freezed == createdAt
+                ? _value.createdAt
+                : createdAt // ignore: cast_nullable_to_non_nullable
+                      as DateTime?,
+            updatedAt: freezed == updatedAt
+                ? _value.updatedAt
+                : updatedAt // ignore: cast_nullable_to_non_nullable
+                      as DateTime?,
           )
           as $Val,
     );
@@ -157,6 +171,8 @@ abstract class _$$EquipmentBookingImplCopyWith<$Res>
     String purpose,
     BookingStatus status,
     String? notes,
+    DateTime? createdAt,
+    DateTime? updatedAt,
   });
 }
 
@@ -184,6 +200,8 @@ class __$$EquipmentBookingImplCopyWithImpl<$Res>
     Object? purpose = null,
     Object? status = null,
     Object? notes = freezed,
+    Object? createdAt = freezed,
+    Object? updatedAt = freezed,
   }) {
     return _then(
       _$EquipmentBookingImpl(
@@ -227,6 +245,14 @@ class __$$EquipmentBookingImplCopyWithImpl<$Res>
             ? _value.notes
             : notes // ignore: cast_nullable_to_non_nullable
                   as String?,
+        createdAt: freezed == createdAt
+            ? _value.createdAt
+            : createdAt // ignore: cast_nullable_to_non_nullable
+                  as DateTime?,
+        updatedAt: freezed == updatedAt
+            ? _value.updatedAt
+            : updatedAt // ignore: cast_nullable_to_non_nullable
+                  as DateTime?,
       ),
     );
   }
@@ -236,26 +262,30 @@ class __$$EquipmentBookingImplCopyWithImpl<$Res>
 @JsonSerializable()
 class _$EquipmentBookingImpl implements _EquipmentBooking {
   const _$EquipmentBookingImpl({
-    required this.id,
+    this.id = '',
     required this.equipmentItemId,
-    required this.bookedById,
+    this.bookedById = '',
     required this.startTime,
     required this.endTime,
     this.lessonId,
     this.trainingGroupId,
     required this.purpose,
-    required this.status,
+    this.status = BookingStatus.confirmed,
     this.notes,
+    this.createdAt,
+    this.updatedAt,
   });
 
   factory _$EquipmentBookingImpl.fromJson(Map<String, dynamic> json) =>
       _$$EquipmentBookingImplFromJson(json);
 
   @override
+  @JsonKey()
   final String id;
   @override
   final String equipmentItemId;
   @override
+  @JsonKey()
   final String bookedById;
   @override
   final DateTime startTime;
@@ -268,13 +298,18 @@ class _$EquipmentBookingImpl implements _EquipmentBooking {
   @override
   final String purpose;
   @override
+  @JsonKey()
   final BookingStatus status;
   @override
   final String? notes;
+  @override
+  final DateTime? createdAt;
+  @override
+  final DateTime? updatedAt;
 
   @override
   String toString() {
-    return 'EquipmentBooking(id: $id, equipmentItemId: $equipmentItemId, bookedById: $bookedById, startTime: $startTime, endTime: $endTime, lessonId: $lessonId, trainingGroupId: $trainingGroupId, purpose: $purpose, status: $status, notes: $notes)';
+    return 'EquipmentBooking(id: $id, equipmentItemId: $equipmentItemId, bookedById: $bookedById, startTime: $startTime, endTime: $endTime, lessonId: $lessonId, trainingGroupId: $trainingGroupId, purpose: $purpose, status: $status, notes: $notes, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -296,7 +331,11 @@ class _$EquipmentBookingImpl implements _EquipmentBooking {
                 other.trainingGroupId == trainingGroupId) &&
             (identical(other.purpose, purpose) || other.purpose == purpose) &&
             (identical(other.status, status) || other.status == status) &&
-            (identical(other.notes, notes) || other.notes == notes));
+            (identical(other.notes, notes) || other.notes == notes) &&
+            (identical(other.createdAt, createdAt) ||
+                other.createdAt == createdAt) &&
+            (identical(other.updatedAt, updatedAt) ||
+                other.updatedAt == updatedAt));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -313,6 +352,8 @@ class _$EquipmentBookingImpl implements _EquipmentBooking {
     purpose,
     status,
     notes,
+    createdAt,
+    updatedAt,
   );
 
   /// Create a copy of EquipmentBooking
@@ -334,16 +375,18 @@ class _$EquipmentBookingImpl implements _EquipmentBooking {
 
 abstract class _EquipmentBooking implements EquipmentBooking {
   const factory _EquipmentBooking({
-    required final String id,
+    final String id,
     required final String equipmentItemId,
-    required final String bookedById,
+    final String bookedById,
     required final DateTime startTime,
     required final DateTime endTime,
     final String? lessonId,
     final String? trainingGroupId,
     required final String purpose,
-    required final BookingStatus status,
+    final BookingStatus status,
     final String? notes,
+    final DateTime? createdAt,
+    final DateTime? updatedAt,
   }) = _$EquipmentBookingImpl;
 
   factory _EquipmentBooking.fromJson(Map<String, dynamic> json) =
@@ -369,6 +412,10 @@ abstract class _EquipmentBooking implements EquipmentBooking {
   BookingStatus get status;
   @override
   String? get notes;
+  @override
+  DateTime? get createdAt;
+  @override
+  DateTime? get updatedAt;
 
   /// Create a copy of EquipmentBooking
   /// with the given fields replaced by the non-null parameter values.

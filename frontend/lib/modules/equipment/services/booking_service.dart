@@ -1,20 +1,45 @@
-import 'dart:convert';
+import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_common/modules/equipment/booking/equipment_booking.model.dart';
-import 'package:http/http.dart' as http;
 
+/// Фасад бронирования оборудования для экранов модуля.
 class BookingService {
-  final String _baseUrl = 'http://localhost:8080/api/bookings/equipment'; // Placeholder
+  const BookingService();
 
-  Future<List<EquipmentBooking>> getAllBookings() async {
-    final response = await http.get(Uri.parse(_baseUrl));
+  Future<List<EquipmentBooking>> getAllBookings({
+    String? equipmentItemId,
+  }) => ApiService.getEquipmentBookings(equipmentItemId: equipmentItemId);
 
-    if (response.statusCode == 200) {
-      final List<dynamic> jsonList = json.decode(response.body);
-      return jsonList.map((json) => EquipmentBooking.fromJson(json)).toList();
-    } else {
-      throw Exception('Failed to load equipment bookings');
-    }
-  }
+  Future<EquipmentBookingAvailability> checkAvailability({
+    required String equipmentItemId,
+    required DateTime startTime,
+    required DateTime endTime,
+    String? excludeBookingId,
+  }) => ApiService.checkEquipmentBookingAvailability(
+    equipmentItemId: equipmentItemId,
+    startTime: startTime,
+    endTime: endTime,
+    excludeBookingId: excludeBookingId,
+  );
 
-  // Other methods will be added here
+  Future<EquipmentBooking> create(
+    EquipmentBooking booking, {
+    bool allowQueue = false,
+  }) => ApiService.createEquipmentBooking(
+    booking,
+    allowQueue: allowQueue,
+  );
+
+  Future<EquipmentBooking> update(
+    EquipmentBooking booking, {
+    bool allowQueue = false,
+  }) => ApiService.updateEquipmentBooking(
+    booking,
+    allowQueue: allowQueue,
+  );
+
+  Future<EquipmentBooking> cancel(String id) =>
+      ApiService.cancelEquipmentBooking(id);
+
+  Future<EquipmentBooking> complete(String id) =>
+      ApiService.completeEquipmentBooking(id);
 }

@@ -9,12 +9,14 @@ import '../modules/schedule/controllers/training_slot_controller.dart';
 import '../modules/schedule/controllers/client_slot_booking_controller.dart';
 import '../modules/schedule/controllers/center_closure_controller.dart';
 import '../modules/schedule/controllers/room_closure_controller.dart';
+import '../modules/schedule/controllers/auto_schedule_controller.dart';
 import '../modules/schedule/repositories/training_slot_repository.dart';
 import '../modules/schedule/repositories/center_closure_repository.dart';
 import '../modules/schedule/repositories/room_closure_repository.dart';
 import '../modules/schedule/services/training_slot_service.dart';
 import '../modules/schedule/services/center_closure_service.dart';
 import '../modules/schedule/services/room_closure_service.dart';
+import '../modules/schedule/services/auto_schedule_service.dart';
 import '../modules/notifications/controllers/notification_controller.dart';
 import '../modules/notifications/repositories/notification_repository.dart';
 import '../modules/notifications/services/notification_service.dart';
@@ -77,6 +79,7 @@ import '../modules/rooms/controllers/room_controller.dart';
 import '../modules/equipment/controllers/equipment_item.controller.dart';
 import '../modules/equipment/controllers/equipment_type.controller.dart';
 import '../modules/equipment/controllers/maintenance_controller.dart';
+import '../modules/equipment/controllers/booking.controller.dart';
 import '../modules/rooms/controllers/building_controller.dart';
 import '../modules/rooms/room_providers.dart';
 import '../modules/rooms/controllers/room_schedule_controller.dart';
@@ -85,7 +88,9 @@ import '../modules/equipment/services/equipment.service.dart';
 import '../modules/equipment/repositories/equipment_type.repository.dart';
 import '../modules/equipment/repositories/equipment_item.repository.dart';
 import '../modules/equipment/repositories/maintenance_repository.dart';
+import '../modules/equipment/repositories/equipment_booking.repository.dart';
 import '../modules/equipment/services/maintenance_service.dart';
+import '../modules/equipment/services/booking.service.dart';
 import '../modules/roles/controllers/manager_controller.dart';
 import '../modules/roles/controllers/instructor_controller.dart';
 import '../modules/support_staff/controllers/support_staff.controller.dart';
@@ -147,6 +152,7 @@ final Database _db = Database();
 final _equipmentTypeRepository = EquipmentTypeRepositoryImpl(_db);
 final _equipmentItemRepository = EquipmentItemRepositoryImpl(_db);
 final _maintenanceRepository = MaintenanceRepositoryImpl(_db);
+final _equipmentBookingRepository = EquipmentBookingRepositoryImpl(_db);
 final _repairTimeStandardRepository = RepairTimeStandardRepositoryImpl(_db);
 final _competencyRepository = CompetencyRepositoryImpl(_db);
 final _appointmentRepository = AppointmentRepositoryImpl(_db);
@@ -307,6 +313,10 @@ final _equipmentService = EquipmentServiceImpl(
   _db,
 );
 final _maintenanceService = MaintenanceService(_maintenanceRepository);
+final _equipmentBookingService = BookingServiceImpl(
+  _equipmentBookingRepository,
+  _db,
+);
 final _repairTimeStandardService = RepairTimeStandardService(
   _repairTimeStandardRepository,
 );
@@ -330,6 +340,12 @@ final _trainingSlotService = TrainingSlotService(
   notifications: _notificationService,
 );
 final _trainingSlotController = TrainingSlotController(_trainingSlotService);
+final _autoScheduleService = AutoScheduleService(
+  _db,
+  _trainingSlotService,
+  _trainingSlotRepository,
+);
+final _autoScheduleController = AutoScheduleController(_autoScheduleService);
 final _clientSlotBookingController = ClientSlotBookingController(
   _db,
   notifications: _notificationService,
@@ -406,6 +422,7 @@ final _equipmentTypeController = EquipmentTypeController(
   _equipmentService,
 );
 final _maintenanceController = MaintenanceController(_maintenanceService);
+final _equipmentBookingController = BookingController(_equipmentBookingService);
 final _repairTimeStandardController = RepairTimeStandardController(
   _repairTimeStandardService,
 );
@@ -856,6 +873,10 @@ final Router router = Router()
   ..get(
     '/api/schedule',
     (Request request) => _guardByPath(ScheduleController.getSchedule)(request),
+  )
+  ..post(
+    '/api/auto-schedule',
+    (Request request) => _guardByPath(_autoScheduleController.build)(request),
   )
   ..get(
     '/api/timesheets',
@@ -1686,6 +1707,10 @@ final Router router = Router()
     _adminHandler(_repairTimeStandardController.router.call),
   )
   ..mount('/api/maintenance', _adminHandler(_maintenanceController.handler))
+  ..mount(
+    '/api/bookings',
+    _adminHandler(_equipmentBookingController.router.call),
+  )
   ..mount('/api/buildings', _adminHandler(_buildingController.router.call))
   // Support Staff routes (Admin access)
   ..get('/api/support-staff', _adminHandler(_supportStaffController.getAll))

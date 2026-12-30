@@ -3,6 +3,7 @@ import 'package:fitman_common/modules/equipment/equipment/equipment_item.model.d
 import 'package:fitman_common/modules/equipment/equipment/equipment_stats.model.dart';
 import 'package:fitman_common/modules/equipment/equipment/equipment_status.enum.dart';
 import 'package:fitman_common/modules/equipment/equipment/equipment_type.model.dart';
+import 'package:fitman_common/modules/equipment/booking/equipment_booking.model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/services/api_service.dart';
 
@@ -126,6 +127,12 @@ final equipmentItemByIdProvider =
     FutureProvider.family<EquipmentItem, String>((ref, id) async {
   return ApiService.getEquipmentItemById(id);
 });
+
+/// Брони оборудования: все или по конкретному экземпляру.
+final equipmentBookingsProvider = FutureProvider.autoDispose
+    .family<List<EquipmentBooking>, String?>((ref, equipmentItemId) {
+      return ApiService.getEquipmentBookings(equipmentItemId: equipmentItemId);
+    });
 
 // --- Equipment Stats Provider ---
 @riverpod

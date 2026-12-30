@@ -1,8 +1,33 @@
 import 'base_api.dart';
+import 'package:fitman_common/fitman_common.dart';
 
 /// API обобщённых слотов расписания и занятий.
 class TrainingSlotApi extends BaseApiService {
   TrainingSlotApi({super.client});
+
+  Future<AutoScheduleResult> buildAutoSchedule({
+    required String startDate,
+    required String endDate,
+    required int sessionsPerWeek,
+    required int durationMinutes,
+    required bool onlyUnscheduled,
+    required bool publish,
+    List<String>? clientIds,
+  }) async {
+    final data = await post(
+      '/api/auto-schedule',
+      body: {
+        'start_date': startDate,
+        'end_date': endDate,
+        'sessions_per_week': sessionsPerWeek,
+        'duration_minutes': durationMinutes,
+        'only_unscheduled': onlyUnscheduled,
+        'publish': publish,
+        'client_ids': ?clientIds,
+      },
+    );
+    return AutoScheduleResult.fromJson(data as Map<String, dynamic>);
+  }
 
   Future<List<dynamic>> list({bool includeArchived = false}) async {
     final data = await get(
@@ -54,10 +79,7 @@ class TrainingSlotApi extends BaseApiService {
   }
 
   Future<Map<String, dynamic>> publish(String id) async {
-    final data = await post(
-      '/api/training-slots/$id/publish',
-      body: const {},
-    );
+    final data = await post('/api/training-slots/$id/publish', body: const {});
     return (data['slot'] as Map).cast<String, dynamic>();
   }
 
@@ -132,10 +154,7 @@ class TrainingSlotApi extends BaseApiService {
   }) async {
     final data = await post(
       '/api/lessons/$id/cancel',
-      body: {
-        'reason_code': reasonCode,
-        'comment': ?comment,
-      },
+      body: {'reason_code': reasonCode, 'comment': ?comment},
     );
     return (data['lesson'] as Map).cast<String, dynamic>();
   }
