@@ -85,6 +85,10 @@ Future<void> main(List<String> args) async {
     },
   );
 
+  // Встроенный планировщик обмена с 1С: запускает воркер и раз в сутки
+  // архивирует устаревшие задачи/журнал по настройкам профиля.
+  integration1CWorker.start();
+
   // Автоматическое закрытие покупок: сразу при старте и далее по таймеру.
   final maintenance = ServicePurchaseMaintenance(
     ServicePurchaseRepositoryImpl(Database()),
@@ -228,6 +232,7 @@ Future<void> main(List<String> args) async {
 
   // Обработка graceful shutdown
   ProcessSignal.sigint.watch().listen((_) async {
+    await integration1CWorker.stop();
     maintenanceTimer.cancel();
     reminderTimer.cancel();
     groupSyncTimer.cancel();

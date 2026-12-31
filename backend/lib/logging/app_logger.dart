@@ -417,6 +417,9 @@ class AppLogger {
     'authorization',
     'cookie',
     'cookies',
+    'apikey',
+    'credentials',
+    'credentialsencrypted',
     'phone',
     'phonenumber',
     'email',
@@ -462,6 +465,8 @@ class AppLogger {
     'requestbody',
     'responsebody',
     'sqlparam',
+    'apikey',
+    'credential',
   ];
 }
 

@@ -173,6 +173,16 @@ class ClientClubCardService {
           occurredAt: now,
           session: session,
         );
+        await _recordFactPayment(
+          session: session,
+          clientId: input.clientId,
+          amount: tariff.price,
+          paymentSource: paymentSource,
+          documentNumber: input.documentNumber,
+          purpose: 'Оплата клубной карты «${tariff.name}»',
+          actorId: audit.actorId,
+          occurredAt: now,
+        );
       }
       if (activate) {
         await _repository.addOperation(
@@ -620,6 +630,16 @@ class ClientClubCardService {
         occurredAt: now,
         session: session,
       );
+      await _recordFactPayment(
+        session: session,
+        clientId: row.clientId,
+        amount: row.price,
+        paymentSource: paymentSource,
+        documentNumber: documentNumber,
+        purpose: 'Оплата клубной карты',
+        actorId: audit.actorId,
+        occurredAt: now,
+      );
       return _finish(id, old, session: session, audit: audit, action: 'UPDATE');
     });
   }
@@ -886,6 +906,58 @@ class ClientClubCardService {
       throw const NotFoundException('Клубная карта не найдена');
     }
     return row;
+  }
+
+  /// Фиксирует факт оплаты клубной карты в общем журнале `payments`.
+  ///
+  /// Раньше продажа карты писала только операцию карты, поэтому платёж
+  /// не попадал в интеграцию с 1С. Для источника `external1c` и `account`
+  /// запись не создаётся: деньги приняты вне кассы ФитСинтез, повторная
+  /// проводка в 1С не нужна.
+  Future<void> _recordFactPayment({
+    required Session session,
+    required String clientId,
+    required double amount,
+    required int paymentSource,
+    String? documentNumber,
+    required String purpose,
+    required String? actorId,
+    required DateTime occurredAt,
+  }) async {
+    if (amount <= 0) return;
+    final (method, sourceSystem) = switch (paymentSource) {
+      ServicePaymentSource.cash => (1, 1),
+      ServicePaymentSource.terminal => (2, 2),
+      ServicePaymentSource.sbp => (3, 3),
+      ServicePaymentSource.transfer => (4, 5),
+      _ => (0, 0),
+    };
+    if (method == 0) return;
+    final trimmedDocument = documentNumber?.trim();
+    await session.execute(
+      Sql.named('''
+        INSERT INTO payments (
+          client_id, amount, currency, method, source_system, document_number,
+          status, purpose, registered_by, created_by, created_at
+        ) VALUES (
+          CAST(@clientId AS uuid), @amount, 'RUB', @method, @sourceSystem,
+          @documentNumber, 1, @purpose, CAST(@actorId AS uuid),
+          CAST(@actorId AS uuid), @occurredAt
+        )
+      '''),
+      parameters: {
+        'clientId': clientId,
+        'amount': amount,
+        'method': method,
+        'sourceSystem': sourceSystem,
+        'documentNumber': trimmedDocument == null || trimmedDocument.isEmpty
+            ? null
+            : trimmedDocument,
+        'purpose': purpose,
+        'actorId': actorId,
+        'occurredAt': occurredAt,
+      },
+    );
   }
 
   Future<ClientClubCard> _requireCard(

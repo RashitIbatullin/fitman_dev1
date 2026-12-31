@@ -12,6 +12,10 @@ import 'package:test/test.dart';
 /// Авторасписание по предпочтениям на реальной БД.
 void main() {
   final enabled = Platform.environment['RUN_DB_TESTS'] == 'true';
+  final skipReason = enabled
+      ? null
+      : 'Нужна тестовая БД: RUN_DB_TESTS=true dart test '
+          'test/schedule/auto_schedule_service_test.dart';
   final suffix = DateTime.now().microsecondsSinceEpoch.toString();
 
   late Database database;
@@ -138,7 +142,7 @@ void main() {
     await database.disconnect();
   });
 
-  test('подбирает слоты и занятия по предпочтениям', () async {
+  test('подбирает слоты и занятия по предпочтениям', skip: skipReason, () async {
     final result = await service.build(
       startDate: '2032-03-01',
       endDate: '2032-03-07',
@@ -172,6 +176,7 @@ void main() {
 
   test(
     'повторный запуск с фильтром занятых клиентов ничего не создаёт',
+    skip: skipReason,
     () async {
       final result = await service.build(
         startDate: '2032-03-01',

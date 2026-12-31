@@ -1234,7 +1234,8 @@ GET    /api/clients/{id}/visits?from=&to=&limit=
 | Группы ([09](tz-split/part-1/09-modul-upravleniya-gruppami.md)) | курс группы ссылается на услугу; состав группы проверяется по оплате |
 | Онбординг ([03](tz-split/part-2/03-onbording-lead-management.md)) | счёт создаётся лениво, карта — при активации клиента |
 | Отчётность ([07](tz-split/part-2/07-podsistema-otchetnosti-reporting-analytics.md)) | 6 новых отчётов |
-| 1С ([13](tz-split/part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md)) | оформление → «Договор оказания услуг»; сборы и подарочные документы → отдельные позиции выручки; по занятиям передаются уровень тренера и коэффициент сложности; зарплату считает 1С; `payment_source = external` исключает двойной учёт |
+| 1С ([13](tz-split/part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md)) | оформление → «Реализация (акт, накладная, УПД)» / metadata `РеализацияТоваровУслуг` с видом операции «Услуги» (договор — справочник «Договоры»); сборы и подарочные документы → отдельные позиции выручки; по занятиям передаются уровень тренера и коэффициент сложности; зарплату считает 1С; `payment_source = external` исключает двойной учёт |
+| Импорт/экспорт ([data-exchange.md](data-exchange.md)) | XLSX для клиентов, сотрудников и оборудования; в обмене 1С добавлены типы employee/equipment с явными флагами входящих обновлений |
 | Оффлайн ([09](tz-split/part-2/09-offlayn-rezhim-offline-first-approach.md)) | очередь списаний и входов, идемпотентные ключи |
 | Аудит ([11](tz-split/part-2/11-audit-i-zhurnal-sobytiy-audit-log.md)) | новые объекты и действия |
 | Уведомления ([05](tz-split/part-2/05-podsistema-uvedomleniy-notification-service.md)) | 6 типов событий |

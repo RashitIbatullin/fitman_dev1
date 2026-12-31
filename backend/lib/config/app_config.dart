@@ -55,6 +55,12 @@ class AppConfig {
   late final int logRetentionDays;
   late final int logMaxFileMb;
 
+  /// Мастер-ключ AES-256-GCM для секретов интеграций (base64, 32 байта).
+  late final String integration1CEncryptionKey;
+
+  /// Загруженное окружение: нужно для ссылок на env-переменные с секретами.
+  late final DotEnv _dotEnv;
+
   /// _load - внутренний метод для загрузки переменных из окружения.
   void _load() {
     // Определяем окружение (dev, test, prod) по переменной DART_ENV.
@@ -65,6 +71,7 @@ class AppConfig {
     // `includePlatformEnvironment: true` объединяет системные переменные
     // с теми, что в файле (переменные из файла имеют приоритет).
     final dotEnv = DotEnv(includePlatformEnvironment: true)..load([envFile]);
+    _dotEnv = dotEnv;
 
     // Теперь используем `dotEnv` для доступа к переменным как к Map.
 
@@ -99,6 +106,9 @@ class AppConfig {
         int.tryParse(dotEnv['LOG_MAX_FILE_MB'] ?? '50') ?? 50;
     logMaxFileMb = parsedMaxFileMb > 0 ? parsedMaxFileMb : 50;
 
+    integration1CEncryptionKey =
+        dotEnv['INTEGRATION_1C_ENCRYPTION_KEY'] ?? '';
+
     AppLogger.instance.configure(
       LogConfig(
         level: AppLogLevel.fromString(logLevel),
@@ -127,6 +137,12 @@ class AppConfig {
         'JWT_SECRET не установлен в .env файле; используется ключ по умолчанию',
       );
     }
+  }
+
+  /// Значение переменной окружения (включая файл `.env.<DART_ENV>`).
+  String? envValue(String name) {
+    final value = _dotEnv[name];
+    return value == null || value.isEmpty ? null : value;
   }
 
 
