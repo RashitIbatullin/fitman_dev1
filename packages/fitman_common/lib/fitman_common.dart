@@ -84,3 +84,5 @@ export 'modules/reports/maintenance_report.dart';
 export 'modules/reports/club_card_sales_report.dart';
 export 'modules/reports/service_sales_report.dart';
 export 'modules/reports/group_activity_report.dart';
+export 'modules/integrations/integration_1c_models.dart';
+export 'modules/data_exchange/data_exchange_models.dart';

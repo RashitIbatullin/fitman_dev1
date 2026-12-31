@@ -163,6 +163,7 @@ class NotificationsScreen extends ConsumerWidget {
     NotificationType.slotBooking => Icons.event_available,
     NotificationType.loginLead => Icons.person_add_alt_1,
     NotificationType.chatMessage => Icons.chat_bubble_outline,
+    NotificationType.integration1cError => Icons.sync_problem_outlined,
     NotificationType.other => Icons.notifications_outlined,
   };
 }

@@ -1,6 +1,6 @@
 # Индекс ТЗ (разбивка по разделам)
 
-Всего файлов: **69** | суммарно **~103645** токенов (оценка).
+Всего файлов: **69** | суммарно **~105894** токенов (оценка).
 
 Читать целиком не нужно: открой индекс, найди раздел, открой только его файл.
 Исходные .docx остались в родительской папке.
@@ -48,7 +48,7 @@
 | 39 | [part-2/10-arkhivatsiya-i-vosstanovlenie-zapisey.md](part-2/10-arkhivatsiya-i-vosstanovlenie-zapisey.md) | Функциональные требования / Архивация и восстановление записей | 31 | ~534 |
 | 40 | [part-2/11-audit-i-zhurnal-sobytiy-audit-log.md](part-2/11-audit-i-zhurnal-sobytiy-audit-log.md) | Функциональные требования / Аудит и журнал событий (Audit Log) | 51 | ~1128 |
 | 41 | [part-2/12-fayl-nastroek-prilozheniya.md](part-2/12-fayl-nastroek-prilozheniya.md) | Функциональные требования / Файл настроек приложения | 22 | ~389 |
-| 42 | [part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md](part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md) | Функциональные требования / Интеграция с системами бухгалтерского учета | 307 | ~4241 |
+| 42 | [part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md](part-2/13-integratsiya-s-sistemami-bukhgalterskogo-ucheta.md) | Функциональные требования / Интеграция с системами бухгалтерского учета | 109 | ~6490 |
 | 43 | [part-2/14-sayt-kompanii.md](part-2/14-sayt-kompanii.md) | Функциональные требования / Сайт компании | 111 | ~1731 |
 | 44 | [part-2/15-nefunktsionalnye-trebovaniya.md](part-2/15-nefunktsionalnye-trebovaniya.md) | Нефункциональные требования | 420 | ~5146 |
 | 45 | [part-2/16-arkhitekturnye-trebovaniya.md](part-2/16-arkhitekturnye-trebovaniya.md) | Архитектурные требования | 67 | ~523 |

@@ -17,6 +17,7 @@ enum NotificationType {
   slotBooking('slot_booking'),
   loginLead('login_lead'),
   chatMessage('chat_message'),
+  integration1cError('integration_1c_error'),
   other('other');
 
   const NotificationType(this.code);

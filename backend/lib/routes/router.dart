@@ -145,8 +145,44 @@ import '../modules/admin_dashboard/controllers/admin_dashboard_controller.dart';
 import '../modules/admin_dashboard/repositories/admin_dashboard_repository.dart';
 import '../modules/admin_dashboard/services/admin_dashboard_service.dart';
 import '../modules/users/user_providers.dart';
+import '../modules/integrations/controllers/integration_1c_controller.dart';
+import '../modules/integrations/repositories/integration_1c_repository.dart';
+import '../modules/integrations/security/integration_1c_secret_store.dart';
+import '../modules/integrations/services/integration_1c_service.dart';
+import '../modules/integrations/services/integration_1c_worker.dart';
+import '../modules/integrations/transport/integration_1c_transport.dart';
+import '../modules/data_exchange/controllers/data_exchange_controller.dart';
+import '../modules/data_exchange/services/data_exchange_service.dart';
 
 final Database _db = Database();
+
+// Интеграция с бухгалтерией / 1С. Воркер экспортируется для запуска
+// и корректной остановки из bin/server.dart.
+final Integration1CRepository integration1CRepository =
+    Integration1CRepository(_db);
+final Integration1CSecretStore integration1CSecretStore =
+    Integration1CSecretStore();
+final Integration1CTransport integration1CTransport =
+    HttpIntegration1CTransport();
+final Integration1CWorker integration1CWorker = Integration1CWorker(
+  repository: integration1CRepository,
+  transport: integration1CTransport,
+  secretStore: integration1CSecretStore,
+  database: _db,
+);
+final Integration1CService _integration1CService = Integration1CService(
+  repository: integration1CRepository,
+  secretStore: integration1CSecretStore,
+  transport: integration1CTransport,
+  worker: integration1CWorker,
+  database: _db,
+);
+final Integration1CController _integration1CController =
+    Integration1CController(_integration1CService);
+
+final DataExchangeService _dataExchangeService = DataExchangeService(_db);
+final DataExchangeController _dataExchangeController =
+    DataExchangeController(_dataExchangeService);
 
 // Repositories
 final _equipmentTypeRepository = EquipmentTypeRepositoryImpl(_db);
@@ -525,6 +561,12 @@ final Router router = Router()
   )
   ..get('/api/public/news', _newsController.getPublic)
   ..post('/api/public/leads', _loginLeadController.createPublic)
+  // Входящие события 1С: отдельная авторизация профилем/API-ключом,
+  // без пользовательского JWT и без requireResourcePath.
+  ..post(
+    '/api/integrations/1c/inbound',
+    _integration1CController.inbound,
+  )
   // Фотографии страницы «О центре»: загрузка и удаление — только админ.
   ..post(
     '/api/admin/center-photos',
@@ -1994,4 +2036,80 @@ final Router router = Router()
   ..post(
     '/api/measurements/visualize',
     _protectedHandler(MeasurementsController.getVisualizationData),
+  )
+  // Интеграция с бухгалтерией / 1С — только администратор.
+  ..get(
+    '/api/integrations/1c/settings',
+    (Request request) =>
+        _guardByPath(_integration1CController.listSettings)(request),
+  )
+  ..put(
+    '/api/integrations/1c/settings',
+    (Request request) =>
+        _guardByPath(_integration1CController.saveSettings)(request),
+  )
+  ..post(
+    '/api/integrations/1c/test-connection',
+    (Request request) =>
+        _guardByPath(_integration1CController.testConnection)(request),
+  )
+  ..post(
+    '/api/integrations/1c/sync',
+    (Request request) => _guardByPath(_integration1CController.sync)(request),
+  )
+  ..get(
+    '/api/integrations/1c/status',
+    (Request request) =>
+        _guardByPath(_integration1CController.status)(request),
+  )
+  ..get(
+    '/api/integrations/1c/queue',
+    (Request request) => _guardByPath(_integration1CController.queue)(request),
+  )
+  ..post(
+    '/api/integrations/1c/queue/<id>/retry',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _integration1CController.retryQueueItem(req, id),
+    )(request),
+  )
+  ..post(
+    '/api/integrations/1c/queue/<id>/cancel',
+    (Request request, String id) => _guardByPath(
+      (Request req) => _integration1CController.cancelQueueItem(req, id),
+    )(request),
+  )
+  ..get(
+    '/api/integrations/1c/logs',
+    (Request request) => _guardByPath(_integration1CController.logs)(request),
+  )
+  ..get(
+    '/api/integrations/1c/logs/export',
+    (Request request) =>
+        _guardByPath(_integration1CController.exportLogs)(request),
+  )
+  ..get(
+    '/api/integrations/1c/mappings',
+    (Request request) =>
+        _guardByPath(_integration1CController.listMappings)(request),
+  )
+  ..put(
+    '/api/integrations/1c/mappings',
+    (Request request) =>
+        _guardByPath(_integration1CController.upsertMappings)(request),
+  )
+  // Импорт и экспорт основных таблиц через XLSX — только администратор.
+  ..get(
+    '/api/data-exchange/entities',
+    (Request request) =>
+        _guardByPath(_dataExchangeController.entities)(request),
+  )
+  ..get(
+    '/api/data-exchange/export',
+    (Request request) =>
+        _guardByPath(_dataExchangeController.exportXlsx)(request),
+  )
+  ..post(
+    '/api/data-exchange/import',
+    (Request request) =>
+        _guardByPath(_dataExchangeController.importXlsx)(request),
   );

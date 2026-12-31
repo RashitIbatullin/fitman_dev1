@@ -40,6 +40,11 @@ abstract final class ResourceRoutePolicy {
     ResourceRouteRule(['api', 'users'], 'users'),
     ResourceRouteRule(['api', 'roles'], 'roles'),
     ResourceRouteRule(['api', 'audit'], 'audit'),
+    // Импорт/экспорт основных таблиц — только администратор.
+    ResourceRouteRule(['api', 'data-exchange'], 'data_exchange'),
+    // Интеграция с 1С: все административные методы, кроме отдельно
+    // авторизуемого /inbound, требуют право integration_1c.
+    ResourceRouteRule(['api', 'integrations', '1c'], 'integration_1c'),
     ResourceRouteRule(['api', 'employees'], 'competencies'),
     ResourceRouteRule(['api', 'admin', 'leads'], 'catalog.leads'),
 

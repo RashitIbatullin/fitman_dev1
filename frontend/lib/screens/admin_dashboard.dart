@@ -16,6 +16,8 @@ import '../modules/club_cards/screens/club_cards_screen.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
 import '../modules/rooms/screens/dashboard/rooms_dashboard_screen.dart';
 import '../modules/audit/screens/audit_log_screen.dart';
+import '../modules/integrations/screens/integration_1c_screen.dart';
+import '../modules/data_exchange/screens/data_exchange_screen.dart';
 import '../modules/permissions/screens/permissions_matrix_screen.dart';
 import '../modules/login_page/screens/login_page_settings_screen.dart';
 import '../modules/login_page/screens/club_info_screen.dart';
@@ -459,6 +461,32 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                     context,
                     MaterialPageRoute(
                       builder: (context) => const PermissionsMatrixScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.sync_alt),
+                title: const Text('Интеграция с 1С'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const Integration1CScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.swap_vert),
+                title: const Text('Импорт и экспорт данных'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const DataExchangeScreen(),
                     ),
                   );
                 },

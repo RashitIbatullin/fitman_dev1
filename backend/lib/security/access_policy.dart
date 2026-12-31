@@ -63,6 +63,10 @@ abstract final class AccessPolicy {
     'audit': {'admin': _all},
     'users': {'admin': _all, 'manager': _vc, 'trainer': _v, 'instructor': _v},
     'roles': {'admin': _all},
+    // Интеграция с бухгалтерией: только администратор. Право добавлено
+    // в матрицу для единообразия, но контроллер дополнительно проверяет роль.
+    'integration_1c': {'admin': _all},
+    'data_exchange': {'admin': _all},
     'clients': {
       'admin': _all,
       'manager': _vce,

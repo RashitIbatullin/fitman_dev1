@@ -59,6 +59,16 @@ abstract final class ResourceCatalog {
     ResourceInfo(code: 'users', title: 'Пользователи', group: 'Система'),
     ResourceInfo(code: 'roles', title: 'Роли', group: 'Система'),
     ResourceInfo(
+      code: 'integration_1c',
+      title: 'Интеграция с 1С',
+      group: 'Система',
+    ),
+    ResourceInfo(
+      code: 'data_exchange',
+      title: 'Импорт и экспорт данных',
+      group: 'Система',
+    ),
+    ResourceInfo(
       code: 'catalog.work_schedule',
       title: 'Расписание работы центра',
       group: 'Система',

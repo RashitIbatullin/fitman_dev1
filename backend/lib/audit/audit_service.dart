@@ -86,6 +86,8 @@ class AuditService {
     }
     return _secretKeys.contains(normalized) ||
         normalized.endsWith('passwordhash') ||
+        normalized.endsWith('apikey') ||
+        normalized.contains('credentials') ||
         normalized.endsWith('token');
   }
 
@@ -98,6 +100,10 @@ class AuditService {
     'accesstoken',
     'token',
     'secret',
+    'apikey',
+    'credentials',
+    'credentialsencrypted',
+    'credentialenvvar',
     'authorization',
     'cookie',
     'cookies',
