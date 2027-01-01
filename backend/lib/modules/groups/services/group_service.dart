@@ -25,6 +25,10 @@ class GroupService {
   final AuditService _auditService;
   final PhotoService _photoService = const PhotoService();
 
+  /// Максимальный размер фотографии группы: большие снимки тормозят
+  /// карусель страницы входа на смартфоне.
+  static const int maxPhotoBytes = 1 * 1024 * 1024;
+
   /// Создаёт группу и пишет аудит в той же транзакции.
   Future<TrainingGroup> createGroup(
     TrainingGroup group, {
@@ -401,6 +405,12 @@ class GroupService {
     required List<int> fileBytes,
     required AuditContext audit,
   }) async {
+    if (fileBytes.isEmpty) {
+      throw const ValidationException('Файл фотографии пустой');
+    }
+    if (fileBytes.length > maxPhotoBytes) {
+      throw const ValidationException('Фотография больше 1 МБ');
+    }
     late String publicUrl;
     await _database.runTx((session) async {
       final old = await _requireGroup(groupId, session);

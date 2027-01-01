@@ -11,12 +11,18 @@ part 'login_page_data.model.g.dart';
 class LoginPageGroupOption extends Equatable {
   final String id;
   final String name;
+  final String description;
   final List<String> photoUrls;
+
+  @NullableCustomDateTimeConverter()
+  final DateTime? nextLessonAt;
 
   const LoginPageGroupOption({
     required this.id,
     required this.name,
+    this.description = '',
     this.photoUrls = const [],
+    this.nextLessonAt,
   });
 
   factory LoginPageGroupOption.fromJson(Map<String, dynamic> json) =>
@@ -25,7 +31,7 @@ class LoginPageGroupOption extends Equatable {
   Map<String, dynamic> toJson() => _$LoginPageGroupOptionToJson(this);
 
   @override
-  List<Object?> get props => [id, name, photoUrls];
+  List<Object?> get props => [id, name, description, photoUrls, nextLessonAt];
 }
 
 /// Слайд в публичном ответе: только безопасные поля и готовая ссылка.

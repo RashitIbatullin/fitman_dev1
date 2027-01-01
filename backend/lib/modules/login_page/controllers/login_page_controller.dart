@@ -77,8 +77,15 @@ class LoginPageController {
       if (raw is! Map<String, dynamic>) {
         throw const ValidationException('Ожидается JSON-объект');
       }
+      final rawMode = raw['carousel_mode']?.toString();
+      if (rawMode != null && rawMode != 'manual' && rawMode != 'auto') {
+        throw const ValidationException('Некорректный режим карусели');
+      }
       final settings = LoginPageSettings(
         isEnabled: raw['is_enabled'] as bool? ?? true,
+        carouselMode: rawMode == 'auto'
+            ? LoginPageCarouselMode.auto
+            : LoginPageCarouselMode.manual,
         headline: raw['headline']?.toString() ?? '',
         contactPhone: raw['contact_phone']?.toString() ?? '',
         contactAddress: raw['contact_address']?.toString() ?? '',

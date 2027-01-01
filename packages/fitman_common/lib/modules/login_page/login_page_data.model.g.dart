@@ -11,11 +11,15 @@ LoginPageGroupOption _$LoginPageGroupOptionFromJson(
 ) => LoginPageGroupOption(
   id: json['id'] as String,
   name: json['name'] as String,
+  description: json['description'] as String? ?? '',
   photoUrls:
       (json['photo_urls'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList() ??
       const [],
+  nextLessonAt: const NullableCustomDateTimeConverter().fromJson(
+    json['next_lesson_at'],
+  ),
 );
 
 Map<String, dynamic> _$LoginPageGroupOptionToJson(
@@ -23,7 +27,11 @@ Map<String, dynamic> _$LoginPageGroupOptionToJson(
 ) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,
+  'description': instance.description,
   'photo_urls': instance.photoUrls,
+  'next_lesson_at': const NullableCustomDateTimeConverter().toJson(
+    instance.nextLessonAt,
+  ),
 };
 
 PublicLoginPageSlide _$PublicLoginPageSlideFromJson(

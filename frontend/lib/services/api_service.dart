@@ -87,6 +87,7 @@ class ApiService {
 
   static Future<LoginPageAdminData> saveAdminLoginPage({
     required bool isEnabled,
+    required LoginPageCarouselMode carouselMode,
     required String headline,
     required String contactPhone,
     required String contactAddress,
@@ -94,6 +95,7 @@ class ApiService {
     required List<LoginPageSlide> slides,
   }) => _loginPageApi.saveAdminPage(
     isEnabled: isEnabled,
+    carouselMode: carouselMode,
     headline: headline,
     contactPhone: contactPhone,
     contactAddress: contactAddress,

@@ -582,6 +582,15 @@ class ScheduleDemoSeeder {
       ),
       parameters: resetParameters,
     );
+    // Факты месячных снимков отчёта «Статистика занятий» ссылаются на
+    // занятия без каскада: без их удаления сброс демо-набора падает по FK.
+    await conn.execute(
+      Sql.named(
+        'DELETE FROM report_lesson_stats_rows '
+        'WHERE lesson_id IN ($lessonFilter)',
+      ),
+      parameters: resetParameters,
+    );
     await conn.execute(
       Sql.named('DELETE FROM lessons WHERE id IN ($lessonFilter)'),
       parameters: resetParameters,
@@ -713,12 +722,56 @@ class ScheduleDemoSeeder {
                  AND COALESCE(rs.is_working_day, true)
                  AND (c.local_start + INTERVAL '2 hours')::time >= rs.open_time
                  AND (c.local_start + INTERVAL '3 hours')::time <= rs.close_time
-            ) AS cardio_ok
+            ) AS cardio_ok,
+            NOT EXISTS (
+              SELECT 1
+                FROM group_schedule_rules r
+                JOIN training_groups g ON g.id = r.group_id
+               WHERE r.is_active
+                 AND COALESCE(g.is_active, true)
+                 AND r.start_time < (c.local_start::time + INTERVAL '3 hours')
+                 AND (r.start_time + r.duration_minutes * INTERVAL '1 minute')
+                     > c.local_start::time
+            ) AS group_rules_ok,
+            NOT EXISTS (
+              SELECT 1
+                FROM training_slots ts
+                JOIN schedule_slots ss ON ss.training_slot_id = ts.id
+               WHERE ts.format = 3
+                 AND ts.archived_at IS NULL
+                 AND COALESCE(ts.is_active, true)
+                 AND COALESCE(ss.is_active, true)
+                 AND ss.start_time < (c.local_start::time + INTERVAL '3 hours')
+                 AND ss.end_time > c.local_start::time
+            ) AS group_slots_ok,
+            NOT EXISTS (
+              SELECT 1
+                FROM lessons l
+                JOIN rooms r ON r.id = l.room_id
+               WHERE l.archived_at IS NULL
+                 AND COALESCE(l.complete, 0) <> 2
+                 AND l.cancelled_at IS NULL
+                 AND r.name IN (
+                   'Силовой зал',
+                   'Зал групповых программ',
+                   'Кардио-зал'
+                 )
+                 AND l.start_plan_at
+                     < ((c.local_start + INTERVAL '3 hours') AT TIME ZONE cfg.zone)
+                 AND l.finish_plan_at > (c.local_start AT TIME ZONE cfg.zone)
+            ) AS lessons_ok
           FROM candidates c
+          CROSS JOIN cfg
         )
         SELECT local_start AT TIME ZONE cfg.zone AS start_at
           FROM checked CROSS JOIN cfg
-         WHERE center_ok AND strength_ok AND group_ok AND cardio_ok
+         WHERE center_ok
+           AND strength_ok
+           AND group_ok
+           AND cardio_ok
+           AND group_rules_ok
+           AND group_slots_ok
+           AND lessons_ok
          ORDER BY local_start
          LIMIT 1
       '''),

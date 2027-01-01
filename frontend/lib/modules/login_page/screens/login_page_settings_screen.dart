@@ -1,8 +1,10 @@
 import 'package:fitman_common/fitman_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../services/api_service.dart';
+import '../../../utils/center_time.dart';
 import '../login_page_theme.dart';
 import '../providers/login_page_providers.dart';
 import '../widgets/login_page_preview.dart';
@@ -28,6 +30,7 @@ class _LoginPageSettingsScreenState
   bool _saving = false;
   bool _initialized = false;
   bool _previewExpanded = false;
+  LoginPageCarouselMode _carouselMode = LoginPageCarouselMode.manual;
   List<LoginPageSlide> _slides = [];
   List<LoginPageGroupOption> _groups = [];
   String? _selectedGroupId;
@@ -43,6 +46,7 @@ class _LoginPageSettingsScreenState
 
   void _initialize(LoginPageAdminData data) {
     _enabled = data.settings.isEnabled;
+    _carouselMode = data.settings.carouselMode;
     _headlineController.text = data.settings.headline;
     _contactPhoneController.text = data.settings.contactPhone;
     _contactAddressController.text = data.settings.contactAddress;
@@ -284,6 +288,7 @@ class _LoginPageSettingsScreenState
 
   Widget _buildCarouselCard() {
     final group = _selectedGroup;
+    final isAuto = _carouselMode == LoginPageCarouselMode.auto;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -298,108 +303,211 @@ class _LoginPageSettingsScreenState
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                Text(
-                  '${_slides.length}/$_maxSlides',
-                  style: TextStyle(
-                    color: _slides.length >= _maxSlides
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.outline,
-                    fontWeight: FontWeight.w600,
+                if (!isAuto)
+                  Text(
+                    '${_slides.length}/$_maxSlides',
+                    style: TextStyle(
+                      color: _slides.length >= _maxSlides
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).colorScheme.outline,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 12),
+            SegmentedButton<LoginPageCarouselMode>(
+              segments: const [
+                ButtonSegment(
+                  value: LoginPageCarouselMode.manual,
+                  label: Text('Вручную'),
+                  icon: Icon(Icons.tune),
+                ),
+                ButtonSegment(
+                  value: LoginPageCarouselMode.auto,
+                  label: Text('Авто'),
+                  icon: Icon(Icons.auto_awesome),
+                ),
+              ],
+              selected: {_carouselMode},
+              onSelectionChanged: (selection) =>
+                  setState(() => _carouselMode = selection.first),
+            ),
+            const SizedBox(height: 12),
             Text(
-              'Выберите активную группу, затем фотографии из её галереи. '
-              'Файлы не копируются.',
+              isAuto
+                  ? 'Автоматически показывается галерея активной группы, '
+                        'у которой ближайшее занятие по расписанию.'
+                  : 'Выберите активную группу, затем фотографии из её '
+                        'галереи. Файлы не копируются.',
               style: TextStyle(color: Theme.of(context).colorScheme.outline),
             ),
             const SizedBox(height: 12),
-            if (_groups.isEmpty)
-              const _EmptyHint(
-                'Нет активных групп. Создайте группу и добавьте фотографии '
-                'в её галерею.',
-              )
-            else
-              DropdownButtonFormField<String>(
-                key: ValueKey('group-${_selectedGroupId ?? ''}'),
-                initialValue: _selectedGroupId,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Группа',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final option in _groups)
-                    DropdownMenuItem(
-                      value: option.id,
-                      child: Text(
-                        option.photoUrls.isEmpty
-                            ? '${option.name} · нет фото'
-                            : '${option.name} · ${option.photoUrls.length} фото',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _selectedGroupId = value);
-                  }
-                },
-              ),
-            if (group != null) ...[
-              const SizedBox(height: 12),
-              if (group.photoUrls.isEmpty)
-                _EmptyHint(
-                  'В галерее группы «${group.name}» пока нет фотографий. '
-                  'Добавьте их в карточке группы.',
+            if (isAuto)
+              _buildAutoCarouselInfo()
+            else ...[
+              if (_groups.isEmpty)
+                const _EmptyHint(
+                  'Нет активных групп. Создайте группу и добавьте фотографии '
+                  'в её галерею.',
                 )
               else
-                _buildPhotoGrid(group),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('group-${_selectedGroupId ?? ''}'),
+                  initialValue: _selectedGroupId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Группа',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final option in _groups)
+                      DropdownMenuItem(
+                        value: option.id,
+                        child: Text(
+                          option.photoUrls.isEmpty
+                              ? '${option.name} · нет фото'
+                              : '${option.name} · '
+                                    '${option.photoUrls.length} фото',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _selectedGroupId = value);
+                    }
+                  },
+                ),
+              if (group != null) ...[
+                const SizedBox(height: 12),
+                if (group.photoUrls.isEmpty)
+                  _EmptyHint(
+                    'В галерее группы «${group.name}» пока нет фотографий. '
+                    'Добавьте их в карточке группы.',
+                  )
+                else
+                  _buildPhotoGrid(group),
+              ],
+              const SizedBox(height: 20),
+              Text(
+                'Выбранные слайды',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Перетаскивайте за ручку слева, чтобы изменить порядок.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.outline,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (_slides.isEmpty)
+                const _EmptyHint(
+                  'Слайдов пока нет. Страница входа покажет градиент '
+                  'с логотипом.',
+                )
+              else
+                ReorderableListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  itemCount: _slides.length,
+                  onReorder: _reorder,
+                  itemBuilder: (context, index) {
+                    final slide = _slides[index];
+                    return _SlideEditorCard(
+                      key: ValueKey('slide-${slide.photoUrl}'),
+                      index: index,
+                      slide: slide,
+                      onActiveChanged: (value) =>
+                          _updateActive(slide.photoUrl, value),
+                      onRemove: () => _removeSlide(slide.photoUrl),
+                    );
+                  },
+                ),
             ],
-            const SizedBox(height: 20),
-            Text(
-              'Выбранные слайды',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Перетаскивайте за ручку слева, чтобы изменить порядок.',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.outline,
-                fontSize: 12,
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (_slides.isEmpty)
-              const _EmptyHint(
-                'Слайдов пока нет. Страница входа покажет градиент '
-                'с логотипом.',
-              )
-            else
-              ReorderableListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                buildDefaultDragHandles: false,
-                itemCount: _slides.length,
-                onReorder: _reorder,
-                itemBuilder: (context, index) {
-                  final slide = _slides[index];
-                  return _SlideEditorCard(
-                    key: ValueKey('slide-${slide.photoUrl}'),
-                    index: index,
-                    slide: slide,
-                    onActiveChanged: (value) =>
-                        _updateActive(slide.photoUrl, value),
-                    onRemove: () => _removeSlide(slide.photoUrl),
-                  );
-                },
-              ),
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildAutoCarouselInfo() {
+    final nearest = _nearestScheduledGroup;
+    final hintStyle = TextStyle(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Показываются до $_maxSlides фотографий из галереи группы с '
+            'ближайшим занятием. Ручной список слайдов сохраняется и '
+            'применится после переключения обратно.',
+            style: hintStyle,
+          ),
+          const SizedBox(height: 8),
+          if (nearest == null)
+            Text(
+              'Сейчас нет активных групп с ближайшими занятиями и фото — '
+              'на странице входа будет градиент с логотипом.',
+              style: hintStyle,
+            )
+          else ...[
+            Text(
+              'Сейчас выбрана группа: ${nearest.name}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Ближайшее занятие: '
+              '${DateFormat('d MMMM yyyy, HH:mm', 'ru').format(CenterTime.from(nearest.nextLessonAt!))}',
+              style: hintStyle,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  LoginPageGroupOption? get _nearestScheduledGroup {
+    LoginPageGroupOption? best;
+    for (final group in _groups) {
+      final next = group.nextLessonAt;
+      if (next == null || group.photoUrls.isEmpty) continue;
+      if (best == null || next.isBefore(best.nextLessonAt!)) {
+        best = group;
+      }
+    }
+    return best;
+  }
+
+  List<LoginPageSlide> get _previewSlides {
+    if (_carouselMode != LoginPageCarouselMode.auto) return _slides;
+    final group = _nearestScheduledGroup;
+    if (group == null) return const [];
+    final photos = group.photoUrls.take(_maxSlides).toList();
+    return [
+      for (var index = 0; index < photos.length; index++)
+        LoginPageSlide(
+          groupId: group.id,
+          groupName: group.name,
+          groupDescription: group.description,
+          photoUrl: photos[index],
+          sortOrder: index,
+          nextLessonAt: group.nextLessonAt,
+        ),
+    ];
   }
 
   LoginPageGroupOption? get _selectedGroup {
@@ -492,7 +600,7 @@ class _LoginPageSettingsScreenState
   Widget _buildPreview() {
     return LoginPagePreview(
       headline: _headlineController.text,
-      slides: _slides,
+      slides: _previewSlides,
       isEnabled: _enabled,
     );
   }
@@ -513,6 +621,7 @@ class _LoginPageSettingsScreenState
     try {
       final saved = await ApiService.saveAdminLoginPage(
         isEnabled: _enabled,
+        carouselMode: _carouselMode,
         headline: headline,
         contactPhone: _contactPhoneController.text.trim(),
         contactAddress: _contactAddressController.text.trim(),
@@ -524,6 +633,7 @@ class _LoginPageSettingsScreenState
         _saving = false;
         _initialized = true;
         _enabled = saved.settings.isEnabled;
+        _carouselMode = saved.settings.carouselMode;
         _headlineController.text = saved.settings.headline;
         _contactPhoneController.text = saved.settings.contactPhone;
         _contactAddressController.text = saved.settings.contactAddress;
