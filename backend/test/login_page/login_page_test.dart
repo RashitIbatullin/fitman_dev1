@@ -28,7 +28,7 @@ void main() {
 
       expect(response.statusCode, 200);
       final body = jsonDecode(await response.readAsString());
-    expect(body['settings']['headline'], 'Фитнес-центр');
+      expect(body['settings']['headline'], 'Фитнес-центр');
       expect(body['slides'], hasLength(2));
       expect(body['slides'][0]['url'], contains('/api/public/login-page/'));
       expect(body['slides'][0]['group_description'], 'Описание группы');
@@ -46,6 +46,28 @@ void main() {
       final body = jsonDecode(await response.readAsString());
       expect(body['settings']['is_enabled'], isFalse);
       expect(body['slides'], isEmpty);
+    });
+
+    test('в авторежиме отдаёт фото группы с ближайшим занятием', () async {
+      repository.settings = repository.settings.copyWith(
+        carouselMode: LoginPageCarouselMode.auto,
+      );
+
+      final response = await controller.getPublic(
+        Request('GET', Uri.parse('http://localhost/api/public/login-page')),
+      );
+
+      expect(response.statusCode, 200);
+      final body = jsonDecode(await response.readAsString());
+      expect(body['settings']['carousel_mode'], 'auto');
+      expect(body['slides'], hasLength(2));
+      expect(
+        body['slides'][0]['url'],
+        contains('/api/public/login-page/slides/auto:g1:0/photo'),
+      );
+      expect(body['slides'][0]['group_name'], 'Группа 1');
+      expect(body['slides'][1]['group_name'], 'Группа 1');
+      expect(body['slides'][0]['next_lesson_at'], isNotNull);
     });
   });
 
@@ -113,6 +135,66 @@ void main() {
         [for (final slide in publicBody['slides']) slide['caption']],
         ['Третий', 'Первый', 'Второй'],
       );
+    });
+
+    test('администратор сохраняет автоматический режим карусели', () async {
+      final response = await controller.updateAdmin(
+        Request(
+          'PUT',
+          Uri.parse('http://localhost/api/admin/login-page'),
+          body: jsonEncode({
+            'is_enabled': true,
+            'carousel_mode': 'auto',
+            'headline': 'Новый заголовок',
+            'slides': [],
+          }),
+          context: {'user': _user('admin')},
+        ),
+      );
+
+      expect(response.statusCode, 200);
+      final body = jsonDecode(await response.readAsString());
+      expect(body['settings']['carousel_mode'], 'auto');
+    });
+
+    test('некорректный режим карусели отклоняется', () async {
+      await expectLater(
+        controller.updateAdmin(
+          Request(
+            'PUT',
+            Uri.parse('http://localhost/api/admin/login-page'),
+            body: jsonEncode({
+              'is_enabled': true,
+              'carousel_mode': 'random',
+              'headline': 'Заголовок',
+              'slides': [],
+            }),
+            context: {'user': _user('admin')},
+          ),
+        ),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+
+    test('авторежим не меняет сохранённые ручные слайды', () async {
+      final before = [for (final slide in repository.slides) slide.photoUrl];
+
+      final response = await controller.updateAdmin(
+        Request(
+          'PUT',
+          Uri.parse('http://localhost/api/admin/login-page'),
+          body: jsonEncode({
+            'is_enabled': true,
+            'carousel_mode': 'auto',
+            'headline': 'Заголовок',
+            'slides': [],
+          }),
+          context: {'user': _user('admin')},
+        ),
+      );
+
+      expect(response.statusCode, 200);
+      expect([for (final slide in repository.slides) slide.photoUrl], before);
     });
   });
 
@@ -238,7 +320,9 @@ class _FakeLoginPageRepository implements LoginPageRepository {
       LoginPageGroupOption(
         id: 'g1',
         name: 'Группа 1',
+        description: 'Описание группы',
         photoUrls: [_photo(0), _photo(1)],
+        nextLessonAt: DateTime.utc(2026, 12, 14, 13),
       ),
       LoginPageGroupOption(id: 'g2', name: 'Группа 2', photoUrls: [_photo(2)]),
     ];
@@ -288,6 +372,38 @@ class _FakeLoginPageRepository implements LoginPageRepository {
   @override
   Future<List<LoginPageGroupOption>> getGroups({Session? session}) async {
     return groups;
+  }
+
+  @override
+  Future<LoginPageGroupOption?> getNearestScheduledGroup({
+    Session? session,
+  }) async {
+    for (final group in groups) {
+      if (group.photoUrls.isNotEmpty) return group;
+    }
+    return null;
+  }
+
+  @override
+  Future<LoginPageSlide?> getActiveAutoSlide({
+    required String groupId,
+    required int index,
+    Session? session,
+  }) async {
+    for (final group in groups) {
+      if (group.id != groupId) continue;
+      if (index < 0 || index >= group.photoUrls.length) return null;
+      return LoginPageSlide(
+        id: 'auto:$groupId:$index',
+        groupId: groupId,
+        groupName: group.name,
+        groupDescription: group.description,
+        photoUrl: group.photoUrls[index],
+        sortOrder: index,
+        nextLessonAt: group.nextLessonAt,
+      );
+    }
+    return null;
   }
 
   @override

@@ -19,6 +19,16 @@ abstract class LoginPageRepository {
 
   Future<List<LoginPageGroupOption>> getGroups({Session? session});
 
+  /// Активная группа с фотографиями, у которой ближайшее занятие по расписанию.
+  Future<LoginPageGroupOption?> getNearestScheduledGroup({Session? session});
+
+  /// Фото из галереи активной группы для автоматической карусели.
+  Future<LoginPageSlide?> getActiveAutoSlide({
+    required String groupId,
+    required int index,
+    Session? session,
+  });
+
   Future<LoginPageAdminData> getAdminData();
 
   Future<LoginPageAdminData> replace(
@@ -42,8 +52,8 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
   Future<LoginPageSettings> getSettings({Session? session}) async {
     final conn = session ?? await _db.connection;
     final result = await conn.execute('''
-      SELECT id, is_enabled, headline, contact_phone, contact_address,
-             contact_hours, updated_at
+      SELECT id, is_enabled, carousel_mode, headline, contact_phone,
+             contact_address, contact_hours, updated_at
         FROM login_page_settings
        WHERE id = 1
       ''');
@@ -51,9 +61,13 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
       return const LoginPageSettings();
     }
     final row = result.first.toColumnMap();
+    final rawMode = row['carousel_mode'] as String?;
     return LoginPageSettings(
       id: (row['id'] as num).toInt(),
       isEnabled: row['is_enabled'] as bool? ?? true,
+      carouselMode: rawMode == 'auto'
+          ? LoginPageCarouselMode.auto
+          : LoginPageCarouselMode.manual,
       headline: row['headline'] as String? ?? '',
       contactPhone: row['contact_phone'] as String? ?? '',
       contactAddress: row['contact_address'] as String? ?? '',
@@ -104,22 +118,106 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
   Future<List<LoginPageGroupOption>> getGroups({Session? session}) async {
     final conn = session ?? await _db.connection;
     final result = await conn.execute('''
-      SELECT id, name, photo_urls
-        FROM training_groups
-       WHERE archived_at IS NULL
-         AND COALESCE(is_active, TRUE)
+      SELECT g.id, g.name, COALESCE(g.description, '') AS description,
+             g.photo_urls, next_lesson.start_plan_at AS next_lesson_at
+        FROM training_groups g
+        LEFT JOIN LATERAL (
+          SELECT l.start_plan_at
+            FROM lessons l
+           WHERE l.group_id = g.id
+             AND l.archived_at IS NULL
+             AND COALESCE(l.complete, 0) <> 2
+             AND l.cancelled_at IS NULL
+             AND l.published_at IS NOT NULL
+             AND l.start_plan_at >= NOW()
+           ORDER BY l.start_plan_at
+           LIMIT 1
+        ) next_lesson ON TRUE
+       WHERE g.archived_at IS NULL
+         AND COALESCE(g.is_active, TRUE)
        ORDER BY
-         (COALESCE(jsonb_array_length(photo_urls), 0) > 0) DESC,
-         name
+         (COALESCE(jsonb_array_length(g.photo_urls), 0) > 0) DESC,
+         g.name
       ''');
-    return [
-      for (final row in result)
-        LoginPageGroupOption(
-          id: row[0].toString(),
-          name: row[1] as String? ?? '',
-          photoUrls: _photoUrls(row[2]),
-        ),
-    ];
+    return [for (final row in result) _groupFromRow(row.toColumnMap())];
+  }
+
+  @override
+  Future<LoginPageGroupOption?> getNearestScheduledGroup({
+    Session? session,
+  }) async {
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute('''
+      SELECT g.id, g.name, COALESCE(g.description, '') AS description,
+             g.photo_urls, next_lesson.start_plan_at AS next_lesson_at
+        FROM training_groups g
+        JOIN LATERAL (
+          SELECT l.start_plan_at
+            FROM lessons l
+           WHERE l.group_id = g.id
+             AND l.archived_at IS NULL
+             AND COALESCE(l.complete, 0) <> 2
+             AND l.cancelled_at IS NULL
+             AND l.published_at IS NOT NULL
+             AND l.start_plan_at >= NOW()
+           ORDER BY l.start_plan_at
+           LIMIT 1
+        ) next_lesson ON TRUE
+       WHERE g.archived_at IS NULL
+         AND COALESCE(g.is_active, TRUE)
+         AND COALESCE(jsonb_array_length(g.photo_urls), 0) > 0
+       ORDER BY next_lesson.start_plan_at, g.name
+       LIMIT 1
+      ''');
+    if (result.isEmpty) return null;
+    return _groupFromRow(result.first.toColumnMap());
+  }
+
+  @override
+  Future<LoginPageSlide?> getActiveAutoSlide({
+    required String groupId,
+    required int index,
+    Session? session,
+  }) async {
+    if (!_uuidPattern.hasMatch(groupId) || index < 0) return null;
+    final conn = session ?? await _db.connection;
+    final result = await conn.execute(
+      Sql.named('''
+        SELECT g.id, g.name, COALESCE(g.description, '') AS description,
+               g.photo_urls, next_lesson.start_plan_at AS next_lesson_at
+          FROM training_groups g
+          LEFT JOIN LATERAL (
+            SELECT l.start_plan_at
+              FROM lessons l
+             WHERE l.group_id = g.id
+               AND l.archived_at IS NULL
+               AND COALESCE(l.complete, 0) <> 2
+               AND l.cancelled_at IS NULL
+               AND l.published_at IS NOT NULL
+               AND l.start_plan_at >= NOW()
+             ORDER BY l.start_plan_at
+             LIMIT 1
+          ) next_lesson ON TRUE
+         WHERE g.id = CAST(@groupId AS uuid)
+           AND g.archived_at IS NULL
+           AND COALESCE(g.is_active, TRUE)
+         LIMIT 1
+      '''),
+      parameters: {'groupId': groupId},
+    );
+    if (result.isEmpty) return null;
+    final row = result.first.toColumnMap();
+    final photos = _photoUrls(row['photo_urls']);
+    if (index >= photos.length) return null;
+    return LoginPageSlide(
+      id: 'auto:$groupId:$index',
+      groupId: groupId,
+      groupName: row['name'] as String? ?? '',
+      groupDescription: row['description'] as String? ?? '',
+      photoUrl: photos[index],
+      sortOrder: index,
+      nextLessonAt: row['next_lesson_at'] as DateTime?,
+    );
   }
 
   @override
@@ -141,11 +239,13 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
       await session.execute(
         Sql.named('''
           INSERT INTO login_page_settings
-            (id, is_enabled, headline, contact_phone, contact_address,
-             contact_hours, updated_at)
-          VALUES (1, @enabled, @headline, @phone, @address, @hours, NOW())
+            (id, is_enabled, carousel_mode, headline, contact_phone,
+             contact_address, contact_hours, updated_at)
+          VALUES (1, @enabled, @mode, @headline, @phone, @address, @hours,
+            NOW())
           ON CONFLICT (id) DO UPDATE SET
             is_enabled = EXCLUDED.is_enabled,
+            carousel_mode = EXCLUDED.carousel_mode,
             headline = EXCLUDED.headline,
             contact_phone = EXCLUDED.contact_phone,
             contact_address = EXCLUDED.contact_address,
@@ -154,6 +254,7 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
         '''),
         parameters: {
           'enabled': settings.isEnabled,
+          'mode': settings.carouselMode.name,
           'headline': settings.headline,
           'phone': settings.contactPhone,
           'address': settings.contactAddress,
@@ -238,6 +339,16 @@ class LoginPageRepositoryImpl implements LoginPageRepository {
       caption: row['caption'] as String? ?? '',
       sortOrder: (row['sort_order'] as num?)?.toInt() ?? 0,
       isActive: row['is_active'] as bool? ?? true,
+      nextLessonAt: row['next_lesson_at'] as DateTime?,
+    );
+  }
+
+  LoginPageGroupOption _groupFromRow(Map<String, dynamic> row) {
+    return LoginPageGroupOption(
+      id: row['id'].toString(),
+      name: row['name'] as String? ?? '',
+      description: row['description'] as String? ?? '',
+      photoUrls: _photoUrls(row['photo_urls']),
       nextLessonAt: row['next_lesson_at'] as DateTime?,
     );
   }

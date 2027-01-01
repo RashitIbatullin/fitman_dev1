@@ -18,6 +18,7 @@ class LoginPageApiService extends BaseApiService {
 
   Future<LoginPageAdminData> saveAdminPage({
     required bool isEnabled,
+    required LoginPageCarouselMode carouselMode,
     required String headline,
     required String contactPhone,
     required String contactAddress,
@@ -28,6 +29,7 @@ class LoginPageApiService extends BaseApiService {
       '/api/admin/login-page',
       body: {
         'is_enabled': isEnabled,
+        'carousel_mode': carouselMode.name,
         'headline': headline,
         'contact_phone': contactPhone,
         'contact_address': contactAddress,
