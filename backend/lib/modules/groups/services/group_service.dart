@@ -27,7 +27,7 @@ class GroupService {
 
   /// Максимальный размер фотографии группы: большие снимки тормозят
   /// карусель страницы входа на смартфоне.
-  static const int maxPhotoBytes = 10 * 1024 * 1024;
+  static const int maxPhotoBytes = 1 * 1024 * 1024;
 
   /// Создаёт группу и пишет аудит в той же транзакции.
   Future<TrainingGroup> createGroup(
@@ -409,7 +409,7 @@ class GroupService {
       throw const ValidationException('Файл фотографии пустой');
     }
     if (fileBytes.length > maxPhotoBytes) {
-      throw const ValidationException('Фотография больше 10 МБ');
+      throw const ValidationException('Фотография больше 1 МБ');
     }
     late String publicUrl;
     await _database.runTx((session) async {

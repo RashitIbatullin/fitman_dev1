@@ -27,7 +27,7 @@ class GroupPhotosTab extends StatefulWidget {
 
 class _GroupPhotosTabState extends State<GroupPhotosTab> {
   /// Лимит совпадает с проверкой backend.
-  static const int _maxPhotoBytes = 10 * 1024 * 1024;
+  static const int _maxPhotoBytes = 1 * 1024 * 1024;
 
   bool _busy = false;
   late List<String> _photoUrls;
@@ -80,7 +80,7 @@ class _GroupPhotosTabState extends State<GroupPhotosTab> {
         try {
           final size = file.lengthSync() ?? await file.length();
           if (size != null && size > _maxPhotoBytes) {
-            throw const FormatException('Фотография больше 10 МБ');
+            throw const FormatException('Фотография больше 1 МБ');
           }
           final bytes = await file.readAsBytes();
           final photoUrl = await ApiService.uploadGroupPhoto(
