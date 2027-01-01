@@ -310,6 +310,7 @@ void main() {
         'assets/images/pattern.svg',
         'assets/images/brand-gradient.svg',
         'assets/images/web-app.jpg',
+        'assets/images/web-app-hero.jpg',
         'assets/images/mobile-app.jpg',
         'assets/favicon.svg',
       ]) {
@@ -475,6 +476,7 @@ void main() {
     expect(home, contains('Одна модульная платформа — на всех устройствах'));
     expect(home, contains('href="/web-and-mobile/"'));
     expect(home, contains('class="hero-shot"'));
+    expect(home, contains('/assets/images/web-app-hero.jpg'));
     expect(
       home,
       contains(

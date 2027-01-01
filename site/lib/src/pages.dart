@@ -99,7 +99,7 @@ SitePage _home(SiteConfig config, String email) {
     </div>
     <div class="hero-visual">
       <figure class="hero-shot">
-        <img src="/assets/images/web-app.jpg" width="958" height="875" decoding="async" alt="Веб-интерфейс ФитСинтез: расписание занятий и вход в систему">
+        <img src="/assets/images/web-app-hero.jpg" width="961" height="952" decoding="async" alt="Веб-интерфейс ФитСинтез: расписание ближайших занятий и вход в систему">
       </figure>
       <p class="hero-shot-caption">Веб-интерфейс ФитСинтез. Данные на скриншоте демонстрационные.</p>
     </div>
