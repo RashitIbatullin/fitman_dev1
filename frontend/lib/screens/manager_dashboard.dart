@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fitman_app/screens/shared/profile_screen.dart';
 
 import '../modules/users/providers/auth_provider.dart';
+import '../modules/offline/utils/logout_guard.dart';
 import '../modules/roles/widgets/role_dialog_manager.dart';
 import 'manager/schedule_page.dart';
 import '../modules/schedule/screens/training_slots_screen.dart';
@@ -68,7 +69,8 @@ class ManagerDashboard extends ConsumerWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      ref.read(authProvider.notifier).logout();
+      if (!await confirmOfflineLogout(context, ref)) return;
+      await ref.read(authProvider.notifier).logout();
     }
   }
 

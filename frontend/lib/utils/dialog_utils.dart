@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../modules/users/providers/auth_provider.dart';
+import '../modules/offline/utils/logout_guard.dart';
 
 class DialogUtils {
   static Future<void> showLogoutDialog(
@@ -28,7 +29,9 @@ class DialogUtils {
     );
 
     if (shouldLogout == true) {
-      ref.read(authProvider.notifier).logout();
+      if (!context.mounted) return;
+      if (!await confirmOfflineLogout(context, ref)) return;
+      await ref.read(authProvider.notifier).logout();
       // Навигация будет обработана автоматически через AuthWrapper
     }
   }

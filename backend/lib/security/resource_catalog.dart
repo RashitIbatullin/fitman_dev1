@@ -64,6 +64,11 @@ abstract final class ResourceCatalog {
       group: 'Система',
     ),
     ResourceInfo(
+      code: 'notification_channels',
+      title: 'Каналы уведомлений',
+      group: 'Система',
+    ),
+    ResourceInfo(
       code: 'data_exchange',
       title: 'Импорт и экспорт данных',
       group: 'Система',

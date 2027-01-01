@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fitman_common/fitman_common.dart';
 
 import '../../../services/api_service.dart';
+import '../../offline/data/offline_database.dart';
+import '../../offline/services/local_reminder_service.dart';
 import '../../../utils/app_exit.dart';
 import '../../../theme/theme_mode_provider.dart';
 import 'viewing_as_provider.dart';
@@ -173,9 +175,16 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
   Future<void> logout() async {
     print('[AuthNotifier] Logout called.');
     print('[AuthNotifier] State before logout: ${state.value}');
+    final userId = state.value?.user?.id;
     _ref.read(viewingAsProvider.notifier).state = null;
     state = const AsyncValue.loading();
     try {
+      await LocalReminderService.instance.cancelAll();
+      if (userId != null) {
+        // Кэш, очередь и курсоры принадлежат пользователю: при выходе
+        // удаляем их, чтобы следующий аккаунт не увидел чужие данные.
+        await OfflineDatabase.instance.clearUser(userId);
+      }
       await ApiService.clearToken();
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('user_data');

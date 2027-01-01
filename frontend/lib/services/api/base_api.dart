@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../security/token_store.dart';
 
 /// Ошибка API с телом ответа: нужна для конфликтов расписания и других
 /// структурированных ошибок.
@@ -23,18 +24,29 @@ class BaseApiService {
   static String? get currentToken => _token;
 
   static Future<void> init() async {
-    final prefs = await SharedPreferences.getInstance();
-    _token = prefs.getString('auth_token');
+    _token = await TokenStore.read();
+    if (_token == null) {
+      // Однократная миграция со старого небезопасного хранилища.
+      final prefs = await SharedPreferences.getInstance();
+      final legacy = prefs.getString('auth_token');
+      if (legacy != null && legacy.isNotEmpty) {
+        _token = legacy;
+        await TokenStore.write(legacy);
+      }
+      await prefs.remove('auth_token');
+    }
   }
 
   static Future<void> saveToken(String token) async {
     _token = token;
+    await TokenStore.write(token);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('auth_token', token);
+    await prefs.remove('auth_token');
   }
 
   static Future<void> clearToken() async {
     _token = null;
+    await TokenStore.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
   }
@@ -64,6 +76,23 @@ class BaseApiService {
     final uri = Uri.parse('$baseUrl$endpoint').replace(queryParameters: queryParams);
     final response = await client.get(uri, headers: BaseApiService.headers);
     return _handleResponseAllow404(response);
+  }
+
+  /// Текстовый ответ (CSV-журнал, экспорт). Ошибки обрабатываются так же,
+  /// как в JSON-методах.
+  Future<String> getText(
+    String endpoint, {
+    Map<String, String>? queryParams,
+  }) async {
+    final uri = Uri.parse('$baseUrl$endpoint').replace(
+      queryParameters: queryParams,
+    );
+    final response = await client.get(uri, headers: BaseApiService.headers);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return response.body;
+    }
+    _handleResponse(response);
+    return '';
   }
 
   Future<dynamic> post(String endpoint, {required Map<String, dynamic> body}) async {

@@ -9,6 +9,8 @@ import '../../modules/users/providers/viewing_as_provider.dart';
 import '../../modules/employees/widgets/competency_view.dart';
 import '../../modules/catalogs/configs/catalog_configs.dart';
 import '../../modules/catalogs/ui/catalog_form_screen.dart';
+import '../../modules/notifications/screens/notification_preferences_screen.dart';
+import '../../modules/offline/screens/offline_hub_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final User user;
@@ -195,6 +197,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         const SizedBox(height: 16),
         _buildProfileInfoCard(canEditClientProfile),
+        const SizedBox(height: 16),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.notifications_active_outlined),
+                title: const Text('Настройки уведомлений'),
+                subtitle: const Text('Каналы, события, напоминания и согласия'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const NotificationPreferencesScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.cloud_off_outlined),
+                title: const Text('Офлайн-режим'),
+                subtitle: const Text('Кэш, очередь синхронизации и конфликты'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const OfflineHubScreen(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         if (!isClientProfile && widget.user.roles.isNotEmpty) ...[
           const SizedBox(height: 16),
           _buildEmployeeDataCard(),

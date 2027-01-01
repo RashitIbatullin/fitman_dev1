@@ -16,6 +16,7 @@ import '../../../widgets/logout_button.dart';
 import '../../../theme/theme_mode_tile.dart';
 import '../../users/access_policy.dart';
 import '../../notifications/widgets/notification_bell.dart';
+import '../../offline/utils/logout_guard.dart';
 import '../../users/providers/auth_provider.dart';
 import '../../roles/widgets/role_dialog_manager.dart';
 import '../providers/dashboard_provider.dart';
@@ -105,7 +106,8 @@ Future<void> _showLogoutDialog(BuildContext context, WidgetRef ref) async {
   );
 
   if (confirmed == true && context.mounted) {
-    ref.read(authProvider.notifier).logout();
+    if (!await confirmOfflineLogout(context, ref)) return;
+    await ref.read(authProvider.notifier).logout();
   }
 }
 
