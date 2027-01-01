@@ -1,6 +1,6 @@
 # Индекс ТЗ (разбивка по разделам)
 
-Всего файлов: **69** | суммарно **~105894** токенов (оценка).
+Всего файлов: **70** | суммарно **~109024** токенов (оценка).
 
 Читать целиком не нужно: открой индекс, найди раздел, открой только его файл.
 Исходные .docx остались в родительской папке.
@@ -59,20 +59,21 @@
 | 50 | [part-2/21-utochneniya-po-kaloriyam-rekomendatsiyam-i-demo.md](part-2/21-utochneniya-po-kaloriyam-rekomendatsiyam-i-demo.md) | Уточнения по калориям, рекомендациям и демо-расписанию (26.12.2026) | 33 | ~920 |
 | 51 | [part-2/22-utochneniya-po-chatam-uvedomleniyam-foto-i-antro.md](part-2/22-utochneniya-po-chatam-uvedomleniyam-foto-i-antro.md) | Уточнения по чатам, уведомлениям, фото и антропометрии (26.12.2026) | 23 | ~564 |
 | 52 | [part-2/23-avtomaticheskoe-sostavlenie-obshchego-raspisaniy.md](part-2/23-avtomaticheskoe-sostavlenie-obshchego-raspisaniy.md) | Автоматическое составление общего расписания (30.12.2026) | 57 | ~1197 |
-| 53 | [part-3/01-funktsionalnyy-modul-administrator.md](part-3/01-funktsionalnyy-modul-administrator.md) | Функциональные требования / Функциональный модуль "Администратор" | 120 | ~2365 |
-| 54 | [part-3/02-funktsionalnyy-modul-klient.md](part-3/02-funktsionalnyy-modul-klient.md) | Функциональные требования / Функциональный модуль "Клиент" | 415 | ~5591 |
-| 55 | [part-3/03-funktsionalnyy-modul-instruktor.md](part-3/03-funktsionalnyy-modul-instruktor.md) | Функциональные требования / Функциональный модуль "Инструктор" | 44 | ~420 |
-| 56 | [part-3/04-funktsionalnyy-modul-trener.md](part-3/04-funktsionalnyy-modul-trener.md) | Функциональные требования / Функциональный модуль "Тренер" | 43 | ~466 |
-| 57 | [part-3/05-funktsionalnyy-modul-menedzher.md](part-3/05-funktsionalnyy-modul-menedzher.md) | Функциональные требования / Функциональный модуль "Менеджер" | 39 | ~480 |
-| 58 | [part-3/06-katalogi-catalogs.md](part-3/06-katalogi-catalogs.md) | Функциональные требования / Каталоги (Catalogs) | 460 | ~5269 |
-| 59 | [part-3/07-utochneniya-klientskikh-i-administrativnykh-stse.md](part-3/07-utochneniya-klientskikh-i-administrativnykh-stse.md) | Уточнения клиентских и административных сценариев (13.12.2026) | 21 | ~376 |
-| 60 | [part-3/08-utochneniya-po-vkhodu-temam-i-zayavkam-13-12-202.md](part-3/08-utochneniya-po-vkhodu-temam-i-zayavkam-13-12-202.md) | Уточнения по входу, темам и заявкам (13.12.2026) | 25 | ~343 |
-| 61 | [part-3/09-utochneniya-po-katalogam-profilyam-i-interfeysu.md](part-3/09-utochneniya-po-katalogam-profilyam-i-interfeysu.md) | Уточнения по каталогам, профилям и интерфейсу (16.12.2026) | 37 | ~1289 |
-| 62 | [part-3/10-utochneniya-po-klubnym-kartam-16-12-2026.md](part-3/10-utochneniya-po-klubnym-kartam-16-12-2026.md) | Уточнения по клубным картам (16.12.2026) | 19 | ~510 |
-| 63 | [part-3/11-dopolneniya-po-klubnym-kartam-17-12-2026.md](part-3/11-dopolneniya-po-klubnym-kartam-17-12-2026.md) | Дополнения по клубным картам (17.12.2026) | 13 | ~414 |
-| 64 | [part-3/12-utochneniya-po-glavnomu-ekranu-administratora-17.md](part-3/12-utochneniya-po-glavnomu-ekranu-administratora-17.md) | Уточнения по главному экрану администратора (17.12.2026) | 19 | ~643 |
-| 65 | [part-3/13-utochneniya-po-glavnomu-ekranu-menedzhera-17-12.md](part-3/13-utochneniya-po-glavnomu-ekranu-menedzhera-17-12.md) | Уточнения по главному экрану менеджера (17.12.2026) | 17 | ~574 |
-| 66 | [part-3/14-utochneniya-po-glavnomu-ekranu-trenera-17-12-202.md](part-3/14-utochneniya-po-glavnomu-ekranu-trenera-17-12-202.md) | Уточнения по главному экрану тренера (17.12.2026) | 15 | ~482 |
-| 67 | [part-3/15-podmenyu-uprazhneniya-u-sotrudnikov-17-12-2026.md](part-3/15-podmenyu-uprazhneniya-u-sotrudnikov-17-12-2026.md) | Подменю «Упражнения» у сотрудников (17.12.2026) | 11 | ~252 |
-| 68 | [part-3/16-utochneniya-po-katalogam-dashbordu-i-vkhodu-26-1.md](part-3/16-utochneniya-po-katalogam-dashbordu-i-vkhodu-26-1.md) | Уточнения по каталогам, дашборду и входу (26.12.2026) | 33 | ~838 |
-| 69 | [part-3/17-utochneniya-po-dashbordam-katalogam-i-interfeysu.md](part-3/17-utochneniya-po-dashbordam-katalogam-i-interfeysu.md) | Уточнения по дашбордам, каталогам и интерфейсу (26.12.2026) | 37 | ~973 |
+| 53 | [part-2/24-utochneniya-po-oflayn-rezhimu-i-vneshnim-kanalam.md](part-2/24-utochneniya-po-oflayn-rezhimu-i-vneshnim-kanalam.md) | Уточнения по офлайн-режиму и внешним каналам уведомлений (31.12.2026) | 40 | ~3130 |
+| 54 | [part-3/01-funktsionalnyy-modul-administrator.md](part-3/01-funktsionalnyy-modul-administrator.md) | Функциональные требования / Функциональный модуль "Администратор" | 120 | ~2365 |
+| 55 | [part-3/02-funktsionalnyy-modul-klient.md](part-3/02-funktsionalnyy-modul-klient.md) | Функциональные требования / Функциональный модуль "Клиент" | 415 | ~5591 |
+| 56 | [part-3/03-funktsionalnyy-modul-instruktor.md](part-3/03-funktsionalnyy-modul-instruktor.md) | Функциональные требования / Функциональный модуль "Инструктор" | 44 | ~420 |
+| 57 | [part-3/04-funktsionalnyy-modul-trener.md](part-3/04-funktsionalnyy-modul-trener.md) | Функциональные требования / Функциональный модуль "Тренер" | 43 | ~466 |
+| 58 | [part-3/05-funktsionalnyy-modul-menedzher.md](part-3/05-funktsionalnyy-modul-menedzher.md) | Функциональные требования / Функциональный модуль "Менеджер" | 39 | ~480 |
+| 59 | [part-3/06-katalogi-catalogs.md](part-3/06-katalogi-catalogs.md) | Функциональные требования / Каталоги (Catalogs) | 460 | ~5269 |
+| 60 | [part-3/07-utochneniya-klientskikh-i-administrativnykh-stse.md](part-3/07-utochneniya-klientskikh-i-administrativnykh-stse.md) | Уточнения клиентских и административных сценариев (13.12.2026) | 21 | ~376 |
+| 61 | [part-3/08-utochneniya-po-vkhodu-temam-i-zayavkam-13-12-202.md](part-3/08-utochneniya-po-vkhodu-temam-i-zayavkam-13-12-202.md) | Уточнения по входу, темам и заявкам (13.12.2026) | 25 | ~343 |
+| 62 | [part-3/09-utochneniya-po-katalogam-profilyam-i-interfeysu.md](part-3/09-utochneniya-po-katalogam-profilyam-i-interfeysu.md) | Уточнения по каталогам, профилям и интерфейсу (16.12.2026) | 37 | ~1289 |
+| 63 | [part-3/10-utochneniya-po-klubnym-kartam-16-12-2026.md](part-3/10-utochneniya-po-klubnym-kartam-16-12-2026.md) | Уточнения по клубным картам (16.12.2026) | 19 | ~510 |
+| 64 | [part-3/11-dopolneniya-po-klubnym-kartam-17-12-2026.md](part-3/11-dopolneniya-po-klubnym-kartam-17-12-2026.md) | Дополнения по клубным картам (17.12.2026) | 13 | ~414 |
+| 65 | [part-3/12-utochneniya-po-glavnomu-ekranu-administratora-17.md](part-3/12-utochneniya-po-glavnomu-ekranu-administratora-17.md) | Уточнения по главному экрану администратора (17.12.2026) | 19 | ~643 |
+| 66 | [part-3/13-utochneniya-po-glavnomu-ekranu-menedzhera-17-12.md](part-3/13-utochneniya-po-glavnomu-ekranu-menedzhera-17-12.md) | Уточнения по главному экрану менеджера (17.12.2026) | 17 | ~574 |
+| 67 | [part-3/14-utochneniya-po-glavnomu-ekranu-trenera-17-12-202.md](part-3/14-utochneniya-po-glavnomu-ekranu-trenera-17-12-202.md) | Уточнения по главному экрану тренера (17.12.2026) | 15 | ~482 |
+| 68 | [part-3/15-podmenyu-uprazhneniya-u-sotrudnikov-17-12-2026.md](part-3/15-podmenyu-uprazhneniya-u-sotrudnikov-17-12-2026.md) | Подменю «Упражнения» у сотрудников (17.12.2026) | 11 | ~252 |
+| 69 | [part-3/16-utochneniya-po-katalogam-dashbordu-i-vkhodu-26-1.md](part-3/16-utochneniya-po-katalogam-dashbordu-i-vkhodu-26-1.md) | Уточнения по каталогам, дашборду и входу (26.12.2026) | 33 | ~838 |
+| 70 | [part-3/17-utochneniya-po-dashbordam-katalogam-i-interfeysu.md](part-3/17-utochneniya-po-dashbordam-katalogam-i-interfeysu.md) | Уточнения по дашбордам, каталогам и интерфейсу (26.12.2026) | 37 | ~973 |

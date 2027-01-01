@@ -11,6 +11,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+String _isoDate(DateTime value) {
+  final month = value.month.toString().padLeft(2, '0');
+  final day = value.day.toString().padLeft(2, '0');
+  return '${value.year}-$month-$day';
+}
+
 ClientDynamicsReport _report({
   bool isProvisional = false,
   bool canRebuild = true,
@@ -144,10 +150,13 @@ void main() {
   });
 
   testWidgets('стрелки листают период и не пускают в будущее', (tester) async {
+    // Якорь привязан к текущему месяцу: тест не зависит от даты запуска.
+    final now = CenterTime.now();
+    final anchor = DateTime(now.year, now.month);
     final queries = await _pumpScreen(
       tester,
       report: _report(),
-      initialAnchor: DateTime(2026, 12),
+      initialAnchor: anchor,
     );
 
     final next = tester.widget<IconButton>(
@@ -157,12 +166,14 @@ void main() {
 
     await tester.tap(find.byTooltip('Предыдущий период'));
     await tester.pumpAndSettle();
-    expect(queries.last.startDate, '2026-11-01');
-    expect(queries.last.endDate, '2026-11-30');
+    final previousStart = DateTime(anchor.year, anchor.month - 1, 1);
+    final previousEnd = DateTime(anchor.year, anchor.month, 0);
+    expect(queries.last.startDate, _isoDate(previousStart));
+    expect(queries.last.endDate, _isoDate(previousEnd));
 
     await tester.tap(find.byTooltip('Следующий период'));
     await tester.pumpAndSettle();
-    expect(queries.last.startDate, '2026-12-01');
+    expect(queries.last.startDate, _isoDate(anchor));
   });
 
   testWidgets('смартфон: KPI одной строкой, без кнопки Обновить', (

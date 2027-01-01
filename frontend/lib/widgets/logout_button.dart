@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../modules/offline/utils/logout_guard.dart';
 import '../modules/users/providers/auth_provider.dart';
 
 class LogoutButton extends ConsumerWidget {
@@ -32,10 +33,10 @@ class LogoutButton extends ConsumerWidget {
         );
 
         if (confirmed == true) {
-          // The logout method returns a future, but we don't need to await it
-          // here because the AuthNavigator will handle all UI changes,
-          // including the loading state.
-          ref.read(authProvider.notifier).logout();
+          if (!context.mounted) return;
+          if (!await confirmOfflineLogout(context, ref)) return;
+          // Навигацию и состояние загрузки обработает AuthNavigator.
+          await ref.read(authProvider.notifier).logout();
         }
       },
     );

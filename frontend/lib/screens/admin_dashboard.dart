@@ -6,6 +6,8 @@ import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../modules/users/providers/auth_provider.dart';
+import '../modules/offline/utils/logout_guard.dart';
+import '../modules/notifications/screens/notification_channels_admin_screen.dart';
 import '../modules/roles/widgets/role_dialog_manager.dart';
 import '../modules/users/screens/user_list_screen.dart';
 import 'admin/catalogs_screen.dart';
@@ -79,7 +81,8 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
     );
     if (confirmed == true) {
       if (!context.mounted) return;
-      ref.read(authProvider.notifier).logout();
+      if (!await confirmOfflineLogout(context, ref)) return;
+      await ref.read(authProvider.notifier).logout();
     }
   }
 
@@ -474,6 +477,21 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                     context,
                     MaterialPageRoute(
                       builder: (context) => const Integration1CScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.notifications_active_outlined),
+                title: const Text('Каналы уведомлений'),
+                subtitle: const Text('Email, SMS, Push и журнал доставок'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          const NotificationChannelsAdminScreen(),
                     ),
                   );
                 },

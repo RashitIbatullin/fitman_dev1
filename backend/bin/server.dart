@@ -9,6 +9,8 @@ import 'package:fitman_backend/middleware/cors_middleware.dart';
 import 'package:fitman_backend/middleware/error_handler_middleware.dart';
 import 'package:fitman_backend/middleware/request_id_middleware.dart';
 import 'package:fitman_backend/modules/notifications/services/lesson_reminder_service.dart';
+import 'package:fitman_backend/modules/notifications/services/notification_campaign_service.dart';
+import 'package:fitman_backend/modules/notifications/services/notification_delivery_worker.dart';
 import 'package:fitman_backend/modules/reports/repositories/report_repository.dart';
 import 'package:fitman_backend/modules/reports/services/client_dynamics_service.dart';
 import 'package:fitman_backend/modules/reports/services/client_progress_service.dart';
@@ -88,6 +90,37 @@ Future<void> main(List<String> args) async {
   // Встроенный планировщик обмена с 1С: запускает воркер и раз в сутки
   // архивирует устаревшие задачи/журнал по настройкам профиля.
   integration1CWorker.start();
+
+  // Внешние каналы уведомлений: воркер забирает задачи из PostgreSQL.
+  // Каналы выключены по умолчанию; без настроек он ничего не отправляет.
+  final notificationWorker = NotificationDeliveryWorker();
+  notificationWorker.start();
+
+  // Запланированные массовые рассылки: раз в минуту проверяем наступившее
+  // время и пересчитываем автоматические аналитические группы.
+  final campaignService = NotificationCampaignService();
+  var campaignRunning = false;
+  Future<void> runCampaigns() async {
+    if (campaignRunning) return;
+    campaignRunning = true;
+    try {
+      await campaignService.processDueCampaigns();
+    } catch (error, stackTrace) {
+      appLog.error(
+        'Ошибка запуска запланированных рассылок',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      campaignRunning = false;
+    }
+  }
+
+  unawaited(runCampaigns());
+  final campaignTimer = Timer.periodic(
+    const Duration(minutes: 1),
+    (_) => runCampaigns(),
+  );
 
   // Автоматическое закрытие покупок: сразу при старте и далее по таймеру.
   final maintenance = ServicePurchaseMaintenance(
@@ -233,6 +266,8 @@ Future<void> main(List<String> args) async {
   // Обработка graceful shutdown
   ProcessSignal.sigint.watch().listen((_) async {
     await integration1CWorker.stop();
+    await notificationWorker.stop();
+    campaignTimer.cancel();
     maintenanceTimer.cancel();
     reminderTimer.cancel();
     groupSyncTimer.cancel();

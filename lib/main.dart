@@ -10,6 +10,9 @@ import 'package:fitman_app/services/api_service.dart';
 import 'package:fitman_app/theme/app_theme.dart';
 import 'package:fitman_app/theme/theme_mode_provider.dart';
 import 'package:fitman_app/widgets/viewing_as_banner.dart';
+import 'package:fitman_app/modules/offline/widgets/offline_bootstrap.dart';
+import 'package:fitman_app/modules/offline/widgets/offline_status_strip.dart';
+import 'package:fitman_app/modules/users/providers/auth_provider.dart';
 
 // Global key for the navigator
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -39,6 +42,7 @@ class MyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(appThemeModeProvider);
+    final loggedIn = ref.watch(authProvider).value?.user != null;
     final themeMode = switch (mode) {
       AppThemeMode.dark => ThemeMode.dark,
       AppThemeMode.system => ThemeMode.system,
@@ -51,24 +55,40 @@ class MyApp extends ConsumerWidget {
     return MaterialApp(
       title: 'ФитСинтез',
       navigatorKey: navigatorKey, // Assign the global key
+      scaffoldMessengerKey: rootScaffoldMessengerKey,
       theme: lightTheme,
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
       // Flutter Web рисует текст на canvas, поэтому браузерное выделение
       // не работает. SelectionArea включает выделение и копирование
       // обычных Text-виджетов средствами Flutter.
-      builder: (context, child) => _StartupFocusGuard(
-        child: Overlay(
-          initialEntries: [
-            OverlayEntry(
-              builder: (context) => SelectionArea(
-                child: ViewingAsBanner(
-                  navigatorKey: navigatorKey,
-                  child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => OfflineBootstrap(
+        child: _StartupFocusGuard(
+          child: Overlay(
+            initialEntries: [
+              OverlayEntry(
+                builder: (context) => SelectionArea(
+                  child: ViewingAsBanner(
+                    navigatorKey: navigatorKey,
+                    child: loggedIn
+                        ? Column(
+                            children: [
+                              const OfflineStatusStrip(),
+                              Expanded(
+                                child: MediaQuery.removePadding(
+                                  context: context,
+                                  removeTop: true,
+                                  child: child ?? const SizedBox.shrink(),
+                                ),
+                              ),
+                            ],
+                          )
+                        : child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       scrollBehavior: MyCustomScrollBehavior(),

@@ -11,7 +11,8 @@ class ChatService {
   ChatService(this._db);
 
   final Database _db;
-  final _connections = <String, WebSocketChannel>{}; // Maps userId to WebSocketChannel
+  final _connections =
+      <String, WebSocketChannel>{}; // Maps userId to WebSocketChannel
   /// Какой чат пользователь держит открытым сейчас (id чата).
   final _activeChatByUser = <String, String>{};
 
@@ -58,7 +59,7 @@ class ChatService {
       final content = messageData['content'] as String?;
       final attachmentUrl = messageData['attachment_url'] as String?;
       final attachmentType = messageData['attachment_type'] as String?;
-      
+
       if (chatId == null) return;
       if (content == null && attachmentUrl == null) return;
 
@@ -70,8 +71,7 @@ class ChatService {
         _connections[senderId]?.sink.add(
           jsonEncode({
             'type': 'error',
-            'message':
-                'Чат заблокирован: сотрудник больше не назначен клиенту',
+            'message': 'Чат заблокирован: сотрудник больше не назначен клиенту',
           }),
         );
         return;
@@ -102,18 +102,20 @@ class ChatService {
         final recipientSocket = _connections[participantId];
         if (recipientSocket != null) {
           // Manually construct the JSON to match Message.fromJson
-          recipientSocket.sink.add(jsonEncode({
-            'type': 'new_message',
-            'id': savedMessage.id,
-            'chat_id': savedMessage.chatId,
-            'sender_id': savedMessage.senderId,
-            'content': savedMessage.content,
-            'attachment_url': savedMessage.attachmentUrl,
-            'attachment_type': savedMessage.attachmentType,
-            'created_at': savedMessage.createdAt.toIso8601String(),
-            'first_name': savedMessage.firstName,
-            'last_name': savedMessage.lastName,
-          }));
+          recipientSocket.sink.add(
+            jsonEncode({
+              'type': 'new_message',
+              'id': savedMessage.id,
+              'chat_id': savedMessage.chatId,
+              'sender_id': savedMessage.senderId,
+              'content': savedMessage.content,
+              'attachment_url': savedMessage.attachmentUrl,
+              'attachment_type': savedMessage.attachmentType,
+              'created_at': savedMessage.createdAt.toIso8601String(),
+              'first_name': savedMessage.firstName,
+              'last_name': savedMessage.lastName,
+            }),
+          );
         }
       }
     } catch (e) {
@@ -129,8 +131,7 @@ class ChatService {
     final recipients = participants
         .where(
           (id) =>
-              id != message.senderId &&
-              _activeChatByUser[id] != message.chatId,
+              id != message.senderId && _activeChatByUser[id] != message.chatId,
         )
         .toList();
     if (recipients.isEmpty) return;
@@ -139,10 +140,10 @@ class ChatService {
     final sender = await _db.users.getUserById(message.senderId);
     final senderName = (sender?.fullName ?? '').trim().isNotEmpty
         ? sender!.fullName.trim()
-        : [message.firstName ?? '', message.lastName ?? '']
-              .where((part) => part.trim().isNotEmpty)
-              .join(' ')
-              .trim();
+        : [
+            message.firstName ?? '',
+            message.lastName ?? '',
+          ].where((part) => part.trim().isNotEmpty).join(' ').trim();
 
     var title = senderName.isEmpty ? 'Новое сообщение' : senderName;
     final chatResult = await conn.execute(
@@ -169,6 +170,12 @@ class ChatService {
         chatId: message.chatId,
         title: title,
         body: body,
+        eventKey: 'chat_message:${message.id}',
+        metadata: {
+          'sender_name': senderName,
+          'chat_fragment': body,
+          'chat_message_id': message.id,
+        },
       );
     });
   }
@@ -215,7 +222,9 @@ class ChatService {
   Future<List<String>> _getChatParticipants(String chatId) async {
     final conn = await _db.connection;
     final results = await conn.execute(
-      Sql.named('SELECT user_id FROM chat_participants WHERE chat_id = @chatId'),
+      Sql.named(
+        'SELECT user_id FROM chat_participants WHERE chat_id = @chatId',
+      ),
       parameters: {'chatId': chatId},
     );
     return results.map((row) => row[0] as String).toList();
@@ -260,8 +269,9 @@ class ChatService {
     if (clients.length != 1) return false;
 
     final clientId = clients.first['user_id'];
-    final staffId = participants
-        .firstWhere((row) => row['user_id'] != clientId)['user_id'];
+    final staffId = participants.firstWhere(
+      (row) => row['user_id'] != clientId,
+    )['user_id'];
 
     final allowed = await conn.execute(
       Sql.named('''

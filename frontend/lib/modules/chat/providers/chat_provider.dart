@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../services/api_service.dart';
 import '../../../services/api/chat_api.dart';
+import '../../offline/data/offline_database.dart';
+import '../../offline/providers/offline_sync_provider.dart';
+import '../../offline/services/offline_repository.dart';
 import '../../notifications/providers/notification_providers.dart';
 import '../../users/providers/auth_provider.dart'; // Adjusted relative path
 
@@ -172,6 +175,36 @@ class ChatNotifier extends Notifier<ChatState> {
       state = state.copyWith(chats: chats, isLoading: false, error: null);
       ref.invalidate(chatStatsProvider);
     } catch (e) {
+      try {
+        final userId =
+            ref.read(authProvider).value?.user?.id;
+        if (userId != null) {
+          final entry = await OfflineDatabase.instance.loadDataset(
+            userId,
+            'chats',
+          );
+          final cached = [
+            for (final item in entry.payload)
+              Chat.fromJson({
+                ...item,
+                'type': (item['type'] as num?)?.toInt() ?? 0,
+                'updated_at':
+                    item['updated_at']?.toString() ??
+                    DateTime.now().toUtc().toIso8601String(),
+              }),
+          ];
+          if (cached.isNotEmpty) {
+            state = state.copyWith(
+              chats: cached,
+              isLoading: false,
+              error: e.toString(),
+            );
+            return;
+          }
+        }
+      } catch (_) {
+        // Ниже покажем исходную сетевую ошибку.
+      }
       state = state.copyWith(error: e.toString(), isLoading: false);
     }
   }
@@ -204,7 +237,44 @@ class ChatNotifier extends Notifier<ChatState> {
 
       state = state.copyWith(messages: currentMessages, messagesMetadata: newMetadata, isLoading: false, error: null);
     } catch (e) {
-      state = state.copyWith(error: e.toString(), isLoading: false);
+      var restored = false;
+      try {
+        final userId = ref.read(authProvider).value?.user?.id;
+        if (userId != null) {
+          final entry = await OfflineDatabase.instance.loadDataset(
+            userId,
+            'messages',
+          );
+          final cached = [
+            for (final item in entry.payload)
+              if (item['chat_id']?.toString() == chatId)
+                Message.fromJson({
+                  ...item,
+                  'first_name':
+                      item['first_name'] ?? item['sender_name'],
+                  'created_at':
+                      item['created_at']?.toString() ??
+                      DateTime.now().toUtc().toIso8601String(),
+                }),
+          ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          if (cached.isNotEmpty) {
+            restored = true;
+            state = state.copyWith(
+              messages: {
+                ...state.messages,
+                chatId: cached,
+              },
+              isLoading: false,
+              error: e.toString(),
+            );
+          }
+        }
+      } catch (_) {
+        // Оставляем исходную ошибку загрузки.
+      }
+      if (!restored) {
+        state = state.copyWith(error: e.toString(), isLoading: false);
+      }
     }
   }
 
@@ -295,7 +365,44 @@ class ChatNotifier extends Notifier<ChatState> {
     if (_channel == null || _channel!.closeCode != null) {
       await connect();
     }
-    if (state.webSocketChannel == null) return;
+    if (state.webSocketChannel == null) {
+      if (fileBytes != null) {
+        state = state.copyWith(
+          error:
+              'Вложения нельзя отправить офлайн. Текст сообщения будет '
+              'отправлен после подключения к сети.',
+        );
+        return;
+      }
+      final currentUser = ref.read(authProvider).value?.user;
+      if (currentUser == null) return;
+      try {
+        final operation = await OfflineRepository().sendChatMessage(
+          userId: currentUser.id,
+          currentUserId: currentUser.id,
+          chatId: state.activeChatId!,
+          content: content,
+          senderName: currentUser.fullName.trim().isEmpty
+              ? 'Я'
+              : currentUser.fullName.trim(),
+        );
+        _addMessage(
+          Message(
+            id: operation.entityId,
+            chatId: state.activeChatId!,
+            senderId: currentUser.id,
+            content: content,
+            createdAt: operation.createdAt,
+            firstName: currentUser.firstName,
+            lastName: currentUser.lastName,
+          ),
+        );
+        unawaited(ref.read(offlineSyncProvider.notifier).syncNow(manual: false));
+      } catch (e) {
+        state = state.copyWith(error: 'Не удалось сохранить сообщение: $e');
+      }
+      return;
+    }
     
     String? attachmentUrl;
     String? attachmentType;
@@ -322,7 +429,11 @@ class ChatNotifier extends Notifier<ChatState> {
       'attachment_type': attachmentType,
     };
 
-    state.webSocketChannel!.sink.add(jsonEncode(message));
+    try {
+      state.webSocketChannel!.sink.add(jsonEncode(message));
+    } catch (e) {
+      state = state.copyWith(error: 'Не удалось отправить сообщение: $e');
+    }
   }
   
   void _addMessage(Message message) {

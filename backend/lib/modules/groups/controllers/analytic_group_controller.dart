@@ -8,6 +8,7 @@ import 'package:fitman_common/modules/groups/analytic_group.model.dart';
 import 'package:fitman_backend/audit/audit_context.dart';
 import 'package:fitman_backend/audit/audit_service.dart';
 import 'package:fitman_backend/errors/app_exception.dart';
+import 'package:fitman_backend/modules/notifications/services/notification_campaign_service.dart';
 import 'package:fitman_backend/modules/notifications/services/notification_service.dart';
 import 'package:fitman_backend/security/access_policy.dart';
 import 'package:fitman_backend/services/group_sync_service.dart';
@@ -16,13 +17,16 @@ class AnalyticGroupsController {
   final Database _db;
   final AuditService _auditService;
   final NotificationService? _notifications;
+  final NotificationCampaignService? _campaigns;
 
   AnalyticGroupsController(
     this._db, {
     AuditService auditService = const AuditService(),
     NotificationService? notifications,
+    NotificationCampaignService? campaigns,
   }) : _auditService = auditService,
-       _notifications = notifications;
+       _notifications = notifications,
+       _campaigns = campaigns;
 
   GroupSyncService get _sync => GroupSyncService(_db);
 
@@ -246,6 +250,35 @@ class AnalyticGroupsController {
       );
     }
 
+    // Новый путь: если клиент явно передал каналы, создаём кампанию с
+    // асинхронной очередью Email/SMS/Push и статистикой. Без channels
+    // сохраняется прежнее поведение — только in-app уведомления.
+    final requestedChannels = payload['channels'];
+    if (requestedChannels is List) {
+      final campaigns = _campaigns;
+      if (campaigns == null) {
+        throw InternalException(cause: 'Сервис кампаний недоступен');
+      }
+      final channels = {for (final item in requestedChannels) item.toString()};
+      final scheduledAt = DateTime.tryParse(
+        (payload['scheduled_at'] ?? '').toString(),
+      );
+      final campaign = await campaigns.createCampaign(
+        groupId: id,
+        title: title,
+        body: body,
+        channels: channels,
+        scheduledAt: scheduledAt,
+        user: user,
+        audit: AuditContext.fromRequest(request, user: user),
+      );
+      return Response(
+        201,
+        headers: {'Content-Type': 'application/json; charset=utf-8'},
+        body: jsonEncode(campaign),
+      );
+    }
+
     var recipients = group.clientIds;
     if (group.isAutoUpdate) {
       recipients = await _sync.resolveClients(
@@ -296,6 +329,8 @@ class AnalyticGroupsController {
         title: title,
         body: body,
         excludeUserId: user.id,
+        marketing: true,
+        externalChannels: const {},
       );
       final result = AnalyticGroupMailing(
         id: mailingId,

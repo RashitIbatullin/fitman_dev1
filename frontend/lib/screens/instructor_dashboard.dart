@@ -7,6 +7,7 @@ import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:fitman_app/theme/theme_mode_tile.dart';
 
 import '../modules/users/providers/auth_provider.dart';
+import '../modules/offline/utils/logout_guard.dart';
 import '../modules/roles/widgets/role_dialog_manager.dart';
 import 'manager/schedule_page.dart';
 import 'manager/user_list_page.dart';
@@ -50,7 +51,8 @@ class InstructorDashboard extends ConsumerWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      ref.read(authProvider.notifier).logout();
+      if (!await confirmOfflineLogout(context, ref)) return;
+      await ref.read(authProvider.notifier).logout();
     }
   }
 

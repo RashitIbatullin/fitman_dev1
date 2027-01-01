@@ -18,8 +18,13 @@ import '../modules/schedule/services/center_closure_service.dart';
 import '../modules/schedule/services/room_closure_service.dart';
 import '../modules/schedule/services/auto_schedule_service.dart';
 import '../modules/notifications/controllers/notification_controller.dart';
+import '../modules/notifications/controllers/notification_admin_controller.dart';
 import '../modules/notifications/repositories/notification_repository.dart';
+import '../modules/notifications/services/notification_admin_service.dart';
+import '../modules/notifications/services/notification_campaign_service.dart';
 import '../modules/notifications/services/notification_service.dart';
+import '../modules/offline/controllers/offline_sync_controller.dart';
+import '../modules/offline/services/offline_sync_service.dart';
 import '../middleware/auth_middleware.dart';
 import '../middleware/permission_middleware.dart';
 import '../security/access_policy.dart';
@@ -158,8 +163,9 @@ final Database _db = Database();
 
 // Интеграция с бухгалтерией / 1С. Воркер экспортируется для запуска
 // и корректной остановки из bin/server.dart.
-final Integration1CRepository integration1CRepository =
-    Integration1CRepository(_db);
+final Integration1CRepository integration1CRepository = Integration1CRepository(
+  _db,
+);
 final Integration1CSecretStore integration1CSecretStore =
     Integration1CSecretStore();
 final Integration1CTransport integration1CTransport =
@@ -181,8 +187,9 @@ final Integration1CController _integration1CController =
     Integration1CController(_integration1CService);
 
 final DataExchangeService _dataExchangeService = DataExchangeService(_db);
-final DataExchangeController _dataExchangeController =
-    DataExchangeController(_dataExchangeService);
+final DataExchangeController _dataExchangeController = DataExchangeController(
+  _dataExchangeService,
+);
 
 // Repositories
 final _equipmentTypeRepository = EquipmentTypeRepositoryImpl(_db);
@@ -360,7 +367,20 @@ final _repairTimeStandardService = RepairTimeStandardService(
 final _trainingSlotRepository = TrainingSlotRepository(_db);
 final _notificationRepository = NotificationRepositoryImpl(_db);
 final _notificationService = NotificationService(_notificationRepository);
-final _notificationController = NotificationController(_notificationService);
+final _notificationAdminService = NotificationAdminService();
+final _notificationCampaignService = NotificationCampaignService(
+  notifications: _notificationService,
+);
+final _notificationAdminController = NotificationAdminController(
+  service: _notificationAdminService,
+  campaigns: _notificationCampaignService,
+);
+final _notificationController = NotificationController(
+  _notificationService,
+  _notificationAdminService,
+  adminController: _notificationAdminController,
+);
+final _offlineSyncController = OfflineSyncController(OfflineSyncService());
 final _loginLeadRepository = LoginLeadRepositoryImpl(
   _db,
   notifications: _notificationService,
@@ -432,6 +452,7 @@ final _trainingGroupsController = TrainingGroupsController(
 final _analyticGroupsController = AnalyticGroupsController(
   _db,
   notifications: _notificationService,
+  campaigns: _notificationCampaignService,
 );
 final _partnerCompaniesController = PartnerCompanyController(_db);
 final _corporateBookingService = CorporateBookingService(_db);
@@ -563,10 +584,7 @@ final Router router = Router()
   ..post('/api/public/leads', _loginLeadController.createPublic)
   // Входящие события 1С: отдельная авторизация профилем/API-ключом,
   // без пользовательского JWT и без requireResourcePath.
-  ..post(
-    '/api/integrations/1c/inbound',
-    _integration1CController.inbound,
-  )
+  ..post('/api/integrations/1c/inbound', _integration1CController.inbound)
   // Фотографии страницы «О центре»: загрузка и удаление — только админ.
   ..post(
     '/api/admin/center-photos',
@@ -691,6 +709,9 @@ final Router router = Router()
     '/api/notifications',
     _protectedHandler(_notificationController.router.call),
   )
+  // Офлайн-синхронизация: личные данные и общие конфликты; права
+  // проверяются внутри сервиса по каждой операции.
+  ..mount('/api/sync', _protectedHandler(_offlineSyncController.router.call))
   ..get(
     '/api/settings/center',
     (Request request) =>
@@ -2059,8 +2080,7 @@ final Router router = Router()
   )
   ..get(
     '/api/integrations/1c/status',
-    (Request request) =>
-        _guardByPath(_integration1CController.status)(request),
+    (Request request) => _guardByPath(_integration1CController.status)(request),
   )
   ..get(
     '/api/integrations/1c/queue',

@@ -33,6 +33,7 @@ migrate_working_dir/
 .pub/
 /build/
 frontend/build/
+site/build/
 /coverage/
 
 # Symbolication related
@@ -58,4 +59,6 @@ app.*.map.json
 !/android/app/src/main/res/mipmap-*/ic_launcher.png
 !/ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png
 !/web/icons/*.png
+# Скриншоты маркетингового сайта платформы
+!/site/web/assets/images/*.jpg
 !/web/favicon.png

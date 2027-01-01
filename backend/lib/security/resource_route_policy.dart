@@ -45,6 +45,34 @@ abstract final class ResourceRoutePolicy {
     // Интеграция с 1С: все административные методы, кроме отдельно
     // авторизуемого /inbound, требуют право integration_1c.
     ResourceRouteRule(['api', 'integrations', '1c'], 'integration_1c'),
+    // Внешние каналы уведомлений: настройки, шаблоны, журнал и кампании.
+    // Личные /preferences и /devices сюда не попадают и проверяются как
+    // данные текущего пользователя.
+    ResourceRouteRule([
+      'api',
+      'notifications',
+      'channels',
+    ], 'notification_channels'),
+    ResourceRouteRule([
+      'api',
+      'notifications',
+      'templates',
+    ], 'notification_channels'),
+    ResourceRouteRule([
+      'api',
+      'notifications',
+      'deliveries',
+    ], 'notification_channels'),
+    ResourceRouteRule([
+      'api',
+      'notifications',
+      'campaigns',
+    ], 'notification_channels'),
+    ResourceRouteRule([
+      'api',
+      'notifications',
+      'role-defaults',
+    ], 'notification_channels'),
     ResourceRouteRule(['api', 'employees'], 'competencies'),
     ResourceRouteRule(['api', 'admin', 'leads'], 'catalog.leads'),
 

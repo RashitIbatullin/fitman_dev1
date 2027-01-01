@@ -1,6 +1,7 @@
 import 'package:fitman_app/modules/club_cards/providers/club_card_providers.dart';
 import 'package:fitman_app/modules/groups/providers/group_providers.dart';
 import 'package:fitman_app/modules/groups/widgets/analytic/analytic_group_mailing_dialog.dart';
+import 'analytic_group_campaigns_screen.dart';
 import 'package:fitman_app/modules/users/screens/assign_clients_screen.dart';
 import 'package:fitman_app/screens/shared/profile_screen.dart';
 import 'package:fitman_app/services/api_service.dart';
@@ -1130,7 +1131,25 @@ class _AnalyticGroupViewScreenState
           ],
           if (group.id != null) ...[
             const SizedBox(height: 16),
-            Text('Рассылки', style: theme.textTheme.titleMedium),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Рассылки', style: theme.textTheme.titleMedium),
+                ),
+                TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AnalyticGroupCampaignsScreen(
+                        groupId: group.id!,
+                        groupName: group.name,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.campaign_outlined, size: 18),
+                  label: const Text('Кампании и статистика'),
+                ),
+              ],
+            ),
             const SizedBox(height: 6),
             ref
                 .watch(analyticGroupMailingsProvider(group.id!))
