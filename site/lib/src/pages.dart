@@ -32,7 +32,7 @@ String _deviceShowcase() => '''
 <div class="device-showcase">
   <div class="device-stage">
     <figure class="device-shot device-shot-web">
-      <img src="/assets/images/web-app.jpg" width="958" height="875" decoding="async" alt="Веб-интерфейс ФитСинтез: страница входа с расписанием занятий и загрузкой центра">
+      <img src="/assets/images/web-app.jpg" width="961" height="952" decoding="async" alt="Веб-интерфейс ФитСинтез: расписание занятий, загрузка центра и вход в систему">
     </figure>
     <figure class="device-shot device-shot-mobile">
       <img src="/assets/images/mobile-app.jpg" width="843" height="1620" decoding="async" alt="Мобильное приложение ФитСинтез: расписание занятий, загрузка центра и ближайшие тренировки">
@@ -99,7 +99,7 @@ SitePage _home(SiteConfig config, String email) {
     </div>
     <div class="hero-visual">
       <figure class="hero-shot">
-        <img src="/assets/images/web-app.jpg" width="958" height="875" decoding="async" alt="Веб-интерфейс ФитСинтез: расписание занятий и вход в систему">
+        <img src="/assets/images/web-app.jpg" width="961" height="952" decoding="async" alt="Веб-интерфейс ФитСинтез: расписание ближайших занятий и вход в систему">
       </figure>
       <p class="hero-shot-caption">Веб-интерфейс ФитСинтез. Данные на скриншоте демонстрационные.</p>
     </div>
