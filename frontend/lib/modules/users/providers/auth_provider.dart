@@ -51,16 +51,18 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthState>> {
           element.origin,
     };
     for (final origin in origins) {
-      _ref.invalidate(origin);
+      // Идём через контейнер, а не через ref.invalidate: провайдеры,
+      // зависящие от authProvider, в debug-режиме дают
+      // CircularDependencyError на проверке зависимостей, хотя их нужно
+      // именно сбросить при смене пользователя или роли.
+      _ref.container.invalidate(origin);
     }
   }
 
   /// Безопасно сбрасывает кэш при смене auth-состояния.
   ///
-  /// Синхронная инвалидация может попасть на провайдер, который в этот же
-  /// момент перестраивается из-за смены состояния (Riverpod выбрасывает
-  /// `CircularDependencyError`). Пользователь уже разлогинен — ошибку очистки
-  /// кэша не показываем, а повторяем сброс в следующем микротаске.
+  /// Если инвалидация всё же не удалась, ошибку очистки кэша не показываем
+  /// пользователю, а повторяем сброс в следующем микротаске.
   void _clearSessionCacheSafely() {
     try {
       _clearSessionCache();

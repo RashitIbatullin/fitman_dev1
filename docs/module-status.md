@@ -5583,3 +5583,15 @@ RLS и контекст актора остаются на потом.
 - `groups` админского ответа дополнен `description` и `next_lesson_at`;
 - проверки: `dart analyze` backend/frontend/`fitman_common` — без замечаний;
   `dart test test/login_page/login_page_test.dart` — 14 тестов пройдено.
+
+## Исправление: сброс кэша при входе и выходе (01.01.2027)
+
+- `AuthNotifier._clearSessionCache` инвалидирует провайдеры через
+  `_ref.container.invalidate(origin)` вместо `_ref.invalidate(origin)`;
+- причина: в debug-режиме Riverpod проверяет зависимости при `ref.invalidate`
+  и бросает `CircularDependencyError` для провайдеров, зависящих от
+  `authProvider` (например, `offlineSyncProvider` и кэши каталогов), поэтому
+  очистка кэша при входе и выходе не выполнялась;
+- проверки: `flutter analyze` — без замечаний;
+  `flutter test test/login_screen_center_load_test.dart test/theme_mode_test.dart` —
+  6 тестов пройдено.
