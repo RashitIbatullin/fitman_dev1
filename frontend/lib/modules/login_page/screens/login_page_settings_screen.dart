@@ -315,15 +315,6 @@ class _LoginPageSettingsScreenState
                   ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              isAuto
-                  ? 'Автоматически показывается галерея активной группы, '
-                        'у которой ближайшее занятие по расписанию.'
-                  : 'Выберите активную группу, затем фотографии из её '
-                        'галереи. Файлы не копируются.',
-              style: TextStyle(color: Theme.of(context).colorScheme.outline),
-            ),
             const SizedBox(height: 12),
             SegmentedButton<LoginPageCarouselMode>(
               segments: const [
@@ -341,6 +332,15 @@ class _LoginPageSettingsScreenState
               selected: {_carouselMode},
               onSelectionChanged: (selection) =>
                   setState(() => _carouselMode = selection.first),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              isAuto
+                  ? 'Автоматически показывается галерея активной группы, '
+                        'у которой ближайшее занятие по расписанию.'
+                  : 'Выберите активную группу, затем фотографии из её '
+                        'галереи. Файлы не копируются.',
+              style: TextStyle(color: Theme.of(context).colorScheme.outline),
             ),
             const SizedBox(height: 12),
             if (isAuto)
