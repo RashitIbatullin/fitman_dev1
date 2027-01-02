@@ -87,6 +87,25 @@ void main() {
         expect(html, contains('name="viewport"'));
         expect(html, contains('<html lang="ru"'));
       }
+      final home = _read(out, 'index.html');
+      expect(
+        home,
+        contains(
+          '<title>Платформа для управления фитнес-центром — ФитСинтез</title>',
+        ),
+      );
+      expect(
+        home,
+        contains(
+          '<meta property="og:title" content="Платформа для управления фитнес-центром">',
+        ),
+      );
+      expect(
+        home,
+        contains(
+          '<meta name="description" content="Платформа для управления фитнес-центром и тренировочным процессом: CRM, расписание, планы тренировок, замеры, калории, чаты, уведомления, офлайн-режим и интеграция с 1С.">',
+        ),
+      );
     });
 
     test('основной контент — HTML, без Flutter CanvasKit', () {
