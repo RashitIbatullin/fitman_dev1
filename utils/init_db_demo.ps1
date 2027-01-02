@@ -1,356 +1,346 @@
 # init_db_demo.ps1 - Инициализация DEMO-базы ФитСинтез (Windows PowerShell)
-# Использование:
+#
+# По умолчанию создаёт/пересоздаёт базу fitman_demo_1. Номер инстанса меняет
+# имя базы: -Instance 2 -> fitman_demo_2. Можно явно задать -DbName и
+# параметры подключения. Для Dart-шагов (миграции, сид и демо-расписание)
+# пишется временный env-файл, потому что AppConfig читает .env.$DART_ENV.
+#
+# Примеры:
 #   .\utils\init_db_demo.ps1
-#   .\utils\init_db_demo.ps1 -Mode demo
-#   .\utils\init_db_demo.ps1 -WithScheduleDemo
-#       (дополнительно заполнит расписание и занятия для проверки
-#        восстановления после снятия закрытий центра/помещения)
+#   .\utils\init_db_demo.ps1 -Instance 2 -Mode demo
+#   .\utils\init_db_demo.ps1 -Instance 1 -Mode medium -WithScheduleDemo
+#   .\utils\init_db_demo.ps1 -DbName fitman_demo_2 -DbUser fitman_demo_2 -DbPass '***'
 
 param(
-    [Parameter(Mandatory=$false)]
+    [Parameter(Mandatory = $false)]
+    [int]$Instance = 1,
+
+    [Parameter(Mandatory = $false)]
+    [string]$DbName = '',
+
+    [Parameter(Mandatory = $false)]
+    [string]$DbHost = '',
+
+    [Parameter(Mandatory = $false)]
+    [int]$DbPort = 0,
+
+    [Parameter(Mandatory = $false)]
+    [string]$DbUser = '',
+
+    [Parameter(Mandatory = $false)]
+    [string]$DbPass = '',
+
+    # Учётная запись с правом создавать базы (по умолчанию — та же DbUser).
+    # Нужна, когда прикладная роль не имеет CREATEDB: создание и удаление
+    # базы выполняются под администратором, а владельцем ставится DbUser.
+    [Parameter(Mandatory = $false)]
+    [string]$AdminUser = '',
+
+    [Parameter(Mandatory = $false)]
+    [string]$AdminPass = '',
+
+    # Базовый env-файл: из него берутся значения, не заданные параметрами
+    [Parameter(Mandatory = $false)]
+    [string]$EnvFile = 'backend\.env.demo',
+
+    [Parameter(Mandatory = $false)]
     [ValidateSet('demo', 'medium')]
     [string]$Mode = 'medium',
 
-    # Пересоздать схему без демо-данных.
+    # Оставить существующую базу и накатить схемы поверх.
+    # Не рекомендуется: базовые скрипты делают DROP TABLE ... CASCADE и
+    # теряют внешние ключи таблиц, созданных миграциями.
+    [Parameter(Mandatory = $false)]
+    [switch]$KeepDatabase,
+
+    # Не запускать сид (только схема и миграции)
+    [Parameter(Mandatory = $false)]
     [switch]$SkipSeed,
 
-    # Дополнительно заполнить расписание и занятия центра демо-набором
-    # для проверки восстановления занятий после снятия закрытий.
+    # Дополнительно создать демо-расписание и занятия (только с -Mode medium)
+    [Parameter(Mandatory = $false)]
     [switch]$WithScheduleDemo
 )
 
-# --- Начало изменений ---
-# Определяем корень проекта относительно расположения скрипта
-$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-Write-Host "Корень проекта определен как: $ProjectRoot" -ForegroundColor DarkGray
-# --- Конец изменений ---
-
+$ErrorActionPreference = 'Stop'
+$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "Инициализация DEMO базы данных ФитСинтез" -ForegroundColor Cyan
+Write-Host "Инициализация DEMO базы ФитСинтез" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host ""
 
-# Загрузка переменных окружения из backend\.env.demo
-Write-Host "Загрузка настроек из backend\.env.demo..." -ForegroundColor Yellow
-$envFile = Join-Path $ProjectRoot "backend\.env.demo"
-if (Test-Path $envFile) {
-    Get-Content $envFile | ForEach-Object {
-        $line = $_.Trim()
-        if ($line -and !$line.StartsWith("#")) {
-            $parts = $line.Split("=", 2)
-            if ($parts.Length -eq 2) {
-                $key = $parts[0].Trim()
-                $value = $parts[1].Trim()
-                if (($value.StartsWith('"') -and $value.EndsWith('"')) -or ($value.StartsWith("'") -and $value.EndsWith("'"))) {
-                    $value = $value.Substring(1, $value.Length - 2)
-                }
-                [System.Environment]::SetEnvironmentVariable($key, $value, "Process")
-            }
-        }
-    }
-    Write-Host "✓ Настройки для DEMO окружения загружены." -ForegroundColor Green
-} else {
-    Write-Host "✗ Ошибка: Файл окружения '$envFile' не найден!" -ForegroundColor Red
-    Write-Host "Убедитесь, что структура проекта корректна." -ForegroundColor Yellow
+# --- psql ---
+$psqlCommand = Get-Command psql -ErrorAction SilentlyContinue
+if (-not $psqlCommand) {
+    Write-Host "✗ psql не найден в PATH" -ForegroundColor Red
+    Write-Host "Добавьте каталог bin PostgreSQL в PATH или запустите из его окружения." -ForegroundColor Yellow
     exit 1
 }
+$psql = $psqlCommand.Source
+
+# --- базовый env ---
+$envPath = Join-Path $ProjectRoot $EnvFile
+if (-not (Test-Path $envPath)) {
+    Write-Host "✗ Не найден env-файл: $envPath" -ForegroundColor Red
+    exit 1
+}
+
+$envLines = Get-Content $envPath
+function Get-EnvValue([string[]]$lines, [string]$key) {
+    foreach ($line in $lines) {
+        if ($line -match "^\s*$key\s*=") {
+            $value = ($line -split '=', 2)[1].Trim()
+            if (($value.StartsWith('"') -and $value.EndsWith('"')) -or
+                ($value.StartsWith("'") -and $value.EndsWith("'"))) {
+                $value = $value.Substring(1, $value.Length - 2)
+            }
+            return $value
+        }
+    }
+    return ''
+}
+
+# Параметры важнее env; env важнее умолчаний
+$resolvedName = if ($DbName) { $DbName } elseif ($Instance -gt 0) { "fitman_demo_$Instance" } else { Get-EnvValue $envLines 'DB_NAME' }
+$resolvedHost = if ($DbHost) { $DbHost } else { Get-EnvValue $envLines 'DB_HOST' }
+$resolvedPort = if ($DbPort -gt 0) { $DbPort } else { [int](Get-EnvValue $envLines 'DB_PORT') }
+$resolvedUser = if ($DbUser) { $DbUser } else { Get-EnvValue $envLines 'DB_USER' }
+$resolvedPass = if ($DbPass) { $DbPass } else { Get-EnvValue $envLines 'DB_PASS' }
+$adminUser = if ($AdminUser) { $AdminUser } else { $resolvedUser }
+$adminPass = if ($AdminPass) { $AdminPass } else { $resolvedPass }
+
+if (-not $resolvedName) { $resolvedName = 'fitman_demo_1' }
+if (-not $resolvedHost) { $resolvedHost = 'localhost' }
+if ($resolvedPort -le 0) { $resolvedPort = 5432 }
+if (-not $resolvedUser) { $resolvedUser = 'postgres' }
+
+Write-Host ""
+Write-Host "Подключение:" -ForegroundColor Yellow
+Write-Host "  хост:     $resolvedHost`:$resolvedPort"
+Write-Host "  база:     $resolvedName"
+Write-Host "  пользователь: $resolvedUser"
+Write-Host "  админ БД: $adminUser"
+Write-Host "  env-файл: $EnvFile"
+Write-Host "  режим сида: $Mode"
 Write-Host ""
 
-# Настройки подключения
-$DB_HOST = if ($env:DB_HOST) { $env:DB_HOST } else { "localhost" }
-$DB_PORT = if ($env:DB_PORT) { $env:DB_PORT } else { "5432" }
-$DB_NAME = if ($env:DB_NAME) { $env:DB_NAME } else { "fitman_demo" }
-$DB_USER = if ($env:DB_USER) { $env:DB_USER } else { "postgres" }
-$DB_PASSWORD = if ($env:DB_PASS) { $env:DB_PASS } elseif ($env:DB_PASSWORD) { $env:DB_PASSWORD } else { "postgres" }
+if ($WithScheduleDemo -and ($Mode -ne 'medium' -or $SkipSeed)) {
+    Write-Host "✗ -WithScheduleDemo требует -Mode medium и не сочетается с -SkipSeed" -ForegroundColor Red
+    exit 1
+}
 
-# Dart-команды должны читать backend\.env.demo, а не .env.dev.
-$env:DART_ENV = 'demo'
-
-# Запускает psql и возвращает вывод и код возврата.
-#
-# psql пишет NOTICE (например, «table ... does not exist, skipping») в stderr.
-# При ErrorActionPreference=Stop PowerShell превращает такой stderr в
-# NativeCommandError и обрывает скрипт, хотя psql завершился успешно.
-# Поэтому ровно на время вызова psql переключаемся на Continue, а успех
-# определяем по коду возврата. Глобальный режим ошибок не меняется.
+# --- проверка подключения ---
 function Invoke-Psql {
-    param([string[]]$Arguments)
+    param(
+        [string[]]$Arguments,
+        [string]$Description,
+        [switch]$AllowFailure
+    )
+
+    # psql пишет NOTICE в stderr; при ErrorActionPreference=Stop PowerShell
+    # считает это ошибкой и прерывает скрипт. Поэтому на время вызова
+    # переключаемся на Continue и сами проверяем код возврата.
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $env:PGPASSWORD = $resolvedPass
+        $output = & $psql @Arguments 2>&1
+        $exitCode = $LASTEXITCODE
+        $env:PGPASSWORD = $null
+    } finally {
+        $ErrorActionPreference = $previousPreference
+    }
+
+    if ($exitCode -ne 0 -and -not $AllowFailure) {
+        Write-Host "✗ $Description" -ForegroundColor Red
+        Write-Host ($output | Out-String) -ForegroundColor Red
+        exit 1
+    }
+    return $output
+}
+
+# Административные операции (CREATE/DROP DATABASE): прикладная роль может
+# не иметь права CREATEDB, поэтому используется отдельная учётная запись.
+function Invoke-AdminPsql {
+    param(
+        [string]$Sql,
+        [string]$Description
+    )
 
     $previousPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $env:PGPASSWORD = $DB_PASSWORD
-        $output = & psql @Arguments 2>&1
+        $env:PGPASSWORD = $adminPass
+        $output = & $psql -h $resolvedHost -p $resolvedPort -U $adminUser `
+            -d postgres -tAc $Sql 2>&1
         $exitCode = $LASTEXITCODE
-    } finally {
         $env:PGPASSWORD = $null
+    } finally {
         $ErrorActionPreference = $previousPreference
     }
 
-    return [pscustomobject]@{
-        Output   = $output
-        ExitCode = $exitCode
-    }
-}
-
-# Пути к файлам SQL (учитывая структуру проекта)
-$USERS_FILE = Join-Path $ProjectRoot "database\users.sql"
-$INFRA_FILE = Join-Path $ProjectRoot "database\infrastructure.sql"
-$EQUIPMENT_FILE = Join-Path $ProjectRoot "database\equipment.sql"
-$GROUPS_FILE = Join-Path $ProjectRoot "database\groups.sql"
-$LESSONS_FILE = Join-Path $ProjectRoot "database\lessons.sql"
-$CHAT_FILE = Join-Path $ProjectRoot "database\chat.sql"
-$BODY_FILE = Join-Path $ProjectRoot "database\body.sql"
-
-Write-Host "Настройки подключения:" -ForegroundColor Yellow
-Write-Host "Хост: $DB_HOST"
-Write-Host "Порт: $DB_PORT"
-Write-Host "База данных: $DB_NAME"
-Write-Host "Пользователь: $DB_USER"
-Write-Host ""
-
-# Проверка наличия psql
-function Test-Psql {
-    try {
-        $null = Get-Command psql -ErrorAction Stop
-        return $true
-    }
-    catch {
-        return $false
-    }
-}
-
-if (-not (Test-Psql)) {
-    Write-Host "Ошибка: psql не найден!" -ForegroundColor Red
-    Write-Host "Установите PostgreSQL или добавьте в PATH" -ForegroundColor Yellow
-    Write-Host "Скачать: https://www.postgresql.org/download/windows/" -ForegroundColor Blue
-    Write-Host ""
-    Write-Host "Путь к psql обычно: C:\Program Files\PostgreSQL\*\bin\psql.exe" -ForegroundColor Yellow
-    exit 1
-}
-
-# Проверка наличия файлов
-function Test-SqlFile($file) {
-    if (-not (Test-Path $file)) {
-        Write-Host "Ошибка: Файл $file не найден!" -ForegroundColor Red
-        Write-Host "Текущая директория: $((Get-Location).Path)" -ForegroundColor Yellow
-        Write-Host "Ожидаемый путь: $file" -ForegroundColor Yellow
-        return $false
-    }
-    return $true
-}
-
-if (-not (Test-SqlFile $USERS_FILE)) { exit 1 }
-if (-not (Test-SqlFile $INFRA_FILE)) { exit 1 }
-if (-not (Test-SqlFile $EQUIPMENT_FILE)) { exit 1 }
-if (-not (Test-SqlFile $GROUPS_FILE)) { exit 1 }
-if (-not (Test-SqlFile $LESSONS_FILE)) { exit 1 }
-if (-not (Test-SqlFile $CHAT_FILE)) { exit 1 }
-if (-not (Test-SqlFile $BODY_FILE)) { exit 1 }
-
-
-# Функция выполнения SQL-файла
-function Execute-SqlFile {
-    param(
-        [string]$File,
-        [string]$Description
-    )
-    
-    Write-Host ""
-    Write-Host "Выполнение: $Description..." -ForegroundColor Green
-    Write-Host "Файл: $File" -ForegroundColor Gray
-
-    $result = Invoke-Psql -Arguments @(
-        '-v', 'ON_ERROR_STOP=1', '-h', $DB_HOST, '-p', $DB_PORT,
-        '-U', $DB_USER, '-d', $DB_NAME, '-f', $File
-    )
-
-    if ($result.ExitCode -eq 0) {
-        Write-Host "✓ $Description успешно выполнено" -ForegroundColor Green
-        return $true
-    }
-    else {
-        Write-Host "✗ Ошибка при выполнении $Description" -ForegroundColor Red
-        Write-Host "Код ошибки: $($result.ExitCode)" -ForegroundColor Red
-        Write-Host "Детали:" -ForegroundColor Yellow
-        Write-Host $result.Output -ForegroundColor Red
-        return $false
-    }
-}
-
-# Проверка подключения к PostgreSQL
-Write-Host "Проверка подключения к PostgreSQL..." -ForegroundColor Yellow
-$test = Invoke-Psql -Arguments @(
-    '-h', $DB_HOST, '-p', $DB_PORT, '-U', $DB_USER,
-    '-c', 'SELECT version();'
-)
-
-if ($test.ExitCode -eq 0) {
-    Write-Host "✓ Подключение к PostgreSQL успешно" -ForegroundColor Green
-    $postgresVersion = ($test.Output | Select-String "PostgreSQL").ToString()
-    Write-Host "Версия: $postgresVersion" -ForegroundColor Gray
-}
-else {
-    Write-Host "✗ Не удалось подключиться к PostgreSQL" -ForegroundColor Red
-    Write-Host "Убедитесь что:" -ForegroundColor Yellow
-    Write-Host "1. Служба PostgreSQL запущена (Win+R -> services.msc)" -ForegroundColor Yellow
-    Write-Host "2. Порт $DB_PORT открыт" -ForegroundColor Yellow
-    Write-Host "3. Пользователь '$DB_USER' существует" -ForegroundColor Yellow
-    Write-Host "4. Пароль правильный (по умолчанию: postgres)" -ForegroundColor Yellow
-    Write-Host ""
-    Write-Host "Проверьте службы командой: Get-Service postgresql*" -ForegroundColor Cyan
-    exit 1
-}
-
-# 1. Проверка/создание базы данных
-Write-Host ""
-Write-Host "Проверка базы данных '$DB_NAME'..." -ForegroundColor Yellow
-$list = Invoke-Psql -Arguments @('-h', $DB_HOST, '-p', $DB_PORT, '-U', $DB_USER, '-lqt')
-if ($list.ExitCode -ne 0) {
-    Write-Host "✗ Не удалось получить список баз данных" -ForegroundColor Red
-    Write-Host $list.Output -ForegroundColor Red
-    exit 1
-}
-$dbExists = $false
-foreach ($line in $list.Output) {
-    if ($line -match "\s+$DB_NAME\s+\|") {
-        $dbExists = $true
-        break
-    }
-}
-
-if ($dbExists) {
-    # Базовые скрипты делают DROP TABLE ... CASCADE и теряют внешние ключи
-    # таблиц, созданных миграциями (appointments, audit_log, service_purchases).
-    # Поэтому demo-база пересоздаётся целиком.
-    Write-Host "Пересоздание базы данных '$DB_NAME'..." -ForegroundColor Yellow
-    $drop = Invoke-Psql -Arguments @(
-        '-h', $DB_HOST, '-p', $DB_PORT, '-U', $DB_USER, '-d', 'postgres',
-        '-q', '-c', "DROP DATABASE `"$DB_NAME`" WITH (FORCE)"
-    )
-    if ($drop.ExitCode -ne 0) {
-        Write-Host "✗ Не удалось удалить базу данных '$DB_NAME'" -ForegroundColor Red
-        Write-Host $drop.Output -ForegroundColor Red
+    if ($exitCode -ne 0) {
+        Write-Host "✗ $Description" -ForegroundColor Red
+        Write-Host ($output | Out-String) -ForegroundColor Red
+        Write-Host "  Проверьте права '$adminUser' (нужно CREATEDB) или задайте -AdminUser/-AdminPass." -ForegroundColor Yellow
         exit 1
     }
-    $dbExists = $false
+    return ($output | Out-String).Trim()
 }
 
-if (-not $dbExists) {
-    Write-Host "Создание базы данных '$DB_NAME'..." -ForegroundColor Yellow
-    $create = Invoke-Psql -Arguments @(
-        '-h', $DB_HOST, '-p', $DB_PORT, '-U', $DB_USER, '-d', 'postgres',
-        '-q', '-c', "CREATE DATABASE `"$DB_NAME`""
-    )
+$null = Invoke-Psql -Arguments @(
+    '-h', $resolvedHost, '-p', $resolvedPort, '-U', $resolvedUser,
+    '-d', 'postgres', '-tAc', 'SELECT 1'
+) -Description "Не удалось подключиться к серверу PostgreSQL под '$resolvedUser'"
 
-    if ($create.ExitCode -eq 0) {
-        Write-Host "✓ База данных '$DB_NAME' создана" -ForegroundColor Green
-    }
-    else {
-        Write-Host "✗ Ошибка при создании базы данных" -ForegroundColor Red
-        Write-Host $create.Output -ForegroundColor Red
-        exit 1
-    }
+$exists = Invoke-AdminPsql -Sql "SELECT 1 FROM pg_database WHERE datname = '$resolvedName'" `
+    -Description 'Не удалось проверить существование базы'
+
+if ($exists -eq '1' -and -not $KeepDatabase) {
+    Write-Host "Удаление базы '$resolvedName' (пересоздание с нуля)..." -ForegroundColor Yellow
+    $null = Invoke-AdminPsql -Sql "DROP DATABASE `"$resolvedName`" WITH (FORCE)" `
+        -Description 'Не удалось удалить базу'
+    $exists = ''
 }
 
-# 2. Выполнение основных файлов схемы
-if (-not (Execute-SqlFile -File $USERS_FILE -Description "Базовая структура (Пользователи, Роли)")) { exit 1 }
-if (-not (Execute-SqlFile -File $INFRA_FILE -Description "Структура инфраструктуры (Здания, Помещения)")) { exit 1 }
-if (-not (Execute-SqlFile -File $EQUIPMENT_FILE -Description "Структура оборудования")) { exit 1 }
-if (-not (Execute-SqlFile -File $GROUPS_FILE -Description "Структура таблиц для Групп")) { exit 1 }
-if (-not (Execute-SqlFile -File $LESSONS_FILE -Description "Структура таблиц для Занятий и Планов")) { exit 1 }
-if (-not (Execute-SqlFile -File $CHAT_FILE -Description "Структура таблиц для Чата")) { exit 1 }
-if (-not (Execute-SqlFile -File $BODY_FILE -Description "Структура и данные для Рекомендаций")) { exit 1 }
-
-# 3. Версионированные миграции: audit_log, настройки, домен услуг.
-#    Новые таблицы и справочники создаются здесь, а не отдельным скриптом:
-#    один источник истины — database/migrations.
-#    Все миграции идемпотентны, применённые фиксируются в schema_migrations.
-Write-Host ""
-Write-Host "Применение миграций из database/migrations..." -ForegroundColor Green
-Push-Location (Join-Path $ProjectRoot "backend")
-& dart run bin/migrate.dart 2>&1 | ForEach-Object { Write-Host "  $_" }
-$migrationsExitCode = $LASTEXITCODE
-Pop-Location
-
-if ($migrationsExitCode -ne 0) {
-    Write-Host "✗ Ошибка при применении миграций" -ForegroundColor Red
-    exit 1
-}
-Write-Host "✓ Миграции применены" -ForegroundColor Green
-
-# 5. Выполнение Dart-сидера для наполнения данными
-if ($SkipSeed) {
-    Write-Host ""
-    Write-Host "Сидирование пропущено (-SkipSeed): база остаётся пустой." -ForegroundColor Yellow
+if ($exists -ne '1') {
+    Write-Host "Создание базы '$resolvedName' (владелец '$resolvedUser')..." -ForegroundColor Yellow
+    $null = Invoke-AdminPsql -Sql "CREATE DATABASE `"$resolvedName`" OWNER `"$resolvedUser`"" `
+        -Description 'Не удалось создать базу'
+    Write-Host "✓ База создана" -ForegroundColor Green
 } else {
-    Write-Host ""
-    Write-Host "========================================" -ForegroundColor Cyan
-    Write-Host "Наполнение базы данными в режиме '$Mode'..." -ForegroundColor Green
-    Push-Location (Join-Path $ProjectRoot "backend")
-    & dart run bin/seed.dart --$Mode 2>&1 | ForEach-Object { Write-Host "  " $_ }
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "✗ Ошибка при выполнении seed.dart" -ForegroundColor Red
-        Pop-Location
-        exit 1
-    }
-    Pop-Location
+    Write-Host "⚠ База оставлена как есть (-KeepDatabase): внешние ключи таблиц," -ForegroundColor Yellow
+    Write-Host "  созданных миграциями, могут быть потеряны из-за DROP TABLE ... CASCADE." -ForegroundColor Yellow
+}
 
-    # Дополнение: расписание и занятия центра для проверки восстановления
-    # после снятия закрытий. Только поверх сида, иначе нечего дополнять.
-    if ($WithScheduleDemo) {
-        if ($Mode -ne 'medium') {
-            Write-Host "✗ -WithScheduleDemo доступен только с -Mode medium" -ForegroundColor Red
+# --- временный env для Dart-шагов ---
+$tempEnvName = ".env.__demo_$Instance`_$([guid]::NewGuid().ToString('N'))"
+$tempEnvPath = Join-Path $ProjectRoot "backend\$tempEnvName"
+$dbKeys = @('DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASS')
+$tempLines = foreach ($line in $envLines) {
+    $handled = $false
+    foreach ($key in $dbKeys) {
+        if ($line -match "^\s*$key\s*=") {
+            $value = switch ($key) {
+                'DB_HOST' { $resolvedHost }
+                'DB_PORT' { $resolvedPort }
+                'DB_NAME' { $resolvedName }
+                'DB_USER' { $resolvedUser }
+                'DB_PASS' { $resolvedPass }
+            }
+            "$key=$value"
+            $handled = $true
+            break
+        }
+    }
+    if (-not $handled) { $line }
+}
+
+try {
+    Set-Content -Path $tempEnvPath -Value $tempLines -Encoding UTF8
+
+    # --- схемы ---
+    $schemaFiles = @(
+        @{ File = 'database\users.sql';          Description = 'Пользователи и роли' },
+        @{ File = 'database\infrastructure.sql'; Description = 'Здания и помещения' },
+        @{ File = 'database\equipment.sql';      Description = 'Оборудование' },
+        @{ File = 'database\groups.sql';         Description = 'Группы' },
+        @{ File = 'database\lessons.sql';        Description = 'Занятия и планы' },
+        @{ File = 'database\chat.sql';           Description = 'Чат' },
+        @{ File = 'database\body.sql';           Description = 'Антропометрия и рекомендации' }
+    )
+
+    foreach ($item in $schemaFiles) {
+        $path = Join-Path $ProjectRoot $item.File
+        if (-not (Test-Path $path)) {
+            Write-Host "✗ Не найден файл $path" -ForegroundColor Red
             exit 1
         }
+
+        Write-Host "Выполнение: $($item.Description)..." -ForegroundColor Green
+        $output = Invoke-Psql -Arguments @(
+            '-h', $resolvedHost, '-p', $resolvedPort, '-U', $resolvedUser,
+            '-d', $resolvedName, '-v', 'ON_ERROR_STOP=1', '-q', '-f', $path
+        ) -Description "Ошибка в $($item.File)"
+        $null = $output
+    }
+
+    # --- миграции ---
+    Write-Host ""
+    Write-Host "Применение миграций..." -ForegroundColor Green
+    Push-Location (Join-Path $ProjectRoot 'backend')
+    try {
+        $env:DART_ENV = $tempEnvName.Substring('.env.'.Length)
+        & dart run bin/migrate.dart 2>&1 | ForEach-Object { Write-Host "  $_" }
+        $migrationsExit = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($migrationsExit -ne 0) {
+        Write-Host "✗ Ошибка при применении миграций" -ForegroundColor Red
+        exit 1
+    }
+
+    # --- сид ---
+    if (-not $SkipSeed) {
         Write-Host ""
-        Write-Host "Дополнение: расписание и занятия для проверки восстановления..." -ForegroundColor Green
-        Push-Location (Join-Path $ProjectRoot "backend")
+        Write-Host "Наполнение данными (режим '$Mode')..." -ForegroundColor Green
+        Push-Location (Join-Path $ProjectRoot 'backend')
         try {
-            & dart run bin/seed_schedule_demo.dart 2>&1 | ForEach-Object { Write-Host "  $_" }
-            $scheduleExitCode = $LASTEXITCODE
+            $env:DART_ENV = $tempEnvName.Substring('.env.'.Length)
+            & dart run bin/seed.dart "--$Mode" 2>&1 | ForEach-Object { Write-Host "  $_" }
+            $seedExit = $LASTEXITCODE
         } finally {
             Pop-Location
         }
-        if ($scheduleExitCode -ne 0) {
+        if ($seedExit -ne 0) {
+            Write-Host "✗ Ошибка при выполнении сида" -ForegroundColor Red
+            exit 1
+        }
+    }
+
+    if ($WithScheduleDemo) {
+        Write-Host ""
+        Write-Host "Дополнение: демо-расписание и занятия..." -ForegroundColor Green
+        Push-Location (Join-Path $ProjectRoot 'backend')
+        try {
+            $env:DART_ENV = $tempEnvName.Substring('.env.'.Length)
+            & dart run bin/seed_schedule_demo.dart 2>&1 | ForEach-Object { Write-Host "  $_" }
+            $scheduleExit = $LASTEXITCODE
+        } finally {
+            Pop-Location
+        }
+        if ($scheduleExit -ne 0) {
             Write-Host "✗ Ошибка при создании демо-расписания" -ForegroundColor Red
             exit 1
         }
     }
-}
 
-Write-Host ""
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "Инициализация завершена успешно!" -ForegroundColor Green
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host ""
-
-# Проверка итоговых данных
-Write-Host "Проверка итоговых данных..." -ForegroundColor Yellow
-$summary = @"
-SELECT 'buildings' as table_name, COUNT(*) as records FROM buildings
-UNION ALL
-SELECT 'roles', COUNT(*) FROM roles
-UNION ALL
-SELECT 'users', COUNT(*) FROM users
-UNION ALL
-SELECT 'services', COUNT(*) FROM services
-UNION ALL
-SELECT 'service_types', COUNT(*) FROM service_types
-UNION ALL
-SELECT 'specializations', COUNT(*) FROM specializations
+    # --- сводка ---
+    Write-Host ""
+    Write-Host "Итоговые данные:" -ForegroundColor Yellow
+    $summary = @"
+SELECT 'users' AS table_name, COUNT(*) AS records FROM users
+UNION ALL SELECT 'roles', COUNT(*) FROM roles
+UNION ALL SELECT 'services', COUNT(*) FROM services
+UNION ALL SELECT 'appointments', COUNT(*) FROM appointments
+UNION ALL SELECT 'buildings', COUNT(*) FROM buildings
+UNION ALL SELECT 'schema_migrations', COUNT(*) FROM schema_migrations
 ORDER BY table_name;
 "@
+    $summaryOutput = Invoke-Psql -Arguments @(
+        '-h', $resolvedHost, '-p', $resolvedPort, '-U', $resolvedUser,
+        '-d', $resolvedName, '-c', $summary
+    ) -Description 'Не удалось получить сводку'
+    $summaryOutput | ForEach-Object { Write-Host "  $_" -ForegroundColor Gray }
+}
+finally {
+    if (Test-Path $tempEnvPath) {
+        Remove-Item $tempEnvPath -Force
+    }
+}
 
-$summaryResult = Invoke-Psql -Arguments @(
-    '-h', $DB_HOST, '-p', $DB_PORT, '-U', $DB_USER, '-d', $DB_NAME,
-    '-c', $summary
-)
-if ($summaryResult.ExitCode -eq 0) {
-    $summaryResult.Output | ForEach-Object { Write-Host $_ -ForegroundColor Gray }
-}
-else {
-    Write-Host "✗ Не удалось получить сводку" -ForegroundColor Red
-    Write-Host $summaryResult.Output -ForegroundColor Red
-}
+Write-Host ""
+Write-Host "========================================" -ForegroundColor Cyan
+Write-Host "DEMO-база '$resolvedName' готова" -ForegroundColor Green
+Write-Host "========================================" -ForegroundColor Cyan

@@ -234,6 +234,9 @@ class DatabaseSeeder {
     appLog.info('   📖 Created recommendation data.');
 
     appLog.info('🏋️ Seeding exercise catalogs...');
+    // Каталог упражнений ссылается на типы оборудования; создаём их
+    // идемпотентно, как и в medium-сценарии.
+    await _infrastructureSeeder.seedEquipmentTypes();
     await _exerciseSeeder.seed(adminId: adminId, levels: levels, goals: goals);
   }
 
