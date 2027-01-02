@@ -465,6 +465,12 @@ void main() {
     expect(admin, contains('продажи по тарифам входят в отчёт'));
   });
 
+  test('офлайн-сценарии включают веб-интерфейс на планшете', () {
+    final html = _read(out, 'roles/trainer/index.html');
+    expect(html, contains('Офлайн-сценарии в мобильном приложении и вебе'));
+    expect(html, contains('а также через веб-интерфейс на планшете'));
+  });
+
   test('компании-партнёры представлены в разделе администратора', () {
     final admin = _read(out, 'roles/admin/index.html');
     expect(admin, contains('<h3>Компании-партнёры</h3>'));

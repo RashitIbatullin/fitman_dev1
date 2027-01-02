@@ -207,7 +207,7 @@ server {
 
 Выполненные проверки:
 
-- сайт: `dart analyze`, тесты (28), production-сборка
+- сайт: `dart analyze`, тесты (29), production-сборка
   `dart run bin/build.dart`; тесты включают отсутствие форм и endpoint
   заявок, наличие фирменных SVG и иконок;
 - backend и frontend в рамках задачи сайта не изменялись.
