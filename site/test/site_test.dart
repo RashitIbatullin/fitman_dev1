@@ -415,6 +415,13 @@ void main() {
 
   test('сроки развёртывания зависят от размера центра', () {
     final implementation = _read(out, 'implementation/index.html');
+    expect(implementation, contains('Передача APK и доступа'));
+    expect(
+      implementation,
+      contains(
+        'APK для Android и IP-адрес сервера для подключения Android-приложений и работы в веб-интерфейсе',
+      ),
+    );
     expect(implementation, contains('один тренер'));
     expect(implementation, contains('действующей ППО управления центром нет'));
     expect(implementation, contains('1 день'));
