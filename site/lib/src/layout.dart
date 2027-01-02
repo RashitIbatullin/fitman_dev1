@@ -18,6 +18,7 @@ const _nav = <(String, String)>[
 String renderPage(SiteConfig config, SitePage page) {
   final canonical = escapeHtml(config.canonical(page.path));
   final title = escapeHtml('${page.title} — ФитСинтез');
+  final socialTitle = escapeHtml(page.title);
   final description = escapeHtml(page.description);
   final analytics = config.analyticsId.isEmpty
       ? ''
@@ -39,11 +40,11 @@ String renderPage(SiteConfig config, SitePage page) {
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ФитСинтез">
   <meta property="og:locale" content="ru_RU">
-  <meta property="og:title" content="$title">
+  <meta property="og:title" content="$socialTitle">
   <meta property="og:description" content="$description">
   <meta property="og:url" content="$canonical">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="$title">
+  <meta name="twitter:title" content="$socialTitle">
   <meta name="twitter:description" content="$description">
   $robots
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">

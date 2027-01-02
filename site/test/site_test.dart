@@ -87,6 +87,25 @@ void main() {
         expect(html, contains('name="viewport"'));
         expect(html, contains('<html lang="ru"'));
       }
+      final home = _read(out, 'index.html');
+      expect(
+        home,
+        contains(
+          '<title>Платформа для управления фитнес-центром — ФитСинтез</title>',
+        ),
+      );
+      expect(
+        home,
+        contains(
+          '<meta property="og:title" content="Платформа для управления фитнес-центром">',
+        ),
+      );
+      expect(
+        home,
+        contains(
+          '<meta name="description" content="Платформа для управления фитнес-центром и тренировочным процессом: CRM, расписание, планы тренировок, замеры, калории, чаты, уведомления, офлайн-режим и интеграция с 1С.">',
+        ),
+      );
     });
 
     test('основной контент — HTML, без Flutter CanvasKit', () {
@@ -396,6 +415,13 @@ void main() {
 
   test('сроки развёртывания зависят от размера центра', () {
     final implementation = _read(out, 'implementation/index.html');
+    expect(implementation, contains('Передача APK и доступа'));
+    expect(
+      implementation,
+      contains(
+        'APK для Android и IP-адрес сервера для подключения Android-приложений и работы в веб-интерфейсе',
+      ),
+    );
     expect(implementation, contains('один тренер'));
     expect(implementation, contains('действующей ППО управления центром нет'));
     expect(implementation, contains('1 день'));
@@ -444,6 +470,12 @@ void main() {
     expect(admin, contains('включённые услуги и лимиты'));
     expect(admin, contains('Цифровая карта с QR'));
     expect(admin, contains('продажи по тарифам входят в отчёт'));
+  });
+
+  test('офлайн-сценарии включают веб-интерфейс на планшете', () {
+    final html = _read(out, 'roles/trainer/index.html');
+    expect(html, contains('Офлайн-сценарии в мобильном приложении и вебе'));
+    expect(html, contains('а также через веб-интерфейс на планшете'));
   });
 
   test('компании-партнёры представлены в разделе администратора', () {
