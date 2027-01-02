@@ -71,3 +71,4 @@ flutter:
     - .env.prod
     - .env.test
     - .env.dev.mobile
+    - .env.demo

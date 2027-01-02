@@ -73,6 +73,13 @@
     .\utils\init_db_dev.ps1 -Mode demo
     ```
 
+3.  **Инициализация отдельной DEMO-базы `fitman_demo`:**
+    ```powershell
+    .\utils\init_db_demo.ps1
+    ```
+
+    Подробнее — в [DEMO-окружение](demo-environment.md).
+
 Скрипт автоматически вызовет `dart run backend/bin/seed.dart` с соответствующим флагом (`--medium` или `--demo`).
 
 ## 10.5 Бизнес-логика сценариев
